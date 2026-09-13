@@ -1,0 +1,11 @@
+C:\Dev\OpenDarkLivery\src\OpenDarkLivery.Core\bin\Debug\net10.0\OpenDarkLivery.Core.deps.json
+C:\Dev\OpenDarkLivery\src\OpenDarkLivery.Core\bin\Debug\net10.0\OpenDarkLivery.Core.dll
+C:\Dev\OpenDarkLivery\src\OpenDarkLivery.Core\bin\Debug\net10.0\OpenDarkLivery.Core.pdb
+C:\Dev\OpenDarkLivery\src\OpenDarkLivery.Core\obj\Debug\net10.0\OpenDarkLivery.Core.GeneratedMSBuildEditorConfig.editorconfig
+C:\Dev\OpenDarkLivery\src\OpenDarkLivery.Core\obj\Debug\net10.0\OpenDarkLivery.Core.AssemblyInfoInputs.cache
+C:\Dev\OpenDarkLivery\src\OpenDarkLivery.Core\obj\Debug\net10.0\OpenDarkLivery.Core.AssemblyInfo.cs
+C:\Dev\OpenDarkLivery\src\OpenDarkLivery.Core\obj\Debug\net10.0\OpenDarkLivery.Core.csproj.CoreCompileInputs.cache
+C:\Dev\OpenDarkLivery\src\OpenDarkLivery.Core\obj\Debug\net10.0\OpenDarkLivery.Core.dll
+C:\Dev\OpenDarkLivery\src\OpenDarkLivery.Core\obj\Debug\net10.0\refint\OpenDarkLivery.Core.dll
+C:\Dev\OpenDarkLivery\src\OpenDarkLivery.Core\obj\Debug\net10.0\OpenDarkLivery.Core.pdb
+C:\Dev\OpenDarkLivery\src\OpenDarkLivery.Core\obj\Debug\net10.0\ref\OpenDarkLivery.Core.dll

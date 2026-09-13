@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OpenDarkLivery.App/OpenDarkLivery.App.csproj" />
+    <Project Path="src/OpenDarkLivery.Core/OpenDarkLivery.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OpenDarkLivery.Tests/OpenDarkLivery.Tests.csproj" />
+  </Folder>
+</Solution>
