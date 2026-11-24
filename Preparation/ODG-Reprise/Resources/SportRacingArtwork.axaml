@@ -1,0 +1,88 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="ShellRacingEdgeBrush" Color="#A61A25" />
+    <LinearGradientBrush x:Key="ShellRacingHeadingBrush" StartPoint="0%,0%" EndPoint="100%,0%">
+        <GradientStop Color="#A2121E" Offset="0" />
+        <GradientStop Color="#76141F" Offset="0.53" />
+        <GradientStop Color="#0076141F" Offset="1" />
+    </LinearGradientBrush>
+    <DrawingBrush x:Key="ShellRacingStripes" Stretch="Fill" SourceRect="0,0,120,32">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#147C1019" Geometry="M 0,32 L 32,0 H 120 V 32 Z" />
+                <GeometryDrawing Brush="#C91622" Geometry="M 28,32 L 60,0 H 75 L 43,32 Z" />
+                <GeometryDrawing Brush="#8D111B" Geometry="M 48,32 L 80,0 H 94 L 62,32 Z" />
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+    <DrawingBrush x:Key="ShellSurfaceBrush" TileMode="Tile" DestinationRect="0,0,12,12" Stretch="Fill">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#202226" Geometry="M 0,0 H 12 V 12 H 0 Z" />
+                <GeometryDrawing Brush="#27292D" Geometry="M 0,6 L 6,0 H 8 L 0,8 Z M 2,12 L 12,2 V 4 L 4,12 Z M 8,12 L 12,8 V 10 L 10,12 Z M 0,0 H 2 L 0,2 Z" />
+                <GeometryDrawing Brush="#1C1E21" Geometry="M 0,8 L 8,0 H 9 L 0,9 Z M 4,12 L 12,4 V 5 L 5,12 Z M 10,12 L 12,10 V 11 L 11,12 Z M 0,2 L 2,0 H 3 L 0,3 Z" />
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+
+    <StaticResource x:Key="LayerListBackground" ResourceKey="ShellSurfaceBrush" />
+
+    <!-- Drawn by viewport adorners only, independently of the document scene. -->
+    <DrawingBrush x:Key="CanvasRacingMarginsBrush" Stretch="Fill" SourceRect="0,0,900,520">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 900 V 520 H 0 Z" />
+                <GeometryDrawing Geometry="M 0,125 C 63,49 174,18 286,13 C 169,31 74,67 0,149 Z M 0,152 C 81,66 177,31 258,25 C 150,48 75,83 0,160 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0%,95%" EndPoint="100%,5%">
+                            <GradientStop Color="#008D111B" Offset="0" />
+                            <GradientStop Color="#76C91622" Offset="0.42" />
+                            <GradientStop Color="#009A1721" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M 596,511 C 718,504 822,440 900,348 V 375 C 836,453 723,508 596,511 Z M 646,512 C 780,488 862,424 900,380 V 388 C 842,450 748,507 646,512 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
+                            <GradientStop Color="#00A71521" Offset="0" />
+                            <GradientStop Color="#79C91622" Offset="0.65" />
+                            <GradientStop Color="#008D111B" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M 705,77 L 739,64 719,89 685,103 Z M 773,52 L 808,39 789,63 754,76 Z M 842,26 L 876,14 859,37 824,50 Z M 719,89 L 754,76 735,101 700,114 Z M 789,63 L 824,50 807,74 771,87 Z M 859,37 L 894,24 878,47 842,60 Z M 664,128 L 700,114 680,139 644,154 Z M 735,101 L 771,87 753,111 716,125 Z M 807,74 L 842,60 826,83 789,97 Z M 680,139 L 716,125 697,150 660,164 Z M 753,111 L 789,97 772,121 735,136 Z M 826,83 L 862,69 846,92 809,106 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
+                            <GradientStop Color="#008991A0" Offset="0" />
+                            <GradientStop Color="#1EA1A8B2" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M -38,453 L 3,460 12,486 -30,480 Z M 44,466 L 86,473 97,498 54,492 Z M 127,479 L 168,486 181,510 139,504 Z M 12,486 L 54,492 65,518 22,512 Z M 97,498 L 139,504 151,529 108,523 Z M -21,507 L 22,512 31,538 -13,533 Z M 65,518 L 108,523 118,548 75,543 Z M 151,529 L 194,534 206,558 162,553 Z M 31,538 L 75,543 85,569 40,564 Z M 118,548 L 162,553 174,578 129,573 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
+                            <GradientStop Color="#219099A7" Offset="0" />
+                            <GradientStop Color="#009099A7" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+    <DrawingBrush x:Key="CanvasRacingPageFlagBrush" Stretch="Fill" SourceRect="0,0,500,260">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 500 V 260 H 0 Z" />
+                <GeometryDrawing Geometry="M 15,200 L 62,176 94,192 46,217 Z M 109,151 L 156,127 189,143 141,168 Z M 204,103 L 251,79 284,94 237,119 Z M 298,54 L 345,30 380,45 332,69 Z M 94,192 L 141,168 173,184 125,209 Z M 189,143 L 237,119 270,134 222,159 Z M 284,94 L 332,69 366,85 318,109 Z M 77,234 L 125,209 157,226 108,251 Z M 173,184 L 222,159 254,175 205,201 Z M 270,134 L 318,109 351,125 303,150 Z M 366,85 L 414,60 449,74 400,100 Z M 157,226 L 205,201 237,217 188,242 Z M 254,175 L 303,150 336,166 287,191 Z M 351,125 L 400,100 434,115 385,140 Z M 139,268 L 188,242 220,259 170,285 Z M 237,217 L 287,191 319,207 269,233 Z M 336,166 L 385,140 419,156 369,182 Z M 434,115 L 483,89 518,104 468,130 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0%,90%" EndPoint="100%,40%">
+                            <GradientStop Color="#00434850" Offset="0" />
+                            <GradientStop Color="#06434850" Offset="0.44" />
+                            <GradientStop Color="#22434850" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+</ResourceDictionary>

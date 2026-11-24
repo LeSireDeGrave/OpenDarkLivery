@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace OpenDarkLivery.Candidate.Core.Persistence;
+
+// ODL's graph is deliberately independent of the historical recursive native envelope.
+internal sealed class OdlScene
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LiveryProject? Livery { get; init; }
+    public required Guid Id { get; init; }
+    public required string Title { get; init; }
+    public required string Author { get; init; }
+    public required DateTime Created { get; init; }
+    public required DateTime Modified { get; init; }
+    public required OdlPage Page { get; init; }
+    public required Guid ActiveLayer { get; init; }
+    public required List<OdlLayer> Layers { get; init; }
+    public required List<OdlNode> Objects { get; init; }
+    public required List<WorkspaceGuideData> Guides { get; init; }
+    public required List<OdlRaster> Resources { get; init; }
+}
+internal sealed record OdlPage(double X, double Y, double Width, double Height);
+internal sealed record OdlLayer(Guid Id, string Name, string Color, bool Visible, bool Locked, Guid[] Children);
+internal sealed record OdlGroup(string Name, bool IsVisible, bool IsLocked, DynamicArrayParameters? Array);
+internal sealed record OdlTextBox(double Width, double Height);
+internal sealed class OdlNode
+{
+    public required Guid Id { get; init; }
+    public required string Kind { get; init; }
+    public required JsonElement State { get; init; }
+    public required Guid[] Children { get; init; }
+    public required DocumentAffine Transform { get; init; }
+    public required ShapeEditingLocks EditingLocks { get; init; }
+    public required bool Flattened { get; init; }
+    public required PointData? Pivot { get; init; }
+    public required ShapeVisualStyleData Style { get; init; }
+    public required LineShapeData Stroke { get; init; }
+    public required OdlShapeReference? Reference { get; init; }
+    public required List<OdlOwnedPath> OwnedPaths { get; init; }
+    public required string? VectorizationProfile { get; init; }
+    public required int? ImportedColorIndex { get; init; }
+    public required OdlTextBox? V1TextBox { get; init; }
+    public required string? OriginalImage { get; init; }
+}
+internal sealed record OdlShapeReference(ReflectionState Reflection, double InitialWidth, double InitialHeight);
+internal sealed record OdlOwnedPath(PathShapeData Geometry, DocumentAffine Transform, OdlShapeReference Reference,
+    ShapeEditingLocks EditingLocks, bool Flattened, ShapeVisualStyleData Style, LineShapeData Stroke, List<OdlOwnedPath> Contours);
+internal sealed record OdlRaster(string Id, string Path, int Width, int Height, double DpiX, double DpiY,
+    ImageDpiOrigin OriginX, ImageDpiOrigin OriginY, ImageOrientation Orientation, string[] Originals, string[] Parts);
+internal sealed record OdlOriginalImage(string Hash, string Pixels);
+internal sealed record OdlSnapshot(OdlScene Scene, Dictionary<string, byte[]> Blobs);
+internal sealed record OdlManifest(string Format, int SchemaVersion, Guid DocumentId, string DocumentSha256);
+internal sealed record OdlLoaded(Document Document, int SchemaVersion);

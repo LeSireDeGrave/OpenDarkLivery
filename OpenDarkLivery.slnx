@@ -1,9 +1,8 @@
 <Solution>
-  <Folder Name="/src/">
-    <Project Path="src/OpenDarkLivery.App/OpenDarkLivery.App.csproj" />
-    <Project Path="src/OpenDarkLivery.Core/OpenDarkLivery.Core.csproj" />
-  </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/OpenDarkLivery.Tests/OpenDarkLivery.Tests.csproj" />
+  <Project Path="Preparation/ODG-Reprise/OpenDarkLivery.Candidate.csproj" />
+  <Folder Name="/Dépendances sources/">
+    <Project Path="Preparation/ODG-Reprise/Contracts/OpenDark.DocumentContracts/OpenDark.DocumentContracts.csproj" />
+    <Project Path="Preparation/ODG-Reprise/PluginSdk/OpenDark.PluginSdk/OpenDark.PluginSdk.csproj" />
+    <Project Path="Preparation/ODG-Reprise/ThirdParty/PdfPig.Rendering.Skia/PdfPig.Rendering.Skia.ODG.csproj" />
   </Folder>
 </Solution>

@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Buffers.Binary;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Views;
+using SkiaSharp;
+
+namespace OpenDarkLivery.Candidate.Services;
+
+/// <summary>Detached document controls from the canvas factory, never a second renderer.</summary>
+internal sealed class RasterExportScene
+{
+    private readonly Canvas _world;
+    internal ShapeBounds Bounds { get; }
+    internal int ObjectCount { get; }
+    private RasterExportScene(Canvas world, ShapeBounds bounds, int count) { _world = world; Bounds = bounds; ObjectCount = count; }
+
+    internal static RasterExportScene Capture(IDocument document, RasterExportScope scope, IReadOnlyCollection<IShape> selection,
+        Guid? layerId, Func<IShape, Control?> createVisual, bool localSelectionOpacity = false,
+        IReadOnlyDictionary<IShape, ImageShape?>? substitutions = null, bool keepOriginals = false, ShapeBounds? frameBounds = null,
+        Func<ILayer, bool>? includeLayer = null)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (!Enum.IsDefined(scope)) throw new ArgumentException("Zone d'export invalide.");
+        if (scope == RasterExportScope.Layer && !document.Layers.Any(l => l.Id == layerId)) throw new ArgumentException("Choisissez un calque.");
+        var selected = selection.SelectMany(GroupHierarchy.RenderLeaves).ToHashSet();
+        // Preview substitutions affect detached controls only. Unselected nodes stay
+        // in their original containers/order; the canvas factory remains the renderer.
+        IEnumerable<(IShape Shape, IShape Context)> Visit(IShape node, bool original = false)
+        {
+            if (!node.IsVisible) yield break;
+            if (!original && substitutions != null && substitutions.TryGetValue(node, out var image))
+            {
+                if (keepOriginals) foreach (var item in Visit(node, true)) yield return item;
+                if (image != null) yield return (image, node);
+                yield break;
+            }
+            if (node is IGroupShape group && node is not DynamicArrayShape)
+            { foreach (var child in group.Children) foreach (var item in Visit(child)) yield return item; }
+            else yield return (node, node);
+        }
+        var leaves = document.Layers.Where(l => l.IsVisible && (includeLayer == null || includeLayer(l))
+                && (scope != RasterExportScope.Layer || l.Id == layerId))
+            .SelectMany(l => l.Shapes).SelectMany(s => Visit(s))
+            .Where(p => scope != RasterExportScope.Selection || selected.Contains(p.Context)).ToArray();
+        var world = new Canvas { UseLayoutRounding = false, ClipToBounds = false };
+        var groups = new Dictionary<IGroupShape, Canvas>();
+        ShapeBounds? bounds = null;
+        using var reads = new PathGeometryCache.ReadScope();
+        using var hierarchyReads = new DocumentHierarchyReadScope();
+        foreach (var (source, context) in leaves)
+        {
+            if(source is ImageShape {AvailablePixels:null})throw new InvalidOperationException("Image liée indisponible. Retrouvez le fichier dans les propriétés avant l'export.");
+            // Text layout may update render metrics; only detached copies are allowed to receive those updates.
+            var copy = source.Clone();
+            var transform = AffineGeometry.EffectiveTransform(source);
+            // Avalonia vector shapes use document coordinates inside their local geometry.
+            // Normalize the detached copy's origin so negative-only paths have a valid layout box,
+            // then compensate in its affine transform. The document and world geometry stay unchanged.
+            if (copy is not (ITextShape or ImageShape or DynamicArrayShape))
+            {
+                copy.DocumentTransform = DocumentAffine.Identity;
+                var native = AffineGeometry.NativeBounds(copy);
+                var margin = Math.Max(1, copy.VisualStyle.Stroke.Width);
+                var dx = margin - native.MinX; var dy = margin - native.MinY;
+                copy.MoveTo(copy.PositionX + dx, copy.PositionY + dy);
+                transform *= DocumentAffine.Translation(-dx, -dy);
+            }
+            copy.DocumentTransform = transform;
+            var visual = createVisual(copy) ?? throw new NotSupportedException($"L'objet « {source.Name} » n'a pas de rendu raster pris en charge.");
+            visual.UseLayoutRounding = false;
+            var ink = GroupVisualBounds.Measure(new[] { copy }, _ => visual);
+            // GroupVisualBounds deliberately only measures affine image controls in the current canvas contract.
+            if (ink == null && copy is ImageShape && copy.VisualStyle.Opacity > 0) ink = copy.GetWorldBounds();
+            if (ink is { } b) bounds = bounds is { } old
+                ? new(Math.Min(old.MinX, b.MinX), Math.Min(old.MinY, b.MinY), Math.Max(old.MaxX, b.MaxX), Math.Max(old.MaxY, b.MaxY)) : b;
+            // Preserve group isolation/opacity as in CreateShapeControl, including
+            // overlapping translucent children. Geometry already carries world affine.
+            var parent = world;
+            var ancestors = DocumentHierarchyLocator.Find(document, context)?.Ancestors ?? Array.Empty<IGroupShape>();
+            foreach (var group in localSelectionOpacity ? ancestors.SkipWhile(g => !selection.Contains(g)) : ancestors)
+            {
+                if (!groups.TryGetValue(group, out var container))
+                {
+                    container = new Canvas { UseLayoutRounding = false, ClipToBounds = false, Opacity = group.VisualStyle.Opacity };
+                    RenderOptions.SetRequiresFullOpacityHandling(container, true);
+                    groups.Add(group, container); parent.Children.Add(container);
+                }
+                parent = container;
+            }
+            parent.Children.Add(visual);
+        }
+        foreach (var group in groups.Values.Reverse()) DocumentImageControl.Compose(group.Children.ToArray());
+        DocumentImageControl.Compose(world.Children.ToArray());
+        var area = frameBounds ?? (scope == RasterExportScope.Document ? document.PageBounds : bounds ?? throw new ArgumentException("Cette zone ne contient aucun objet visible à exporter."));
+        return new(world, area, leaves.Length);
+    }
+
+    /// <summary>Small faithful fallback using the same detached canvas as raster export.</summary>
+    internal byte[] Thumbnail(int width, int height)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (width is < 1 or > 1024 || height is < 1 or > 1024) throw new ArgumentOutOfRangeException(nameof(width));
+        var frame = PreviewFraming.Fit(Bounds, width, height, 1);
+        var canvas = new Canvas { Width = width, Height = height, UseLayoutRounding = false, ClipToBounds = true, Background = Brushes.Transparent };
+        _world.RenderTransformOrigin = new RelativePoint(0, 0, RelativeUnit.Absolute);
+        _world.RenderTransform = new MatrixTransform(new Matrix(frame.Scale, 0, 0, frame.Scale, frame.X, frame.Y));
+        canvas.Children.Add(_world);
+        try
+        {
+            canvas.Measure(Size.Infinity); canvas.Arrange(new Rect(0, 0, width, height));
+            using var bitmap = new RenderTargetBitmap(new PixelSize(width, height), new Vector(96, 96));
+            bitmap.Render(canvas); using var png = new MemoryStream(); bitmap.Save(png, PngBitmapEncoderOptions.Default); return png.ToArray();
+        }
+        finally { canvas.Children.Clear(); }
+    }
+
+    internal RasterExportSize Measure(RasterExportOptions options) => options.Measure(Bounds.MaxX - Bounds.MinX, Bounds.MaxY - Bounds.MinY);
+
+    internal byte[] Encode(RasterExportOptions options)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        var size = Measure(options); // All allocation limits are checked before creating a bitmap.
+        return EncodeCore(options, size);
+    }
+
+    internal byte[] EncodeTexture(int width, int height)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (width is < 1 or > 6144 || height is < 1 or > 6144 || (long)width * height > 4096L * 6144
+            || Bounds.Width <= 0 || Bounds.Height <= 0)
+            throw new ArgumentException("Dimensions de texture invalides.");
+        var bytes = (long)width * height * 4;
+        using var reservation = RasterMemoryBudget.Reserve(bytes * 3, width, height);
+        return EncodeCore(new RasterExportOptions(), new RasterExportSize(Bounds.Width, Bounds.Height, width, height, 96, bytes), density: false);
+    }
+
+    // Documentary conversion shares precisely the export renderer, with documentary
+    // storage/system admission instead of the export dialog's historical fixed caps.
+    internal byte[] EncodeDocumentImage(BitmapConversionOptions options)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        var size = options.Measure(Bounds);
+        RasterMemoryBudget.Ensure(size.EstimatedBytes, size.Width, size.Height);
+        return EncodeCore(options.RasterOptions, size, density: false);
+    }
+
+    private byte[] EncodeCore(RasterExportOptions options, RasterExportSize size, bool density = true)
+    {
+        var scale = options.Dpi / 25.4;
+        var color = options.Background == RasterExportBackground.White ? VectorColor.Parse("#FFFFFF") : options.BackgroundColor;
+        var canvas = new Canvas { Width = size.Width, Height = size.Height, UseLayoutRounding = false, ClipToBounds = true,
+            Background = options.Background == RasterExportBackground.Transparent ? Brushes.Transparent
+                : new SolidColorBrush(Color.FromArgb(255, color.R, color.G, color.B)) };
+        _world.RenderTransformOrigin = new RelativePoint(0, 0, RelativeUnit.Absolute);
+        var scaleX = density ? scale : size.Width / Bounds.Width;
+        var scaleY = density ? scale : size.Height / Bounds.Height;
+        _world.RenderTransform = new MatrixTransform(new Matrix(scaleX, 0, 0, scaleY, -Bounds.MinX * scaleX, -Bounds.MinY * scaleY));
+        canvas.Children.Add(_world);
+        try
+        {
+            canvas.Measure(Size.Infinity); canvas.Arrange(new Rect(0, 0, size.Width, size.Height));
+            using var bitmap = new RenderTargetBitmap(new PixelSize(size.Width, size.Height), new Vector(96, 96));
+            bitmap.Render(canvas);
+            using var png = new MemoryStream(); bitmap.Save(png, PngBitmapEncoderOptions.Default);
+            if (options.Format == RasterExportFormat.Png && options.Background == RasterExportBackground.Transparent)
+                return density ? WithPngDpi(png.ToArray(), options.Dpi) : png.ToArray();
+            png.Position = 0;
+            using var decoded = SKBitmap.Decode(png) ?? throw new IOException("Impossible de préparer les pixels pour l'encodage.");
+            if (options.Format == RasterExportFormat.Png)
+            {
+                // An opaque background is encoded as RGB, without resampling the rendered pixels.
+                using var opaque = new SKBitmap(new SKImageInfo(size.Width, size.Height, SKColorType.Rgba8888, SKAlphaType.Opaque));
+                using (var pixels = decoded.PeekPixels())
+                    if (!pixels.ReadPixels(opaque.Info, opaque.GetPixels(), opaque.RowBytes)) throw new IOException("Conversion RGB impossible.");
+                using var rgb = SKImage.FromBitmap(opaque);
+                using var encoded = rgb.Encode(SKEncodedImageFormat.Png, 100) ?? throw new IOException("Encodage PNG impossible.");
+                return density ? WithPngDpi(encoded.ToArray(), options.Dpi) : encoded.ToArray();
+            }
+            using var image = SKImage.FromBitmap(decoded);
+            using var data = image.Encode(options.Format == RasterExportFormat.Jpeg ? SKEncodedImageFormat.Jpeg : SKEncodedImageFormat.Webp, options.Quality)
+                ?? throw new NotSupportedException("Le codec demandé n'est pas disponible.");
+            return options.Format == RasterExportFormat.Jpeg ? WithJpegDpi(data.ToArray(), options.Dpi) : data.ToArray();
+        }
+        finally { canvas.Children.Clear(); }
+    }
+
+    internal void Write(string path, RasterExportOptions options)
+    {
+        var bytes = Encode(options);
+        var destination = Path.GetFullPath(path);
+        var temporary = Path.Combine(Path.GetDirectoryName(destination)!, ".odg-raster-" + Guid.NewGuid() + ".tmp");
+        try
+        {
+            using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            { output.Write(bytes); output.Flush(true); }
+            File.Move(temporary, destination, overwrite: true); // Same final rename as the existing DXF exporter.
+        }
+        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    }
+
+    // Skia's JPEG options expose no density setting. Add only bounded metadata
+    // to its encoded result; pixel encoding and quality remain the existing codec.
+    private static byte[] WithJpegDpi(byte[] jpeg, double dpi)
+    {
+        // EXIF rational resolution preserves fractional DPI (JFIF uses integers).
+        var tiff = new byte[66]; "II"u8.CopyTo(tiff);
+        BinaryPrimitives.WriteUInt16LittleEndian(tiff.AsSpan(2), 42);
+        BinaryPrimitives.WriteUInt32LittleEndian(tiff.AsSpan(4), 8);
+        BinaryPrimitives.WriteUInt16LittleEndian(tiff.AsSpan(8), 3);
+        void Entry(int offset, ushort tag, ushort type, uint value)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(tiff.AsSpan(offset), tag);
+            BinaryPrimitives.WriteUInt16LittleEndian(tiff.AsSpan(offset+2), type);
+            BinaryPrimitives.WriteUInt32LittleEndian(tiff.AsSpan(offset+4), 1);
+            BinaryPrimitives.WriteUInt32LittleEndian(tiff.AsSpan(offset+8), value);
+        }
+        Entry(10, 0x11a, 5, 50); Entry(22, 0x11b, 5, 58); Entry(34, 0x128, 3, 2);
+        var numerator = checked((uint)Math.Round(dpi * 1_000_000));
+        foreach (var offset in new[] { 50, 58 })
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(tiff.AsSpan(offset), numerator);
+            BinaryPrimitives.WriteUInt32LittleEndian(tiff.AsSpan(offset+4), 1_000_000);
+        }
+        // Keep the codec's existing JFIF density consistent for integer-DPI readers.
+        for (var offset = 2; offset+4 <= jpeg.Length && jpeg[offset] == 255;)
+        {
+            var marker = jpeg[offset+1]; if (marker is 0xda or 0xd9) break;
+            var length = BinaryPrimitives.ReadUInt16BigEndian(jpeg.AsSpan(offset+2));
+            if (length < 2 || length > jpeg.Length-offset-2) throw new IOException("Métadonnées JPEG encodées invalides.");
+            var payload = jpeg.AsSpan(offset+4, length-2);
+            if (marker == 0xe0 && payload.Length >= 12 && payload.StartsWith("JFIF\0"u8))
+            {
+                payload[7] = 1; var density = checked((ushort)Math.Round(dpi));
+                BinaryPrimitives.WriteUInt16BigEndian(payload[8..], density);
+                BinaryPrimitives.WriteUInt16BigEndian(payload[10..], density);
+            }
+            offset += length+2;
+        }
+        using var output = new MemoryStream(jpeg.Length+76);
+        output.Write(jpeg.AsSpan(0,2)); output.Write(new byte[]{255,225,0,74});
+        output.Write("Exif\0\0"u8); output.Write(tiff); output.Write(jpeg.AsSpan(2));
+        return output.ToArray();
+    }
+
+    // PNG pHYs is already understood by RasterMetadata. Insert it immediately after IHDR.
+    private static byte[] WithPngDpi(byte[] png, double dpi)
+    {
+        using var result = new MemoryStream(); result.Write(png.AsSpan(0, 33));
+        Span<byte> chunk = stackalloc byte[21];
+        BinaryPrimitives.WriteUInt32BigEndian(chunk, 9); "pHYs"u8.CopyTo(chunk[4..]);
+        var ppm = checked((uint)Math.Round(dpi / .0254));
+        BinaryPrimitives.WriteUInt32BigEndian(chunk[8..], ppm); BinaryPrimitives.WriteUInt32BigEndian(chunk[12..], ppm); chunk[16] = 1;
+        uint crc = uint.MaxValue;
+        foreach (var value in chunk.Slice(4, 13)) { crc ^= value; for (var bit = 0; bit < 8; bit++) crc = (crc >> 1) ^ ((crc & 1) != 0 ? 0xedb88320u : 0); }
+        BinaryPrimitives.WriteUInt32BigEndian(chunk[17..], ~crc); result.Write(chunk);
+        // Drop any encoder-provided pHYs instead of publishing duplicate density chunks.
+        for (var offset = 33; offset < png.Length;)
+        {
+            var length = checked((int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(offset)) + 12);
+            if (!png.AsSpan(offset + 4, 4).SequenceEqual("pHYs"u8)) result.Write(png.AsSpan(offset, length));
+            offset += length;
+        }
+        return result.ToArray();
+    }
+}

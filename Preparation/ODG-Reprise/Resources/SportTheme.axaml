@@ -1,0 +1,139 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Fluent templates still inherit Dark. Override the brushes used by the shell and its controls. -->
+    <SolidColorBrush x:Key="PanelBackground" Color="#222428" />
+    <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#222428" />
+    <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#222428" />
+    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#222428" />
+    <SolidColorBrush x:Key="ToolTipBackground" Color="#222428" />
+    <SolidColorBrush x:Key="SystemControlTransientBackgroundBrush" Color="#222428" />
+    <SolidColorBrush x:Key="WindowBackground" Color="#17191C" />
+    <SolidColorBrush x:Key="TextControlBackground" Color="#17191C" />
+    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#17191C" />
+    <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#17191C" />
+    <SolidColorBrush x:Key="PanelBackgroundAlt" Color="#292C30" />
+    <SolidColorBrush x:Key="ComboBoxBackground" Color="#292C30" />
+    <SolidColorBrush x:Key="ButtonBackground" Color="#292C30" />
+    <SolidColorBrush x:Key="ToggleButtonBackground" Color="#292C30" />
+    <SolidColorBrush x:Key="SplitButtonBackground" Color="#292C30" />
+    <SolidColorBrush x:Key="BorderBrush" Color="#373B42" />
+    <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#373B42" />
+    <SolidColorBrush x:Key="FlyoutPresenterBorderBrush" Color="#373B42" />
+    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#373B42" />
+    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#373B42" />
+    <SolidColorBrush x:Key="SeparatorBrush" Color="#525860" />
+    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#727981" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#7A818A" />
+    <SolidColorBrush x:Key="ListBoxBorderBrush" Color="#525860" />
+    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F1F0EE" />
+    <SolidColorBrush x:Key="InlineEditorTextBrush" Color="White" />
+    <StaticResource x:Key="ShellRacingHeadingInkBrush" ResourceKey="PrimaryTextBrush" />
+    <SolidColorBrush x:Key="ShellRallyPropertiesBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="MenuFlyoutItemForeground" Color="#F1F0EE" />
+    <SolidColorBrush x:Key="MenuFlyoutItemForegroundPointerOver" Color="#F1F0EE" />
+    <SolidColorBrush x:Key="MenuFlyoutItemForegroundPressed" Color="#F1F0EE" />
+    <SolidColorBrush x:Key="TextControlForeground" Color="#F1F0EE" />
+    <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#F1F0EE" />
+    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F1F0EE" />
+    <SolidColorBrush x:Key="ComboBoxForeground" Color="#F1F0EE" />
+    <SolidColorBrush x:Key="ToolTipForeground" Color="#F1F0EE" />
+    <SolidColorBrush x:Key="SystemControlForegroundBaseHighBrush" Color="#F1F0EE" />
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#BCBEC3" />
+    <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#BCBEC3" />
+    <SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" Color="#BCBEC3" />
+    <SolidColorBrush x:Key="TextControlForegroundDisabled" Color="#A4A6AB" />
+    <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="#A4A6AB" />
+    <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#A4A6AB" />
+    <SolidColorBrush x:Key="MenuFlyoutItemForegroundDisabled" Color="#A4A6AB" />
+    <SolidColorBrush x:Key="MenuFlyoutSubItemChevronDisabled" Color="#A4A6AB" />
+    <SolidColorBrush x:Key="HoverBackground" Color="#34383E" />
+    <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#34383E" />
+    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#34383E" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#34383E" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#34383E" />
+    <SolidColorBrush x:Key="SystemControlHighlightListLowBrush" Color="#34383E" />
+    <SolidColorBrush x:Key="SystemControlHighlightListMediumBrush" Color="#39272C" />
+    <SolidColorBrush x:Key="TabItemHeaderBackgroundUnselectedPointerOver" Color="#34383E" />
+    <SolidColorBrush x:Key="SplitButtonBackgroundPointerOver" Color="#34383E" />
+    <SolidColorBrush x:Key="SelectionBackground" Color="#681C27" />
+    <SolidColorBrush x:Key="SelectedToolBackground" Color="#A71925" />
+    <SolidColorBrush x:Key="SelectedToolInkBrush" Color="#FFF8F7" />
+    <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#681C27" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#681C27" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#39272C" />
+    <SolidColorBrush x:Key="TabItemHeaderBackgroundSelected" Color="#681C27" />
+    <SolidColorBrush x:Key="SystemControlHighlightListAccentLowBrush" Color="#681C27" />
+    <SolidColorBrush x:Key="SystemControlHighlightListAccentMediumBrush" Color="#39272C" />
+    <SolidColorBrush x:Key="SystemControlHighlightListAccentHighBrush" Color="#861724" />
+    <SolidColorBrush x:Key="PressedBackground" Color="#39272C" />
+    <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#39272C" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#39272C" />
+    <SolidColorBrush x:Key="SplitButtonBackgroundPressed" Color="#39272C" />
+    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#39272C" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#FF6068" />
+    <StaticResource x:Key="TabItemHeaderSelectedPipeFill" ResourceKey="AccentBrush" />
+    <SolidColorBrush x:Key="TabItemHeaderForegroundSelected" Color="#FF6068" />
+    <SolidColorBrush x:Key="TabItemHeaderForegroundSelectedPointerOver" Color="#FF6068" />
+    <SolidColorBrush x:Key="FocusBrush" Color="#FF8088" />
+    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#FF8088" />
+    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#FF8088" />
+    <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="#FF8088" />
+    <SolidColorBrush x:Key="SystemControlRevealFocusVisualBrush" Color="#FF8088" />
+    <SolidColorBrush x:Key="SystemControlForegroundAccentBrush" Color="#FF8088" />
+    <SolidColorBrush x:Key="SystemControlFocusVisualSecondaryBrush" Color="#1E0C10" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#1E0C10" />
+    <SolidColorBrush x:Key="InterfaceNavigationBrush" Color="#D7D9DD" />
+    <SolidColorBrush x:Key="AccentButtonBackground" Color="#B61624" />
+    <SolidColorBrush x:Key="SystemControlBackgroundAccentBrush" Color="#B61624" />
+    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#C91622" />
+    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#8D111B" />
+    <SolidColorBrush x:Key="AccentButtonForeground" Color="#FFF8F8" />
+    <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#FFF8F8" />
+    <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#FFF8F8" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#B61624" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#C91622" />
+    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#8D111B" />
+    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FFF8F8" />
+    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FFF8F8" />
+    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#FFF8F8" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="#FF9AA0" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#A61724" />
+    <SolidColorBrush x:Key="DangerTextBrush" Color="White" />
+    <SolidColorBrush x:Key="GuideBrush" Color="#55C7FF" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="#95D5B4" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#E5BE88" />
+    <SolidColorBrush x:Key="LockedBrush" Color="#E5BE88" />
+    <SolidColorBrush x:Key="OverlayBrush" Color="#66C91622" />
+    <Color x:Key="SystemAccentColor">#B61624</Color>
+    <Color x:Key="SystemAccentColorLight1">#C91622</Color>
+    <Color x:Key="SystemAccentColorDark1">#8D111B</Color>
+
+    <!-- Viewport presentation only. The export scene never uses these brushes. -->
+    <SolidColorBrush x:Key="CanvasSurroundBackground" Color="#1A1C20" />
+    <SolidColorBrush x:Key="CanvasLightPageBrush" Color="#E6E2DC" />
+    <SolidColorBrush x:Key="DocumentDarkFillBrush" Color="#2A2C30" />
+    <SolidColorBrush x:Key="DocumentFillBrush" Color="#B52A3037" />
+    <SolidColorBrush x:Key="DocumentBorderBrush" Color="#A19692" />
+    <SolidColorBrush x:Key="GraphicsWorkspaceFillBrush" Color="#085C535F" />
+    <SolidColorBrush x:Key="GraphicsWorkspaceBorderBrush" Color="#51545B" />
+    <SolidColorBrush x:Key="CanvasFrameBorderBrush" Color="#70292F" />
+    <SolidColorBrush x:Key="CanvasGridMinorBrush" Color="#292C31" />
+    <SolidColorBrush x:Key="CanvasGridMajorBrush" Color="#42464E" />
+    <SolidColorBrush x:Key="CanvasLightPageGridMinorBrush" Color="#46494F" Opacity="0.22" />
+    <SolidColorBrush x:Key="CanvasLightPageGridMajorBrush" Color="#65616A" Opacity="0.33" />
+    <SolidColorBrush x:Key="CanvasDarkPageGridMinorBrush" Color="#454950" />
+    <SolidColorBrush x:Key="CanvasDarkPageGridMajorBrush" Color="#60656E" />
+    <SolidColorBrush x:Key="CanvasOriginBrush" Color="#DA3743" />
+    <SolidColorBrush x:Key="CanvasLightPageOriginBrush" Color="#B5202C" />
+    <SolidColorBrush x:Key="CanvasRulerBackground" Color="#1C1E21" />
+    <SolidColorBrush x:Key="CanvasRulerMinorBrush" Color="#666B73" />
+    <SolidColorBrush x:Key="CanvasRulerMajorBrush" Color="#A2A7AF" />
+    <SolidColorBrush x:Key="CanvasRulerLabelBrush" Color="#E4E5E8" />
+    <SolidColorBrush x:Key="CanvasGuideBrush" Color="#487E89" />
+    <SolidColorBrush x:Key="CanvasSelectionBrush" Color="#C91622" />
+    <SolidColorBrush x:Key="CanvasSelectionInkBrush" Color="#FFF8F7" />
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://OpenDarkLivery.Candidate/Resources/SportRacingArtwork.axaml" />
+    </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

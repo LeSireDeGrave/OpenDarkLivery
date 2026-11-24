@@ -1,0 +1,248 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Avalonia.Controls;
+using Avalonia.Media;
+using OpenDarkLivery.Candidate.Core;
+
+namespace OpenDarkLivery.Candidate;
+
+public partial class MainWindow
+{
+    private System.Runtime.CompilerServices.ConditionalWeakTable<PathShape, RenderGeometryEntry>? _pathRenderGeometry;
+    private sealed class RenderGeometryEntry { internal long Version = -1; internal PathGeometry? Geometry; }
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<CompoundPathShape, CompoundRenderEntry> _compoundRenderGeometry = new();
+    private sealed class CompoundRenderEntry
+    {
+        internal PathGeometry Geometry = new();
+        internal long[] Versions = Array.Empty<long>();
+        internal long Revision = -1;
+    }
+    private void SeedCompoundRenderGeometry(CompoundPathShape path,PathGeometry geometry)
+    {
+        if(_compoundRenderGeometry.TryGetValue(path,out var current)&&ReferenceEquals(current.Geometry,geometry))return;
+        _compoundRenderGeometry.Remove(path);
+        _compoundRenderGeometry.Add(path,new CompoundRenderEntry{Geometry=geometry,Revision=path.GeometryRevision,
+            Versions=path.Contours.Select(contour=>PathGeometryCache.For((PathShape)contour).GeometryVersion).ToArray()});
+    }
+    private PathGeometry CreateCompoundRenderGeometry(CompoundPathShape path)
+    {
+        using var timing=InteractionPerformance.Measure("Compound.RenderGeometry.Build");
+        var geometry=new PathGeometry{FillRule=path.FillRule==PathFillRule.EvenOdd?FillRule.EvenOdd:FillRule.NonZero};
+        foreach(var contour in path.Contours)geometry.Figures!.Add(CreatePathFigure(contour));
+        InteractionPerformance.Count("Compound.RenderGeometry.Nodes",path.Nodes.Count);
+        InteractionPerformance.Count("Compound.RenderGeometry.ContoursRebuilt",path.Contours.Count);
+        if(ReferenceEquals(_pathNodeEditing?.Path,path))SeedCompoundRenderGeometry(path,geometry);
+        return geometry;
+    }
+    private PathGeometry GetCompoundRenderGeometry(CompoundPathShape path)
+    {
+        using var timing=InteractionPerformance.Measure("Compound.RenderGeometry.Build");
+        var entry=_compoundRenderGeometry.GetOrCreateValue(path);
+        entry.Geometry.FillRule=path.FillRule==PathFillRule.EvenOdd?FillRule.EvenOdd:FillRule.NonZero;
+        if(entry.Revision==path.GeometryRevision)return entry.Geometry;
+        if(entry.Versions.Length!=path.Contours.Count)
+        {
+            entry.Geometry.Figures!.Clear();
+            entry.Versions=Enumerable.Repeat(-1L,path.Contours.Count).ToArray();
+        }
+        for(var i=0;i<path.Contours.Count;i++)
+        {
+            var contour=(PathShape)path.Contours[i];var version=PathGeometryCache.For(contour).GeometryVersion;
+            if(entry.Versions[i]==version)continue;
+            if(i<entry.Geometry.Figures!.Count && TryUpdatePathFigure(entry.Geometry.Figures[i],contour,arcs:false))
+                InteractionPerformance.Count("Compound.RenderGeometry.ContoursUpdated");
+            else
+            {
+                var figure=CreatePathFigure(contour);
+                if(i<entry.Geometry.Figures.Count)entry.Geometry.Figures[i]=figure;
+                else entry.Geometry.Figures.Add(figure);
+                InteractionPerformance.Count("Compound.RenderGeometry.ContoursRebuilt");
+            }
+            entry.Versions[i]=version;
+            InteractionPerformance.Count("Compound.RenderGeometry.Nodes",contour.Nodes.Count);
+        }
+        entry.Revision=path.GeometryRevision;
+        return entry.Geometry;
+    }
+    private PathGeometry GetPathRenderGeometry(ITypedPathShape typedPath)
+    {
+        var entry = typedPath is PathShape path ? (_pathRenderGeometry ??= new()).GetOrCreateValue(path) : null;
+        var version = typedPath is PathShape p ? PathGeometryCache.For(p).GeometryVersion : -1;
+        if (entry?.Geometry is { } saved && entry.Version == version) return saved;
+        if(entry?.Geometry is {Figures.Count:1} retained && ReferenceEquals(_pathNodeEditing?.Path,typedPath) &&
+            (_pathNodeEditing.IsDragging || _pathSegmentEditing?.IsDragging==true) && TryUpdatePathFigure(retained.Figures[0],typedPath,arcs:true))
+        {entry.Version=version;InteractionPerformance.Count("Path.RenderGeometry.Updated");return retained;}
+        using var timing = InteractionPerformance.Measure("Path.RenderGeometry.Build");
+        var corners = typedPath.RoundedGeometry.Corners;
+        var figure = new PathFigure
+        {
+            StartPoint = new Avalonia.Point(corners[0].TangentOut.X, corners[0].TangentOut.Y),
+            IsClosed = typedPath.IsClosed
+        };
+        var edgeCount = typedPath.IsClosed ? corners.Count : corners.Count - 1;
+        for (var edge = 0; edge < edgeCount; edge++)
+        {
+            var next = (edge + 1) % corners.Count; var corner = corners[next];
+            if (typedPath.Segments[edge] is PathCubicBezierSegment cubic)
+                figure.Segments!.Add(new BezierSegment
+                {
+                    Point1 = new Avalonia.Point(cubic.Control1.X, cubic.Control1.Y),
+                    Point2 = new Avalonia.Point(cubic.Control2.X, cubic.Control2.Y),
+                    Point3 = new Avalonia.Point(corner.TangentIn.X, corner.TangentIn.Y)
+                });
+            else
+                figure.Segments!.Add(new LineSegment { Point = new Avalonia.Point(corner.TangentIn.X, corner.TangentIn.Y) });
+            if (corner.Radius > GeometryConstants.Tolerance)
+                figure.Segments.Add(new ArcSegment { Point = new Avalonia.Point(corner.TangentOut.X, corner.TangentOut.Y),
+                    Size = new Avalonia.Size(corner.Radius, corner.Radius), IsLargeArc = Math.Abs(corner.SweepAngle) > Math.PI,
+                    SweepDirection = corner.SweepAngle >= 0 ? SweepDirection.Clockwise : SweepDirection.CounterClockwise });
+        }
+        var pathGeometry = new PathGeometry();
+        pathGeometry.Figures!.Add(figure);
+        if (entry != null) { entry.Version = version; entry.Geometry = pathGeometry; }
+        return pathGeometry;
+    }
+
+    // Preserve the ordinary Avalonia path primitives. Only changed property
+    // values notify the renderer; topology/type changes use the original builder.
+    private static bool TryUpdatePathFigure(PathFigure figure,ITypedPathShape path,bool arcs)
+    {
+        var corners=path.RoundedGeometry.Corners;
+        var edges=path.IsClosed?corners.Count:corners.Count-1;
+        var count=edges;
+        if(arcs)for(var edge=0;edge<edges;edge++)if(corners[(edge+1)%corners.Count].Radius>GeometryConstants.Tolerance)count++;
+        if(figure.Segments?.Count!=count)return false;
+        var start=new Avalonia.Point(corners[0].TangentOut.X,corners[0].TangentOut.Y);
+        if(figure.StartPoint!=start)figure.StartPoint=start;
+        if(figure.IsClosed!=path.IsClosed)figure.IsClosed=path.IsClosed;
+        var at=0;
+        for(var edge=0;edge<edges;edge++)
+        {
+            var corner=corners[(edge+1)%corners.Count];var end=new Avalonia.Point(corner.TangentIn.X,corner.TangentIn.Y);
+            var visual=figure.Segments![at++];
+            if(path.Segments[edge] is PathCubicBezierSegment cubic)
+            {
+                if(visual is not BezierSegment curve)return false;
+                var a=new Avalonia.Point(cubic.Control1.X,cubic.Control1.Y);var b=new Avalonia.Point(cubic.Control2.X,cubic.Control2.Y);
+                if(curve.Point1!=a)curve.Point1=a;if(curve.Point2!=b)curve.Point2=b;if(curve.Point3!=end)curve.Point3=end;
+            }
+            else
+            {
+                if(visual is not LineSegment line)return false;
+                if(line.Point!=end)line.Point=end;
+            }
+            if(arcs&&corner.Radius>GeometryConstants.Tolerance)
+            {
+                if(figure.Segments[at++] is not ArcSegment arc)return false;
+                var point=new Avalonia.Point(corner.TangentOut.X,corner.TangentOut.Y);var size=new Avalonia.Size(corner.Radius,corner.Radius);
+                var large=Math.Abs(corner.SweepAngle)>Math.PI;var direction=corner.SweepAngle>=0?SweepDirection.Clockwise:SweepDirection.CounterClockwise;
+                if(arc.Point!=point)arc.Point=point;if(arc.Size!=size)arc.Size=size;
+                if(arc.IsLargeArc!=large)arc.IsLargeArc=large;if(arc.SweepDirection!=direction)arc.SweepDirection=direction;
+            }
+        }
+        return true;
+    }
+
+    private sealed record PathVisual(long Version, ShapeVisualStyle Style, DocumentAffine Matrix, Control Control, ContextMenu? Menu,
+        PathFillRule FillRule=PathFillRule.Legacy,bool Closed=false);
+    private readonly Dictionary<ITypedPathShape, PathVisual> _pathVisuals = new();
+
+    private static bool SameContours(CompoundPathShape compound,PathVisual saved)
+    {
+        return saved.FillRule==compound.FillRule && saved.Version==compound.GeometryRevision;
+    }
+
+    private Control? RetainedShapeControl(IShape shape)
+    {
+        if (shape is not (PathShape or CompoundPathShape) || shape.VisualStyle.StainedGlass != null) return CreateShapeControl(shape);
+        var path=(ITypedPathShape)shape;
+        var version = path is PathShape simple?PathGeometryCache.For(simple).GeometryVersion:((CompoundPathShape)path).GeometryRevision;
+        var matrix = AffineGeometry.EffectiveTransform(shape);
+        if(path is CompoundPathShape compoundSeed && ReferenceEquals(_pathNodeEditing?.Path,path) &&
+            _pathVisuals.TryGetValue(path,out var previous) && SameContours(compoundSeed,previous) &&
+            previous.Control is Avalonia.Controls.Shapes.Path {Data:PathGeometry geometrySeed})
+            SeedCompoundRenderGeometry(compoundSeed,geometrySeed);
+        if (_pathVisuals.TryGetValue(path,out var retained) && retained.Matrix==matrix && retained.Closed==path.IsClosed &&
+            ReferenceEquals(_pathNodeEditing?.Path,path) && (_pathNodeEditing.IsDragging || _pathSegmentEditing?.IsDragging==true) &&
+            (retained.Version!=version || shape is CompoundPathShape changed && retained.FillRule!=changed.FillRule) &&
+            !shape.VisualStyle.Shadow.Enabled && shape.VisualStyle.FillGradient==null &&
+            retained.Control is Avalonia.Controls.Shapes.Path painted && ShapeStateCapture.StyleEquals(retained.Style,shape.VisualStyle))
+        {
+            var geometry=path is CompoundPathShape compoundGeometry?GetCompoundRenderGeometry(compoundGeometry):GetPathRenderGeometry(path);
+            painted.Data=geometry;
+            var visual=retained with {Version=version,FillRule=shape is CompoundPathShape fill?fill.FillRule:PathFillRule.Legacy};
+            _pathVisuals[path]=visual;SetPathContextMenu(visual);
+            InteractionPerformance.Count("Drawing.PathVisual.Reused");
+            return painted;
+        }
+        if (_pathVisuals.TryGetValue(path, out var saved) && saved.Version == version &&
+            (shape is not CompoundPathShape compound||SameContours(compound,saved)) &&
+            ShapeStateCapture.StyleEquals(saved.Style, shape.VisualStyle))
+        {
+            InteractionPerformance.Count("Drawing.PathVisual.Reused");
+            SetPathContextMenu(saved);
+            if (saved.Matrix == matrix) return saved.Control;
+            if (!shape.VisualStyle.Shadow.Enabled)
+            {
+                // Path coordinates remain native. A rigid document move only updates placement.
+                saved.Control.RenderTransformOrigin = new Avalonia.RelativePoint(0, 0, Avalonia.RelativeUnit.Absolute);
+                saved.Control.RenderTransform = new MatrixTransform(new Avalonia.Matrix(matrix.A,matrix.B,matrix.C,matrix.D,matrix.E,matrix.F));
+                _pathVisuals[path] = saved with { Matrix = matrix };
+                return saved.Control;
+            }
+        }
+        var control = CreateShapeControl(shape);
+        if (control != null)
+        {
+            var source = control is OpenDarkLivery.Candidate.Views.ShadowPresenter shadow ? shadow.Child! : control;
+            var visual = new PathVisual(version, shape.VisualStyle.Clone(), matrix, control, source.ContextMenu,
+                shape is CompoundPathShape fill?fill.FillRule:PathFillRule.Legacy,path.IsClosed);
+            _pathVisuals[path] = visual; SetPathContextMenu(visual);
+        }
+        return control;
+    }
+
+    private void SetPathContextMenu(PathVisual visual)
+    {
+        var source = visual.Control is OpenDarkLivery.Candidate.Views.ShadowPresenter shadow ? shadow.Child! : visual.Control;
+        source.ContextMenu = _pathNodeEditing == null ? visual.Menu : null;
+    }
+
+    private void SynchronizeDrawingVisuals(Control? selectionRect)
+    {
+        using var performance=InteractionPerformance.Measure("Drawing.Synchronize");
+        var desired = new List<Control>();
+        var paths = new HashSet<ITypedPathShape>();
+        foreach (var root in _viewModel!.GetTopLevelShapes()) Add(root);
+        void Add(IShape shape)
+        {
+            if (!shape.IsVisible || _symmetryActive && shape == _symmetrySession?.Source) return;
+            if (shape is IGroupShape group && shape is not DynamicArrayShape && group.VisualStyle.Opacity == 1)
+            {
+                foreach (var child in group.Children) Add(child);
+                return;
+            }
+            if (shape is PathShape or CompoundPathShape) paths.Add((ITypedPathShape)shape);
+            if (RetainedShapeControl(shape) is { } control)
+            {
+                ApplyPreviewVisualState(control, shape);
+                desired.Add(control);
+            }
+        }
+        OpenDarkLivery.Candidate.Views.DocumentImageControl.Compose(desired);
+        foreach (var path in _pathVisuals.Keys.Where(path => !paths.Contains(path)).ToArray()) _pathVisuals.Remove(path);
+        var keep = desired.ToHashSet();
+        foreach (var control in DrawingCanvas.Children.ToArray())
+            if (!keep.Contains(control) && control != selectionRect && control != _inlineTextEditor && !_pathInteractionVisuals.Owns(control))
+                DrawingCanvas.Children.Remove(control);
+        for (var i = 0; i < desired.Count; i++)
+        {
+            var control = desired[i];
+            if (i < DrawingCanvas.Children.Count && DrawingCanvas.Children[i] == control) continue;
+            DrawingCanvas.Children.Remove(control);
+            DrawingCanvas.Children.Insert(i, control);
+        }
+    }
+}

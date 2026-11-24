@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:views="clr-namespace:OpenDarkLivery.Candidate.Views" x:Class="OpenDarkLivery.Candidate.Views.StatusBarControl">
+    <Border Background="{DynamicResource ShellSurfaceBrush}" BorderBrush="{DynamicResource CanvasFrameBorderBrush}" BorderThickness="0,1,0,0" Padding="12,2">
+        <Grid x:Name="StatusLayout" ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto,Auto">
+            <TextBlock x:Name="CoordinatesTextBlock" Grid.ColumnSpan="3" HorizontalAlignment="Left" Text="(0, 0)" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <StackPanel x:Name="DocumentActionsGroup" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock x:Name="ShapeCountTextBlock" Text="Formes: 0" FontSize="11" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" />
+                <Button x:Name="WorkActiveButton" IsVisible="False" Classes="od-navigation" Height="26" MinHeight="0" Padding="6,0" Content="{DynamicResource Work.Title}" AutomationProperties.Name="{DynamicResource Work.Title}" />
+                <StackPanel x:Name="FileActionsGroup" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button x:Name="CopySelectionButton" Classes="od-icon od-small" Width="26" Height="26" ToolTip.Tip="{DynamicResource Clipboard.Copy}" AutomationProperties.Name="{DynamicResource Clipboard.Copy}"><views:OpenDarkIcon Key="copy" /></Button>
+                    <Button x:Name="PasteSelectionButton" Classes="od-icon od-small" Width="26" Height="26" ToolTip.Tip="{DynamicResource Clipboard.Paste}" AutomationProperties.Name="{DynamicResource Clipboard.Paste}"><views:OpenDarkIcon Key="paste" /></Button>
+                    <Button x:Name="CloseDocumentButton" Classes="od-icon od-small" Width="26" Height="26" ToolTip.Tip="{DynamicResource StatusBar.CloseDocument}" AutomationProperties.Name="{DynamicResource StatusBar.CloseDocument}"><views:OpenDarkIcon Key="close-document" /></Button>
+                    <Button x:Name="SaveButton" Classes="od-icon od-small od-save" Width="26" Height="26" ToolTip.Tip="Enregistrer" AutomationProperties.Name="Enregistrer"><views:OpenDarkIcon Key="save" /></Button>
+                </StackPanel>
+            </StackPanel>
+            <StackPanel x:Name="ViewActionsGroup" Grid.ColumnSpan="3" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="6">
+                <Button x:Name="LeftPanelsButton" Classes="od-icon od-small" Width="26" Height="26" ToolTip.Tip="{DynamicResource StatusBar.LeftPanels}" AutomationProperties.Name="{DynamicResource StatusBar.LeftPanels}"><views:OpenDarkIcon Key="dock-left" /></Button>
+                <Button x:Name="BottomPanelsButton" Classes="od-icon od-small" Width="26" Height="26" ToolTip.Tip="{DynamicResource StatusBar.BottomPanels}" AutomationProperties.Name="{DynamicResource StatusBar.BottomPanels}"><views:OpenDarkIcon Key="dock-bottom" /></Button>
+                <Button x:Name="RightPanelsButton" Classes="od-icon od-small" Width="26" Height="26" ToolTip.Tip="{DynamicResource StatusBar.RightPanels}" AutomationProperties.Name="{DynamicResource StatusBar.RightPanels}"><views:OpenDarkIcon Key="dock-right" /></Button>
+                <Button x:Name="ZoomSettingsButton" Classes="od-navigation" Padding="6,0" MinWidth="64" Height="26" MinHeight="0" ToolTip.Tip="{DynamicResource StatusBar.ZoomSettings}" AutomationProperties.Name="{DynamicResource StatusBar.ZoomSettings}"><TextBlock x:Name="ShellZoomText" Text="100 %" FontSize="11" VerticalAlignment="Center" /></Button>
+                <Button x:Name="LanguageButton" Padding="4,0" Height="28" MinHeight="0" ToolTip.Tip="Langue : Français" AutomationProperties.Name="Langue">
+                    <StackPanel Orientation="Horizontal" Spacing="4"><views:OpenDarkIcon Key="globe" /><TextBlock x:Name="LanguageCodeText" Text="FR" VerticalAlignment="Center" /></StackPanel>
+                </Button>
+                <TextBlock x:Name="BuildIdentityTextBlock" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" />
+                <Button x:Name="CopyBuildIdentityButton" Classes="od-icon od-small" ToolTip.Tip="Copier la référence du build"><views:OpenDarkIcon Key="copy" /></Button>
+                <TextBlock x:Name="BuildIdentityCopyFeedbackTextBlock" Text="Référence copiée" IsVisible="False" FontSize="11" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

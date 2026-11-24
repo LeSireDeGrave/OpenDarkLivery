@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="OpenDarkLivery.Candidate.Views.NumericStepperControl"
+             x:Name="StepperRoot"
+             MaxWidth="160"
+             HorizontalAlignment="Right">
+    <Grid x:Name="StepperLayout" ColumnDefinitions="*,26,26,Auto" ColumnSpacing="0">
+        <TextBox x:Name="ValueEditor" Grid.Column="0"
+                 MinWidth="56" Margin="0,0,6,0"
+                 Text="{Binding Text, ElementName=StepperRoot, Mode=TwoWay}"
+                 HorizontalContentAlignment="Right"
+                 VerticalContentAlignment="Center" />
+        <Button x:Name="DecrementButton" Grid.Column="1" Content="−" Padding="0" MinWidth="26" Focusable="False"
+                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                Click="OnDecrementClick" ToolTip.Tip="Diminuer" />
+        <Button x:Name="IncrementButton" Grid.Column="2" Content="+" Padding="0" MinWidth="26" Focusable="False"
+                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                Click="OnIncrementClick" ToolTip.Tip="Augmenter" />
+        <TextBlock x:Name="UnitLabel" Grid.Column="3" Text="{Binding Unit, ElementName=StepperRoot}"
+                   MinWidth="18" Margin="6,0,0,0" VerticalAlignment="Center"
+                   Foreground="{DynamicResource SecondaryTextBrush}" />
+    </Grid>
+</UserControl>

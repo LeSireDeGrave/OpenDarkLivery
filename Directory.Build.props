@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <!-- Existing tracked bin/obj are preserved; qualification writes separately. -->
+    <OdlArtifactsRoot Condition="'$(OdlArtifactsRoot)' == ''">$(MSBuildThisFileDirectory)artifacts/</OdlArtifactsRoot>
+    <BaseIntermediateOutputPath>$(OdlArtifactsRoot)obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(OdlArtifactsRoot)bin/$(MSBuildProjectName)/</BaseOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+</Project>

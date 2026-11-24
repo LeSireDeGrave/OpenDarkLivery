@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:OpenDarkLivery.Candidate.Views"
+             x:Class="OpenDarkLivery.Candidate.Views.TextFontPickerControl">
+    <!-- Le bouton fermé et le contenu du Flyout sont deux arbres visuels distincts. -->
+    <Button x:Name="OpenButton" HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Left" ToolTip.Tip="Rechercher une police">
+        <Button.Flyout>
+            <Flyout Opened="OnFlyoutOpened" Closed="OnFlyoutClosed">
+                <Border Width="390" MaxHeight="390" Padding="6"
+                        Background="{DynamicResource PanelBackground}"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="5">
+                        <TextBox x:Name="SearchBox" PlaceholderText="Rechercher une police…"
+                                 TextChanged="OnSearchTextChanged" KeyDown="OnSearchKeyDown" />
+                        <TextBlock x:Name="PreviewVariant" Grid.Row="1" FontSize="11" Opacity="0.7" />
+                        <Grid Grid.Row="2">
+                            <ListBox x:Name="ResultsList" MaxHeight="310"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     PointerReleased="OnResultPointerReleased">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                            </ListBox>
+                            <TextBlock x:Name="EmptyMessage" Text="Aucune police trouvée"
+                                       Margin="8" HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Flyout>
+        </Button.Flyout>
+    </Button>
+</UserControl>

@@ -1,0 +1,8 @@
+Avalonia.Skia — ODG variant 12.1.1.1-odg.3
+Upstream Avalonia Team, MIT; see LICENSE.
+Source: https://github.com/AvaloniaUI/Avalonia/tree/e33eaed9c106846b200680751022385d9cc5dc6f
+Only SkiaTypeface.TryGetStream changes: using var asset = SKTypeface.OpenStream();
+Rebuilt and public-signed by OpenDarkGrave; not an official Avalonia publisher signature.
+Package SHA-256: da5cd287929ada0b601291dbbaa1a3194fd40205fca507aa542e90dc18c66dc6
+Assembly SHA-256: 665f73dc077b868c7248eac6b0923f2bac0beb22df95e764e5dbe2f361892f1e
+Recipe, source lock and patch: Tools/AvaloniaSkiaPatch/.

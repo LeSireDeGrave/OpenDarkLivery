@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.1.0</Version>
+    <Description>Experimental document value contracts for OpenDarkLivery.Candidate and OpenDarkVector.</Description>
+    <PackageId>OpenDark.DocumentContracts</PackageId>
+    <Authors>OpenDark contributors</Authors>
+    <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <ItemGroup><None Update="README.md" Pack="true" PackagePath="/" /></ItemGroup>
+</Project>

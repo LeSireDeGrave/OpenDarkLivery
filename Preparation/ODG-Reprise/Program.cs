@@ -1,0 +1,58 @@
+/*
+ * OpenDarkGrave - Logiciel de gravure laser open-source
+ * 
+ * Copyright (C) 2026 LeSireDeGrave (Pinel S.)
+ * 
+ * Ce programme est un logiciel libre : vous pouvez le redistribuer
+ * et/ou le modifier selon les termes de la GNU General Public License
+ * telle que publiee par la Free Software Foundation, version 3 ou
+ * (a votre choix) toute version ulterieure.
+ * 
+ * Ce programme est distribue dans l'espoir qu'il sera utile,
+ * mais SANS AUCUNE GARANTIE ; sans meme la garantie implicite de
+ * COMMERCIALISATION ou d'ADAPTATION A UN OBJET PARTICULIER.
+ * Consultez la GNU General Public License pour plus de details.
+ * 
+ * Vous avez du recevoir une copie de la GNU General Public License
+ * avec ce programme. Si ce n'est pas le cas, consultez :
+ * <https://www.gnu.org/licenses/gpl-3.0.html>.
+ */
+using Avalonia;
+using Avalonia.ReactiveUI;
+using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Services;
+
+namespace OpenDarkLivery.Candidate;
+
+static class Program
+{
+    [System.STAThread]
+    public static void Main(string[] args)
+    {
+        if (args is ["--candidate-state", var state, ..])
+        {
+            CandidatePaths.UseDataDirectory(state);
+            args = args[2..];
+        }
+        using var diagnostics = new CrashDiagnosticsRuntime(new CrashDiagnostics(
+            CrashDiagnostics.DefaultDirectory("OpenDarkLivery.Candidate"), "OpenDarkLivery.Candidate", BuildIdentity.Current));
+        try
+        {
+            BuildAvaloniaApp().AfterPlatformServicesSetup(_ => diagnostics.AttachDispatcher())
+                .StartWithClassicDesktopLifetime(args);
+            CrashDiagnosticsRuntime.Current?.CompleteCleanly();
+        }
+        catch (System.Exception exception)
+        {
+            CrashDiagnosticsRuntime.Current?.CaptureFatal(exception, CrashOrigin.EntryPoint);
+            throw;
+        }
+    }
+
+    public static AppBuilder BuildAvaloniaApp() =>
+        AppBuilder.Configure<App>()
+            .UsePlatformDetect()
+            .WithInterFont()
+            .UseReactiveUI()
+            .LogToTrace();
+}

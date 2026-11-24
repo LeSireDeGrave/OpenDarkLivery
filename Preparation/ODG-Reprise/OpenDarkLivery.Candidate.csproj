@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>OpenDarkLivery.Candidate</AssemblyName>
+    <RootNamespace>OpenDarkLivery.Candidate</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <Version>0.5.0-persistence002</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="SourceOdgCommit" Value="2dabfe991218a9e9dd4c382f516265d6786faefb" />
+    <AssemblyMetadata Include="BuildCommit" Value="local-persistence-002" />
+    <Compile Include="*.cs;Core/**/*.cs;Services/**/*.cs;Views/**/*.cs;ViewModels/**/*.cs;Viewport/**/*.cs" />
+    <PackageReference Include="Avalonia" Version="12.1.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.1" />
+    <PackageReference Include="Avalonia.Skia" Version="[12.1.1.1-odg.3]" />
+    <PackageReference Include="Avalonia.ReactiveUI" Version="11.3.8" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.1" />
+    <PackageReference Include="OpenDark.VectorCore" Version="[0.1.0-advancedcompact001.1]" />
+    <PackageReference Include="Clipper2" Version="2.0.0" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="8.3.1.5" />
+    <PackageReference Include="ACadSharp" Version="3.7.16" />
+    <ProjectReference Include="ThirdParty/PdfPig.Rendering.Skia/PdfPig.Rendering.Skia.ODG.csproj" />
+    <ProjectReference Include="Contracts/OpenDark.DocumentContracts/OpenDark.DocumentContracts.csproj" />
+    <ProjectReference Include="PluginSdk/OpenDark.PluginSdk/OpenDark.PluginSdk.csproj" />
+    <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Notices/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Docs/THIRD_PARTY_NOTICES.md" Link="BOOTSTRAP-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Docs/Licenses/**" Link="Licenses/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

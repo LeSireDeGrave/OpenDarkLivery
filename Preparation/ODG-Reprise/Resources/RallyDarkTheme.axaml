@@ -1,0 +1,219 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="PanelBackground" Color="#202021" />
+    <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="PanelBackground" />
+    <StaticResource x:Key="FlyoutPresenterBackground" ResourceKey="PanelBackground" />
+    <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="PanelBackground" />
+    <StaticResource x:Key="ToolTipBackground" ResourceKey="PanelBackground" />
+    <StaticResource x:Key="SystemControlTransientBackgroundBrush" ResourceKey="PanelBackground" />
+    <SolidColorBrush x:Key="WindowBackground" Color="#161617" />
+    <StaticResource x:Key="TextControlBackground" ResourceKey="WindowBackground" />
+    <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="WindowBackground" />
+    <StaticResource x:Key="TextControlBackgroundDisabled" ResourceKey="WindowBackground" />
+    <SolidColorBrush x:Key="PanelBackgroundAlt" Color="#282728" />
+    <StaticResource x:Key="ComboBoxBackground" ResourceKey="PanelBackgroundAlt" />
+    <StaticResource x:Key="ButtonBackground" ResourceKey="PanelBackgroundAlt" />
+    <StaticResource x:Key="ToggleButtonBackground" ResourceKey="PanelBackgroundAlt" />
+    <StaticResource x:Key="SplitButtonBackground" ResourceKey="PanelBackgroundAlt" />
+    <SolidColorBrush x:Key="BorderBrush" Color="#4D4536" />
+    <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="BorderBrush" />
+    <StaticResource x:Key="FlyoutPresenterBorderBrush" ResourceKey="BorderBrush" />
+    <StaticResource x:Key="ToolTipBorderBrush" ResourceKey="BorderBrush" />
+    <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="BorderBrush" />
+    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#807362" />
+    <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="TextControlBorderBrush" />
+    <SolidColorBrush x:Key="SeparatorBrush" Color="#746957" />
+    <StaticResource x:Key="ListBoxBorderBrush" ResourceKey="SeparatorBrush" />
+    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F5F0E7" />
+    <StaticResource x:Key="InlineEditorTextBrush" ResourceKey="PrimaryTextBrush" />
+    <StaticResource x:Key="MenuFlyoutItemForeground" ResourceKey="PrimaryTextBrush" />
+    <StaticResource x:Key="MenuFlyoutItemForegroundPointerOver" ResourceKey="PrimaryTextBrush" />
+    <StaticResource x:Key="MenuFlyoutItemForegroundPressed" ResourceKey="PrimaryTextBrush" />
+    <StaticResource x:Key="TextControlForeground" ResourceKey="PrimaryTextBrush" />
+    <StaticResource x:Key="TextControlForegroundPointerOver" ResourceKey="PrimaryTextBrush" />
+    <StaticResource x:Key="TextControlForegroundFocused" ResourceKey="PrimaryTextBrush" />
+    <StaticResource x:Key="ComboBoxForeground" ResourceKey="PrimaryTextBrush" />
+    <StaticResource x:Key="ToolTipForeground" ResourceKey="PrimaryTextBrush" />
+    <StaticResource x:Key="SystemControlForegroundBaseHighBrush" ResourceKey="PrimaryTextBrush" />
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#C2BAAD" />
+    <StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="SecondaryTextBrush" />
+    <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" ResourceKey="SecondaryTextBrush" />
+    <SolidColorBrush x:Key="TextControlForegroundDisabled" Color="#ACA59A" />
+    <StaticResource x:Key="ComboBoxForegroundDisabled" ResourceKey="TextControlForegroundDisabled" />
+    <StaticResource x:Key="ButtonForegroundDisabled" ResourceKey="TextControlForegroundDisabled" />
+    <StaticResource x:Key="MenuFlyoutItemForegroundDisabled" ResourceKey="TextControlForegroundDisabled" />
+    <StaticResource x:Key="MenuFlyoutSubItemChevronDisabled" ResourceKey="TextControlForegroundDisabled" />
+    <SolidColorBrush x:Key="HoverBackground" Color="#36312A" />
+    <StaticResource x:Key="MenuFlyoutItemBackgroundPointerOver" ResourceKey="HoverBackground" />
+    <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="HoverBackground" />
+    <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="HoverBackground" />
+    <StaticResource x:Key="ComboBoxItemBackgroundPointerOver" ResourceKey="HoverBackground" />
+    <StaticResource x:Key="SystemControlHighlightListLowBrush" ResourceKey="HoverBackground" />
+    <StaticResource x:Key="TabItemHeaderBackgroundUnselectedPointerOver" ResourceKey="HoverBackground" />
+    <StaticResource x:Key="SplitButtonBackgroundPointerOver" ResourceKey="HoverBackground" />
+    <SolidColorBrush x:Key="PressedBackground" Color="#45371E" />
+    <StaticResource x:Key="MenuFlyoutItemBackgroundPressed" ResourceKey="PressedBackground" />
+    <StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="PressedBackground" />
+    <StaticResource x:Key="SplitButtonBackgroundPressed" ResourceKey="PressedBackground" />
+    <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="PressedBackground" />
+    <StaticResource x:Key="SystemControlHighlightListMediumBrush" ResourceKey="PressedBackground" />
+    <StaticResource x:Key="SystemControlHighlightListAccentMediumBrush" ResourceKey="PressedBackground" />
+    <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="PressedBackground" />
+    <SolidColorBrush x:Key="SelectionBackground" Color="#51421F" />
+    <StaticResource x:Key="TextControlSelectionHighlightColor" ResourceKey="SelectionBackground" />
+    <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="SelectionBackground" />
+    <StaticResource x:Key="TabItemHeaderBackgroundSelected" ResourceKey="SelectionBackground" />
+    <StaticResource x:Key="SystemControlHighlightListAccentLowBrush" ResourceKey="SelectionBackground" />
+    <StaticResource x:Key="SystemControlHighlightListAccentHighBrush" ResourceKey="SelectionBackground" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#F4C75B" />
+    <StaticResource x:Key="TabItemHeaderSelectedPipeFill" ResourceKey="AccentBrush" />
+    <StaticResource x:Key="TabItemHeaderForegroundSelected" ResourceKey="AccentBrush" />
+    <StaticResource x:Key="TabItemHeaderForegroundSelectedPointerOver" ResourceKey="AccentBrush" />
+    <StaticResource x:Key="SystemControlForegroundAccentBrush" ResourceKey="AccentBrush" />
+    <SolidColorBrush x:Key="FocusBrush" Color="#F2CA69" />
+    <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="FocusBrush" />
+    <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="FocusBrush" />
+    <StaticResource x:Key="SystemControlFocusVisualPrimaryBrush" ResourceKey="FocusBrush" />
+    <StaticResource x:Key="SystemControlRevealFocusVisualBrush" ResourceKey="FocusBrush" />
+    <SolidColorBrush x:Key="AccentButtonBackground" Color="#E8BA52" />
+    <StaticResource x:Key="SystemControlBackgroundAccentBrush" ResourceKey="AccentButtonBackground" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundFillChecked" ResourceKey="AccentButtonBackground" />
+    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#F9CF6B" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" ResourceKey="AccentButtonBackgroundPointerOver" />
+    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#CEA13D" />
+    <StaticResource x:Key="CheckBoxCheckBackgroundFillCheckedPressed" ResourceKey="AccentButtonBackgroundPressed" />
+    <SolidColorBrush x:Key="AccentButtonForeground" Color="#251B0A" />
+    <StaticResource x:Key="AccentButtonForegroundPointerOver" ResourceKey="AccentButtonForeground" />
+    <StaticResource x:Key="AccentButtonForegroundPressed" ResourceKey="AccentButtonForeground" />
+    <StaticResource x:Key="CheckBoxCheckGlyphForegroundChecked" ResourceKey="AccentButtonForeground" />
+    <StaticResource x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" ResourceKey="AccentButtonForeground" />
+    <StaticResource x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" ResourceKey="AccentButtonForeground" />
+    <SolidColorBrush x:Key="SelectedToolBackground" Color="#E8BA52" />
+    <SolidColorBrush x:Key="SelectedToolInkBrush" Color="#251B0A" />
+    <SolidColorBrush x:Key="GuideBrush" Color="#71ACB1" />
+    <StaticResource x:Key="CanvasGuideBrush" ResourceKey="GuideBrush" />
+    <SolidColorBrush x:Key="InterfaceNavigationBrush" Color="#DDD1B9" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#A61724" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="#FF9A9D" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="#94D9B7" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#ECC77A" />
+    <StaticResource x:Key="LockedBrush" ResourceKey="WarningBrush" />
+    <SolidColorBrush x:Key="OverlayBrush" Color="#50D5AB44" />
+    <SolidColorBrush x:Key="CanvasSurroundBackground" Color="#1B1B1C" />
+    <SolidColorBrush x:Key="CanvasRulerBackground" Color="#1F1E1D" />
+    <SolidColorBrush x:Key="CanvasRulerMinorBrush" Color="#786E60" />
+    <SolidColorBrush x:Key="CanvasRulerMajorBrush" Color="#ABA08D" />
+    <SolidColorBrush x:Key="CanvasLightPageBrush" Color="#E2DED6" />
+    <SolidColorBrush x:Key="DocumentDarkFillBrush" Color="#2A2824" />
+    <SolidColorBrush x:Key="DocumentBorderBrush" Color="#A98B4A" />
+    <StaticResource x:Key="GraphicsWorkspaceBorderBrush" ResourceKey="DocumentBorderBrush" />
+    <SolidColorBrush x:Key="CanvasFrameBorderBrush" Color="#8B703A" />
+    <StaticResource x:Key="ShellRacingEdgeBrush" ResourceKey="CanvasFrameBorderBrush" />
+    <SolidColorBrush x:Key="CanvasGridMinorBrush" Color="#362E2B2D" />
+    <SolidColorBrush x:Key="CanvasGridMajorBrush" Color="#6253514C" />
+    <SolidColorBrush x:Key="CanvasLightPageOriginBrush" Color="#8D6220" />
+    <SolidColorBrush x:Key="CanvasOriginBrush" Color="#DDB349" />
+    <SolidColorBrush x:Key="CanvasDarkPageGridMinorBrush" Color="#47433A" />
+    <SolidColorBrush x:Key="CanvasDarkPageGridMajorBrush" Color="#706449" />
+    <SolidColorBrush x:Key="GraphicsWorkspaceFillBrush" Color="#04535045" />
+    <SolidColorBrush x:Key="ShellRacingHeadingInkBrush" Color="#FFF4DA" />
+    <SolidColorBrush x:Key="SystemControlFocusVisualSecondaryBrush" Color="#161617" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#251B0A" />
+    <SolidColorBrush x:Key="DangerTextBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="CanvasRulerLabelBrush" Color="#F5F0E7" />
+    <SolidColorBrush x:Key="CanvasSelectionBrush" Color="#F4C75B" />
+    <SolidColorBrush x:Key="CanvasSelectionInkBrush" Color="#251B0A" />
+    <SolidColorBrush x:Key="DocumentFillBrush" Color="#B52A3037" />
+    <SolidColorBrush x:Key="CanvasLightPageGridMinorBrush" Color="#665645" Opacity="0.19" />
+    <SolidColorBrush x:Key="CanvasLightPageGridMajorBrush" Color="#8B682B" Opacity="0.44" />
+    <Color x:Key="SystemAccentColor">#E8BA52</Color>
+    <Color x:Key="SystemAccentColorLight1">#F9CF6B</Color>
+    <Color x:Key="SystemAccentColorDark1">#CEA13D</Color>
+
+    <DrawingBrush x:Key="ShellSurfaceBrush" TileMode="Tile" DestinationRect="0,0,12,12" Stretch="Fill">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#1B1B1C" Geometry="{StaticResource RallySurface}" />
+                <GeometryDrawing Brush="#252525" Geometry="{StaticResource RallyWeaveLight}" />
+                <GeometryDrawing Brush="#141414" Geometry="{StaticResource RallyWeaveShade}" />
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+    <StaticResource x:Key="LayerListBackground" ResourceKey="ShellSurfaceBrush" />
+    <LinearGradientBrush x:Key="ShellRacingHeadingBrush" StartPoint="0%,0%" EndPoint="100%,45%">
+        <GradientStop Color="#634615" Offset="0" />
+        <GradientStop Color="#523B16" Offset="0.59" />
+        <GradientStop Color="#00523B16" Offset="0.98" />
+    </LinearGradientBrush>
+    <DrawingBrush x:Key="ShellRacingStripes" Stretch="Fill" SourceRect="0,0,150,32">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="{StaticResource RallyStripeBounds}" />
+                <GeometryDrawing Brush="#121213" Geometry="{StaticResource RallyStripeMetal}" />
+                <GeometryDrawing Brush="#E9C158" Geometry="{StaticResource RallyStripeAccent}" />
+                <GeometryDrawing Brush="#DCDAD5" Geometry="{StaticResource RallyStripeChecks}" />
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+
+    <!-- Viewport and empty properties decoration, outside the document scene. -->
+    <DrawingBrush x:Key="CanvasRacingMarginsBrush" Stretch="Fill" SourceRect="0,0,1000,600">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Geometry="{StaticResource RallyBounds}">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                            <GradientStop Color="#0F0F10" Offset="0" />
+                            <GradientStop Color="#222223" Offset="0.37" />
+                            <GradientStop Color="#0F0F10" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="{StaticResource RallyFlags}">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                            <GradientStop Color="#59696B70" Offset="0" />
+                            <GradientStop Color="#00696B70" Offset="0.33" />
+                            <GradientStop Color="#00696B70" Offset="0.67" />
+                            <GradientStop Color="#59696B70" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="{StaticResource RallyMetalLines}">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
+                            <GradientStop Color="#9065676F" Offset="0" />
+                            <GradientStop Color="#10363A42" Offset="0.43" />
+                            <GradientStop Color="#9065676F" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="{StaticResource RallyRibbonLines}">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
+                            <GradientStop Color="#E9C158" Offset="0" />
+                            <GradientStop Color="#0E9E7833" Offset="0.48" />
+                            <GradientStop Color="#E9C158" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+    <DrawingBrush x:Key="ShellRallyPropertiesBrush" DestinationRect="0%,50%,100%,50%" SourceRect="0,0,360,220" Stretch="Uniform" AlignmentY="Bottom">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="{StaticResource RallyPanelBounds}" />
+                <GeometryDrawing Brush="#2C777E85" Geometry="{StaticResource RallyMountains}" />
+                <GeometryDrawing Brush="#50636F79" Geometry="{StaticResource RallyTrees}" />
+                <GeometryDrawing Brush="#3B4E5054" Geometry="{StaticResource RallyCar}">
+                    <GeometryDrawing.Pen><Pen Brush="#9BA8A49B" Thickness="1.8" /></GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#94D3A943" Geometry="{StaticResource RallyPanelRibbon}" />
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://OpenDarkLivery.Candidate/Resources/RallyGeometry.axaml" />
+    </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

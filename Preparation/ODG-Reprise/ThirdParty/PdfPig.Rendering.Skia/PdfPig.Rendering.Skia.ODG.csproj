@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>12</LangVersion>
+    <AssemblyName>UglyToad.PdfPig.Rendering.Skia</AssemblyName>
+    <Version>0.1.16.4-odg.1</Version>
+    <AssemblyVersion>0.1.16.4</AssemblyVersion>
+    <Authors>BobLd; OpenDarkGrave contributors</Authors>
+    <RepositoryUrl>https://github.com/BobLd/PdfPig.Rendering.Skia</RepositoryUrl>
+    <RepositoryCommit>e4476d80f98bf1a5a7cd6f7d45fb7c2afe10ec11</RepositoryCommit>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <PackageReference Include="PdfPig.Filters.Dct.JpegLibrary" Version="0.1.16.1" />
+    <PackageReference Include="PdfPig.Filters.Jbig2.PdfboxJbig2" Version="0.1.16.1" />
+    <PackageReference Include="PdfPig.Filters.Jpx.OpenJpeg" Version="0.1.16" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.HarfBuzz" Version="3.119.4" />
+  </ItemGroup>
+</Project>

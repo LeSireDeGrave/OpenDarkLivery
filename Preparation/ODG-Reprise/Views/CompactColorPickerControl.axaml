@@ -1,0 +1,82 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:OpenDarkLivery.Candidate.Views"
+             x:Class="OpenDarkLivery.Candidate.Views.CompactColorPickerControl" x:Name="ColorPickerRoot">
+    <Button x:Name="SwatchButton" Width="24" Height="24" MinWidth="24" MinHeight="24" Padding="2"
+            ToolTip.Tip="Choisir une couleur" Click="OnSwatchClick">
+        <Grid>
+            <Border x:Name="Swatch" CornerRadius="2" BorderThickness="1"
+                    BorderBrush="{DynamicResource SeparatorBrush}" />
+            <TextBlock x:Name="MixedIndicator" Text="≠" IsVisible="False"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}" />
+        </Grid>
+        <Button.Flyout>
+            <Flyout Opened="OnPickerOpened" Closed="OnPickerClosed">
+                <Border Padding="10" MinWidth="250" Background="{DynamicResource PanelBackgroundBrush}"
+                        BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="1" CornerRadius="4">
+                    <ScrollViewer MaxHeight="520" HorizontalScrollBarVisibility="Disabled"><StackPanel Spacing="7">
+                        <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{DynamicResource Color.Title}" FontWeight="Bold" TextWrapping="Wrap" Foreground="{DynamicResource PrimaryTextBrush}" /><views:ContextHelpButton Grid.Column="1" HelpKey="Help.Color" /></Grid>
+                        <TextBlock Text="{Binding #ColorPickerRoot.StandardColorLabel}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <Border x:Name="LargePreview" Height="32" CornerRadius="3" BorderThickness="1"
+                                BorderBrush="{DynamicResource SeparatorBrush}" />
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <TextBlock Text="{DynamicResource Color.Hue}" TextWrapping="Wrap" MaxWidth="125" VerticalAlignment="Center" />
+                            <Border Grid.Column="1" Height="10" CornerRadius="5" VerticalAlignment="Center">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+                                        <GradientStop Offset="0" Color="#FFFF0000"/><GradientStop Offset="0.1667" Color="#FFFFFF00"/>
+                                        <GradientStop Offset="0.3333" Color="#FF00FF00"/><GradientStop Offset="0.5" Color="#FF00FFFF"/>
+                                        <GradientStop Offset="0.6667" Color="#FF0000FF"/><GradientStop Offset="0.8333" Color="#FFFF00FF"/>
+                                        <GradientStop Offset="1" Color="#FFFF0000"/>
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                            </Border>
+                            <Slider x:Name="HueSlider" Grid.Column="1" Minimum="0" Maximum="360"
+                                    Background="Transparent" ValueChanged="OnHsvChanged" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <TextBlock Text="{DynamicResource Color.Saturation}" TextWrapping="Wrap" MaxWidth="125" VerticalAlignment="Center" />
+                            <Border x:Name="SaturationTrack" Grid.Column="1" Height="10" CornerRadius="5" VerticalAlignment="Center" />
+                            <Slider x:Name="SaturationSlider" Grid.Column="1" Minimum="0" Maximum="1"
+                                    Background="Transparent" ValueChanged="OnHsvChanged" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <TextBlock Text="{DynamicResource Color.Brightness}" TextWrapping="Wrap" MaxWidth="125" VerticalAlignment="Center" />
+                            <Border x:Name="ValueTrack" Grid.Column="1" Height="10" CornerRadius="5" VerticalAlignment="Center" />
+                            <Slider x:Name="ValueSlider" Grid.Column="1" Minimum="0" Maximum="1"
+                                    Background="Transparent" ValueChanged="OnHsvChanged" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <TextBlock Text="{DynamicResource Color.Code}" TextWrapping="Wrap" MaxWidth="125" VerticalAlignment="Center" />
+                            <TextBox x:Name="HexTextBox" Grid.Column="1" HorizontalContentAlignment="Center"
+                                     PlaceholderText="#RRGGBB / #AARRGGBB" TextChanged="OnHexTextChanged" LostFocus="OnHexLostFocus" KeyDown="OnHexKeyDown" ToolTip.Tip="HEX : #RRGGBB ou #AARRGGBB" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="4">
+                            <TextBlock Text="R" /><TextBlock Grid.Column="1" Text="G" /><TextBlock Grid.Column="2" Text="B" />
+                            <NumericUpDown x:Name="RedInput" Grid.Row="1" Minimum="0" Maximum="255" FormatString="0" ValueChanged="OnRgbChanged" ToolTip.Tip="Rouge (0–255)" />
+                            <NumericUpDown x:Name="GreenInput" Grid.Column="1" Grid.Row="1" Minimum="0" Maximum="255" FormatString="0" ValueChanged="OnRgbChanged" ToolTip.Tip="Vert (0–255)" />
+                            <NumericUpDown x:Name="BlueInput" Grid.Column="2" Grid.Row="1" Minimum="0" Maximum="255" FormatString="0" ValueChanged="OnRgbChanged" ToolTip.Tip="Bleu (0–255)" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <TextBlock Text="{DynamicResource Color.Opacity}" TextWrapping="Wrap" MaxWidth="125" VerticalAlignment="Center" />
+                            <NumericUpDown x:Name="AlphaInput" Grid.Column="1" Minimum="0" Maximum="100" Increment="1" FormatString="0.##" ValueChanged="OnRgbChanged" ToolTip.Tip="Opacité de cette couleur (0–100 %)" />
+                        </Grid>
+                        <TextBlock Text="{DynamicResource Color.Quick}" TextWrapping="Wrap" MaxWidth="125" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <WrapPanel x:Name="StandardColorsPanel" Orientation="Horizontal" MaxWidth="300" />
+                        <TextBlock Text="{DynamicResource Color.Recent}" TextWrapping="Wrap" MaxWidth="125" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <WrapPanel x:Name="RecentColorsPanel" Orientation="Horizontal" />
+                    </StackPanel></ScrollViewer>
+                </Border>
+            </Flyout>
+        </Button.Flyout>
+    </Button>
+    <UserControl.Styles>
+        <Style Selector="Button.color-chip">
+            <Setter Property="Width" Value="24" /><Setter Property="Height" Value="24" />
+            <Setter Property="Padding" Value="0" /><Setter Property="Margin" Value="2" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

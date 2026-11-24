@@ -1,0 +1,139 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:views="clr-namespace:OpenDarkLivery.Candidate.Views">
+    <Styles.Resources>
+        <x:Double x:Key="OdButtonCompact">28</x:Double>
+        <x:Double x:Key="OdButtonNormal">32</x:Double>
+        <x:Double x:Key="OdIconCompact">16</x:Double>
+        <x:Double x:Key="OdIconNormal">20</x:Double>
+        <x:Double x:Key="OdIconLarge">24</x:Double>
+        <Thickness x:Key="OdSpacing">4</Thickness>
+        <Thickness x:Key="OdPanelPadding">8</Thickness>
+        <x:Double x:Key="OdSectionGap">8</x:Double>
+        <x:Double x:Key="OdRelatedGap">4</x:Double>
+        <CornerRadius x:Key="OdCorner">5</CornerRadius>
+    </Styles.Resources>
+    <!-- Panel content stays outside the scrollbar's own column, including hover. -->
+    <Style Selector="ScrollViewer.od-panel-scroll">
+        <Setter Property="AllowAutoHide" Value="False" />
+        <Setter Property="Padding" Value="0,0,6,0" />
+        <Setter Property="views:PanelInputLayout.Enabled" Value="True" />
+    </Style>
+    <Style Selector="Expander.od-suggestions /template/ ToggleButton:checked">
+        <Setter Property="Background" Value="{DynamicResource PanelBackground}" />
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    </Style>
+    <Style Selector="PathIcon"><Setter Property="Width" Value="{DynamicResource OdIconNormal}" /><Setter Property="Height" Value="{DynamicResource OdIconNormal}" /></Style>
+    <Style Selector="Button.od-small PathIcon"><Setter Property="Width" Value="{DynamicResource OdIconCompact}" /><Setter Property="Height" Value="{DynamicResource OdIconCompact}" /></Style>
+    <Style Selector="PathIcon.od-large"><Setter Property="Width" Value="{DynamicResource OdIconLarge}" /><Setter Property="Height" Value="{DynamicResource OdIconLarge}" /></Style>
+    <Style Selector="Button.od-icon">
+        <Setter Property="Width" Value="{DynamicResource OdButtonNormal}" /><Setter Property="Height" Value="{DynamicResource OdButtonNormal}" />
+        <Setter Property="MinWidth" Value="0" /><Setter Property="MinHeight" Value="0" /><Setter Property="Padding" Value="6" />
+        <Setter Property="CornerRadius" Value="{DynamicResource OdCorner}" /><Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="Button.od-icon:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource HoverBackground}" /><Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="Button.od-icon:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource PressedBackground}" />
+    </Style>
+    <Style Selector="Button.od-icon.selected">
+        <Setter Property="Background" Value="{DynamicResource SelectedToolBackground}" /><Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    </Style>
+    <Style Selector="Button.od-icon.locked"><Setter Property="Foreground" Value="{DynamicResource LockedBrush}" /></Style>
+    <Style Selector="Button.od-icon.locked PathIcon"><Setter Property="Foreground" Value="{DynamicResource LockedBrush}" /></Style>
+    <Style Selector="Button.od-icon.selected PathIcon"><Setter Property="Foreground" Value="{DynamicResource SelectedToolInkBrush}" /></Style>
+    <Style Selector="Grid.od-layer.drop-target"><Setter Property="Background" Value="{DynamicResource OverlayBrush}" /></Style>
+    <Style Selector="Button.od-icon:focus-visible"><Setter Property="BorderThickness" Value="2" /><Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" /></Style>
+    <Style Selector="Button.od-navigation"><Setter Property="Foreground" Value="{DynamicResource InterfaceNavigationBrush}" /></Style>
+    <Style Selector="Button.od-navigation:pointerover /template/ ContentPresenter"><Setter Property="Foreground" Value="{DynamicResource InterfaceNavigationBrush}" /></Style>
+    <Style Selector="Button.od-navigation PathIcon"><Setter Property="Foreground" Value="{DynamicResource InterfaceNavigationBrush}" /></Style>
+    <Style Selector="MenuItem.od-navigation"><Setter Property="Foreground" Value="{DynamicResource InterfaceNavigationBrush}" /></Style>
+    <Style Selector="MenuItem.od-navigation PathIcon"><Setter Property="Foreground" Value="{DynamicResource InterfaceNavigationBrush}" /></Style>
+    <Style Selector="Border.od-toolbar-separator"><Setter Property="Background" Value="{DynamicResource SeparatorBrush}" /></Style>
+    <Style Selector="Button.od-standard-color:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}" />
+    </Style>
+    <Style Selector="Button.od-standard-color:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}" />
+    </Style>
+    <Style Selector="Button.od-save.dirty PathIcon"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Style>
+    <Style Selector="Button.od-icon:disabled"><Setter Property="Opacity" Value="0.4" /></Style>
+    <Style Selector="Button.od-choice.selected"><Setter Property="Background" Value="{DynamicResource SelectionBackground}" /><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /><Setter Property="BorderThickness" Value="1" /></Style>
+    <Style Selector="Button.od-vitrail-action"><Setter Property="BorderThickness" Value="2" /><Setter Property="CornerRadius" Value="{DynamicResource OdCorner}" /></Style>
+    <Style Selector="Button.od-vitrail-action.selected"><Setter Property="FontWeight" Value="Bold" /><Setter Property="BorderThickness" Value="2" /></Style>
+    <Style Selector="Button.od-vitrail-action:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource HoverBackground}" /></Style>
+    <Style Selector="Button.od-vitrail-delete"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></Style>
+    <Style Selector="Button.od-vitrail-tile"><Setter Property="Background" Value="{DynamicResource PanelBackground}" /><Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" /><Setter Property="BorderThickness" Value="2" /><Setter Property="CornerRadius" Value="{DynamicResource OdCorner}" /></Style>
+    <Style Selector="Button.od-vitrail-tile.selected"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /><Setter Property="FontWeight" Value="Bold" /></Style>
+    <Style Selector="Button.od-vitrail-tile:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource HoverBackground}" /></Style>
+    <Style Selector="Button.od-small"><Setter Property="Width" Value="{DynamicResource OdButtonCompact}" /><Setter Property="Height" Value="{DynamicResource OdButtonCompact}" /><Setter Property="Padding" Value="5" /></Style>
+    <Style Selector="Border.od-surface"><Setter Property="Background" Value="{DynamicResource PanelBackground}" /><Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="{DynamicResource OdCorner}" /></Style>
+    <Style Selector="views|ToolbarFrame">
+        <Setter Property="Background" Value="{DynamicResource ShellSurfaceBrush}" />
+    </Style>
+    <Style Selector="Border.od-structure">
+        <Setter Property="Background" Value="{DynamicResource ShellSurfaceBrush}" />
+    </Style>
+    <Style Selector="Border.od-dock-surface">
+        <Setter Property="BorderBrush" Value="{DynamicResource CanvasFrameBorderBrush}" />
+    </Style>
+    <Style Selector="TabControl.od-dock-tabs">
+        <Setter Property="Background" Value="{DynamicResource ShellSurfaceBrush}" />
+    </Style>
+    <Style Selector="TabItem.od-tab"><Setter Property="Padding" Value="10,6" /><Setter Property="MinHeight" Value="32" /><Setter Property="FontSize" Value="12" /></Style>
+    <Style Selector="TabItem.od-tab.od-icon-tab"><Setter Property="Width" Value="40" /><Setter Property="MinHeight" Value="36" /><Setter Property="Padding" Value="8,6" /><Setter Property="BorderThickness" Value="0,0,0,2" /><Setter Property="BorderBrush" Value="Transparent" /></Style>
+    <Style Selector="TabItem.od-tab:selected"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /><Setter Property="Background" Value="{DynamicResource SelectionBackground}" /><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Style>
+    <Style Selector="TabItem.od-tab:focus-visible"><Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" /></Style>
+    <!-- Shared inspector sections: native Expander, standard buttons/brushes,
+         one compact header and consistent chevron in light/dark themes. -->
+    <Style Selector="Expander.od-panel-section">
+        <!-- The native theme's minimum would retain space after collapse. -->
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel>
+                    <ToggleButton x:Name="PART_ExpandButton" IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"
+                                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <ContentPresenter Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}" />
+                            <views:OpenDarkIcon Grid.Column="1" Key="down" Width="16" Height="16" />
+                        </Grid>
+                    </ToggleButton>
+                    <Border x:Name="PART_ExpandSite" IsVisible="{TemplateBinding IsExpanded}" Padding="0,6,0,8">
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalAlignment="Stretch" />
+                    </Border>
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Slider.od-panel-slider /template/ Thumb">
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Slider.od-panel-slider /template/ Thumb /template/ Ellipse">
+        <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Slider.od-panel-slider /template/ RepeatButton#PART_DecreaseButton">
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Expander.od-panel-section /template/ ToggleButton">
+        <Setter Property="Height" Value="{DynamicResource OdButtonNormal}" /><Setter Property="MinHeight" Value="{DynamicResource OdButtonNormal}" /><Setter Property="Padding" Value="8,6" />
+        <Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Background" Value="{DynamicResource PanelBackground}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" /><Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
+    </Style>
+    <Style Selector="Expander.od-panel-section /template/ ToggleButton:checked">
+        <Setter Property="Background" Value="{DynamicResource PanelBackground}" /><Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Expander.od-panel-section /template/ ToggleButton:checked /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource PanelBackground}" /><Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Expander.od-panel-section /template/ ToggleButton:checked PathIcon">
+        <Setter Property="RenderTransform"><RotateTransform Angle="180" /></Setter>
+    </Style>
+    <Style Selector="ContextMenu"><Setter Property="Background" Value="{DynamicResource PanelBackground}" /><Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" /><Setter Property="Padding" Value="4" /></Style>
+    <Style Selector="MenuItem"><Setter Property="FontSize" Value="12" /><Setter Property="MinHeight" Value="26" /></Style>
+    <Style Selector="views|ContextualOperationPanel"><Setter Property="CornerRadius" Value="{DynamicResource OdCorner}" /><Setter Property="Padding" Value="{DynamicResource OdPanelPadding}" /></Style>
+</Styles>

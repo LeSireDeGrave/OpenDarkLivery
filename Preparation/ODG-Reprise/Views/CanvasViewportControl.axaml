@@ -1,0 +1,365 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:OpenDarkLivery.Candidate.Views"
+             xmlns:core="clr-namespace:OpenDarkLivery.Candidate.Core"
+             x:Class="OpenDarkLivery.Candidate.Views.CanvasViewportControl"
+             x:Name="ViewportRoot">
+    <UserControl.Styles>
+        <Style Selector="ScrollBar.canvas-navigation">
+            <Setter Property="Background" Value="{DynamicResource PanelBackgroundAlt}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        </Style>
+        <Style Selector="ScrollBar.canvas-navigation /template/ Grid#Root">
+            <Setter Property="Background" Value="{DynamicResource PanelBackgroundAlt}" />
+        </Style>
+        <Style Selector="ScrollBar.canvas-navigation /template/ Rectangle#TrackRect">
+            <Setter Property="Fill" Value="{DynamicResource PanelBackgroundAlt}" />
+            <Setter Property="Stroke" Value="{DynamicResource BorderBrush}" />
+        </Style>
+        <Style Selector="ScrollBar.canvas-navigation /template/ Thumb">
+            <Setter Property="Background" Value="{DynamicResource SecondaryTextBrush}" />
+        </Style>
+        <Style Selector="ScrollBar.canvas-navigation:pointerover /template/ Thumb, ScrollBar.canvas-navigation:focus-visible /template/ Thumb">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+        </Style>
+    </UserControl.Styles>
+    <Border Background="{DynamicResource CanvasSurroundBackground}"
+            BorderBrush="{DynamicResource CanvasFrameBorderBrush}"
+            BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="25" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="25" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Row="0" Grid.Column="1"
+                    Background="{DynamicResource CanvasRulerBackground}"
+                    BorderBrush="{DynamicResource CanvasFrameBorderBrush}"
+                    BorderThickness="0,0,0,1">
+                <Canvas x:Name="TopRulerCanvas"
+                        Background="Transparent" />
+            </Border>
+
+            <Border Grid.Row="1" Grid.Column="0"
+                    Background="{DynamicResource CanvasRulerBackground}"
+                    BorderBrush="{DynamicResource CanvasFrameBorderBrush}"
+                    BorderThickness="0,0,1,0">
+                <Canvas x:Name="LeftRulerCanvas"
+                        Background="Transparent" />
+            </Border>
+
+            <Border Grid.Row="0" Grid.Column="0"
+                    Background="{DynamicResource CanvasRulerBackground}"
+                    BorderBrush="{DynamicResource CanvasFrameBorderBrush}"
+                    BorderThickness="0,0,1,1" />
+
+            <Border Grid.Row="1" Grid.Column="1"
+                    Background="{DynamicResource CanvasSurroundBackground}">
+                <Grid ClipToBounds="True">
+                    <views:AdaptiveGridControl x:Name="AdaptiveGrid"
+                                               IsHitTestVisible="False"
+                                               Focusable="False" />
+
+                    <views:WorkspaceBoundsOverlay x:Name="WorkspaceBoundsVisual"
+                                                  IsHitTestVisible="False"
+                                                  Focusable="False" />
+
+                    <views:DiagnosticCanvas x:Name="DrawingSurface"
+                            UseLayoutRounding="False"
+                            Background="Transparent"
+                            IsHitTestVisible="False"
+                            RenderTransformOrigin="0%,0%" />
+
+                    <Grid x:Name="ViewportSurface"
+                          Background="Transparent"
+                          Focusable="True"
+                          HorizontalAlignment="Stretch"
+                          VerticalAlignment="Stretch"
+                          ClipToBounds="True">
+                        <Grid.ContextMenu>
+                            <ContextMenu x:Name="ViewportContextMenu">
+                                <MenuItem x:Name="ConvertBitmapContextMenuItem" Header="{DynamicResource Bitmap.Title}" />
+                                <MenuItem x:Name="CutSelectionContextMenu" Header="{DynamicResource Clipboard.Cut}" />
+                                <MenuItem x:Name="CopySelectionContextMenu" Header="{DynamicResource Clipboard.Copy}" />
+                                <MenuItem x:Name="AddPersonalLibraryContextMenu" Header="{DynamicResource Library.Add}" />
+                                <MenuItem x:Name="PasteSelectionContextMenu" Header="{DynamicResource Clipboard.Paste}" />
+                                <Separator />
+                                <MenuItem Header="Dupliquer" Command="{Binding #ViewportRoot.DuplicateSelectionCommand}" />
+                                <MenuItem x:Name="DeleteContextMenuItem" Header="Supprimer" Command="{Binding #ViewportRoot.DeleteSelectionCommand}" />
+                                <MenuItem Header="Grouper" Command="{Binding #ViewportRoot.GroupSelectionCommand}" />
+                                <MenuItem Header="Dégrouper" Command="{Binding #ViewportRoot.UngroupSelectionCommand}" />
+                                <MenuItem x:Name="EnterGroupContextMenuItem" Header="Entrer dans le groupe" IsVisible="False" />
+                                <MenuItem x:Name="ExitGroupContextMenuItem" Header="Quitter le groupe" IsVisible="False" />
+                                <MenuItem x:Name="EditPathNodesDirectContextMenuItem" Header="{DynamicResource Path.EditNodes}" IsVisible="False" />
+                                <MenuItem x:Name="LockSelectionContextMenu" Header="Verrouiller la sélection" />
+                                <MenuItem x:Name="UnlockSelectionContextMenu" Header="Déverrouiller la sélection" />
+                                <Separator />
+                                <MenuItem x:Name="BooleanContextMenuItem" Header="{DynamicResource Boolean.Menu}" IsVisible="False">
+                                    <MenuItem Header="Union" x:Name="BooleanUnionMenu" />
+                                    <MenuItem Header="Différence A − B" x:Name="BooleanDifferenceMenu" />
+                                    <MenuItem Header="Intersection" x:Name="BooleanIntersectionMenu" />
+                                    <MenuItem Header="Exclusion (XOR)" x:Name="BooleanXorMenu" />
+                                </MenuItem>
+                                <MenuItem x:Name="ImageSettingsContextMenu" Header="{DynamicResource Image.ContextSettings}" />
+                                <MenuItem x:Name="ImagePropertiesContextMenu" Header="Propriétés de l'image…" />
+                                <MenuItem x:Name="ImageCropContextMenu" Header="{DynamicResource Image.Crop}" />
+                                <MenuItem x:Name="VectorizeImageContextMenu" Header="{DynamicResource Vectorize.Title}" />
+                                <MenuItem x:Name="SmartCutContextMenu" Header="{DynamicResource SmartCut.CutMenu}">
+                                    <MenuItem x:Name="SmartCutDirectContextMenu" Header="{DynamicResource SmartCut.Scissors}" />
+                                    <MenuItem x:Name="SmartCutShapeContextMenu" Header="{DynamicResource SmartCut.Shape}" />
+                                </MenuItem>
+                                <MenuItem x:Name="PathContextMenu" Header="{DynamicResource SmartCut.ContextPath}">
+                                    <MenuItem x:Name="EditPathNodesContextMenuItem" Header="{DynamicResource Path.EditNodes}" />
+                                    <MenuItem x:Name="OffsetContextMenuItem" Header="Décalage de contour…" IsVisible="False" />
+                                    <MenuItem x:Name="RepairContextMenuItem" Header="Analyser / Réparer…" IsVisible="False" />
+                                    <MenuItem x:Name="CheckPathTopologyContextMenuItem" Header="Vérifier la fermeture" IsVisible="False" />
+                                    <MenuItem x:Name="ConvertSelectionToPathContextMenuItem" Header="Convertir en chemin" IsVisible="False" />
+                                    <MenuItem x:Name="TogglePathClosedContextMenuItem" Header="Fermer le tracé" IsVisible="False" />
+                                    <MenuItem x:Name="FlattenContextMenuItem" Header="Aplatir…" />
+                                    <MenuItem Header="{DynamicResource PathSplit.Menu}">
+                                        <MenuItem x:Name="SeparateIntersectionsContextMenuItem" Header="{DynamicResource PathSplit.Close}" />
+                                        <MenuItem x:Name="SeparateFormsContextMenuItem" Header="{DynamicResource PathSplit.SeparateClosed}" />
+                                    </MenuItem>
+                                    <MenuItem x:Name="SeparateHereContextMenuItem" Header="{DynamicResource PathSplit.Here}" IsVisible="False" ToolTip.Tip="{DynamicResource PathSplit.HereSelection}" />
+                                    <MenuItem x:Name="ContinuePathContextMenuItem" Header="Continuer le tracé depuis ce nœud" IsVisible="False" />
+                                    <MenuItem x:Name="RoundPathCornerContextMenuItem" Header="Arrondir l'angle…" IsVisible="False" />
+                                    <MenuItem x:Name="PathNodeTypeContextMenuItem" Header="Type de nœud" IsVisible="False">
+                                        <MenuItem x:Name="PathNodeAngleContextMenuItem" Header="Angle" />
+                                        <MenuItem x:Name="PathNodeSmoothContextMenuItem" Header="Lisse" />
+                                        <MenuItem x:Name="PathNodeSymmetricContextMenuItem" Header="Symétrique" />
+                                    </MenuItem>
+                                    <MenuItem x:Name="ConvertPathSegmentToBezierContextMenuItem" Header="Convertir en Bézier" IsVisible="False" />
+                                    <MenuItem x:Name="ConvertPathSegmentToLineContextMenuItem" Header="Convertir en ligne" IsVisible="False" />
+                                    <MenuItem x:Name="InsertPathNodeContextMenuItem" Header="Ajouter un nœud ici" IsVisible="False" />
+                                </MenuItem>
+                                <MenuItem x:Name="TextPathContextMenu" Header="{DynamicResource TextPath.Title}">
+                                    <MenuItem x:Name="PlaceTextOnPathContextMenuItem" Header="{DynamicResource TextPath.Place}" />
+                                    <MenuItem x:Name="RemoveTextFromPathContextMenuItem" Header="{DynamicResource TextPath.Remove}" />
+                                    <MenuItem x:Name="ReverseTextOnPathContextMenuItem" Header="{DynamicResource TextPath.Reverse}" />
+                                </MenuItem>
+                                <MenuItem x:Name="TextObjectContextMenu" Header="{DynamicResource TextPath.Menu}">
+                                    <MenuItem x:Name="TextContextHeader" Header="TEXTE" IsEnabled="False" IsVisible="False" />
+                                    <MenuItem x:Name="EditTextContextMenuItem" Header="Modifier le texte" IsVisible="False" />
+                                    <MenuItem x:Name="TextRatioContextMenuItem" IsVisible="False" ToggleType="CheckBox" />
+                                    <MenuItem x:Name="TextStyleContextMenuItem" Header="Style texte" IsVisible="False">
+                                        <MenuItem x:Name="TextBoldContextMenuItem" Header="Gras" ToggleType="CheckBox" />
+                                        <MenuItem x:Name="TextItalicContextMenuItem" Header="Italique" ToggleType="CheckBox" />
+                                        <MenuItem x:Name="TextUnderlineContextMenuItem" Header="Souligné" ToggleType="CheckBox" />
+                                        <MenuItem x:Name="TextOverlineContextMenuItem" Header="Trait supérieur" ToggleType="CheckBox" />
+                                        <MenuItem x:Name="TextStrikethroughContextMenuItem" Header="Barré" ToggleType="CheckBox" />
+                                        <MenuItem x:Name="TextHighlightContextMenuItem" Header="Surlignage" ToggleType="CheckBox" />
+                                    </MenuItem>
+                                    <MenuItem x:Name="TextAlignmentContextMenuItem" Header="Alignement" IsVisible="False">
+                                        <MenuItem x:Name="TextAlignLeftContextMenuItem" Header="Gauche" ToggleType="Radio" />
+                                        <MenuItem x:Name="TextAlignCenterContextMenuItem" Header="Centre" ToggleType="Radio" />
+                                        <MenuItem x:Name="TextAlignRightContextMenuItem" Header="Droite" ToggleType="Radio" />
+                                    </MenuItem>
+                                </MenuItem>
+                                <MenuItem x:Name="ClonesContextMenu" Header="Clones liés" />
+                                <MenuItem x:Name="OrderContextMenu" Header="{DynamicResource SmartCut.ContextOrder}" />
+                                <MenuItem x:Name="AlignContextMenu" Header="{DynamicResource SmartCut.ContextAlign}" />
+                                <MenuItem x:Name="DistributeContextMenu" Header="{DynamicResource SmartCut.ContextDistribute}" />
+                                <MenuItem x:Name="TransformContextMenu" Header="{DynamicResource SmartCut.ContextTransform}">
+                                    <MenuItem x:Name="EditingGuidesContextMenu" Header="Repères d’édition" />
+                                </MenuItem>
+                                <MenuItem x:Name="SymmetryContextMenu" Header="{DynamicResource Window.Symmetry}">
+                                    <MenuItem x:Name="CreateSymmetryContextMenu" Header="Dessiner une moitié" />
+                                    <MenuItem x:Name="EditSymmetryContextMenu" Header="Éditer le chemin sélectionné comme moitié" />
+                                </MenuItem>
+                                <Separator />
+                                <MenuItem Header="Centrer" Command="{Binding #ViewportRoot.CenterSelectionCommand}" />
+                                <MenuItem Header="Réinitialiser la forme" Command="{Binding #ViewportRoot.ResetSelectionCommand}" />
+                                <MenuItem Header="Selectionner tout" Command="{Binding #ViewportRoot.SelectAllCommand}" />
+                            </ContextMenu>
+                        </Grid.ContextMenu>
+
+                        <views:DiagnosticCanvas x:Name="InteractionOverlay"
+                                UseLayoutRounding="False"
+                                IsHitTestVisible="False"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch"
+                                ClipToBounds="True" />
+                    </Grid>
+
+                    <views:ContextualOperationPanel x:Name="ContourToolBar" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                            Margin="12" Padding="10" CornerRadius="6"
+                            Background="{DynamicResource PanelBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="6">
+                            <TextBlock x:Name="ContourToolTitle" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                            <StackPanel Spacing="6">
+                            <WrapPanel>
+                                <TextBlock Text="Source" Foreground="{DynamicResource GuideBrush}" Margin="0,0,14,0" />
+                                <TextBlock Text="Résultat proposé" Foreground="{DynamicResource AccentBrush}" Margin="0,0,14,0" />
+                                <TextBlock x:Name="RepairLegend" Text="Anomalies" Foreground="{DynamicResource DangerBrush}" />
+                            </WrapPanel>
+                            <WrapPanel x:Name="OffsetOptionsPanel">
+                                <views:ContextHelpButton HelpKey="Help.Offset" Margin="4,0" /><TextBlock Text="Décalage (mm)" VerticalAlignment="Center" Margin="2" />
+                                <NumericUpDown x:Name="OffsetDistance" Value="1" Minimum="-1000" Maximum="1000" Increment="0.1" FormatString="0.######" Width="115" ValueChanged="OnContourOptionsChanged" />
+                                <ComboBox x:Name="OffsetJoinChoice" SelectedIndex="0" SelectionChanged="OnContourOptionsChanged" Margin="6,0">
+                                    <ComboBoxItem Content="Vif / Miter" /><ComboBoxItem Content="Arrondi / Round" /><ComboBoxItem Content="Biseau / Bevel" />
+                                </ComboBox>
+                                <TextBlock Text="Limite de pointe" VerticalAlignment="Center" Margin="2" />
+                                <NumericUpDown x:Name="OffsetMiterLimit" Value="2" Minimum="2" Maximum="20" Increment="0.5" Width="125" ValueChanged="OnContourOptionsChanged" />
+                            </WrapPanel>
+                            <TextBlock x:Name="OffsetConvention" TextWrapping="Wrap" Text="Positif : extérieur · Négatif : intérieur · Création d’un nouvel objet" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <StackPanel x:Name="RepairOptionsPanel" Spacing="6">
+                                <WrapPanel>
+                                    <views:ContextHelpButton HelpKey="Help.Repair" Margin="4,0" /><TextBlock Text="Tolérance (mm)" VerticalAlignment="Center" Margin="2" />
+                                    <NumericUpDown x:Name="RepairTolerance" Value="0.05" Minimum="0.000001" Maximum="1" Increment="0.01" FormatString="0.######" Width="115" ValueChanged="OnContourOptionsChanged" />
+                                    <ComboBox x:Name="RepairClosureChoice" SelectedIndex="0" SelectionChanged="OnContourOptionsChanged" Margin="6,0">
+                                        <ComboBoxItem Content="Conserver Open/Closed" /><ComboBoxItem Content="Relier directement les extrémités" /><ComboBoxItem Content="Fusionner les extrémités proches" />
+                                    </ComboBox>
+                                </WrapPanel>
+                                <CheckBox x:Name="RepairCleanup" IsChecked="True" IsCheckedChanged="OnContourOptionsChanged">
+                                    <TextBlock Text="Supprimer les micro-segments et fusionner leurs nœuds" TextWrapping="Wrap" />
+                                </CheckBox>
+                                <ScrollViewer MaxHeight="105" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"><TextBlock x:Name="RepairAnomalies" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" /></ScrollViewer>
+                            </StackPanel>
+                            <TextBlock x:Name="ContourToolStatus" TextWrapping="Wrap" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            </StackPanel>
+                            </ScrollViewer>
+                            <WrapPanel Grid.Row="2">
+                                <Button x:Name="ContourToolApply" Content="Appliquer" Click="OnContourApply" Margin="0,0,6,0" />
+                                <Button Content="Annuler" Click="OnContourCancel" Margin="0,0,6,0" />
+                                <Button x:Name="ContourSelectSource" Content="Sélectionner l’objet concerné" IsVisible="False" Click="OnContourSelectSource" />
+                            </WrapPanel>
+                        </Grid>
+                    </views:ContextualOperationPanel>
+
+                    <views:ContextualOperationPanel x:Name="SymmetryBar" PreferredWidth="460" PreferredHeight="260" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12" Padding="10" CornerRadius="6" Background="{DynamicResource PanelBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                        <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
+                            <TextBlock x:Name="SymmetryTitle" Text="Symétrie assistée" FontWeight="SemiBold" />
+                            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="{DynamicResource Symmetry.Intro}" TextWrapping="Wrap" />
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="6">
+                                        <TextBlock Text="{DynamicResource Symmetry.Axis}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                        <ComboBox x:Name="SymmetryAxis" Grid.Column="1" SelectedIndex="0" HorizontalAlignment="Stretch"><ComboBoxItem Content="Axe vertical" /><ComboBoxItem Content="Axe horizontal" /></ComboBox>
+                                        <views:ContextHelpButton Grid.Column="2" Grid.RowSpan="2" HelpKey="Help.SymmetryAxis" />
+                                        <TextBlock Grid.Row="1" Text="Position (mm)" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                        <NumericUpDown x:Name="SymmetryPosition" Grid.Row="1" Grid.Column="1" Value="50" Minimum="-10000" Maximum="10000" Increment="1" FormatString="0.######" />
+                                        <TextBlock Grid.Row="2" Text="{DynamicResource Symmetry.Stroke}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                        <ComboBox x:Name="SymmetrySegment" Grid.Row="2" Grid.Column="1" SelectedIndex="0" HorizontalAlignment="Stretch"><ComboBoxItem Content="Segment droit" /><ComboBoxItem Content="Bézier cubique" /></ComboBox>
+                                        <views:ContextHelpButton Grid.Row="2" Grid.Column="2" Grid.RowSpan="2" HelpKey="Help.SymmetryPoint" />
+                                        <TextBlock Grid.Row="3" Text="{DynamicResource Symmetry.Point}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                        <ComboBox x:Name="SymmetryNodeType" Grid.Row="3" Grid.Column="1" SelectedIndex="0" HorizontalAlignment="Stretch"><ComboBoxItem Content="Angle" /><ComboBoxItem Content="Lisse" /><ComboBoxItem Content="Symétrique" /></ComboBox>
+                                    </Grid>
+
+
+                                </StackPanel>
+                            </ScrollViewer>
+                            <TextBlock x:Name="SymmetryStatus" Grid.Row="2" TextWrapping="Wrap" />
+                            <WrapPanel Grid.Row="3">
+                                <Button x:Name="SymmetryApply" Content="Fermer / Valider" IsEnabled="False" />
+                                <Button x:Name="SymmetryCancel" Content="Annuler" />
+                            </WrapPanel>
+                        </Grid>
+                    </views:ContextualOperationPanel>
+
+                    <Border x:Name="DividePathBar" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12" Padding="8" Background="{DynamicResource PanelBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                        <StackPanel Spacing="6">
+                            <Button x:Name="DividePathButton" Classes="od-icon" ToolTip.Tip="Couper par chemin" AutomationProperties.Name="Couper par chemin">
+                                <views:OpenDarkIcon Key="path-division-blade" />
+                            </Button>
+                            <TextBlock x:Name="DividePathStatus" MaxWidth="520" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="PathSplitStatusPanel" IsVisible="False" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12" Padding="8" Background="{DynamicResource PanelBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                        <TextBlock x:Name="PathSplitStatus" MaxWidth="620" TextWrapping="Wrap" />
+                    </Border>
+                    <views:ContextualOperationPanel x:Name="BooleanPreviewBar" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12" Background="{DynamicResource PanelBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+                            <WrapPanel>
+                                <TextBlock x:Name="BooleanSourceA" Foreground="{DynamicResource GuideBrush}" Margin="0,0,16,0" />
+                                <TextBlock x:Name="BooleanSourceB" Foreground="{DynamicResource DangerBrush}" Margin="0,0,16,0" />
+                                <TextBlock Text="Résultat" Foreground="{DynamicResource AccentBrush}" />
+                            </WrapPanel>
+                            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Spacing="8">
+                                    <WrapPanel>
+                                        <Button Classes="od-icon" ToolTip.Tip="Union" x:Name="BooleanUnionButton"><views:OpenDarkIcon Key="union" /></Button>
+                                        <Button Classes="od-icon" ToolTip.Tip="Différence A − B" x:Name="BooleanDifferenceButton"><views:OpenDarkIcon Key="difference" /></Button>
+                                        <Button Classes="od-icon" ToolTip.Tip="Intersection" x:Name="BooleanIntersectionButton"><views:OpenDarkIcon Key="intersection" /></Button>
+                                        <Button Classes="od-icon" ToolTip.Tip="Exclusion (XOR)" x:Name="BooleanXorButton"><views:OpenDarkIcon Key="xor" /></Button>
+                                        <views:ContextHelpButton HelpKey="Help.Boolean" Margin="4,0" /><Button x:Name="BooleanSwap" Content="Inverser A/B" Click="OnBooleanSwap" Margin="8,0" />
+                                    </WrapPanel>
+                                    <WrapPanel>
+                                        <TextBlock Text="Résultat dans :" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <ComboBox x:Name="BooleanDestination" MinWidth="180" MaxWidth="300" SelectionChanged="OnBooleanDestinationChanged" />
+                                    </WrapPanel>
+                                    <TextBlock x:Name="BooleanDestinationWarning" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" />
+                                    <TextBlock x:Name="BooleanStatus" TextWrapping="Wrap" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <Button x:Name="BooleanSelectConcerned" Content="Sélectionner l’objet concerné" IsVisible="False" Click="OnBooleanSelectConcerned" />
+                                </StackPanel>
+                            </ScrollViewer>
+                            <WrapPanel Grid.Row="2">
+                                <Button x:Name="BooleanApply" Content="Appliquer" Click="OnBooleanApply" />
+                                <Button Content="Annuler" Click="OnBooleanCancel" />
+                            </WrapPanel>
+                        </Grid>
+                    </views:ContextualOperationPanel>
+                    <views:ContextualOperationPanel x:Name="SmartCutBar" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12">
+                        <StackPanel Spacing="8">
+                            <ComboBox x:Name="SmartCutMode" IsVisible="False" SelectedIndex="0" MinWidth="240">
+                                <ComboBoxItem Content="{DynamicResource SmartCut.Direct}" />
+                                <ComboBoxItem Content="{DynamicResource SmartCut.Path}" />
+                                <ComboBoxItem Content="{DynamicResource SmartCut.Shape}" />
+                                <ComboBoxItem Content="{DynamicResource SmartCut.Segment}" />
+                            </ComboBox>
+                            <TextBlock x:Name="SmartCutResolvedMode" TextWrapping="Wrap" />
+                            <TextBlock x:Name="SmartCutRoles" TextWrapping="Wrap" />
+                            <TextBlock x:Name="SmartCutBladeRole" TextWrapping="Wrap" />
+                            <WrapPanel>
+                                <Button x:Name="SmartCutChooseTarget" Content="{DynamicResource SmartCut.ChangeTarget}" />
+                                <Button x:Name="SmartCutChooseBlade" Content="{DynamicResource SmartCut.ChooseBlade}" />
+                            </WrapPanel>
+                            <Button x:Name="SmartCutSwap" Content="{DynamicResource SmartCut.Swap}" />
+                            <TextBlock x:Name="SmartCutStatus" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" />
+                            <views:ContextHelpButton x:Name="SmartCutHelp" HelpKey="SmartCut.Help" />
+                            <WrapPanel>
+                                <Button x:Name="SmartCutApply" Content="{DynamicResource SmartCut.Apply}" />
+                                <Button x:Name="SmartCutCancel" Content="{DynamicResource SmartCut.Cancel}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </views:ContextualOperationPanel>
+                    <Border x:Name="ActiveLayerIndicator"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Top"
+                            Margin="12"
+                            Padding="8,4"
+                            CornerRadius="4"
+                            Background="{DynamicResource PanelBackground}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            Opacity="0.82"
+                            IsHitTestVisible="False"
+                            Focusable="False">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Ellipse x:Name="ActiveLayerColorMarker" Width="8" Height="8"
+                                     VerticalAlignment="Center" IsHitTestVisible="False" />
+                            <TextBlock x:Name="ActiveLayerNameText"
+                                       Foreground="{DynamicResource PrimaryTextBrush}"
+                                       FontSize="12"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+            <ScrollBar x:Name="CanvasHorizontalScrollBar" Grid.Row="2" Grid.Column="1"
+                       Classes="canvas-navigation" Orientation="Horizontal" Height="18" MinHeight="0"
+                       AllowAutoHide="False" Focusable="True" Visibility="Visible"
+                       AutomationProperties.Name="{DynamicResource Canvas.NavigationHorizontal}" ToolTip.Tip="{DynamicResource Canvas.NavigationHorizontal}" />
+            <ScrollBar x:Name="CanvasVerticalScrollBar" Grid.Row="1" Grid.Column="2"
+                       Classes="canvas-navigation" Orientation="Vertical" Width="18" MinWidth="0"
+                       AllowAutoHide="False" Focusable="True" Visibility="Visible"
+                       AutomationProperties.Name="{DynamicResource Canvas.NavigationVertical}" ToolTip.Tip="{DynamicResource Canvas.NavigationVertical}" />
+        </Grid>
+    </Border>
+</UserControl>

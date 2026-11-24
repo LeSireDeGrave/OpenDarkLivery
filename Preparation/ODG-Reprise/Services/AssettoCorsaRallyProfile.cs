@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using OpenDarkLivery.Candidate.Core;
+using SkiaSharp;
+
+namespace OpenDarkLivery.Candidate.Services;
+
+internal sealed record AssettoCorsaRallyProfile() : LiveryGameProfile("acr", "Assetto Corsa Rally",
+    "Peinture de carrosserie BC3, réglages de base et icône. Installez la livrée pendant que le jeu est fermé.")
+{
+    internal static readonly string[] Vehicles =
+    [
+        "AlfaRomeoGTA1300", "AlpineA110", "AudiQuattroGr4", "CitroenXsaraWRC", "Fiat124Abarth", "Fiat131Abarth",
+        "HyundaiI20NRally2", "LanciaDeltaIntegraleEvo", "LanciaDeltaS4Evo2", "LanciaDeltaS4GroupB", "LanciaFulviaHF",
+        "LanciaRally037Evo2", "LanciaStratosHF", "MiniCooperS1275", "Peugeot206", "Peugeot208Rally4", "Peugeot306IIMaxi",
+        "SkodaFabiaRSRally2", "SubaruImprezaS3", "VWPoloGTIR5"
+    ];
+
+    internal override bool CanExport => true;
+    internal override bool InstallAsNewFolder => true;
+    internal override bool PreservePaintAlpha => true;
+    internal override (int Width, int Height) OutputSize(LiveryProject project) => (4096, 4096);
+    internal override string[] TextureNames(LiveryProject project) => ["body_livery_albedo.dds", "livery.json", "icon.png"];
+
+    internal override string? DetectRoot()
+    {
+        var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        if (string.IsNullOrEmpty(documents)) return null;
+        var root = Path.Combine(documents, "My Games", "acr");
+        return Directory.Exists(Path.Combine(root, "Liveries")) ? root : null;
+    }
+
+    internal override string Destination(string root, LiveryProject project)
+    {
+        if (!Vehicles.Contains(project.Vehicle, StringComparer.Ordinal))
+            throw new IOException("Identifiant de voiture Rally inconnu.");
+        var folder = Path.Combine(root, "Liveries", project.Vehicle);
+        if (!Directory.Exists(folder))
+            throw new IOException("Choisissez le dossier Documents/My Games/acr avec le dossier de la voiture créé par le jeu.");
+        return folder;
+    }
+
+    internal override void Check(LiveryProject project, ImagePixels? regions, ImagePixels? overlay, List<string> errors)
+    {
+        if (!Vehicles.Contains(project.Vehicle, StringComparer.Ordinal))
+            errors.Add("Indiquez l’identifiant exact de la voiture figurant dans LiveryTemplates.");
+        if (project.Width != project.Height)
+            errors.Add("Le guide de carrosserie Rally doit être carré.");
+        if (!project.LevelsPrepared)
+            errors.Add("Confirmez que le guide reprend l’atlas Body de la voiture choisie.");
+    }
+
+    internal override Dictionary<string, byte[]> Encode(LiveryProject project, byte[] paint, ImagePixels? regions)
+    {
+        var (width, height) = OutputSize(project);
+        var color = VectorColor.Parse(project.BaseColor);
+        var parameters = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            UseStickers = true,
+            BaseCoat_AlbedoColor = new { r = color.R / 255.0, g = color.G / 255.0, b = color.B / 255.0 }
+        });
+        using var icon = new SKBitmap(48, 48);
+        for (var y = 0; y < 48; y++)
+        for (var x = 0; x < 48; x++)
+        {
+            var source = (((2 * y + 1) * height / 96) * width + (2 * x + 1) * width / 96) * 4;
+            var alpha = paint[source + 3];
+            byte Blend(byte painted, byte background) => (byte)((painted * alpha + background * (255 - alpha) + 127) / 255);
+            icon.SetPixel(x, y, new(Blend(paint[source], color.R), Blend(paint[source + 1], color.G), Blend(paint[source + 2], color.B)));
+        }
+        using var image = SKImage.FromBitmap(icon);
+        using var encodedIcon = image.Encode(SKEncodedImageFormat.Png, 100) ?? throw new IOException("Encodage de l’icône impossible.");
+        return new(StringComparer.Ordinal)
+        {
+            ["body_livery_albedo.dds"] = LiveryDds.EncodeBc3(width, height, paint),
+            ["livery.json"] = parameters,
+            ["icon.png"] = encodedIcon.ToArray()
+        };
+    }
+}

@@ -1,0 +1,311 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:OpenDarkLivery.Candidate.ViewModels"
+        xmlns:views="clr-namespace:OpenDarkLivery.Candidate.Views"
+        xmlns:core="clr-namespace:OpenDarkLivery.Candidate.Core"
+        x:Class="OpenDarkLivery.Candidate.MainWindow"
+        x:Name="RootWindow"
+        Title="OpenDarkLivery — candidate ODG"
+        Width="1920" Height="1080"
+        WindowStartupLocation="CenterScreen"
+        WindowState="Maximized"
+        CanResize="True" MinWidth="640" MinHeight="480"
+        Background="{DynamicResource WindowBackground}"
+        KeyDown="OnKeyDown"
+        KeyUp="OnKeyUp">
+
+    <Window.DataContext>
+        <vm:MainWindowViewModel />
+    </Window.DataContext>
+
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+
+        <!-- ==================== MENU ==================== -->
+        <Menu Grid.Row="0" FontSize="14">
+            <MenuItem Header="{DynamicResource Menu.File}">
+                <MenuItem x:Name="NewProjectMenu" Header="Nouveau" />
+                <MenuItem Header="Nouvelle livrée…" Click="OnNewLivery" />
+                <MenuItem x:Name="PageSetupMenu" Header="Format de page" Click="OnPageSetupClick" IsEnabled="False" ToolTip.Tip="Réglage de page indisponible dans cette candidate." />
+                <Separator />
+                <MenuItem x:Name="OpenProjectMenu" Header="Ouvrir…" />
+                <MenuItem x:Name="OpenRecentMenu" Header="Fichiers récents">
+                    <MenuItem x:Name="ClearRecentFilesMenu" Header="Effacer l’historique" />
+                </MenuItem>
+                <MenuItem x:Name="SaveProjectMenu" Header="Enregistrer" InputGesture="Ctrl+S" />
+                <MenuItem Header="Enregistrer sous…" x:Name="SaveAsProjectMenu" />
+                <Separator />
+                <MenuItem x:Name="ImportFileMenu" Header="{DynamicResource Menu.File.ImportDrawing}" />
+                <MenuItem x:Name="ExportFileMenu" Header="{DynamicResource Menu.File.Export}">
+                    <MenuItem x:Name="ExportSvgMenu" Header="SVG…" />
+                    <MenuItem x:Name="ExportPdfMenu" Header="PDF…" />
+                    <MenuItem x:Name="ExportDxfMenu" Header="DXF…" />
+                    <MenuItem x:Name="ExportRasterMenu" Header="{DynamicResource Menu.File.ExportImage}" />
+                </MenuItem>
+                <Separator />
+                <MenuItem Header="Fermer" Click="OnCloseClick" />
+            </MenuItem>
+            <MenuItem Header="Livrée">
+                <MenuItem Header="Accueil et bibliothèque…" Click="OnLiveryHome" />
+                <Separator />
+                <MenuItem Header="Aperçu 3D…" Click="OnLiveryPreview" />
+                <MenuItem Header="Template et matériaux…" Click="OnLiveryMaterials" />
+                <MenuItem Header="Zones UV…" Click="OnLiveryZones" />
+                <MenuItem Header="Positionner la sélection en pixels…" Click="OnLiveryPosition" />
+                <MenuItem Header="Placement entre zones symétriques…" Click="OnLiverySymmetry" />
+                <MenuItem Header="Bibliothèque de logos et numéros" Click="OnLiveryLogos" />
+                <MenuItem Header="Variantes d’équipe…" Click="OnLiveryVariants" />
+                <MenuItem Header="Préflight, export et installation…" Click="OnLiveryExport" />
+            </MenuItem>
+            <MenuItem x:Name="EditMenu" Header="{DynamicResource Menu.Edit}">
+                <MenuItem x:Name="UndoMenuItem" Header="Annuler" />
+                <MenuItem x:Name="RedoMenuItem" Header="Rétablir" />
+                <MenuItem x:Name="HistoryMenuItem" Header="{DynamicResource Menu.History}">
+                    <MenuItem.Styles>
+                        <Style Selector="MenuItem#HistoryMenuItem /template/ ScrollViewer">
+                            <Setter Property="MaxHeight" Value="420" />
+                        </Style>
+                    </MenuItem.Styles>
+                </MenuItem>
+                <Separator />
+                <MenuItem x:Name="CutMenuItem" Header="{DynamicResource Clipboard.Cut}" />
+                <MenuItem x:Name="CopyMenuItem" Header="{DynamicResource Clipboard.Copy}" />
+                <MenuItem x:Name="PasteMenuItem" Header="{DynamicResource Clipboard.Paste}" />
+                <MenuItem x:Name="DuplicateMenuItem" Header="Dupliquer" Command="{Binding #RootWindow.UiCommands.DuplicateSelection}" />
+                <MenuItem x:Name="DeleteMenuItem" Header="Supprimer" Command="{Binding #RootWindow.UiCommands.DeleteSelection}" />
+                <Separator />
+                <MenuItem x:Name="SelectAllMenuItem" Header="Tout sélectionner" Command="{Binding #RootWindow.UiCommands.SelectAll}" />
+            </MenuItem>
+            <MenuItem Header="{DynamicResource Menu.Shapes}">
+                <MenuItem Header="Ligne" Command="{Binding #RootWindow.UiCommands.CreateShape}" CommandParameter="{x:Static core:ShapeType.Line}" />
+                <MenuItem Header="Rectangle" Command="{Binding #RootWindow.UiCommands.CreateShape}" CommandParameter="{x:Static core:ShapeType.Rectangle}" />
+                <MenuItem Header="Cercle" Command="{Binding #RootWindow.UiCommands.CreateShape}" CommandParameter="{x:Static core:ShapeType.Circle}" />
+                <MenuItem Header="Ellipse" Command="{Binding #RootWindow.UiCommands.CreateShape}" CommandParameter="{x:Static core:ShapeType.Ellipse}" />
+                <MenuItem Header="Triangle" Command="{Binding #RootWindow.UiCommands.CreateShape}" CommandParameter="{x:Static core:ShapeType.Triangle}" />
+                <MenuItem Header="Losange" Command="{Binding #RootWindow.UiCommands.CreateShape}" CommandParameter="{x:Static core:ShapeType.Diamond}" />
+                <MenuItem Header="Polygone régulier" Command="{Binding #RootWindow.UiCommands.CreateShape}" CommandParameter="{x:Static core:ShapeType.RegularPolygon}" />
+                <MenuItem Header="Étoile" Command="{Binding #RootWindow.UiCommands.CreateShape}" CommandParameter="{x:Static core:ShapeType.Star}" />
+                <MenuItem Header="Spirale" Command="{Binding #RootWindow.UiCommands.CreateShape}" CommandParameter="{x:Static core:ShapeType.Spiral}" />
+                <Separator />
+                <MenuItem Header="Centrer" Command="{Binding #RootWindow.UiCommands.CenterSelection}" />
+                <MenuItem Header="Selectionner tout" Command="{Binding #RootWindow.UiCommands.SelectAll}" />
+                <MenuItem Header="Deselectionner" Command="{Binding #RootWindow.UiCommands.ClearSelection}" />
+                <MenuItem Header="Supprimer selection" Command="{Binding #RootWindow.UiCommands.DeleteSelection}" />
+                <MenuItem Header="Réinitialiser le pivot de sélection" Click="OnResetGroupRotationPivotClick"
+                          ToolTip.Tip="Replacer le pivot collectif au centre de la sélection" />
+            </MenuItem>
+            <MenuItem x:Name="ExtensionsMenu" Header="{DynamicResource Extensions.Title}">
+                <MenuItem x:Name="ManageExtensionsMenuItem" Header="{DynamicResource Extensions.Manage}" />
+            </MenuItem>
+            <MenuItem x:Name="CreationsMenu" Header="{DynamicResource Creations.Title}" Classes="od-navigation" />
+            <MenuItem Header="{DynamicResource TextPath.Menu}">
+                <MenuItem x:Name="PlaceTextOnPathMenuItem" Header="{DynamicResource TextPath.Place}" />
+                <MenuItem x:Name="RemoveTextFromPathMenuItem" Header="{DynamicResource TextPath.Remove}" />
+                <MenuItem x:Name="ReverseTextOnPathMenuItem" Header="{DynamicResource TextPath.Reverse}" />
+            </MenuItem>
+            <MenuItem Header="Calque">
+                <MenuItem x:Name="MergeLayersMenuItem" Header="Fusionner les calques sélectionnés" />
+                <MenuItem x:Name="MergeLayerContentMenuItem" Header="{DynamicResource Layer.MergeContent.Command}" />
+            </MenuItem>
+            <MenuItem Header="Objet">
+                <MenuItem x:Name="ImageToolsMenu" Header="{DynamicResource Image.Title}" />
+                <MenuItem Header="Préférences des images">
+                    <MenuItem x:Name="ImageImportPreference" Header="Demander les réglages à l'importation" ToggleType="CheckBox" IsChecked="True" />
+                </MenuItem>
+                <MenuItem x:Name="SmartCutObjectMenu" Header="{DynamicResource SmartCut.CutMenu}">
+                    <MenuItem x:Name="SmartCutDirectMenu" Header="{DynamicResource SmartCut.Scissors}" />
+                    <MenuItem x:Name="SmartCutShapeMenu" Header="{DynamicResource SmartCut.Shape}" />
+                </MenuItem>
+                <MenuItem x:Name="DynamicArrayMenu" Header="{DynamicResource DynamicArray.Title}" />
+                <MenuItem x:Name="IndependentArrayMenu" Header="{DynamicResource DynamicArray.Independent}" />
+                <MenuItem x:Name="AddPersonalLibraryMenu" Header="{DynamicResource Library.Add}" />
+                <MenuItem x:Name="FlattenMenuItem" Header="Aplatir…" />
+                <MenuItem x:Name="ConvertBitmapMenuItem" Header="{DynamicResource Bitmap.Title}" />
+                <MenuItem x:Name="DividePathMenuItem" Header="Couper par chemin" />
+                <MenuItem x:Name="ObjectPathMenu" Header="{DynamicResource PathSplit.Menu}">
+                    <MenuItem x:Name="EditPathNodesMenuItem" Header="{DynamicResource Path.EditNodes}" />
+                    <MenuItem x:Name="ConvertPathMenuItem" Header="Convertir en chemin" />
+                    <MenuItem x:Name="SimplifyPathMenuItem" Header="Simplifier…" />
+                    <MenuItem x:Name="SeparateHereMenuItem" Header="{DynamicResource PathSplit.Here}" IsVisible="False" ToolTip.Tip="{DynamicResource PathSplit.HereSelection}" />
+                    <MenuItem x:Name="SeparateIntersectionsMenuItem" Header="{DynamicResource PathSplit.Close}" />
+                    <MenuItem x:Name="SeparateFormsMenuItem" Header="{DynamicResource PathSplit.SeparateClosed}" />
+                </MenuItem>
+                <MenuItem x:Name="ObjectClonesMenu" Header="Clones liés" />
+                <MenuItem x:Name="ObjectOrderMenu" Header="Ordre" />
+                <MenuItem x:Name="ObjectAlignMenu" Header="Aligner" />
+                <MenuItem x:Name="ObjectDistributeMenu" Header="Distribuer" />
+                <MenuItem Header="Transformer">
+                    <MenuItem Header="Miroir horizontal (haut/bas)" Command="{Binding #RootWindow.UiCommands.MirrorHorizontal}" />
+                    <MenuItem Header="Miroir vertical (gauche/droite)" Command="{Binding #RootWindow.UiCommands.MirrorVertical}" />
+                </MenuItem>
+                <MenuItem Header="Symétrie assistée">
+                    <MenuItem Header="Dessiner une moitié" Command="{Binding #RootWindow.UiCommands.CreateSymmetry}" />
+                    <MenuItem Header="Éditer le chemin sélectionné comme moitié" Command="{Binding #RootWindow.UiCommands.EditSymmetry}" />
+                </MenuItem>
+                <Separator />
+                <MenuItem x:Name="LockSelectionMenu" Header="Verrouiller la sélection" />
+                <MenuItem x:Name="UnlockSelectionMenu" Header="Déverrouiller la sélection" />
+                <MenuItem Header="Grouper" Command="{Binding #RootWindow.UiCommands.GroupSelection}" InputGesture="Ctrl+G" />
+                <MenuItem Header="Dégrouper" Command="{Binding #RootWindow.UiCommands.UngroupSelection}" InputGesture="Ctrl+Shift+G" />
+            </MenuItem>
+            <MenuItem Header="Affichage"><MenuItem x:Name="AgentMenu" Header="Agent IA…" Classes="od-navigation" /><MenuItem x:Name="WorkspacePanelsMenu" Header="Panneaux" Classes="od-navigation" /><MenuItem x:Name="WorkspaceToolbarsMenu" Header="Barres d’outils" Classes="od-navigation" /><MenuItem Header="Réinitialiser la disposition" Classes="od-navigation" Click="OnResetWorkspaceLayout" /><Separator />
+                <MenuItem x:Name="EditingGuidesMenu" Header="Repères d’édition">
+                    <MenuItem x:Name="ShowAnglesMenuItem" Header="Afficher les angles" ToggleType="CheckBox" IsChecked="True" Click="OnAngleOptionsClick" />
+                    <MenuItem x:Name="SnapAnglesMenuItem" Header="Snap angulaire" ToggleType="CheckBox" IsChecked="True" Click="OnAngleOptionsClick" />
+                    <MenuItem x:Name="AngleStepMenu" Header="Pas angulaire : 45°">
+                        <MenuItem Header="15°" Tag="15" Click="OnAngleStepClick" />
+                        <MenuItem Header="30°" Tag="30" Click="OnAngleStepClick" />
+                        <MenuItem Header="45°" Tag="45" Click="OnAngleStepClick" />
+                    </MenuItem>
+                </MenuItem>
+                <MenuItem x:Name="MeasurementMenu" Header="Mesure" />
+                <MenuItem x:Name="MeasurementGridMenu" Header="Magnétisme grille" ToggleType="CheckBox" Click="OnMeasurementGridClick" />
+                <MenuItem x:Name="ShowGuidesMenuItem" Header="Afficher les guides" ToggleType="CheckBox"
+                          IsChecked="True" Click="OnShowGuidesClick" />
+                <MenuItem Header="Verrouiller tous les guides" Click="OnLockAllGuidesClick" />
+                <MenuItem Header="Supprimer tous les guides" Click="OnDeleteAllGuidesClick" />
+                <MenuItem x:Name="SnapEnabledMenuItem" Header="Magnétisme" ToggleType="CheckBox"
+                          IsChecked="True" Click="OnSnapEnabledClick" ToolTip.Tip="Activer ou désactiver le magnétisme des objets" />
+                <MenuItem x:Name="SmartGuidesEnabledMenuItem" Header="Guides intelligents" ToggleType="CheckBox"
+                          IsChecked="True" Click="OnSmartGuidesEnabledClick" ToolTip.Tip="Afficher les alignements et espacements temporaires" />
+                <MenuItem x:Name="ContextualInformationMenuItem" Header="Informations contextuelles" ToggleType="CheckBox"
+                          IsChecked="True" Click="OnContextualInformationClick" ToolTip.Tip="Afficher les dimensions et positions près de la sélection" />
+                <Separator />
+                <MenuItem Header="{DynamicResource Theme.Title}">
+                    <MenuItem x:Name="ThemeSystemMenuItem" Header="{DynamicResource Theme.System}" ToggleType="Radio" Click="OnThemeSystemClick" />
+                    <MenuItem x:Name="ThemeLightMenuItem" Header="{DynamicResource Theme.Light}" ToggleType="Radio" Click="OnThemeLightClick" />
+                    <MenuItem x:Name="ThemeSportMenuItem" Header="{DynamicResource Theme.Sport}" ToggleType="Radio" Click="OnThemeSportClick" />
+                </MenuItem>
+            </MenuItem>
+            <MenuItem Header="{DynamicResource Menu.Help}">
+                <MenuItem Header="A propos" />
+                <MenuItem x:Name="CrashReportMenu" Header="{DynamicResource Crash.Menu}" />
+            </MenuItem>
+
+        </Menu>
+
+        <Border Grid.Row="0" Height="1" VerticalAlignment="Bottom" IsHitTestVisible="False"
+                Background="{DynamicResource ShellRacingEdgeBrush}" />
+        <Border Grid.Row="0" Width="112" HorizontalAlignment="Right" Margin="0,0,124,1" IsHitTestVisible="False"
+                Background="{DynamicResource ShellRacingStripes}" />
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right"
+                    VerticalAlignment="Center" Margin="0,2,10,2" ZIndex="20"
+                    Spacing="{StaticResource OdSectionGap}">
+            <SplitButton x:Name="DocumentBackgroundButton"
+                         HorizontalAlignment="Right" VerticalAlignment="Center"
+                         Margin="0" MinWidth="48" Padding="8,2" ZIndex="20"
+                         AutomationProperties.Name="Fond du document" ToolTip.Tip="Fond du document : Automatique">
+                <SplitButton.Content><views:OpenDarkIcon Key="sun" /></SplitButton.Content>
+                <SplitButton.Flyout>
+                    <MenuFlyout>
+                        <MenuItem Header="Fond du document" IsEnabled="False" />
+                        <MenuItem x:Name="DocumentBackgroundAuto" Header="Automatique" ToggleType="Radio" />
+                        <MenuItem x:Name="DocumentBackgroundLight" Header="Clair" ToggleType="Radio" />
+                        <MenuItem x:Name="DocumentBackgroundDark" Header="Sombre" ToggleType="Radio" />
+                    </MenuFlyout>
+                </SplitButton.Flyout>
+            </SplitButton>
+            <SplitButton x:Name="QuickThemeButton"
+                         AutomationProperties.Name="{DynamicResource Theme.Title}"
+                         Click="OnQuickThemeClick"
+                         HorizontalAlignment="Right"
+                         VerticalAlignment="Center"
+                         Margin="0"
+                         MinWidth="48"
+                         Padding="8,2"
+                         ZIndex="20"
+                         ToolTip.Tip="Thème : Système">
+                <SplitButton.Content><views:OpenDarkIcon Key="theme" /></SplitButton.Content><SplitButton.Flyout>
+                    <MenuFlyout>
+                        <MenuItem x:Name="QuickThemeSystemMenuItem" Header="{DynamicResource Theme.System}" ToggleType="Radio" Click="OnThemeSystemClick" />
+                        <MenuItem x:Name="QuickThemeLightMenuItem" Header="{DynamicResource Theme.Light}" ToggleType="Radio" Click="OnThemeLightClick" />
+                        <MenuItem x:Name="QuickThemeSportMenuItem" Header="{DynamicResource Theme.Sport}" ToggleType="Radio" Click="OnThemeSportClick" />
+                    </MenuFlyout>
+                </SplitButton.Flyout>
+            </SplitButton>
+        </StackPanel>
+
+        <Grid x:Name="WorkspaceGrid" Grid.Row="1" Margin="6,2">
+            <views:ToolbarDockHost x:Name="OuterToolbarHost" />
+            <StackPanel x:Name="ShellControlStorage" IsVisible="False">
+                <views:DockWorkspace x:Name="DockShell" />
+                <views:ResponsiveToolBar x:Name="MainToolBar" />
+                <views:ResponsiveToolBar x:Name="ContextToolBar" />
+                <StackPanel x:Name="ContextExtras" Orientation="Horizontal" Spacing="6">
+                    <TextBlock x:Name="ShellContextLabel" Text="Document" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+                    <StackPanel x:Name="TextContextEditors" x:DataType="vm:ShapePropertiesViewModel" Orientation="Horizontal" Spacing="6" IsVisible="False">
+                        <TextBox Width="150" Text="{Binding TextFontFamily, Mode=TwoWay}" ToolTip.Tip="Famille de police" />
+                        <views:NumericStepperControl Step="1" Unit="pt" Minimum="0.1" Maximum="1000" Text="{Binding TextFontSizePoints, Mode=TwoWay}" ToolTip.Tip="Taille typographique (pt)" />
+                    </StackPanel>
+                </StackPanel>
+                <views:CanvasViewportControl x:Name="CanvasViewport"
+
+                                         CreateShapeCommand="{Binding #RootWindow.UiCommands.CreateShape}"
+                                         DeleteSelectionCommand="{Binding #RootWindow.UiCommands.DeleteSelection}"
+                                         DuplicateSelectionCommand="{Binding #RootWindow.UiCommands.DuplicateSelection}"
+                                         CenterSelectionCommand="{Binding #RootWindow.UiCommands.CenterSelection}"
+                                         ResetSelectionCommand="{Binding #RootWindow.UiCommands.ResetSelection}"
+                                         GroupSelectionCommand="{Binding #RootWindow.UiCommands.GroupSelection}"
+                                         UngroupSelectionCommand="{Binding #RootWindow.UiCommands.UngroupSelection}"
+                                         SelectAllCommand="{Binding #RootWindow.UiCommands.SelectAll}" />
+                <views:ObjectBrowserControl x:Name="ObjectBrowserView"
+                                                BrowserSelectionChanged="OnObjectBrowserSelectionChanged"
+                                                DeleteLayerRequested="OnDeleteLayerRequested"
+                                                HideRequested="OnHideObjectBrowserClick" />
+                <views:ShapePropertiesControl x:Name="ShapePropertiesView"
+                                                  HideRequested="OnHidePropertiesPanelClick"
+                                                  AddFontRequested="OnAddUserFontRequested"
+                                                  RemoveFontRequested="OnRemoveUserFontRequested" />
+                <views:ToolPaletteControl x:Name="CreationToolPalette"
+                                              CreateShapeCommand="{Binding #RootWindow.UiCommands.CreateShape}" />
+                <views:PersonalLibraryPanelControl x:Name="LibraryPanel" />
+                <ContentControl x:Name="AgentDockHost"><views:AgentPaletteControl x:Name="AgentPanel" /></ContentControl>
+            </StackPanel>
+        </Grid>
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*" Margin="12,2" MinHeight="30">
+            <StackPanel x:Name="QuickColorAccess" x:DataType="vm:ShapePropertiesViewModel" Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="Fond" VerticalAlignment="Center" FontSize="11" />
+                <CheckBox IsChecked="{Binding FillEnabled, Mode=TwoWay}" IsEnabled="{Binding ShowsFill}" ToolTip.Tip="Activer le remplissage" />
+                <views:CompactColorPickerControl ColorHex="{Binding FillColor, Mode=TwoWay}" IsEnabled="{Binding ShowsFill}" ToolTip.Tip="Couleur de remplissage" />
+                <TextBlock Text="Trait" VerticalAlignment="Center" FontSize="11" />
+                <CheckBox IsChecked="{Binding StrokeEnabled, Mode=TwoWay}" IsEnabled="{Binding ShowsStroke}" ToolTip.Tip="Activer le contour" />
+                <views:CompactColorPickerControl ColorHex="{Binding StrokeColor, Mode=TwoWay}" IsEnabled="{Binding ShowsStroke}" ToolTip.Tip="Couleur du contour" />
+                <Button x:Name="OpenColorsButton" Classes="od-icon od-small od-navigation" ToolTip.Tip="Ouvrir le panneau Couleurs" AutomationProperties.Name="Panneau Couleurs"><views:OpenDarkIcon Key="palette" /></Button>
+            </StackPanel>
+            <ComboBox x:Name="QuickPaletteTarget" Grid.Column="1" Width="90" MinHeight="0" Height="28" Margin="8,0" SelectedIndex="0" ToolTip.Tip="Cible des palettes : remplissage ou contour"><ComboBoxItem Content="Fond" /><ComboBoxItem Content="Trait" /></ComboBox>
+            <!-- Non-overlay scrolling reserves its own row below the full-size chips. -->
+            <ScrollViewer x:Name="QuickPaletteScroll" Grid.Column="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" AllowAutoHide="False">
+                <StackPanel x:Name="RecentColorStrip" Orientation="Horizontal" Margin="4,0" />
+            </ScrollViewer>
+        </Grid>
+        <!-- ==================== BARRE D'ETAT ==================== -->
+        <views:StatusBarControl x:Name="WorkspaceStatusBar" Grid.Row="3">
+            <views:StatusBarControl.FileActions>
+                <Button x:Name="ImportDrawingButton" Classes="od-icon od-small od-navigation"
+                        ToolTip.Tip="{DynamicResource Toolbar.ImportDrawing}" AutomationProperties.Name="{DynamicResource Toolbar.ImportDrawing}">
+                    <views:OpenDarkIcon Key="import" />
+                </Button>
+                <Button x:Name="ExportDrawingButton" Classes="od-icon od-small od-navigation"
+                        ToolTip.Tip="{DynamicResource Toolbar.ExportDrawing}" AutomationProperties.Name="{DynamicResource Toolbar.ExportDrawing}">
+                    <views:OpenDarkIcon Key="export" />
+                    <Button.Flyout>
+                        <MenuFlyout>
+                            <MenuItem x:Name="ExportSvgQuickMenu" Header="SVG…" />
+                            <MenuItem x:Name="ExportPdfQuickMenu" Header="PDF…" />
+                            <MenuItem x:Name="ExportDxfQuickMenu" Header="DXF…" />
+                            <MenuItem x:Name="ExportRasterQuickMenu" Header="{DynamicResource Menu.File.ExportImage}" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+            </views:StatusBarControl.FileActions>
+        </views:StatusBarControl>
+
+        <Border x:Name="FileDropFeedback" Grid.Row="1" IsVisible="False" IsHitTestVisible="False"
+                VerticalAlignment="Top" HorizontalAlignment="Center" Margin="12" Padding="12,8"
+                Background="{DynamicResource PanelBackground}" BorderBrush="{DynamicResource AccentBrush}"
+                BorderThickness="1" CornerRadius="{DynamicResource OdCorner}" MaxWidth="660">
+            <TextBlock x:Name="FileDropMessage" TextWrapping="Wrap" Foreground="{DynamicResource PrimaryTextBrush}" />
+        </Border>
+    </Grid>
+</Window>

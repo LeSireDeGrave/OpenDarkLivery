@@ -1,0 +1,45 @@
+# Generated build outputs, including historical files kept locally after deindexing.
+**/bin/
+**/obj/
+artifacts/
+**/TestResults/
+.vs/
+*.nupkg
+*.snupkg
+*.dll
+*.exe
+
+# Generated diagnostics, coverage and per-user IDE state.
+*.trx
+*.log
+*.binlog
+*.coverage
+*.coveragexml
+*.user
+*.suo
+*.userosscache
+
+# Local configuration/data; an example must contain no real credentials.
+.env
+.env.*
+!.env.example
+/LocalData/
+/Private/
+/Exemples/
+
+# User projects and temporary/recovery files created beside them.
+*.[oO][dD][lL]
+.*.[oO][dD][lL].*.tmp
+.*.[oO][dD][lL].*.recovery
+
+# Local qualification sources, projects, fixtures and recipes.
+/tests/
+/Preparation/ODG-Reprise/Tests/
+/Preparation/ODG-Reprise/TestVisibility.cs
+/Preparation/ODG-Reprise/MainWindow.StainedGlassDemo.cs
+**/TestData/
+**/Fixtures/
+**/Benchmarks/
+/Docs/*-RECETTE*.md
+/Docs/*-RAPPORT.md
+/Docs/*-PREMORTEM.md
