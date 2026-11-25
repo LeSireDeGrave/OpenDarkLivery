@@ -1,0 +1,13 @@
+<Project>
+  <Target Name="ValidateOdlStorage"
+          BeforeTargets="_GenerateRestoreGraphProjectEntry;PrepareForBuild;VSTest"
+          Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(OdlArtifactsRoot)', '(?i)^[a-z]:[/\\]'))"
+           Text="OdlArtifactsRoot doit être un chemin Windows absolu." />
+    <PropertyGroup>
+      <_OdlStorageDrive>$([System.IO.Path]::GetPathRoot('$(OdlArtifactsRoot)'))</_OdlStorageDrive>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(_OdlStorageDrive)')"
+           Text="Le volume de développement ODL est indisponible ($(OdlArtifactsRoot))." />
+  </Target>
+</Project>

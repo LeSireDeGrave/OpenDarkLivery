@@ -60,7 +60,7 @@
                 </StackPanel>
 
                 <StackPanel IsVisible="{Binding ShowsAppearance}" IsEnabled="{Binding CanChangeAppearance}" Spacing="6">
-                    <TextBlock Text="APPARENCE" FontWeight="Bold" Margin="0,8,0,0"
+                    <TextBlock Text="APPARENCE" FontWeight="Bold" Margin="0,8,0,0" Background="{DynamicResource ShellSectionLabelBrush}"
                                Foreground="{DynamicResource PrimaryTextBrush}" />
                     <Grid x:Name="AppearanceFields" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="Auto,24,*" ColumnSpacing="6" RowSpacing="6">
                         <CheckBox Content="Contour" IsVisible="{Binding ShowsStroke}" IsThreeState="True" IsChecked="{Binding StrokeEnabled, Mode=TwoWay}" />
@@ -88,7 +88,7 @@
                 </StackPanel>
 
                 <StackPanel IsVisible="{Binding ShowsShadow}" Spacing="6">
-                    <TextBlock Text="{DynamicResource Shadow.Section}" FontWeight="Bold" Margin="0,8,0,0" />
+                    <TextBlock Text="{DynamicResource Shadow.Section}" FontWeight="Bold" Margin="0,8,0,0" Background="{DynamicResource ShellSectionLabelBrush}" />
                     <CheckBox Content="{DynamicResource Shadow.Enabled}" IsThreeState="True" IsChecked="{Binding ShadowEnabled, Mode=TwoWay}" />
                     <StackPanel IsVisible="{Binding ShowsShadowDetails}" Spacing="6">
                         <Grid ColumnDefinitions="*,24,*" ColumnSpacing="6">
@@ -150,6 +150,7 @@
                 <StackPanel IsVisible="{Binding HasSingleSelection}" IsEnabled="{Binding CanChangeAppearance}" Spacing="8">
                     <TextBlock Text="OBJET"
                                FontWeight="Bold"
+                               Background="{DynamicResource ShellSectionLabelBrush}"
                                Foreground="{DynamicResource PrimaryTextBrush}" />
                     <TextBlock Text="Nom" Foreground="{DynamicResource SecondaryTextBrush}" />
                     <TextBox Text="{Binding Name, Mode=TwoWay}" />

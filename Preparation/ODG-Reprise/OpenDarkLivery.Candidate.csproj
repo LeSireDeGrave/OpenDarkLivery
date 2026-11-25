@@ -12,7 +12,10 @@
   <ItemGroup>
     <AssemblyMetadata Include="SourceOdgCommit" Value="2dabfe991218a9e9dd4c382f516265d6786faefb" />
     <AssemblyMetadata Include="BuildCommit" Value="local-persistence-002" />
-    <Compile Include="*.cs;Core/**/*.cs;Services/**/*.cs;Views/**/*.cs;ViewModels/**/*.cs;Viewport/**/*.cs" />
+    <Compile Include="*.cs;Core/**/*.cs;Services/**/*.cs;Views/**/*.cs;ViewModels/**/*.cs;Viewport/**/*.cs"
+             Exclude="MainWindow.StainedGlassDemo.cs;TestVisibility.cs" />
+    <InternalsVisibleTo Include="OpenDarkLivery.Candidate.Tests"
+                         Condition="'$(EnableOdlLocalTests)' != 'false' and Exists('Tests/OpenDarkLivery.Candidate.Tests.csproj')" />
     <PackageReference Include="Avalonia" Version="12.1.1" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.1" />
     <PackageReference Include="Avalonia.Skia" Version="[12.1.1.1-odg.3]" />

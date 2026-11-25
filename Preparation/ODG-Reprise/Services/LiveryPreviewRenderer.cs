@@ -8,11 +8,11 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal enum LiveryPreviewMode { Paint, Uv, Zones, Islands, Wireframe }
 internal readonly record struct LiveryCamera(float Yaw, float Pitch, float Distance, Vector2 Pan);
-internal sealed record LiveryFrame(int Width, int Height, int[] Pixels, int[] FaceIndices, Vector2[] Uvs);
+internal sealed record LiveryFrame(int Width, int Height, int[] Pixels, int[] FaceIndices, Vector2[] Uvs, LiveryCamera Camera);
 
 internal static class LiveryPreviewRenderer
 {
-    private readonly record struct Projected(Vector2 Screen, float ReciprocalDepth);
+    internal readonly record struct Projected(Vector2 Screen, float ReciprocalDepth);
     private static readonly Vector3 Key = Vector3.Normalize(new(-.45f, .75f, -.65f));
     private static readonly Vector3 Fill = Vector3.Normalize(new(.9f, .2f, .55f));
 
@@ -33,16 +33,13 @@ internal static class LiveryPreviewRenderer
         }
 
         var rotation = Quaternion.CreateFromYawPitchRoll(camera.Yaw, camera.Pitch, 0);
-        var focal = Math.Min(width, height) * 1.05f;
         var positions = new Vector3[mesh.Positions.Length];
         var projected = new Projected[mesh.Positions.Length];
         for (var i = 0; i < positions.Length; i++)
         {
             var position = Vector3.Transform(mesh.Positions[i], rotation);
             positions[i] = position;
-            var inverse = 1 / (camera.Distance + position.Z);
-            projected[i] = new(new(width * (.5f + camera.Pan.X) + focal * position.X * inverse,
-                height * (.5f + camera.Pan.Y) - focal * position.Y * inverse), inverse);
+            projected[i] = Project(position, camera, width, height);
         }
 
         long samples = 0;
@@ -101,7 +98,15 @@ internal static class LiveryPreviewRenderer
                     pixels[at] = TintSelection(pixels[at]);
             }
         }
-        return new(width, height, pixels, faceIndices, sampledUvs);
+        return new(width, height, pixels, faceIndices, sampledUvs, camera);
+    }
+
+    internal static Projected Project(Vector3 rotated, LiveryCamera camera, int width, int height)
+    {
+        var focal = Math.Min(width, height) * 1.05f;
+        var inverse = 1 / (camera.Distance + rotated.Z);
+        return new(new(width * (.5f + camera.Pan.X) + focal * rotated.X * inverse,
+            height * (.5f + camera.Pan.Y) - focal * rotated.Y * inverse), inverse);
     }
 
     internal static LiveryZone? FindZone(LiveryZone[] zones, Vector2 uv, string surface)

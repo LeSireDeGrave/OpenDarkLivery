@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -32,6 +33,14 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
     private Point? _pressed;
     private Point _last;
     private bool _pan, _moved;
+    private (int Width, int Height)? _routeSize;
+    private IReadOnlyList<LiveryRoutePoint> _route = Array.Empty<LiveryRoutePoint>();
+    private bool _curve;
+    private double _routeWidth;
+    private IBrush _routeBrush = Brushes.Orange;
+    internal event Action<LiveryRoutePoint>? RoutePicked;
+    internal LiveryFrame? RouteFrame => _frame is { } frame && frame.Camera == _camera
+        && (_routeSize is not { } size || (frame.Width, frame.Height) == size) ? frame : null;
     internal event Action<Vector2, string, int>? Picked;
     internal event Action<string>? RenderError;
 
@@ -62,6 +71,28 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
         QueueRender();
     }
 
+    internal void LockRouteView(LiveryCamera camera, int width, int height)
+    {
+        _routeSize = (width, height);
+        _camera = camera;
+        if (RouteFrame == null) QueueRender();
+    }
+
+    internal void UnlockRouteView()
+    {
+        _routeSize = null;
+        QueueRender();
+    }
+
+    internal void SetRoute(IReadOnlyList<LiveryRoutePoint> points, double width, bool curve, IBrush brush)
+    {
+        _route = points;
+        _routeWidth = width;
+        _curve = curve;
+        _routeBrush = brush;
+        InvalidateVisual();
+    }
+
     protected override Size ArrangeOverride(Size finalSize)
     {
         QueueRender(finalSize);
@@ -73,7 +104,26 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
         base.Render(context);
         var destination = new Rect(Bounds.Size);
         context.FillRectangle(Brushes.DarkSlateGray, destination);
-        if (_bitmap != null) context.DrawImage(_bitmap, destination);
+        if (_bitmap == null || _frame == null) return;
+        var image = ImageRect(_frame);
+        context.DrawImage(_bitmap, image);
+        if (_route.Count == 0) return;
+        var path = LiveryUvContinuity.Sample(_route, _frame.Width, _frame.Height, _curve);
+        var thickness = _routeWidth * Math.Min(image.Width, image.Height);
+        var pen = new Pen(_routeBrush, Math.Max(1, thickness), lineCap: PenLineCap.Round);
+        var outline = new Pen(Brushes.Black, Math.Max(1, thickness) + 2, lineCap: PenLineCap.Round);
+        Point Map(double x, double y) => new(image.X + image.Width * x, image.Y + image.Height * y);
+        using (context.PushClip(image))
+        {
+            for (var i = 1; i < path.Count; i++)
+                context.DrawLine(outline, Map(path[i - 1].x / _frame.Width, path[i - 1].y / _frame.Height),
+                    Map(path[i].x / _frame.Width, path[i].y / _frame.Height));
+            for (var i = 1; i < path.Count; i++)
+                context.DrawLine(pen, Map(path[i - 1].x / _frame.Width, path[i - 1].y / _frame.Height),
+                    Map(path[i].x / _frame.Width, path[i].y / _frame.Height));
+            foreach (var anchor in _route)
+                context.DrawEllipse(Brushes.White, new Pen(Brushes.Black), Map(anchor.X, anchor.Y), 4, 4);
+        }
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -93,6 +143,7 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
         var at = e.GetPosition(this);
         if (!_moved && Math.Max(Math.Abs(at.X - start.X), Math.Abs(at.Y - start.Y)) < 3) return;
         _moved = true;
+        if (_routeSize != null) return;
         var delta = at - _last;
         _last = at;
         _camera = _pan
@@ -106,16 +157,23 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         if (_pressed == null) return;
-        if (!_pan && !_moved && _frame is { } frame && Bounds.Width > 0 && Bounds.Height > 0)
+        if (!_pan && !_moved && RouteFrame is { } frame && Bounds.Width > 0 && Bounds.Height > 0)
         {
             var point = e.GetPosition(this);
-            var x = (int)(point.X * frame.Width / Bounds.Width);
-            var y = (int)(point.Y * frame.Height / Bounds.Height);
+            var image = ImageRect(frame);
+            var u = (point.X - image.X) / image.Width;
+            var v = (point.Y - image.Y) / image.Height;
+            var x = (int)Math.Floor(u * frame.Width);
+            var y = (int)Math.Floor(v * frame.Height);
             if (x >= 0 && y >= 0 && x < frame.Width && y < frame.Height)
             {
                 var at = y * frame.Width + x;
                 var face = frame.FaceIndices[at];
-                if (face >= 0) Picked?.Invoke(frame.Uvs[at], mesh.Faces[face].Surface, mesh.Islands[face]);
+                if (face >= 0)
+                {
+                    if (RoutePicked is { } pick) pick(new(u, v));
+                    else Picked?.Invoke(frame.Uvs[at], mesh.Faces[face].Surface, mesh.Islands[face]);
+                }
             }
         }
         _pressed = null;
@@ -127,6 +185,7 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
+        if (_routeSize != null) { e.Handled = true; return; }
         _camera = _camera with { Distance = Math.Clamp(_camera.Distance * MathF.Pow(.88f, (float)e.Delta.Y), 1.25f, 15f) };
         QueueRender();
         e.Handled = true;
@@ -151,8 +210,8 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
                 _queued = false;
                 if (_disposed) break;
                 var scale = Math.Min(1, 800 / Math.Max(size.Width, size.Height));
-                var width = Math.Max(2, (int)(size.Width * scale));
-                var height = Math.Max(2, (int)(size.Height * scale));
+                var width = _routeSize?.Width ?? Math.Max(2, (int)(size.Width * scale));
+                var height = _routeSize?.Height ?? Math.Max(2, (int)(size.Height * scale));
                 var camera = _camera;
                 var mode = _mode;
                 var texture = _texture;
@@ -189,6 +248,15 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
                 Marshal.Copy(frame.Pixels, row * frame.Width, locked.Address + row * locked.RowBytes, frame.Width);
         _frame = frame;
         InvalidateVisual();
+    }
+
+    private Rect ImageRect(LiveryFrame frame)
+    {
+        if (_routeSize == null) return new Rect(Bounds.Size);
+        var scale = Math.Min(Bounds.Width / frame.Width, Bounds.Height / frame.Height);
+        var width = frame.Width * scale;
+        var height = frame.Height * scale;
+        return new((Bounds.Width - width) / 2, (Bounds.Height - height) / 2, width, height);
     }
 
     public void Dispose()

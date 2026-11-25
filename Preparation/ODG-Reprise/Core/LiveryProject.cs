@@ -9,7 +9,37 @@ namespace OpenDarkLivery.Candidate.Core;
 internal sealed record LiveryZone(string Name, double U, double V, double Width, double Height,
     bool Protected, string? Surface = null);
 internal sealed record LiveryModel(string Path, string Sha256, bool UvConfirmed);
-internal sealed record LiveryVariant(string Name, string Driver, string Number, string Country, string Sponsor, string Category);
+internal sealed record LiveryVariant(string Name, string Driver, string Number, string Country, string Sponsor, string Category,
+    Guid? CustomLayer = null);
+internal sealed record IRacingPaint(bool Team, bool CustomNumber, bool Alpha);
+internal sealed record RallyPaint(bool Stickers, double Roughness, double Metallic, double WindowRoughness)
+{
+    internal bool IsValid => Roughness is >= 0 and <= 1 && Metallic is >= 0 and <= 1 && WindowRoughness is >= 0 and <= 1;
+}
+internal sealed record LiveryRoutePoint(double X, double Y)
+{
+    internal bool IsValid => X is >= 0 and <= 1 && Y is >= 0 and <= 1;
+}
+
+internal sealed record LiverySurfaceAnchor(int Triangle, double B, double C)
+{
+    internal bool IsValid => Triangle is >= 0 and < 200_000 && B is >= 0 and <= 1 && C is >= 0 and <= 1 && B + C <= 1.000001;
+}
+
+internal sealed record LiveryContinuity(Guid Group, string MeshHash, double Yaw, double Pitch, double Distance,
+    double PanX, double PanY, int ViewWidth, int ViewHeight, LiveryRoutePoint[] Points, double Width,
+    string Color, bool ManualJoins, bool Curve = true, LiverySurfaceAnchor[]? SurfaceAnchors = null)
+{
+    internal bool IsValid => Group != Guid.Empty && MeshHash is { Length: 64 } && MeshHash.All(Uri.IsHexDigit)
+        && Yaw is >= -7 and <= 7 && Pitch is >= -1.571 and <= 1.571 && Distance is >= 1.25 and <= 15
+        && PanX is >= -2 and <= 2 && PanY is >= -2 and <= 2
+        && ViewWidth is >= 2 and <= 800 && ViewHeight is >= 2 and <= 800
+        && Points is { Length: >= 2 and <= 64 } && Points.All(p => p is { IsValid: true })
+        && (SurfaceAnchors == null || (SurfaceAnchors.Length == Points.Length
+            && SurfaceAnchors.All(anchor => anchor is { IsValid: true })))
+        && Width is >= .005 and <= .2 && Color is { Length: 7 or 9 } && Color[0] == '#'
+        && Color.Skip(1).All(Uri.IsHexDigit);
+}
 internal sealed record LiverySymmetry(string Source, string Target, bool MirrorU, bool MirrorV)
 {
     internal (double U, double V) Map(LiveryZone source, LiveryZone target, double u, double v)
@@ -34,9 +64,14 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
     LiveryZone[] Zones, LiveryModel? Model, LiveryVariant[] Variants, string GuideHash,
     string? RegionHash, string? ProtectedHash, string Category = "", int CustomerId = 0,
     string BaseColor = "#FFFFFF", LiveryLevels? Levels = null, LiverySymmetry[]? Symmetries = null,
-    bool LmuShowroomFormat = false)
+    bool LmuShowroomFormat = false, LiveryContinuity[]? Continuities = null, IRacingPaint? IRacing = null,
+    RallyPaint? Rally = null, int? Ams2Slot = null)
 {
     internal bool IsTechnical(Guid id) => id == GuideLayer || id == RegionLayer || id == ProtectedLayer;
+    internal bool IsVariantLayer(Guid id) => Variants.Any(variant => variant.CustomLayer == id);
+
+    internal bool IncludesPaintLayer(ILayer layer, LiveryVariant? variant) =>
+        !IsTechnical(layer.Id) && (variant?.CustomLayer == layer.Id || (layer.IsVisible && !IsVariantLayer(layer.Id)));
 
     internal void Validate()
     {
@@ -51,12 +86,17 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
             || (ProtectedLayer.HasValue ? !Hash(ProtectedHash) : ProtectedHash != null)
             || BaseColor is not { Length: 7 } || BaseColor[0] != '#' || !BaseColor.Skip(1).All(Uri.IsHexDigit)
             || Levels is { IsValid: false }
+            || Rally is { IsValid: false } || (Ams2Slot is < 0)
+            || (Continuities is { } routes && (routes.Length > 128 || routes.Any(r => r is not { IsValid: true })
+                || routes.Select(r => r.Group).Distinct().Count() != routes.Length))
             || CustomerId < 0 || Zones is not { Length: <= 256 } || Variants is not { Length: <= 128 }
             || Zones.Any(z => z == null || !Text(z.Name) || (z.Surface != null && !Text(z.Surface))
                 || !double.IsFinite(z.U) || !double.IsFinite(z.V) || !double.IsFinite(z.Width) || !double.IsFinite(z.Height)
                 || z.U < 0 || z.V < 0 || z.Width <= 0 || z.Height <= 0 || z.U + z.Width > 1 || z.V + z.Height > 1)
             || Variants.Any(v => v == null || !Text(v.Name) || !Text(v.Driver) || !Text(v.Number)
-                || !Text(v.Country) || !Text(v.Sponsor) || !Text(v.Category))
+                || !Text(v.Country) || !Text(v.Sponsor) || !Text(v.Category)
+                || (v.CustomLayer is { } layer && (layer == Guid.Empty || IsTechnical(layer))))
+            || Variants.Where(v => v.CustomLayer.HasValue).GroupBy(v => v.CustomLayer).Any(variants => variants.Count() > 1)
             || (Symmetries is { } pairs && (pairs.Length > 256 || pairs.Any(pair => pair == null
                 || !Text(pair.Source) || !Text(pair.Target) || pair.Source == pair.Target
                 || Zones.Count(z => z.Name == pair.Source) != 1 || Zones.Count(z => z.Name == pair.Target) != 1)))

@@ -1,31 +1,74 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="ShellRacingEdgeBrush" Color="#A61A25" />
+    <SolidColorBrush x:Key="ShellRacingEdgeBrush" Color="#ED1828" />
+    <LinearGradientBrush x:Key="ShellMenuBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#87000D" Offset="0" />
+        <GradientStop Color="#650009" Offset="0.42" />
+        <GradientStop Color="#390E15" Offset="0.74" />
+        <GradientStop Color="#A80013" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="ShellToolbarBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#B90014" Offset="0" />
+        <GradientStop Color="#96000D" Offset="0.20" />
+        <GradientStop Color="#620009" Offset="0.67" />
+        <GradientStop Color="#82000D" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="ShellSectionBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#AB0013" Offset="0" />
+        <GradientStop Color="#83000D" Offset="0.64" />
+        <GradientStop Color="#59000B" Offset="1" />
+    </LinearGradientBrush>
+    <StaticResource x:Key="ShellSectionLabelBrush" ResourceKey="ShellSectionBrush" />
+    <LinearGradientBrush x:Key="ShellStatusBrush" StartPoint="0%,100%" EndPoint="100%,0%">
+        <GradientStop Color="#5F060F" Offset="0" />
+        <GradientStop Color="#290E13" Offset="0.40" />
+        <GradientStop Color="#9D0011" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="ShellPaletteBrush" StartPoint="0%,0%" EndPoint="100%,0%">
+        <GradientStop Color="#540711" Offset="0" />
+        <GradientStop Color="#201719" Offset="0.27" />
+        <GradientStop Color="#21191C" Offset="0.79" />
+        <GradientStop Color="#600610" Offset="1" />
+    </LinearGradientBrush>
     <LinearGradientBrush x:Key="ShellRacingHeadingBrush" StartPoint="0%,0%" EndPoint="100%,0%">
-        <GradientStop Color="#A2121E" Offset="0" />
-        <GradientStop Color="#76141F" Offset="0.53" />
-        <GradientStop Color="#0076141F" Offset="1" />
+        <GradientStop Color="#D00016" Offset="0" />
+        <GradientStop Color="#AA0013" Offset="0.48" />
+        <GradientStop Color="#78000B" Offset="1" />
     </LinearGradientBrush>
     <DrawingBrush x:Key="ShellRacingStripes" Stretch="Fill" SourceRect="0,0,120,32">
         <DrawingBrush.Drawing>
             <DrawingGroup>
-                <GeometryDrawing Brush="#147C1019" Geometry="M 0,32 L 32,0 H 120 V 32 Z" />
-                <GeometryDrawing Brush="#C91622" Geometry="M 28,32 L 60,0 H 75 L 43,32 Z" />
-                <GeometryDrawing Brush="#8D111B" Geometry="M 48,32 L 80,0 H 94 L 62,32 Z" />
+                <GeometryDrawing Brush="#45ED1828" Geometry="M 0,32 L 32,0 H 120 V 32 Z" />
+                <GeometryDrawing Brush="#ED1828" Geometry="M 15,32 L 47,0 H 60 L 28,32 Z M 34,32 L 66,0 H 71 L 39,32 Z" />
+                <GeometryDrawing Brush="#88FF6370" Geometry="M 81,2 H 94 L 85,12 H 72 Z M 105,2 H 118 L 109,12 H 96 Z M 73,12 H 86 L 77,22 H 64 Z M 97,12 H 110 L 101,22 H 88 Z M 65,22 H 78 L 69,32 H 56 Z M 89,22 H 102 L 93,32 H 80 Z" />
             </DrawingGroup>
         </DrawingBrush.Drawing>
     </DrawingBrush>
     <DrawingBrush x:Key="ShellSurfaceBrush" TileMode="Tile" DestinationRect="0,0,12,12" Stretch="Fill">
         <DrawingBrush.Drawing>
             <DrawingGroup>
-                <GeometryDrawing Brush="#202226" Geometry="M 0,0 H 12 V 12 H 0 Z" />
-                <GeometryDrawing Brush="#27292D" Geometry="M 0,6 L 6,0 H 8 L 0,8 Z M 2,12 L 12,2 V 4 L 4,12 Z M 8,12 L 12,8 V 10 L 10,12 Z M 0,0 H 2 L 0,2 Z" />
-                <GeometryDrawing Brush="#1C1E21" Geometry="M 0,8 L 8,0 H 9 L 0,9 Z M 4,12 L 12,4 V 5 L 5,12 Z M 10,12 L 12,10 V 11 L 11,12 Z M 0,2 L 2,0 H 3 L 0,3 Z" />
+                <GeometryDrawing Brush="#19191B" Geometry="M 0,0 H 12 V 12 H 0 Z" />
+                <GeometryDrawing Brush="#212022" Geometry="M 0,0 H 6 V 2 H 0 Z M 3,2 H 9 V 4 H 3 Z M 6,4 H 12 V 6 H 6 Z M 0,6 H 3 V 8 H 0 Z M 9,6 H 12 V 8 H 9 Z M 0,8 H 6 V 10 H 0 Z M 3,10 H 9 V 12 H 3 Z" />
+                <GeometryDrawing Brush="#1C1C1E" Geometry="M 0,1 H 6 V 2 H 0 Z M 3,3 H 9 V 4 H 3 Z M 6,5 H 12 V 6 H 6 Z M 0,7 H 3 V 8 H 0 Z M 9,7 H 12 V 8 H 9 Z M 0,9 H 6 V 10 H 0 Z M 3,11 H 9 V 12 H 3 Z" />
             </DrawingGroup>
         </DrawingBrush.Drawing>
     </DrawingBrush>
 
     <StaticResource x:Key="LayerListBackground" ResourceKey="ShellSurfaceBrush" />
+
+    <DrawingBrush x:Key="ShellRallyPropertiesBrush" DestinationRect="0%,50%,100%,50%" SourceRect="0,0,360,220" Stretch="Uniform" AlignmentY="Bottom">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="{StaticResource RallyPanelBounds}" />
+                <GeometryDrawing Brush="#2D77757C" Geometry="{StaticResource RallyMountains}" />
+                <GeometryDrawing Brush="#4968646C" Geometry="{StaticResource RallyTrees}" />
+                <GeometryDrawing Brush="#40464045" Geometry="{StaticResource RallyCar}">
+                    <GeometryDrawing.Pen><Pen Brush="#AEC3B5B5" Thickness="1.8" /></GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#C9ED1828" Geometry="{StaticResource RallyPanelRibbon}" />
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
 
     <!-- Drawn by viewport adorners only, independently of the document scene. -->
     <DrawingBrush x:Key="CanvasRacingMarginsBrush" Stretch="Fill" SourceRect="0,0,900,520">
@@ -36,7 +79,7 @@
                     <GeometryDrawing.Brush>
                         <LinearGradientBrush StartPoint="0%,95%" EndPoint="100%,5%">
                             <GradientStop Color="#008D111B" Offset="0" />
-                            <GradientStop Color="#76C91622" Offset="0.42" />
+                            <GradientStop Color="#69ED1828" Offset="0.42" />
                             <GradientStop Color="#009A1721" Offset="1" />
                         </LinearGradientBrush>
                     </GeometryDrawing.Brush>
@@ -45,7 +88,7 @@
                     <GeometryDrawing.Brush>
                         <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
                             <GradientStop Color="#00A71521" Offset="0" />
-                            <GradientStop Color="#79C91622" Offset="0.65" />
+                            <GradientStop Color="#84ED1828" Offset="0.65" />
                             <GradientStop Color="#008D111B" Offset="1" />
                         </LinearGradientBrush>
                     </GeometryDrawing.Brush>
@@ -78,11 +121,14 @@
                         <LinearGradientBrush StartPoint="0%,90%" EndPoint="100%,40%">
                             <GradientStop Color="#00434850" Offset="0" />
                             <GradientStop Color="#06434850" Offset="0.44" />
-                            <GradientStop Color="#22434850" Offset="1" />
+                            <GradientStop Color="#10434850" Offset="1" />
                         </LinearGradientBrush>
                     </GeometryDrawing.Brush>
                 </GeometryDrawing>
             </DrawingGroup>
         </DrawingBrush.Drawing>
     </DrawingBrush>
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://OpenDarkLivery.Candidate/Resources/RallyGeometry.axaml" />
+    </ResourceDictionary.MergedDictionaries>
 </ResourceDictionary>

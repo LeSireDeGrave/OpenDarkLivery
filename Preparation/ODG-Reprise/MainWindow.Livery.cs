@@ -123,14 +123,15 @@ public partial class MainWindow
                 regions.IsVisible = lmu;
                 overlay.IsVisible = lmu;
                 existingPaint.IsVisible = pairHelp.IsVisible = lmu;
-                ready.IsVisible = profile.CanExport;
+                ready.IsVisible = profile.CanExport && profile.Id != "acevo";
                 ready.IsChecked = false;
                 ready.Content = LiveryLabel(profile.Id switch
                 {
                     "lmu" => "Template de la voiture préparé avec le masque désactivé et Levels appliqué aux éléments livrés.",
                     "ams2" => "J’utilise l’atlas BODY de la Mercedes-AMG GT3 Evo.",
                     "acr" => "J’utilise le guide Body de la voiture Rally sélectionnée.",
-                    _ => "Le template de cette voiture utilise une peinture RGB sans canal alpha."
+                    "iracing" => "J’ai vérifié les options de peinture du template de la voiture.",
+                    _ => ""
                 });
                 if (profile.Id == "ams2" && string.IsNullOrWhiteSpace(vehicle.Text))
                 {

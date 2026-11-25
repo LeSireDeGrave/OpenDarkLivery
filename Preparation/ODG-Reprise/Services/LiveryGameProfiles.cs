@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Text;
+using System.Xml.Linq;
 using OpenDarkLivery.Candidate.Core;
 
 namespace OpenDarkLivery.Candidate.Services;
@@ -14,6 +16,7 @@ internal abstract record LiveryGameProfile(string Id, string Name, string Status
     internal virtual bool CanInstall => CanExport;
     internal virtual bool InstallAsNewFolder => false;
     internal virtual bool PreservePaintAlpha => false;
+    internal virtual bool PreserveAlpha(LiveryProject project) => PreservePaintAlpha;
     internal virtual (int Width, int Height) OutputSize(LiveryProject project) => (project.Width, project.Height);
     internal virtual string[] TextureNames(LiveryProject project) => [];
     internal virtual string? DetectRoot() => null;
@@ -30,7 +33,7 @@ internal static class LiveryGames
     [
         new LeMansUltimateProfile(),
         new Automobilista2Profile(),
-        new UnavailableGame("acevo", "Assetto Corsa EVO", "Le jeu prend en charge les livrées externes depuis la 0.8. L’adaptateur ODL reste à qualifier."),
+        new AssettoCorsaEvoExchange(),
         new AssettoCorsaRallyProfile(),
         new IRacingProfile()
     ];
@@ -41,13 +44,33 @@ internal static class LiveryGames
 }
 
 internal sealed record Automobilista2Profile() : LiveryGameProfile("ams2", "Automobilista 2",
-    "Export de la texture BODY de la Mercedes-AMG GT3 Evo. Associez le DDS à l’entrée BODY du XML d’override de la voiture. L’installation reste manuelle.")
+    "Texture BODY de la Mercedes-AMG GT3 Evo. L’installation met à jour la seule entrée BODY du slot choisi et conserve une sauvegarde.")
 {
     internal const string Vehicle = "mercedes_amg_gt3_evo";
     internal override bool CanExport => true;
-    internal override bool CanInstall => false;
+    internal override string? DetectRoot()
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            "Steam", "steamapps", "common", "Automobilista 2");
+        return File.Exists(Path.Combine(OverrideDirectory(root), Ams2Overrides.TemplateFile)) ? root : null;
+    }
+
+    internal override string Destination(string root, LiveryProject project)
+    {
+        if (project.Ams2Slot == null || !string.Equals(project.Vehicle, Vehicle, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("Choisissez le slot AMS2 de la Mercedes-AMG GT3 Evo dans Options du jeu.");
+        var folder = OverrideDirectory(root);
+        if (!File.Exists(Path.Combine(folder, Ams2Overrides.TemplateFile)))
+            throw new IOException("Choisissez la racine Automobilista 2 contenant le XML de distribution de la voiture.");
+        return folder;
+    }
+
+    internal static string OverrideDirectory(string root) =>
+        Path.Combine(root, "Vehicles", "Textures", "CustomLiveries", "Overrides", Vehicle);
     internal override (int Width, int Height) OutputSize(LiveryProject project) => (4096, 6144);
-    internal override string[] TextureNames(LiveryProject project) => ["body.dds"];
+    internal override string[] TextureNames(LiveryProject project) => Ams2SlotCatalog.IsKnown(project.Ams2Slot)
+        ? ["body.dds", "override.xml"] : ["body.dds"];
 
     internal override void Check(LiveryProject project, ImagePixels? regions, ImagePixels? overlay, List<string> errors)
     {
@@ -59,15 +82,46 @@ internal sealed record Automobilista2Profile() : LiveryGameProfile("ams2", "Auto
             errors.Add("Confirmez que le guide reprend l’atlas BODY de la Mercedes-AMG GT3 Evo.");
     }
 
-    internal override Dictionary<string, byte[]> Encode(LiveryProject project, byte[] paint, ImagePixels? regions)
+    internal override Dictionary<string, byte[]> Encode(LiveryProject project, byte[] paint, ImagePixels? regions) =>
+        EncodeWithPreview(project, paint, null);
+
+    internal Dictionary<string, byte[]> EncodeWithPreview(LiveryProject project, byte[] paint, byte[]? preview)
     {
         var (width, height) = OutputSize(project);
-        return new(StringComparer.Ordinal) { [TextureNames(project)[0]] = LiveryDds.EncodeBc1(width, height, paint) };
+        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal) { ["body.dds"] = LiveryDds.EncodeBc1(width, height, paint) };
+        if (project.Ams2Slot is { } slot && Ams2SlotCatalog.IsKnown(slot))
+        {
+            var image = preview == null ? null : new XElement("PREVIEWIMAGE", new XAttribute("PATH", Ams2Preview.ExportName));
+            var document = new XElement("USER_OVERRIDES",
+                new XElement("LIVERY_OVERRIDE", new XAttribute("LIVERY", slot),
+                    new XAttribute("NAME", "OpenDarkLivery"), new XAttribute("BASELIVERY", "Default"),
+                    image,
+                    new XElement("TEXTURE", new XAttribute("NAME", "BODY"), new XAttribute("PATH", "body.dds"))));
+            files["override.xml"] = Encoding.UTF8.GetBytes(document.ToString());
+        }
+        if (preview != null)
+        {
+            Ams2Preview.Validate(preview);
+            files.Add(Ams2Preview.ExportName, preview);
+        }
+        return files;
     }
 }
 
+internal sealed record AssettoCorsaEvoExchange() : LiveryGameProfile("acevo", "Assetto Corsa EVO",
+    "PNG de travail à transférer vers les outils de création Kunos. Le format natif et l’installation dans EVO ne sont pas validés.")
+{
+    internal override bool CanExport => true;
+    internal override bool CanInstall => false;
+    internal override bool PreservePaintAlpha => true;
+    internal override string[] TextureNames(LiveryProject project) => ["peinture-intermediaire.png"];
+    internal override void Check(LiveryProject project, ImagePixels? regions, ImagePixels? overlay, List<string> errors) { }
+    internal override Dictionary<string, byte[]> Encode(LiveryProject project, byte[] paint, ImagePixels? regions) =>
+        new(StringComparer.Ordinal) { [TextureNames(project)[0]] = LiveryTextures.EncodePng(project.Width, project.Height, paint) };
+}
+
 internal sealed record LeMansUltimateProfile() : LiveryGameProfile("lmu", "Le Mans Ultimate",
-    "Deux TGA pour le showroom. Réglez les matériaux puis utilisez Reload et Upload dans le jeu.")
+    "Deux TGA pour le showroom. Dans LMU, utilisez Reload pour lire les fichiers locaux et contrôler les matériaux. Upload est une action serveur distincte.")
 {
     internal override bool CanExport => true;
     internal override string[] TextureNames(LiveryProject project) => ["customskin.tga", "customskin_region.tga"];
@@ -130,12 +184,14 @@ internal sealed record LeMansUltimateProfile() : LiveryGameProfile("lmu", "Le Ma
 }
 
 internal sealed record IRacingProfile() : LiveryGameProfile("iracing", "iRacing",
-    "Peinture personnelle RGB 24 bits. Profils à alpha et cartes spéculaires indisponibles.")
+    "Peintures pilote et équipe, numéro personnalisé et canal alpha selon le template. Cartes spéculaires séparées.")
 {
     internal override bool CanExport => true;
+    internal override bool PreserveAlpha(LiveryProject project) => project.IRacing?.Alpha == true;
     internal override string[] TextureNames(LiveryProject project) => project.CustomerId <= 0
-        ? throw new IOException("Renseignez l’identifiant client iRacing d’origine.")
-        : ["car_" + project.CustomerId.ToString(CultureInfo.InvariantCulture) + ".tga"];
+        ? throw new IOException("Renseignez l’identifiant pilote ou équipe iRacing.")
+        : ["car_" + (project.IRacing?.CustomNumber == true ? "num_" : "") + (project.IRacing?.Team == true ? "team_" : "")
+            + project.CustomerId.ToString(CultureInfo.InvariantCulture) + ".tga"];
     internal override string? DetectRoot()
     {
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "iRacing");
@@ -157,16 +213,16 @@ internal sealed record IRacingProfile() : LiveryGameProfile("iracing", "iRacing"
     internal override void Check(LiveryProject project, ImagePixels? regions, ImagePixels? overlay, List<string> errors)
     {
         if (!ValidVehicle(project.Vehicle) || project.CustomerId <= 0)
-            errors.Add("Renseignez le dossier exact de la voiture et l’identifiant client iRacing.");
-        if (project.Width > 2048 || project.Height > 2048)
-            errors.Add("La peinture iRacing est limitée à 2048 × 2048 pixels.");
+            errors.Add("Renseignez le dossier exact de la voiture et l’identifiant pilote ou équipe iRacing.");
+        if (project.Width != project.Height || project.Width is not (1024 or 2048))
+            errors.Add("La carrosserie iRacing doit être carrée, en 1024 ou 2048 pixels selon son template.");
         if (!project.LevelsPrepared)
-            errors.Add("Confirmez que le template de cette voiture utilise une peinture sans canal alpha.");
+            errors.Add("Confirmez les options de peinture indiquées sur le template iRacing.");
     }
 
     internal override Dictionary<string, byte[]> Encode(LiveryProject project, byte[] paint, ImagePixels? regions) => new(StringComparer.Ordinal)
     {
         [TextureNames(project)[0]]
-            = LiveryTextures.Tga(project.Width, project.Height, paint, rle: true)
+            = LiveryTextures.Tga(project.Width, project.Height, paint, rle: true, alpha: PreserveAlpha(project))
     };
 }

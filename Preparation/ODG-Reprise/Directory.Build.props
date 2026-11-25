@@ -1,13 +1,8 @@
 <Project>
+  <Import Project="../../Directory.Build.props" />
   <PropertyGroup>
-    <BaseOutputPath>$(MSBuildThisFileDirectory)../../artifacts/odg-reprise-001/bin/$(MSBuildProjectName)/</BaseOutputPath>
-    <BaseOutputPath Condition="'$(MSBuildProjectName)' == 'OpenDarkLivery.Candidate' and '$(Configuration)' == 'Release'">$(MSBuildThisFileDirectory)../../artifacts/odl-bascule-008/restore/current/$(MSBuildProjectName)/</BaseOutputPath>
-    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../../artifacts/odg-reprise-001/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
-    <RestorePackagesPath>$(MSBuildThisFileDirectory)../../artifacts/odg-reprise-001/packages</RestorePackagesPath>
-    <RestoreFallbackFolders>$([System.Environment]::GetFolderPath(System.Environment+SpecialFolder.UserProfile))/.nuget/packages</RestoreFallbackFolders>
-    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <NuGetAudit>false</NuGetAudit>
     <DefineConstants>$(DefineConstants);ODG_ADVANCED_COMPACT</DefineConstants>
-    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**;Tests/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Tests/**</DefaultItemExcludes>
   </PropertyGroup>
 </Project>

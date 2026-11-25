@@ -10,13 +10,29 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal static class LiveryTextures
 {
-    internal static ImagePixels ReadPng(string path)
+    internal static byte[] EncodePng(int width, int height, ReadOnlySpan<byte> rgba)
+    {
+        if (width is < 1 or > 4096 || height is < 1 or > 4096 || rgba.Length != width * height * 4)
+            throw new ArgumentException("Dimensions PNG incohérentes.");
+        using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
+        rgba.CopyTo(bitmap.GetPixelSpan());
+        using var image = SKImage.FromBitmap(bitmap);
+        using var encoded = image.Encode(SKEncodedImageFormat.Png, 100) ?? throw new IOException("Encodage PNG impossible.");
+        return encoded.ToArray();
+    }
+
+    internal static ImagePixels ReadPng(string path) => ReadImage(path, allowJpeg: false);
+
+    internal static ImagePixels ReadPreviewImage(string path) => ReadImage(path, allowJpeg: true);
+
+    private static ImagePixels ReadImage(string path, bool allowJpeg)
     {
         using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (source.Length > 80L * 1024 * 1024) throw new InvalidDataException("PNG trop volumineux.");
+        if (source.Length > 80L * 1024 * 1024) throw new InvalidDataException("Image trop volumineuse.");
         using var codec = SKCodec.Create(source);
-        if (codec == null || codec.EncodedFormat != SKEncodedImageFormat.Png)
-            throw new InvalidDataException("Choisissez une image PNG.");
+        if (codec == null || (codec.EncodedFormat != SKEncodedImageFormat.Png
+            && (!allowJpeg || codec.EncodedFormat != SKEncodedImageFormat.Jpeg)))
+            throw new InvalidDataException(allowJpeg ? "Choisissez une image PNG ou JPEG." : "Choisissez une image PNG.");
         return Decode(codec, 4096);
     }
 

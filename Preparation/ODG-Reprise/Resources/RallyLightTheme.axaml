@@ -140,6 +140,14 @@
         </DrawingBrush.Drawing>
     </DrawingBrush>
     <StaticResource x:Key="LayerListBackground" ResourceKey="ShellSurfaceBrush" />
+    <StaticResource x:Key="ShellMenuBrush" ResourceKey="ShellSurfaceBrush" />
+    <StaticResource x:Key="ShellToolbarBrush" ResourceKey="ShellSurfaceBrush" />
+    <StaticResource x:Key="ShellStatusBrush" ResourceKey="ShellSurfaceBrush" />
+    <StaticResource x:Key="ShellSectionBrush" ResourceKey="PanelBackground" />
+    <StaticResource x:Key="ShellSelectedTabInkBrush" ResourceKey="AccentBrush" />
+    <StaticResource x:Key="ShellNavigationSelectedBrush" ResourceKey="PanelBackgroundAlt" />
+    <SolidColorBrush x:Key="ShellPaletteBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="ShellSectionLabelBrush" Color="Transparent" />
     <LinearGradientBrush x:Key="ShellRacingHeadingBrush" StartPoint="0%,0%" EndPoint="100%,45%">
         <GradientStop Color="#A40D1C" Offset="0" />
         <GradientStop Color="#A81020" Offset="0.59" />

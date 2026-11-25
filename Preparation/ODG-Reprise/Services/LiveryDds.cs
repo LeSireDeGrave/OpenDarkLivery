@@ -12,35 +12,34 @@ internal static class LiveryDds
     internal static byte[] EncodeBc3(int width, int height, ReadOnlySpan<byte> rgba)
         => Encode(width, height, rgba, alpha: true, mipmaps: false);
 
+    internal static byte[] EncodeTransparentBc3(int width, int height)
+    {
+        if (width is < 1 or > 6144 || height is < 1 or > 6144)
+            throw new ArgumentException("Dimensions DDS incohérentes.");
+        var payload = LevelBytes(width, height, 16);
+        // Alpha endpoints and selectors of zero decode to transparent in every block.
+        return CreateContainer(width, height, alpha: true, levels: 1, payload);
+    }
+
+    private static int LevelBytes(int width, int height, int blockBytes) =>
+        ((width + 3) / 4) * ((height + 3) / 4) * blockBytes;
+
     private static byte[] Encode(int width, int height, ReadOnlySpan<byte> rgba, bool alpha, bool mipmaps)
     {
         if (width is < 1 or > 6144 || height is < 1 or > 6144 || rgba.Length != (long)width * height * 4)
             throw new ArgumentException("Dimensions DDS incohérentes.");
         var levels = 1;
         var blockBytes = alpha ? 16 : 8;
-        int LevelBytes(int w, int h) => ((w + 3) / 4) * ((h + 3) / 4) * blockBytes;
-        var bytes = 128 + LevelBytes(width, height);
+        var bytes = LevelBytes(width, height, blockBytes);
         for (int w = width, h = height; mipmaps && (w > 1 || h > 1);)
         {
             w = Math.Max(1, w / 2);
             h = Math.Max(1, h / 2);
-            bytes += LevelBytes(w, h);
+            bytes += LevelBytes(w, h, blockBytes);
             levels++;
         }
 
-        var dds = new byte[bytes];
-        "DDS "u8.CopyTo(dds);
-        void Field(int offset, int value) => BinaryPrimitives.WriteInt32LittleEndian(dds.AsSpan(offset, 4), value);
-        Field(4, 124);
-        Field(8, 0x81007 | (levels > 1 ? 0x20000 : 0));
-        Field(12, height);
-        Field(16, width);
-        Field(20, LevelBytes(width, height));
-        Field(28, levels);
-        Field(76, 32);
-        Field(80, 4);
-        (alpha ? "DXT5"u8 : "DXT1"u8).CopyTo(dds.AsSpan(84));
-        Field(108, levels > 1 ? 0x401008 : 0x1000);
+        var dds = CreateContainer(width, height, alpha, levels, bytes);
 
         var offset = 128;
         for (var level = 0; level < levels; level++)
@@ -59,6 +58,24 @@ internal static class LiveryDds
             width = nextWidth;
             height = nextHeight;
         }
+        return dds;
+    }
+
+    private static byte[] CreateContainer(int width, int height, bool alpha, int levels, int payloadBytes)
+    {
+        var dds = new byte[128 + payloadBytes];
+        "DDS "u8.CopyTo(dds);
+        void Field(int offset, int value) => BinaryPrimitives.WriteInt32LittleEndian(dds.AsSpan(offset, 4), value);
+        Field(4, 124);
+        Field(8, 0x81007 | (levels > 1 ? 0x20000 : 0));
+        Field(12, height);
+        Field(16, width);
+        Field(20, LevelBytes(width, height, alpha ? 16 : 8));
+        Field(28, levels);
+        Field(76, 32);
+        Field(80, 4);
+        (alpha ? "DXT5"u8 : "DXT1"u8).CopyTo(dds.AsSpan(84));
+        Field(108, levels > 1 ? 0x401008 : 0x1000);
         return dds;
     }
 

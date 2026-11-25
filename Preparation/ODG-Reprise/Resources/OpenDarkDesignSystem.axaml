@@ -69,10 +69,10 @@
     <Style Selector="Button.od-small"><Setter Property="Width" Value="{DynamicResource OdButtonCompact}" /><Setter Property="Height" Value="{DynamicResource OdButtonCompact}" /><Setter Property="Padding" Value="5" /></Style>
     <Style Selector="Border.od-surface"><Setter Property="Background" Value="{DynamicResource PanelBackground}" /><Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="{DynamicResource OdCorner}" /></Style>
     <Style Selector="views|ToolbarFrame">
-        <Setter Property="Background" Value="{DynamicResource ShellSurfaceBrush}" />
+        <Setter Property="Background" Value="{DynamicResource ShellToolbarBrush}" />
     </Style>
     <Style Selector="Border.od-structure">
-        <Setter Property="Background" Value="{DynamicResource ShellSurfaceBrush}" />
+        <Setter Property="Background" Value="{DynamicResource ShellToolbarBrush}" />
     </Style>
     <Style Selector="Border.od-dock-surface">
         <Setter Property="BorderBrush" Value="{DynamicResource CanvasFrameBorderBrush}" />
@@ -82,7 +82,7 @@
     </Style>
     <Style Selector="TabItem.od-tab"><Setter Property="Padding" Value="10,6" /><Setter Property="MinHeight" Value="32" /><Setter Property="FontSize" Value="12" /></Style>
     <Style Selector="TabItem.od-tab.od-icon-tab"><Setter Property="Width" Value="40" /><Setter Property="MinHeight" Value="36" /><Setter Property="Padding" Value="8,6" /><Setter Property="BorderThickness" Value="0,0,0,2" /><Setter Property="BorderBrush" Value="Transparent" /></Style>
-    <Style Selector="TabItem.od-tab:selected"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /><Setter Property="Background" Value="{DynamicResource SelectionBackground}" /><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Style>
+    <Style Selector="TabItem.od-tab:selected"><Setter Property="Foreground" Value="{DynamicResource ShellSelectedTabInkBrush}" /><Setter Property="Background" Value="{DynamicResource SelectionBackground}" /><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Style>
     <Style Selector="TabItem.od-tab:focus-visible"><Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" /></Style>
     <!-- Shared inspector sections: native Expander, standard buttons/brushes,
          one compact header and consistent chevron in light/dark themes. -->
@@ -118,16 +118,16 @@
     </Style>
     <Style Selector="Expander.od-panel-section /template/ ToggleButton">
         <Setter Property="Height" Value="{DynamicResource OdButtonNormal}" /><Setter Property="MinHeight" Value="{DynamicResource OdButtonNormal}" /><Setter Property="Padding" Value="8,6" />
-        <Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Background" Value="{DynamicResource PanelBackground}" />
+        <Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Background" Value="{DynamicResource ShellSectionBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" /><Setter Property="BorderThickness" Value="0,0,0,1" />
         <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
     </Style>
     <Style Selector="Expander.od-panel-section /template/ ToggleButton:checked">
-        <Setter Property="Background" Value="{DynamicResource PanelBackground}" /><Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="Background" Value="{DynamicResource ShellSectionBrush}" /><Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     </Style>
     <Style Selector="Expander.od-panel-section /template/ ToggleButton:checked /template/ ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource PanelBackground}" /><Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="Background" Value="{DynamicResource ShellSectionBrush}" /><Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     </Style>
     <Style Selector="Expander.od-panel-section /template/ ToggleButton:checked PathIcon">

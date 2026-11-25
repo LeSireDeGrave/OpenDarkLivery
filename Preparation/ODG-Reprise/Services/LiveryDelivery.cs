@@ -13,11 +13,11 @@ internal static class LiveryDelivery
     private const string ReceiptFile = "installation.json";
     private sealed record Receipt(Dictionary<string, string?> Before, Dictionary<string, string?> After);
 
-    internal static string Export(string parent, IReadOnlyDictionary<string, byte[]> textures)
+    internal static string Export(string parent, IReadOnlyDictionary<string, byte[]> textures, string label = "Livree")
     {
         CheckDirectory(parent);
         var stage = NewDirectory(parent, "_odl-export-");
-        var result = Path.Combine(parent, "Livree-" + Guid.NewGuid().ToString("N")[..12]);
+        var result = Path.Combine(parent, label + "-" + Guid.NewGuid().ToString("N")[..12]);
         try
         {
             foreach (var (name, bytes) in textures) Write(Path.Combine(stage, name), bytes);
@@ -47,7 +47,10 @@ internal static class LiveryDelivery
         IReadOnlyDictionary<string, string?> expected) =>
         Apply(destination, textures.ToDictionary(p => p.Key, p => (byte[]?)p.Value, StringComparer.Ordinal), expected);
 
-    internal static string Restore(string destination, string backup, string[] names)
+    internal static string Restore(string destination, string backup, string[] names) =>
+        RestoreAny(destination, backup, [names]);
+
+    internal static string RestoreAny(string destination, string backup, string[][] allowedSets)
     {
         destination = Path.GetFullPath(destination);
         backup = Path.TrimEndingDirectorySeparator(Path.GetFullPath(backup));
@@ -58,14 +61,15 @@ internal static class LiveryDelivery
         CheckDirectory(backup);
         using var input = OpenBackupFile(Path.Combine(backup, ReceiptFile), 16_384);
         var receipt = JsonSerializer.Deserialize<Receipt>(input) ?? throw new IOException("Reçu d’installation absent.");
-        if (receipt.Before == null || receipt.After == null
-            || !names.ToHashSet(StringComparer.Ordinal).SetEquals(receipt.Before.Keys)
-            || !names.ToHashSet(StringComparer.Ordinal).SetEquals(receipt.After.Keys))
+        var names = receipt.Before == null || receipt.After == null ? null : allowedSets.FirstOrDefault(set =>
+            set.ToHashSet(StringComparer.Ordinal).SetEquals(receipt.Before.Keys)
+            && set.ToHashSet(StringComparer.Ordinal).SetEquals(receipt.After.Keys));
+        if (names == null)
             throw new IOException("La sauvegarde ne correspond pas aux fichiers de ce profil.");
         var textures = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
         foreach (var name in names)
         {
-            var hash = receipt.Before[name];
+            var hash = receipt.Before![name];
             if (hash == null) { textures.Add(name, null); continue; }
             using var file = OpenBackupFile(Path.Combine(backup, name), 80L * 1024 * 1024);
             var bytes = new byte[checked((int)file.Length)];
@@ -73,7 +77,7 @@ internal static class LiveryDelivery
             if (Hash(bytes) != hash) throw new IOException($"Sauvegarde altérée : {name}");
             textures.Add(name, bytes);
         }
-        return Apply(destination, textures, receipt.After);
+        return Apply(destination, textures, receipt.After!);
     }
 
     private static FileStream OpenBackupFile(string path, long limit)

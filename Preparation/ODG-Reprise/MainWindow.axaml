@@ -50,10 +50,13 @@
                 <Separator />
                 <MenuItem Header="Aperçu 3D…" Click="OnLiveryPreview" />
                 <MenuItem Header="Template et matériaux…" Click="OnLiveryMaterials" />
+                <MenuItem Header="Options du jeu…" Click="OnLiveryGameOptions" />
                 <MenuItem Header="Zones UV…" Click="OnLiveryZones" />
                 <MenuItem Header="Positionner la sélection en pixels…" Click="OnLiveryPosition" />
                 <MenuItem Header="Placement entre zones symétriques…" Click="OnLiverySymmetry" />
+                <MenuItem Header="Continuité carrosserie…" Click="OnLiveryContinuity" />
                 <MenuItem Header="Bibliothèque de logos et numéros" Click="OnLiveryLogos" />
+                <MenuItem Header="Remplacer les occurrences du logo…" Click="OnReplaceLiveryLogo" />
                 <MenuItem Header="Variantes d’équipe…" Click="OnLiveryVariants" />
                 <MenuItem Header="Préflight, export et installation…" Click="OnLiveryExport" />
             </MenuItem>
@@ -263,6 +266,7 @@
                 <ContentControl x:Name="AgentDockHost"><views:AgentPaletteControl x:Name="AgentPanel" /></ContentControl>
             </StackPanel>
         </Grid>
+        <Border Grid.Row="2" IsHitTestVisible="False" Background="{DynamicResource ShellPaletteBrush}" />
         <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*" Margin="12,2" MinHeight="30">
             <StackPanel x:Name="QuickColorAccess" x:DataType="vm:ShapePropertiesViewModel" Orientation="Horizontal" Spacing="6">
                 <TextBlock Text="Fond" VerticalAlignment="Center" FontSize="11" />

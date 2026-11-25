@@ -1,9 +1,16 @@
 <Project>
   <PropertyGroup>
-    <!-- Existing tracked bin/obj are preserved; qualification writes separately. -->
+    <OdlArtifactsRoot Condition="'$(OdlArtifactsRoot)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">E:/OpenDarkLivery/Development/</OdlArtifactsRoot>
     <OdlArtifactsRoot Condition="'$(OdlArtifactsRoot)' == ''">$(MSBuildThisFileDirectory)artifacts/</OdlArtifactsRoot>
-    <BaseIntermediateOutputPath>$(OdlArtifactsRoot)obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
-    <BaseOutputPath>$(OdlArtifactsRoot)bin/$(MSBuildProjectName)/</BaseOutputPath>
+    <_OdlArtifactDirectory>$([MSBuild]::EnsureTrailingSlash('$(OdlArtifactsRoot)'))</_OdlArtifactDirectory>
+    <BaseIntermediateOutputPath>$(_OdlArtifactDirectory)obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>$(BaseIntermediateOutputPath)</MSBuildProjectExtensionsPath>
+    <BaseOutputPath>$(_OdlArtifactDirectory)bin/$(MSBuildProjectName)/</BaseOutputPath>
+    <RestorePackagesPath>$(_OdlArtifactDirectory)packages/</RestorePackagesPath>
+    <VSTestResultsDirectory>$(_OdlArtifactDirectory)qualification/TestResults/$(MSBuildProjectName)/</VSTestResultsDirectory>
+    <!-- Reuse the already qualified local cache as a read-only fallback. New packages go to RestorePackagesPath. -->
+    <_OdlPreviousPackageCache>$(MSBuildThisFileDirectory)artifacts/odl-bascule-008/restore/packages</_OdlPreviousPackageCache>
+    <RestoreFallbackFolders Condition="Exists('$(_OdlPreviousPackageCache)')">$(RestoreFallbackFolders);$(_OdlPreviousPackageCache)</RestoreFallbackFolders>
     <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>

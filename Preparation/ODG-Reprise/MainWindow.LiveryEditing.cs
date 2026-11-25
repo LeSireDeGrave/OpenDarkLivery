@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -236,7 +237,8 @@ public partial class MainWindow
         }
         var dialog = LiveryDialog("Variantes d’équipe", out var body);
         body.Children.Add(LiveryLabel("Dans les objets texte de la livrée maître, utilisez {pilote}, {numero}, {pays}, "
-            + "{sponsor} et {categorie}. Le préflight et l’aperçu appliquent la variante sélectionnée."));
+            + "{sponsor} et {categorie}. Le préflight et l’aperçu appliquent la variante sélectionnée. "
+            + "Son calque personnel peut contenir des drapeaux, des sponsors ou d’autres objets indépendants."));
         var variants = project.Variants.ToList();
         var list = new ComboBox();
         body.Children.Add(list);
@@ -271,7 +273,7 @@ public partial class MainWindow
                     return;
                 }
                 var variant = new LiveryVariant(label, driver.Text ?? "", number.Text ?? "", country.Text ?? "",
-                    sponsor.Text ?? "", category.Text ?? "");
+                    sponsor.Text ?? "", category.Text ?? "", index < 0 ? null : variants[index].CustomLayer);
                 if (index < 0) { variants.Add(variant); index = variants.Count - 1; }
                 else variants[index] = variant;
                 warning.Text = "";
@@ -280,12 +282,62 @@ public partial class MainWindow
             LiveryButton("Supprimer la variante", () =>
             {
                 if (list.SelectedIndex <= 0) return;
+                var layerId = variants[list.SelectedIndex - 1].CustomLayer;
+                if (document.Layers.FirstOrDefault(layer => layer.Id == layerId) is { Shapes.Count: > 0 })
+                {
+                    warning.Text = "Déplacez ou retirez les objets du calque personnel avant de supprimer cette variante.";
+                    return;
+                }
                 variants.RemoveAt(list.SelectedIndex - 1);
                 Refresh(0);
             }),
-            LiveryButton("Appliquer au projet", () => dialog.Close(true))));
+            LiveryButton("Appliquer au projet", () => dialog.Close((true, -1)))));
+        body.Children.Add(LiveryRow(
+            LiveryButton("Éditer le calque personnel", () =>
+            {
+                if (list.SelectedIndex > 0) dialog.Close((true, list.SelectedIndex - 1));
+            }),
+            LiveryButton("Afficher la livrée maître", () => dialog.Close((true, -2)))));
         Refresh(0);
-        if (await dialog.ShowDialog<bool>(this) && !project.Variants.SequenceEqual(variants))
+        var (accepted, focus) = await dialog.ShowDialog<(bool Accepted, int Focus)>(this);
+        if (!accepted || !ReferenceEquals(document.Livery, project)) return;
+        if (focus != -1) FocusLiveryVariant(document, project, variants, focus);
+        else if (!project.Variants.SequenceEqual(variants))
             UpdateLiveryMetadata(document, project with { Variants = variants.ToArray() }, "Variantes d’équipe");
+    }
+
+    private void FocusLiveryVariant(Document document, LiveryProject project, List<LiveryVariant> variants, int index)
+    {
+        var variant = index >= 0 ? variants[index] : null;
+        var target = variant == null ? null : document.Layers.FirstOrDefault(layer => layer.Id == variant.CustomLayer);
+        Layer? newLayer = variant != null && target == null
+            ? new Layer("Variante · " + variant.Name, id: variant.CustomLayer) : null;
+        if (newLayer != null)
+        {
+            target = newLayer;
+            variants[index] = variant! with { CustomLayer = newLayer.Id };
+        }
+        var updated = project with { Variants = variants.ToArray() };
+        updated.Validate();
+        var previousActive = document.ActiveLayerId;
+        var scoped = document.Layers.Where(layer => project.IsVariantLayer(layer.Id) || updated.IsVariantLayer(layer.Id))
+            .Select(layer => (Layer: layer, Visible: layer.IsVisible)).ToArray();
+        document.History.Push(new LiveryEdit("Calques de variantes", () =>
+        {
+            if (newLayer != null) document.AddLayer(newLayer);
+            document.Livery = updated;
+            foreach (var (layer, _) in scoped) layer.IsVisible = ReferenceEquals(layer, target);
+            var active = target ?? document.Layers.FirstOrDefault(layer =>
+                layer.IsVisible && !layer.IsLocked && !updated.IsTechnical(layer.Id) && !updated.IsVariantLayer(layer.Id));
+            if (active != null) document.ActiveLayerId = active.Id;
+        }, () =>
+        {
+            document.Livery = project;
+            foreach (var (layer, visible) in scoped) layer.IsVisible = visible;
+            if (newLayer != null) document.RemoveLayer(newLayer);
+            document.ActiveLayerId = previousActive;
+        }));
+        _selectionService.ReplaceSelection([]);
+        RefreshAfterHistory();
     }
 }

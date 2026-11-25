@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Linq;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Services;
+
+namespace OpenDarkLivery.Candidate;
+
+public partial class MainWindow
+{
+    private string? _ams2Root;
+
+    private async void OnLiveryGameOptions(object? sender, RoutedEventArgs e)
+    {
+        const string title = "Options du jeu";
+        if (_viewModel?.Document is not Document { Livery: { } project } document)
+        {
+            await ShowMessage(title, "Ouvrez ou créez une livrée.");
+            return;
+        }
+        var dialog = LiveryDialog(title, out var body);
+        body.Children.Add(LiveryLabel(LiveryGames.Get(project.Game).Status));
+        Func<LiveryProject> update;
+        switch (project.Game)
+        {
+            case "iracing":
+                var team = new CheckBox { Content = "Peinture d’équipe", IsChecked = project.IRacing?.Team ?? false };
+                var number = new CheckBox { Content = "Numéro personnalisé sur la peinture", IsChecked = project.IRacing?.CustomNumber ?? false };
+                var alpha = new CheckBox { Content = "Le template exige un canal alpha", IsChecked = project.IRacing?.Alpha ?? false };
+                var verified = new CheckBox { Content = "Options vérifiées sur le template de la voiture", IsChecked = project.LevelsPrepared };
+                var id = new NumericUpDown { Minimum = 0, Maximum = int.MaxValue, Value = project.CustomerId, FormatString = "0" };
+                body.Children.Add(LiveryLabel("Identifiant pilote ou équipe selon le type de peinture"));
+                foreach (var control in new Control[] { id, team, number, alpha, verified }) body.Children.Add(control);
+                update = () => project with { CustomerId = (int)(id.Value ?? 0), LevelsPrepared = verified.IsChecked == true,
+                    IRacing = new(team.IsChecked == true, number.IsChecked == true, alpha.IsChecked == true) };
+                break;
+            case "ams2":
+                const string textureOnly = "Exporter le DDS seul";
+                var slot = new ComboBox { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
+                var slotStatus = LiveryLabel("");
+                var ams2 = new Automobilista2Profile();
+                body.Children.Add(LiveryLabel("Identifiants vérifiés dans le jeu avec -showLiveryIDs. Le nom provient du XML actif."));
+                body.Children.Add(slot);
+                body.Children.Add(slotStatus);
+                void LoadSlots(string? root)
+                {
+                    slot.ItemsSource = new[] { textureOnly };
+                    slot.SelectedIndex = 0;
+                    if (root == null)
+                    {
+                        slotStatus.Text = "Choisissez votre installation Steam pour sélectionner un slot.";
+                        return;
+                    }
+                    try
+                    {
+                        var slots = Ams2SlotCatalog.Read(root);
+                        _ams2Root = root;
+                        slot.ItemsSource = new object[] { textureOnly }.Concat(slots).ToArray();
+                        slot.SelectedItem = slots.FirstOrDefault(item => item.Id == project.Ams2Slot) is { } selected
+                            ? selected : textureOnly;
+                        slotStatus.Text = project.Ams2Slot is { } old && !slots.Any(item => item.Id == old)
+                            ? $"Le slot enregistré ({old}) est absent de cette version."
+                            : "L’installation demande une confirmation pour remplacer temporairement la livrée sélectionnée.";
+                    }
+                    catch (Exception error) { slotStatus.Text = error.Message; }
+                }
+                body.Children.Add(LiveryButton("Choisir l’installation AMS2…", async () =>
+                {
+                    if (await PickLiveryDirectory("Racine Steam d’Automobilista 2") is { } root) LoadSlots(root);
+                }));
+                LoadSlots(_ams2Root ?? ams2.DetectRoot());
+                update = () => project with { Ams2Slot = (slot.SelectedItem as Ams2SlotCatalog.Slot)?.Id };
+                break;
+            case "acr":
+                var use = new CheckBox { Content = "Enregistrer des réglages personnalisés dans livery.json", IsChecked = project.Rally != null };
+                var stickers = new CheckBox { Content = "Afficher les autocollants générés par le jeu", IsChecked = project.Rally?.Stickers ?? true };
+                NumericUpDown Slider(string label, double value)
+                {
+                    var input = new NumericUpDown { Value = (decimal)value, Minimum = 0, Maximum = 1, Increment = .05m };
+                    body.Children.Add(LiveryLabel(label));
+                    body.Children.Add(input);
+                    return input;
+                }
+                body.Children.Add(use);
+                body.Children.Add(stickers);
+                var roughness = Slider("Rugosité de la base", project.Rally?.Roughness ?? .5);
+                var metallic = Slider("Métal de la base", project.Rally?.Metallic ?? 0);
+                var windows = Slider("Rugosité du bandeau", project.Rally?.WindowRoughness ?? .5);
+                update = () => project with { Rally = use.IsChecked == true
+                    ? new(stickers.IsChecked == true, (double)(roughness.Value ?? .5m), (double)(metallic.Value ?? 0),
+                        (double)(windows.Value ?? .5m)) : null };
+                break;
+            default:
+                body.Children.Add(LiveryButton("Fermer", () => dialog.Close(false)));
+                await dialog.ShowDialog<bool>(this);
+                return;
+        }
+        body.Children.Add(LiveryButton("Appliquer", () => dialog.Close(true)));
+        if (await dialog.ShowDialog<bool>(this) && ReferenceEquals(document.Livery, project))
+            UpdateLiveryMetadata(document, update(), title);
+    }
+}

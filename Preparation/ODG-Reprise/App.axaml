@@ -9,7 +9,7 @@
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         </Style>
         <Style Selector="Menu">
-            <Setter Property="Background" Value="{DynamicResource ShellSurfaceBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ShellMenuBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         </Style>
         <Style Selector="TabControl">
@@ -66,7 +66,7 @@
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         </Style>
         <Style Selector="TabItem.navigation-tab:selected">
-            <Setter Property="Background" Value="{DynamicResource PanelBackgroundAlt}" />
+            <Setter Property="Background" Value="{DynamicResource ShellNavigationSelectedBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>

@@ -24,7 +24,13 @@ internal sealed record AssettoCorsaRallyProfile() : LiveryGameProfile("acr", "As
     internal override bool InstallAsNewFolder => true;
     internal override bool PreservePaintAlpha => true;
     internal override (int Width, int Height) OutputSize(LiveryProject project) => (4096, 4096);
-    internal override string[] TextureNames(LiveryProject project) => ["body_livery_albedo.dds", "livery.json", "icon.png"];
+    internal override string[] TextureNames(LiveryProject project) => NeedsNeutralWindow(project)
+        ? ["body_livery_albedo.dds", "livery.json", "icon.png", RallyMaterialFiles.WindowAlbedo]
+        : ["body_livery_albedo.dds", "livery.json", "icon.png"];
+
+    private static bool NeedsNeutralWindow(LiveryProject project) => project.Vehicle == "Peugeot306IIMaxi";
+
+    internal static byte[] EncodeNeutralWindow() => LiveryDds.EncodeTransparentBc3(4096, 4096);
 
     internal override string? DetectRoot()
     {
@@ -38,10 +44,19 @@ internal sealed record AssettoCorsaRallyProfile() : LiveryGameProfile("acr", "As
     {
         if (!Vehicles.Contains(project.Vehicle, StringComparer.Ordinal))
             throw new IOException("Identifiant de voiture Rally inconnu.");
-        var folder = Path.Combine(root, "Liveries", project.Vehicle);
-        if (!Directory.Exists(folder))
-            throw new IOException("Choisissez le dossier Documents/My Games/acr avec le dossier de la voiture créé par le jeu.");
-        return folder;
+        var liveries = Path.Combine(root, "Liveries");
+        var templateFolder = Path.Combine(liveries, project.Vehicle);
+        var gameFolder = project.Vehicle switch
+        {
+            "Peugeot306IIMaxi" => Path.Combine(liveries, "Peugeot306IIMaxiKitCar"),
+            "LanciaDeltaS4GroupB" => Path.Combine(liveries, "LanciaDeltaS4"),
+            _ => templateFolder
+        };
+        if (Directory.Exists(gameFolder))
+            return gameFolder;
+        if (Directory.Exists(templateFolder))
+            return templateFolder;
+        throw new IOException("Choisissez le dossier Documents/My Games/acr avec le dossier de la voiture créé par le jeu.");
     }
 
     internal override void Check(LiveryProject project, ImagePixels? regions, ImagePixels? overlay, List<string> errors)
@@ -54,15 +69,25 @@ internal sealed record AssettoCorsaRallyProfile() : LiveryGameProfile("acr", "As
             errors.Add("Confirmez que le guide reprend l’atlas Body de la voiture choisie.");
     }
 
-    internal override Dictionary<string, byte[]> Encode(LiveryProject project, byte[] paint, ImagePixels? regions)
+    internal override Dictionary<string, byte[]> Encode(LiveryProject project, byte[] paint, ImagePixels? regions) =>
+        EncodeWithMaterials(project, paint, null);
+
+    internal Dictionary<string, byte[]> EncodeWithMaterials(LiveryProject project, byte[] paint,
+        IReadOnlyDictionary<string, byte[]>? materials)
     {
         var (width, height) = OutputSize(project);
         var color = VectorColor.Parse(project.BaseColor);
-        var parameters = JsonSerializer.SerializeToUtf8Bytes(new
+        var parameters = new Dictionary<string, object>
         {
-            UseStickers = true,
-            BaseCoat_AlbedoColor = new { r = color.R / 255.0, g = color.G / 255.0, b = color.B / 255.0 }
-        });
+            ["UseStickers"] = project.Rally?.Stickers ?? true,
+            ["BaseCoat_AlbedoColor"] = new { r = color.R / 255.0, g = color.G / 255.0, b = color.B / 255.0 }
+        };
+        if (project.Rally is { } option)
+        {
+            parameters["BaseCoat_Roughness"] = option.Roughness;
+            parameters["BaseCoat_Metallic"] = option.Metallic;
+            parameters["WindowLivery_Roughness"] = option.WindowRoughness;
+        }
         using var icon = new SKBitmap(48, 48);
         for (var y = 0; y < 48; y++)
         for (var x = 0; x < 48; x++)
@@ -74,11 +99,16 @@ internal sealed record AssettoCorsaRallyProfile() : LiveryGameProfile("acr", "As
         }
         using var image = SKImage.FromBitmap(icon);
         using var encodedIcon = image.Encode(SKEncodedImageFormat.Png, 100) ?? throw new IOException("Encodage de l’icône impossible.");
-        return new(StringComparer.Ordinal)
+        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal)
         {
             ["body_livery_albedo.dds"] = LiveryDds.EncodeBc3(width, height, paint),
-            ["livery.json"] = parameters,
+            ["livery.json"] = JsonSerializer.SerializeToUtf8Bytes(parameters),
             ["icon.png"] = encodedIcon.ToArray()
         };
+        if (materials != null)
+            foreach (var (name, bytes) in materials) files.Add(name, bytes);
+        if (NeedsNeutralWindow(project) && !files.ContainsKey(RallyMaterialFiles.WindowAlbedo))
+            files.Add(RallyMaterialFiles.WindowAlbedo, EncodeNeutralWindow());
+        return files;
     }
 }
