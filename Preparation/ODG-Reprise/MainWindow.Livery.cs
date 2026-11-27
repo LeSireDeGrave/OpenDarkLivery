@@ -72,9 +72,13 @@ public partial class MainWindow
         return button;
     }
 
-    private async Task<string?> PickLiveryDirectory(string title)
+    private async Task<string?> PickLiveryDirectory(string title, string? initialDirectory = null)
     {
-        var folders = await StorageProvider.OpenFolderPickerAsync(new() { Title = title, AllowMultiple = false });
+        var initial = initialDirectory == null ? null : await StorageProvider.TryGetFolderFromPathAsync(initialDirectory);
+        var folders = await StorageProvider.OpenFolderPickerAsync(new()
+        {
+            Title = title, AllowMultiple = false, SuggestedStartLocation = initial
+        });
         return folders.Count == 1 ? folders[0].TryGetLocalPath() : null;
     }
 

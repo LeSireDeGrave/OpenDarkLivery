@@ -18,6 +18,10 @@ internal static class RallyMaterialFiles
         new("body_livery_metallic.dds", true, Compression.Bc4),
         new("body_livery_coat_mask.dds", true, Compression.Bc1, Compression.Bc3, Compression.Bc7)
     ];
+    internal static IEnumerable<string> Names
+    {
+        get { foreach (var map in Maps) yield return map.Name; }
+    }
 
     internal static Dictionary<string, byte[]> Read(string directory)
     {

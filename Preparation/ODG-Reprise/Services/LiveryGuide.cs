@@ -37,7 +37,7 @@ internal sealed record LiveryGuideInstructions(string Template, string Verify, s
             "Dans acr/Content/LiveryTemplates, consultez le Readme.pdf fourni avec votre version et chargez l’atlas carrosserie du bon modèle. Identifiez les vitrages et le bandeau séparément.",
             "Vérifiez l’identité du modèle, l’alpha et les cartes ou paramètres de matériau selon le Readme du jeu installé.",
             "Préparez body_livery_albedo.dds, livery.json, l’icône et les cartes nécessaires à ce modèle.",
-            "Fermez Rally. ODL crée un sous-dossier pour votre livrée dans Documents/My Games/acr/Liveries, sous le dossier du modèle.",
+            "Fermez Rally. ODL installe la livrée sous le dossier du modèle. Réinstallez depuis le même projet pour la mettre à jour. Restaurer une version remet la sauvegarde choisie.",
             "Relancez Rally et ouvrez le menu de sélection du véhicule. Sur le bon modèle, choisissez votre nouvelle livrée. Vérifiez-la au garage puis lancez une spéciale pour contrôler le rendu en situation."),
         "iracing" => new(
             "Téléchargez le PSD officiel de la voiture possédée depuis son écran de peinture. Associez le dossier paint réellement créé par iRacing pour ce modèle.",

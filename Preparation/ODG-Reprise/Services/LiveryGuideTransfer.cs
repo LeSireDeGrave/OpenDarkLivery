@@ -43,14 +43,16 @@ internal static class LiveryGuideTransfer
                 Same(first.Files!, AceEvoDelivery.Inspect(sandbox.FullName, document, title, car.Id).Files!);
                 return;
             }
-            if (profile.InstallAsNewFolder)
+            if (profile is AssettoCorsaRallyProfile)
             {
-                var path = LiveryDelivery.InstallNewLivery(sandbox.FullName, files, 25);
-                LiveryDelivery.VerifyExport(path, files);
-                var withdrawn = Path.Combine(sandbox.FullName, "_livree-retiree");
-                Directory.Move(path, withdrawn);
-                if (Directory.Exists(path)) throw new IOException("Retrait isolé incomplet.");
-                LiveryDelivery.VerifyExport(withdrawn, files);
+                var rallyTarget = RallyDelivery.Inspect(sandbox.FullName, document, project.Vehicle);
+                RallyDelivery.Install(sandbox.FullName, rallyTarget, files);
+                LiveryDelivery.VerifyExport(rallyTarget.Path, files);
+                var first = RallyDelivery.Inspect(sandbox.FullName, document, project.Vehicle);
+                var backup = RallyDelivery.Install(sandbox.FullName, first, files)
+                    ?? throw new IOException("Sauvegarde Rally isolée manquante.");
+                RallyDelivery.Restore(first, backup);
+                Same(first.Files!, RallyDelivery.Inspect(sandbox.FullName, document, project.Vehicle).Files!);
                 return;
             }
             var target = sandbox.FullName;

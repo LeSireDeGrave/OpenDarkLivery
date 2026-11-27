@@ -96,6 +96,11 @@ internal static class LiveryDelivery
         IReadOnlyDictionary<string, string?> expected) =>
         Apply(destination, textures.ToDictionary(p => p.Key, p => (byte[]?)p.Value, StringComparer.Ordinal), expected);
 
+    internal static string ReplaceLiveryFiles(string destination, IReadOnlyDictionary<string, byte[]> textures,
+        IReadOnlyDictionary<string, string?> expected) =>
+        Apply(destination, expected.Keys.ToDictionary(name => name, name => textures.GetValueOrDefault(name),
+            StringComparer.Ordinal), expected);
+
     internal static string Restore(string destination, string backup, string[] names) =>
         RestoreAny(destination, backup, [names]);
 

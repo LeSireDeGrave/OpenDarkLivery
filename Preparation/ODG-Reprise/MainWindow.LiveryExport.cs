@@ -216,7 +216,7 @@ public partial class MainWindow
         export.IsEnabled = install.IsEnabled = false;
         install.IsVisible = profile.CanInstall;
         var restore = LiveryButton("Restaurer une version…", () => dialog.Close("restore"));
-        restore.IsVisible = profile.CanInstall && !profile.InstallAsNewFolder
+        restore.IsVisible = profile.CanInstall && (!profile.InstallAsNewFolder || profile is AssettoCorsaRallyProfile)
             && (profile is not AssettoCorsaEvoProfile || evoNative && evoRoot != null)
             && (profile is not Automobilista2Profile || project.Ams2Slot.HasValue);
         body.Children.Add(LiveryRow(export, zip, batch, isolated, install, restore));
@@ -269,7 +269,8 @@ public partial class MainWindow
         {
             var action = await dialog.ShowDialog<string?>(this);
             if (action != null && !ReferenceEquals(document.Livery, project)) return;
-            var master = SelectedLiveryVariant(project, variant) == null;
+            var selectedVariant = SelectedLiveryVariant(project, variant)?.Name;
+            var master = selectedVariant == null;
             string? key = null;
             if (action != null && master)
             {
@@ -279,7 +280,7 @@ public partial class MainWindow
             if (action == "restore")
             {
                 if (profile is AssettoCorsaEvoProfile) await TransferAceEvo(document, project, null, null, restore: true, key);
-                else await RestoreLivery(document, project, profile, key);
+                else await RestoreLivery(document, project, profile, key, selectedVariant);
                 return;
             }
             if (action == "preview" && paint != null && profile is Automobilista2Profile ams2Preview
@@ -353,7 +354,7 @@ public partial class MainWindow
                 await ShowMessage("Livrée exportée", folder + "\n\n" + profile.Status + warning);
             }
             else if (profile is AssettoCorsaEvoProfile) await TransferAceEvo(document, project, paint, materials, restore: false, key);
-            else await InstallLivery(document, project, profile, paint, regions, materials, key, bc3);
+            else await InstallLivery(document, project, profile, paint, regions, materials, key, bc3, selectedVariant);
         }
         catch (Exception ex) { await ShowMessage("Livrée non transférée", ex.Message); }
     }
@@ -412,7 +413,7 @@ public partial class MainWindow
     }
 
     private async Task InstallLivery(Document document, LiveryProject project, LiveryGameProfile profile, byte[] paint, ImagePixels? region,
-        IReadOnlyDictionary<string, byte[]>? materials, string? key, Bc3Export? bc3)
+        IReadOnlyDictionary<string, byte[]>? materials, string? key, Bc3Export? bc3, string? variant)
     {
         if (profile is IRacingProfile && materials != null
             && !await ConfirmAsync("Installer la peinture iRacing", "Ce parcours installe la peinture. Utilisez Exporter vers un dossier pour récupérer la carte spéculaire.",
@@ -448,14 +449,23 @@ public partial class MainWindow
             await CompleteGuideInstall(document, project, key, $"Build Steam · {build}\nSlot · {choice}\n{destination}\nSauvegarde · {receipt}");
             return;
         }
-        if (profile.InstallAsNewFolder)
+        if (profile is AssettoCorsaRallyProfile)
         {
-            var name = LiveryDelivery.NewLiveryName();
-            const string withdrawal = "Fermez le jeu. Pour retirer cette livrée, déplacez uniquement ce nouveau dossier hors de Liveries. Vous pourrez le remettre ensuite.";
-            if (!await ConfirmGuideInstall(project, Path.Combine(destination, name), files.Keys, null, "", withdrawal)
+            var target = await RunLiveryIo(() => RallyDelivery.Inspect(destination, document.OdlId, project.Vehicle, variant));
+            var before = target.Files?.Where(entry => entry.Value != null).ToDictionary(entry => entry.Key, entry => entry.Value);
+            var restoration = before == null
+                ? "Fermez Rally. Une nouvelle livrée sera associée à ce projet pour les prochaines mises à jour."
+                : "Fermez Rally. La version précédente sera sauvegardée et accessible via Restaurer une version.";
+            if (!await ConfirmGuideInstall(project, target.Path, files.Keys, before, "", restoration)
                 || !ReferenceEquals(document.Livery, project)) return;
-            var result = await RunLiveryIo(() => LiveryDelivery.InstallNewLivery(destination, files, limit: 25, name));
-            await CompleteGuideInstall(document, project, key, result + "\n" + withdrawal);
+            var result = await RunLiveryIo(() =>
+            {
+                RallyDelivery.EnsureGameClosed();
+                var backup = RallyDelivery.Install(destination, target, files);
+                LiveryDelivery.VerifyExport(target.Path, files);
+                return backup;
+            });
+            await CompleteGuideInstall(document, project, key, target.Path + (result == null ? "" : "\nSauvegarde · " + result));
             return;
         }
         var expected = await RunLiveryIo(() => LiveryDelivery.Inspect(destination, files.Keys));
@@ -464,33 +474,53 @@ public partial class MainWindow
         {
             var vehicle = WorkshopCatalog.Resolve(project.Game, project.VehicleClass, project.Vehicle);
             message = $"LMU lit ces fichiers partagés sur la voiture {vehicle.Label} ({vehicle.DisplayCategory}) sélectionnée dans le Showroom. "
-                + "Vérifiez le modèle et sa catégorie avant de confirmer.";
+                + "Vérifiez le modèle et sa catégorie et fermez complètement LMU avant de confirmer.";
         }
         if (!await ConfirmGuideInstall(project, destination, files.Keys, expected, message,
             "Un reçu et les contenus remplacés seront disponibles dans Restaurer une version.")
             || !ReferenceEquals(document.Livery, project)) return;
-        var backup = await RunLiveryIo(() => LiveryDelivery.Install(destination, files, expected));
+        var backup = await RunLiveryIo(() =>
+        {
+            if (profile is LeMansUltimateProfile) EnsureLmuClosed();
+            return LiveryDelivery.Install(destination, files, expected);
+        });
         var details = "\n\nReçu et sauvegarde : " + backup
             + "\nPour revenir à la version précédente, sélectionnez ce dossier dans « Restaurer une version… ».";
         await CompleteGuideInstall(document, project, key, destination + details);
     }
 
-    private async Task RestoreLivery(Document document, LiveryProject project, LiveryGameProfile profile, string? key)
+    private async Task RestoreLivery(Document document, LiveryProject project, LiveryGameProfile profile, string? key, string? variant)
     {
         var destination = await PickLiveryDestination(project, profile, restoring: true);
         if (destination == null) return;
-        var backup = await PickLiveryDirectory("Dossier ODL-Sauvegarde à restaurer");
+        var rally = profile is AssettoCorsaRallyProfile
+            ? await RunLiveryIo(() => RallyDelivery.Inspect(destination, document.OdlId, project.Vehicle, variant)) : null;
+        if (rally is { Files: null })
+            throw new IOException("Aucune livrée Rally installée par ce projet à cet emplacement.");
+        var backup = await PickLiveryDirectory("Dossier ODL-Sauvegarde à restaurer", rally?.Path ?? destination);
         if (backup == null) return;
         var fileSets = profile is Automobilista2Profile { Car: { } car } && project.Ams2Slot is { } slot
             ? Ams2Overrides.RestorationSets(slot, car) : [profile.TextureNames(project)];
-        if (!await ConfirmAsync("Restaurer la livrée précédente", backup + "\n\nDestination\n" + destination
-            + "\n\nLes fichiers de la version courante seront conservés dans une nouvelle sauvegarde.", "Restaurer", 360))
+        if (!await ConfirmAsync("Restaurer la livrée précédente", backup + "\n\nDestination\n" + (rally?.Path ?? destination)
+            + "\n\nFermez le jeu. La version courante sera conservée dans une nouvelle sauvegarde.", "Restaurer", 360)
+            || !ReferenceEquals(document.Livery, project))
             return;
-        if (profile is Automobilista2Profile) Ams2SlotCatalog.EnsureGameClosed();
-        var recovery = await RunLiveryIo(() => LiveryDelivery.RestoreAny(destination, backup, fileSets));
-        await ShowMessage("Version restaurée", destination + "\n\nSauvegarde de la version déplacée\n" + recovery
+        var recovery = await RunLiveryIo(() =>
+        {
+            if (profile is Automobilista2Profile) Ams2SlotCatalog.EnsureGameClosed();
+            if (profile is LeMansUltimateProfile) EnsureLmuClosed();
+            if (rally != null)
+            {
+                RallyDelivery.EnsureGameClosed();
+                return RallyDelivery.Restore(rally, backup);
+            }
+            return LiveryDelivery.RestoreAny(destination, backup, fileSets);
+        });
+        await ShowMessage("Version restaurée", (rally?.Path ?? destination) + "\n\nSauvegarde de la version déplacée\n" + recovery
             + UpdateGuideEvidence(document, key, log => log with { Installation = null, Observation = null }));
     }
+
+    private static void EnsureLmuClosed() => LiveryProcessGuard.EnsureClosed("Le Mans Ultimate", "Le Mans Ultimate");
 
     private async Task InstallAms2Preview(Document document, LiveryProject project, Automobilista2Profile profile, byte[] preview)
     {
