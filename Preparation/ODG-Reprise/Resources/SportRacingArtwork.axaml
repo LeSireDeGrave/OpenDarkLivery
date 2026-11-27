@@ -14,9 +14,9 @@
         <GradientStop Color="#82000D" Offset="1" />
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="ShellSectionBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-        <GradientStop Color="#AB0013" Offset="0" />
-        <GradientStop Color="#83000D" Offset="0.64" />
-        <GradientStop Color="#59000B" Offset="1" />
+        <GradientStop Color="#9D1022" Offset="0" />
+        <GradientStop Color="#720D1D" Offset="0.64" />
+        <GradientStop Color="#530D1A" Offset="1" />
     </LinearGradientBrush>
     <StaticResource x:Key="ShellSectionLabelBrush" ResourceKey="ShellSectionBrush" />
     <LinearGradientBrush x:Key="ShellStatusBrush" StartPoint="0%,100%" EndPoint="100%,0%">

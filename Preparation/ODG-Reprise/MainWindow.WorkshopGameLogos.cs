@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.IO;
+using System.Linq;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
+using Avalonia.Styling;
+using OpenDarkLivery.Candidate.Services;
+
+namespace OpenDarkLivery.Candidate;
+
+public partial class MainWindow
+{
+    private static ToggleButton WorkshopGameCard(LiveryGameProfile game, bool selected, Action choose, Action<Action> register)
+    {
+        var name = WorkshopHeading(game.Name, 17);
+        name.TextAlignment = TextAlignment.Center;
+        var fallback = WorkshopHeading(game.Name, 25);
+        fallback.TextAlignment = TextAlignment.Center;
+        fallback.VerticalAlignment = VerticalAlignment.Center;
+        var logo = new Image
+        {
+            Name = "WorkshopGameLogo",
+            MaxWidth = 306, MaxHeight = 84, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+        };
+        var face = new Grid { RowDefinitions = new("*,Auto"), RowSpacing = 10 };
+        face.Children.Add(logo);
+        face.Children.Add(fallback);
+        Grid.SetRow(name, 1);
+        face.Children.Add(name);
+        var indicator = new Border
+        {
+            Classes = { "game-card-selection" }, Height = 3, VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(0, 0, 0, -7)
+        };
+        var card = new ToggleButton
+        {
+            Classes = { "workshop-game-card" }, IsChecked = selected,
+            Content = new Grid { Children = { face, indicator } }
+        };
+        void Refresh()
+        {
+            var bitmap = WorkshopGameLogos.Load(game.Id, card.ActualThemeVariant == ThemeVariant.Light);
+            var previous = logo.Source as Bitmap;
+            logo.Source = bitmap;
+            previous?.Dispose();
+            logo.IsVisible = name.IsVisible = bitmap != null;
+            fallback.IsVisible = bitmap == null;
+        }
+        register(Refresh);
+        card.Click += (_, _) => choose();
+        card.ActualThemeVariantChanged += (_, _) => { if (card.IsLoaded) Refresh(); };
+        card.AttachedToVisualTree += (_, _) => Refresh();
+        card.DetachedFromVisualTree += (_, _) =>
+        {
+            var previous = logo.Source as Bitmap;
+            logo.Source = null;
+            previous?.Dispose();
+        };
+        AutomationProperties.SetName(card, game.Name);
+        AutomationProperties.SetHelpText(card, game.Status);
+        ToolTip.SetTip(card, game.Status);
+        return card;
+    }
+
+    private async void ShowWorkshopGameLogos(LiveryGameProfile? current, Action refresh)
+    {
+        var profiles = LiveryGames.Profiles.ToArray();
+        var games = new ComboBox
+        {
+            ItemsSource = profiles.Select(game => game.Name).ToArray(),
+            SelectedIndex = Math.Max(0, Array.IndexOf(profiles, current)),
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        AutomationProperties.SetName(games, "Jeu");
+        var window = new Window
+        {
+            Name = "WorkshopGameLogoSettings", Title = "Logos locaux", Width = 520,
+            SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
+        var body = new StackPanel { Margin = new Thickness(20), Spacing = 12, Children =
+        {
+            WorkshopSecondary("Associez un PNG sur fond transparent pour chaque thème. Les images sont copiées dans le profil local d’ODL."),
+            games
+        }};
+        var status = WorkshopSecondary("");
+        var versions = new (bool Light, TextBlock Status, Button Remove)[2];
+        versions[0] = AddVersion(true, "Clair");
+        versions[1] = AddVersion(false, "Sombre et Sport");
+        body.Children.Add(status);
+        var close = WorkshopButton("Fermer", () => window.Close());
+        close.IsCancel = true;
+        body.Children.Add(close);
+        games.SelectionChanged += (_, _) => RefreshRows();
+        RefreshRows();
+        window.Content = body;
+        await window.ShowDialog(this);
+
+        (bool Light, TextBlock Status, Button Remove) AddVersion(bool light, string label)
+        {
+            var summary = WorkshopSecondary("");
+            var pick = WorkshopButton($"Choisir un PNG · {label}", () => _ = Pick(light));
+            var remove = WorkshopButton("Retirer", () =>
+            {
+                try
+                {
+                    File.Delete(WorkshopGameLogos.PathFor(profiles[games.SelectedIndex].Id, light));
+                    RefreshRows();
+                    refresh();
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                { status.Text = error.Message; }
+            });
+            AutomationProperties.SetName(remove, $"Retirer le logo · {label}");
+            body.Children.Add(LiveryRow(pick, remove, summary));
+            return (light, summary, remove);
+        }
+
+        async System.Threading.Tasks.Task Pick(bool light)
+        {
+            var game = profiles[games.SelectedIndex];
+            status.Text = "";
+            try
+            {
+                var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+                {
+                    Title = game.Name + " · Logo sur fond transparent",
+                    FileTypeFilter = [new FilePickerFileType("PNG") { Patterns = ["*.png"] }]
+                });
+                if (files.Count != 1 || files[0].TryGetLocalPath() is not { } path) return;
+                WorkshopGameLogos.Associate(game.Id, light, path);
+                RefreshRows();
+                refresh();
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
+                or ArgumentException or InvalidOperationException or NotSupportedException)
+            { status.Text = error.Message; }
+        }
+
+        void RefreshRows()
+        {
+            status.Text = "";
+            foreach (var (light, summary, remove) in versions)
+            {
+                var exists = File.Exists(WorkshopGameLogos.PathFor(profiles[games.SelectedIndex].Id, light));
+                summary.Text = exists ? "PNG associé" : "Nom du jeu";
+                remove.IsEnabled = exists;
+            }
+        }
+    }
+}

@@ -8,11 +8,11 @@ namespace OpenDarkLivery.Candidate.Viewport;
 
 public static class ShapeMoveSmartGuides
 {
-    public static ShapeBounds[] ReferenceBounds(IDocument document, IEnumerable<IShape> moving)
+    public static ShapeBounds[] ReferenceBounds(IDocument document, IEnumerable<IShape> moving, Func<IShape, bool>? include = null)
     {
         var excluded = moving.ToHashSet();
         return document.Layers.Where(layer => layer.IsVisible).SelectMany(layer => layer.Shapes)
-            .Where(shape => shape.IsVisible && !excluded.Contains(shape) &&
+            .Where(shape => shape.IsVisible && (include?.Invoke(shape) ?? true) && !excluded.Contains(shape) &&
                 (shape is not IGroupShape group || !excluded.Any(item => GroupHierarchy.Contains(group, item))))
             .Select(shape => shape.GetWorldBounds()).ToArray();
     }

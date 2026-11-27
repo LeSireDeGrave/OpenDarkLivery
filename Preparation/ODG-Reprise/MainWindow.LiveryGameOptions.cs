@@ -25,6 +25,25 @@ public partial class MainWindow
         Func<LiveryProject> update;
         switch (project.Game)
         {
+            case "acevo":
+                if (project.AceEvo is { } target)
+                {
+                    var car = EvoGaragePicker(body, project.Vehicle, target.CarGuid, out _);
+                    var destination = LiveryLabel("");
+                    body.Children.Add(destination);
+                    void RefreshDestination() => destination.Text = car.SelectedItem is AceEvoGarage.SavedCar
+                        && AceEvoGarage.DetectRoot() is { } root
+                        ? AceEvoDelivery.Destination(root, document.OdlId, document.Title)
+                        : "PNG de travail disponible. Sélectionnez une voiture pour produire un paquet natif.";
+                    car.SelectionChanged += (_, _) => RefreshDestination();
+                    RefreshDestination();
+                    update = () => project with { AceEvo = car.SelectedItem is AceEvoGarage.SavedCar picked
+                        ? target with { CarGuid = picked.Id, Profile = picked.Profile }
+                        : target with { CarGuid = null, Profile = null } };
+                    break;
+                }
+                body.Children.Add(LiveryLabel("Créez une livrée depuis le PSD Kunos du modèle pour associer une voiture du garage."));
+                goto default;
             case "iracing":
                 var team = new CheckBox { Content = "Peinture d’équipe", IsChecked = project.IRacing?.Team ?? false };
                 var number = new CheckBox { Content = "Numéro personnalisé sur la peinture", IsChecked = project.IRacing?.CustomNumber ?? false };

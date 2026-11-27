@@ -144,6 +144,7 @@
     <StaticResource x:Key="ShellToolbarBrush" ResourceKey="ShellSurfaceBrush" />
     <StaticResource x:Key="ShellStatusBrush" ResourceKey="ShellSurfaceBrush" />
     <StaticResource x:Key="ShellSectionBrush" ResourceKey="PanelBackground" />
+    <StaticResource x:Key="WorkshopSelectionSurface" ResourceKey="PanelBackground" />
     <StaticResource x:Key="ShellSelectedTabInkBrush" ResourceKey="AccentBrush" />
     <StaticResource x:Key="ShellNavigationSelectedBrush" ResourceKey="PanelBackgroundAlt" />
     <SolidColorBrush x:Key="ShellPaletteBrush" Color="Transparent" />

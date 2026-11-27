@@ -10,9 +10,9 @@ namespace OpenDarkLivery.Candidate;
 
 public partial class MainWindow
 {
-    private bool CanEditSelection(ShapeEditingLocks operation) => _viewModel != null &&
+    private bool CanEditSelection(ShapeEditingLocks operation) => !IsFinalArtworkPreview && _viewModel != null &&
         ShapeEditPolicy.CanEdit(_viewModel.Document, _selectionService.GetSelectedShapes(), operation);
-    private bool CanEditShape(IShape shape, ShapeEditingLocks operation) => _viewModel != null && ShapeEditPolicy.CanEdit(_viewModel.Document, PathEditOwner(shape), operation);
+    private bool CanEditShape(IShape shape, ShapeEditingLocks operation) => !IsFinalArtworkPreview && _viewModel != null && ShapeEditPolicy.CanEdit(_viewModel.Document, PathEditOwner(shape), operation);
     private static ShapeEditingLocks HandleOperation(TransformationHandleKind handle) => handle switch
     {
         TransformationHandleKind.Rotation => ShapeEditingLocks.Rotation,

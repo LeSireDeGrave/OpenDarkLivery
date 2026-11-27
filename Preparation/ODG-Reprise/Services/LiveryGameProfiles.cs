@@ -33,7 +33,7 @@ internal static class LiveryGames
     [
         new LeMansUltimateProfile(),
         new Automobilista2Profile(),
-        new AssettoCorsaEvoExchange(),
+        new AssettoCorsaEvoProfile(),
         new AssettoCorsaRallyProfile(),
         new IRacingProfile()
     ];
@@ -108,21 +108,35 @@ internal sealed record Automobilista2Profile() : LiveryGameProfile("ams2", "Auto
     }
 }
 
-internal sealed record AssettoCorsaEvoExchange() : LiveryGameProfile("acevo", "Assetto Corsa EVO",
-    "PNG de travail à transférer vers les outils de création Kunos. Le format natif et l’installation dans EVO ne sont pas validés.")
+internal sealed record AssettoCorsaEvoProfile() : LiveryGameProfile("acevo", "Assetto Corsa EVO",
+    "Livrée externe liée à une voiture sauvegardée. Redémarrez AC EVO après le transfert et choisissez la livrée dans la personnalisation.")
 {
     internal override bool CanExport => true;
-    internal override bool CanInstall => false;
-    internal override bool PreservePaintAlpha => true;
-    internal override string[] TextureNames(LiveryProject project) => ["peinture-intermediaire.png"];
-    internal override void Check(LiveryProject project, ImagePixels? regions, ImagePixels? overlay, List<string> errors) { }
+    internal override string? DetectRoot() => AceEvoGarage.DetectRoot();
+    internal override bool PreserveAlpha(LiveryProject project) => project.AceEvo?.CarGuid == null;
+    internal override string[] TextureNames(LiveryProject project) => project.AceEvo?.CarGuid == null
+        ? ["peinture-intermediaire.png"] : [AceEvoTextures.Manifest, AceEvoTextures.Color];
+    internal override void Check(LiveryProject project, ImagePixels? regions, ImagePixels? overlay, List<string> errors)
+    {
+        if (project.AceEvo is not { CarGuid: not null } target) return;
+        if (AceEvoGarage.NativeId(project.Vehicle) != target.NativeModel)
+            errors.Add("Le modèle de la voiture sauvegardée ne correspond pas au gabarit du projet.");
+        if (!AceEvoTextures.ValidDimension(project.Width) || !AceEvoTextures.ValidDimension(project.Height))
+            errors.Add("L’atlas AC EVO doit avoir des dimensions en puissances de deux jusqu’à 4096 px.");
+    }
     internal override Dictionary<string, byte[]> Encode(LiveryProject project, byte[] paint, ImagePixels? regions) =>
-        new(StringComparer.Ordinal) { [TextureNames(project)[0]] = LiveryTextures.EncodePng(project.Width, project.Height, paint) };
+        EncodeWithMaps(project, paint, null);
+
+    internal Dictionary<string, byte[]> EncodeWithMaps(LiveryProject project, byte[] paint, IReadOnlyDictionary<string, byte[]>? optional) =>
+        project.AceEvo?.CarGuid == null
+        ? new(StringComparer.Ordinal) { ["peinture-intermediaire.png"] = LiveryTextures.EncodePng(project.Width, project.Height, paint) }
+        : AceEvoTextures.Encode(project, paint, optional);
 }
 
 internal sealed record LeMansUltimateProfile() : LiveryGameProfile("lmu", "Le Mans Ultimate",
     "Deux TGA pour le showroom. Dans LMU, utilisez Reload pour lire les fichiers locaux et contrôler les matériaux. Upload est une action serveur distincte.")
 {
+    internal static readonly string ShowroomDirectory = Path.Combine("UserData", "Liveries");
     internal override bool CanExport => true;
     internal override string[] TextureNames(LiveryProject project) => ["customskin.tga", "customskin_region.tga"];
     internal override string? DetectRoot()
@@ -139,7 +153,7 @@ internal sealed record LeMansUltimateProfile() : LiveryGameProfile("lmu", "Le Ma
     internal override string Destination(string root, LiveryProject project)
     {
         if (!IsGameRoot(root)) throw new IOException("Choisissez la racine Steam de Le Mans Ultimate.");
-        var destination = Path.Combine(root, "UserData", "Liveries");
+        var destination = Path.Combine(root, ShowroomDirectory);
         if (!Directory.Exists(destination))
             throw new IOException("Ouvrez le showroom LMU pour préparer UserData/Liveries.");
         return destination;
@@ -147,8 +161,10 @@ internal sealed record LeMansUltimateProfile() : LiveryGameProfile("lmu", "Le Ma
 
     internal override void Check(LiveryProject project, ImagePixels? regions, ImagePixels? overlay, List<string> errors)
     {
+        var vehicle = WorkshopCatalog.Resolve(Id, project.VehicleClass, project.Vehicle);
+        if (WorkshopCatalog.LmuTemplateConflict(vehicle, project.Template) is { } conflict) errors.Add(conflict);
         if (!project.LevelsPrepared)
-            errors.Add("Confirmez la préparation depuis le template de la voiture, Mask désactivé et Levels appliqué.");
+            errors.Add("Confirmez que les niveaux et les protections du template de la voiture ont été vérifiés.");
         if (overlay == null || !overlay.HasAlpha || !HasOpaquePixel(overlay.Rgba))
             errors.Add("Fournissez un PNG transparent contenant les éléments de carrosserie protégés.");
         if (regions == null)
@@ -156,15 +172,9 @@ internal sealed record LeMansUltimateProfile() : LiveryGameProfile("lmu", "Le Ma
             errors.Add("La carte de matériaux d’origine est absente ou a été modifiée.");
             return;
         }
-        var rgba = regions.Rgba;
-        for (var i = 0; i < rgba.Length; i += 4)
-        {
-            var allowed = (rgba[i], rgba[i + 1], rgba[i + 2]) is (0, 0, 0) or (255, 0, 0)
-                or (0, 255, 0) or (0, 0, 255) or (255, 255, 255);
-            if (allowed && rgba[i + 3] == 255) continue;
-            errors.Add($"Carte matériaux à corriger au pixel ({(i / 4) % regions.Width}, {(i / 4) / regions.Width}). Utilisez noir, rouge, vert, bleu ou blanc opaques, sans anticrénelage.");
-            break;
-        }
+        var invalid = LiveryTextures.FirstInvalidLmuRegionPixel(regions);
+        if (invalid >= 0)
+            errors.Add($"Carte matériaux à corriger au pixel ({invalid % regions.Width}, {invalid / regions.Width}). Utilisez noir, rouge, vert, bleu ou blanc opaques, sans anticrénelage.");
     }
 
     private static bool HasOpaquePixel(ReadOnlySpan<byte> rgba)

@@ -1,22 +1,23 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- Fluent templates still inherit Dark. Override the brushes used by the shell and its controls. -->
-    <SolidColorBrush x:Key="PanelBackground" Color="#242326" />
+    <SolidColorBrush x:Key="PanelBackground" Color="#401A22" />
+    <SolidColorBrush x:Key="WorkshopSelectionSurface" Color="#25252A" />
     <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#31151A" />
     <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#272126" />
     <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#272126" />
     <SolidColorBrush x:Key="ToolTipBackground" Color="#272126" />
     <SolidColorBrush x:Key="SystemControlTransientBackgroundBrush" Color="#272126" />
-    <SolidColorBrush x:Key="WindowBackground" Color="#19191B" />
+    <SolidColorBrush x:Key="WindowBackground" Color="#300E17" />
     <SolidColorBrush x:Key="TextControlBackground" Color="#17191C" />
     <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#17191C" />
     <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#17191C" />
-    <SolidColorBrush x:Key="PanelBackgroundAlt" Color="#292C30" />
+    <SolidColorBrush x:Key="PanelBackgroundAlt" Color="#4A2028" />
     <SolidColorBrush x:Key="ComboBoxBackground" Color="#292C30" />
     <SolidColorBrush x:Key="ButtonBackground" Color="#292C30" />
     <SolidColorBrush x:Key="ToggleButtonBackground" Color="#292C30" />
     <SolidColorBrush x:Key="SplitButtonBackground" Color="#292C30" />
-    <SolidColorBrush x:Key="BorderBrush" Color="#6B353C" />
+    <SolidColorBrush x:Key="BorderBrush" Color="#8A414A" />
     <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#A62A37" />
     <SolidColorBrush x:Key="FlyoutPresenterBorderBrush" Color="#373B42" />
     <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#373B42" />

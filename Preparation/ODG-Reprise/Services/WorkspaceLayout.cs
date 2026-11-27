@@ -55,7 +55,8 @@ public sealed class WorkspaceLayout
             new("properties",DockSide.Right,0,true), new("colors",DockSide.Right,2,false),
             new("image",DockSide.Left,6,true),
             new("library",DockSide.Left,7,true), new("agent",DockSide.Right,3,false),
-            new("work",DockSide.Right,4,false)
+            new("work",DockSide.Right,4,false), new("workshop-tools",DockSide.Left,0,false),
+            new("workshop-resources",DockSide.Right,5,false)
         },
         Active = new() { [DockSide.Left]="objects", [DockSide.Right]="properties" }
     };

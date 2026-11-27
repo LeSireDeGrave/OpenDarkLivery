@@ -1,0 +1,515 @@
+{
+  "schema": 1,
+  "game": "acevo",
+  "version": "Early Access 0.9",
+  "asOf": "2026-11-25",
+  "source": "https://assettocorsa.gg/assetto-corsa-evo/",
+  "coverageNote": "Groupes publics ROAD et RACING. Deux illustrations Toyota AE86 portent le même nom dans le catalogue et sont réunies dans une fiche; le modèle Tuned reste distinct.",
+  "classes": [
+    {
+      "id": "road",
+      "name": "ROAD",
+      "cars": [
+        {
+          "id": "abarth-695-biposto-2022",
+          "name": "Abarth 695 Biposto (2022)",
+          "manufacturer": "Abarth",
+          "model": "695 Biposto (2022)",
+          "year": 2022
+        },
+        {
+          "id": "alfa-romeo-75-1-8-turbo-evoluzione-1987",
+          "name": "Alfa Romeo 75 1.8 Turbo Evoluzione (1987)",
+          "manufacturer": "Alfa Romeo",
+          "model": "75 1.8 Turbo Evoluzione (1987)",
+          "year": 1987
+        },
+        {
+          "id": "alfa-romeo-giulia-gtam-2021",
+          "name": "Alfa Romeo Giulia GTAm (2021)",
+          "manufacturer": "Alfa Romeo",
+          "model": "Giulia GTAm (2021)",
+          "year": 2021
+        },
+        {
+          "id": "alfa-romeo-junior-elettrica-veloce-2024",
+          "name": "Alfa Romeo Junior Elettrica Veloce (2024)",
+          "manufacturer": "Alfa Romeo",
+          "model": "Junior Elettrica Veloce (2024)",
+          "year": 2024
+        },
+        {
+          "id": "alpine-a110-s-2020",
+          "name": "Alpine A110 S (2020)",
+          "manufacturer": "Alpine",
+          "model": "A110 S (2020)",
+          "year": 2020
+        },
+        {
+          "id": "alpine-a290-beta-2023",
+          "name": "Alpine A290_β (2023)",
+          "manufacturer": "Alpine",
+          "model": "A290_β (2023)",
+          "year": 2023
+        },
+        {
+          "id": "audi-rs-3-sportback-2022",
+          "name": "Audi RS 3 Sportback (2022)",
+          "manufacturer": "Audi",
+          "model": "RS 3 Sportback (2022)",
+          "year": 2022
+        },
+        {
+          "id": "audi-r8-v10-performance-quattro",
+          "name": "Audi R8 V10 performance quattro",
+          "manufacturer": "Audi",
+          "model": "R8 V10 performance quattro"
+        },
+        {
+          "id": "audi-sport-quattro-1983",
+          "name": "Audi Sport quattro (1983)",
+          "manufacturer": "Audi",
+          "model": "Sport quattro (1983)",
+          "year": 1983
+        },
+        {
+          "id": "bmw-m3-e46-csl-2003",
+          "name": "BMW M3 E46 CSL (2003)",
+          "manufacturer": "BMW",
+          "model": "M3 E46 CSL (2003)",
+          "year": 2003,
+          "generation": "E46"
+        },
+        {
+          "id": "audi-rs-6-avant",
+          "name": "Audi RS 6 Avant",
+          "manufacturer": "Audi",
+          "model": "RS 6 Avant"
+        },
+        {
+          "id": "bmw-m2-coupe-g87",
+          "name": "BMW M2 Coupe (G87)",
+          "manufacturer": "BMW",
+          "model": "M2 Coupe (G87)",
+          "generation": "G87"
+        },
+        {
+          "id": "bmw-m4-csl-g82-2022",
+          "name": "BMW M4 CSL G82 (2022)",
+          "manufacturer": "BMW",
+          "model": "M4 CSL G82 (2022)",
+          "year": 2022,
+          "generation": "G82"
+        },
+        {
+          "id": "bmw-m8-competition-2022",
+          "name": "BMW M8 Competition (2022)",
+          "manufacturer": "BMW",
+          "model": "M8 Competition (2022)",
+          "year": 2022
+        },
+        {
+          "id": "bmw-m3-sport-evo-e30",
+          "name": "BMW M3 Sport Evo (E30)",
+          "manufacturer": "BMW",
+          "model": "M3 Sport Evo (E30)",
+          "generation": "E30"
+        },
+        {
+          "id": "caterham-485-csr",
+          "name": "Caterham 485 CSR",
+          "manufacturer": "Caterham",
+          "model": "485 CSR"
+        },
+        {
+          "id": "chevrolet-camaro-zl1-2022",
+          "name": "Chevrolet Camaro ZL1 (2022)",
+          "manufacturer": "Chevrolet",
+          "model": "Camaro ZL1 (2022)",
+          "year": 2022
+        },
+        {
+          "id": "dallara-exp",
+          "name": "Dallara EXP",
+          "manufacturer": "Dallara",
+          "model": "EXP"
+        },
+        {
+          "id": "dallara-stradale",
+          "name": "Dallara Stradale",
+          "manufacturer": "Dallara",
+          "model": "Stradale"
+        },
+        {
+          "id": "ferrari-288-gto",
+          "name": "Ferrari 288 GTO",
+          "manufacturer": "Ferrari",
+          "model": "288 GTO"
+        },
+        {
+          "id": "ferrari-296-gtb-2021",
+          "name": "Ferrari 296 GTB (2021)",
+          "manufacturer": "Ferrari",
+          "model": "296 GTB (2021)",
+          "year": 2021
+        },
+        {
+          "id": "ferrari-daytona-sp3-2021",
+          "name": "Ferrari Daytona SP3 (2021)",
+          "manufacturer": "Ferrari",
+          "model": "Daytona SP3 (2021)",
+          "year": 2021
+        },
+        {
+          "id": "ford-escort-rs-cosworth-1994",
+          "name": "Ford Escort RS Cosworth (1994)",
+          "manufacturer": "Ford",
+          "model": "Escort RS Cosworth (1994)",
+          "year": 1994
+        },
+        {
+          "id": "honda-nsx-r-1992",
+          "name": "Honda NSX-R (1992)",
+          "manufacturer": "Honda",
+          "model": "NSX-R (1992)",
+          "year": 1992
+        },
+        {
+          "id": "honda-s-2000-2003",
+          "name": "Honda S-2000 (2003)",
+          "manufacturer": "Honda",
+          "model": "S-2000 (2003)",
+          "year": 2000
+        },
+        {
+          "id": "hyundai-i30-n-hatchback-2021",
+          "name": "Hyundai i30 N Hatchback (2021)",
+          "manufacturer": "Hyundai",
+          "model": "i30 N Hatchback (2021)",
+          "year": 2021
+        },
+        {
+          "id": "lamborghini-countach",
+          "name": "Lamborghini Countach",
+          "manufacturer": "Lamborghini",
+          "model": "Countach"
+        },
+        {
+          "id": "lamborghini-huracan-sto-2021",
+          "name": "Lamborghini Huracán STO (2021)",
+          "manufacturer": "Lamborghini",
+          "model": "Huracán STO (2021)",
+          "year": 2021
+        },
+        {
+          "id": "lotus-emira-2021",
+          "name": "Lotus Emira (2021)",
+          "manufacturer": "Lotus",
+          "model": "Emira (2021)",
+          "year": 2021
+        },
+        {
+          "id": "lotus-exige-v6-cup-2014",
+          "name": "Lotus Exige V6 Cup (2014)",
+          "manufacturer": "Lotus",
+          "model": "Exige V6 Cup (2014)",
+          "year": 2014
+        },
+        {
+          "id": "mazda-mx-5-na-1994",
+          "name": "Mazda MX-5 NA (1994)",
+          "manufacturer": "Mazda",
+          "model": "MX-5 NA (1994)",
+          "year": 1994
+        },
+        {
+          "id": "mazda-rx-7-fd-spirit-r-type-a",
+          "name": "Mazda RX-7 FD Spirit R (Type A)",
+          "manufacturer": "Mazda",
+          "model": "RX-7 FD Spirit R (Type A)",
+          "source": "https://assettocorsa.gg/assetto-corsa-evo-early-access-09-out-now/"
+        },
+        {
+          "id": "mini-john-cooper-s-mk-vi-1990",
+          "name": "Mini John Cooper S Mk VI (1990)",
+          "manufacturer": "MINI",
+          "model": "John Cooper S Mk VI (1990)",
+          "year": 1990,
+          "generation": "Mk VI"
+        },
+        {
+          "id": "mercedes-benz-190e-amg-2-5-16-evo-ii",
+          "name": "Mercedes-Benz 190E AMG 2.5-16 Evo II",
+          "manufacturer": "Mercedes-Benz",
+          "model": "190E AMG 2.5-16 Evo II",
+          "generation": "Evo II"
+        },
+        {
+          "id": "nissan-datsun-240z-s30",
+          "name": "Nissan Datsun 240Z (S30)",
+          "manufacturer": "Nissan",
+          "model": "Datsun 240Z (S30)",
+          "generation": "S30"
+        },
+        {
+          "id": "nissan-datsun-240z-s30-tuned",
+          "name": "Nissan Datsun 240Z (S30) - Tuned",
+          "manufacturer": "Nissan",
+          "model": "Datsun 240Z (S30) - Tuned",
+          "generation": "S30"
+        },
+        {
+          "id": "porsche-718-cayman-gt4-rs-2024",
+          "name": "Porsche 718 Cayman GT4 RS (2024)",
+          "manufacturer": "Porsche",
+          "model": "718 Cayman GT4 RS (2024)",
+          "year": 2024
+        },
+        {
+          "id": "porsche-911-turbo-3-6-964-1993",
+          "name": "Porsche 911 Turbo 3.6 [964] (1993)",
+          "manufacturer": "Porsche",
+          "model": "911 Turbo 3.6 [964] (1993)",
+          "year": 1993,
+          "generation": "964"
+        },
+        {
+          "id": "porsche-911-992-gt3-rs",
+          "name": "Porsche 911 (992) GT3 RS",
+          "manufacturer": "Porsche",
+          "model": "911 (992) GT3 RS",
+          "generation": "992"
+        },
+        {
+          "id": "peugeot-205-t16-1984",
+          "name": "Peugeot 205 T16 (1984)",
+          "manufacturer": "Peugeot",
+          "model": "205 T16 (1984)",
+          "year": 1984
+        },
+        {
+          "id": "renault-5-gt-turbo-1990",
+          "name": "Renault 5 GT Turbo (1990)",
+          "manufacturer": "Renault",
+          "model": "5 GT Turbo (1990)",
+          "year": 1990
+        },
+        {
+          "id": "toyota-ae86",
+          "name": "Toyota AE86",
+          "manufacturer": "Toyota",
+          "model": "AE86"
+        },
+        {
+          "id": "toyota-ae86-tuned",
+          "name": "Toyota AE86 Tuned",
+          "manufacturer": "Toyota",
+          "model": "AE86 Tuned"
+        },
+        {
+          "id": "toyota-gr86-2024",
+          "name": "Toyota GR86 (2024)",
+          "manufacturer": "Toyota",
+          "model": "GR86 (2024)",
+          "year": 2024
+        },
+        {
+          "id": "toyota-supra-turbo-rz-1998",
+          "name": "Toyota Supra Turbo RZ (1998)",
+          "manufacturer": "Toyota",
+          "model": "Supra Turbo RZ (1998)",
+          "year": 1998
+        },
+        {
+          "id": "toyota-supra-turbo-rz-v2-drift",
+          "name": "Toyota Supra Turbo RZ V2 DRIFT",
+          "manufacturer": "Toyota",
+          "model": "Supra Turbo RZ V2 DRIFT"
+        },
+        {
+          "id": "volkswagen-golf-8-gti-clubsport-2022",
+          "name": "Volkswagen Golf 8 GTI Clubsport (2022)",
+          "manufacturer": "Volkswagen",
+          "model": "Golf 8 GTI Clubsport (2022)",
+          "year": 2022
+        },
+        {
+          "id": "volkswagen-golf-8-r",
+          "name": "Volkswagen Golf 8 R",
+          "manufacturer": "Volkswagen",
+          "model": "Golf 8 R"
+        },
+        {
+          "id": "volkswagen-golf-gti-mk1",
+          "name": "Volkswagen Golf GTI MK1",
+          "manufacturer": "Volkswagen",
+          "model": "Golf GTI MK1"
+        }
+      ]
+    },
+    {
+      "id": "racing",
+      "name": "RACING",
+      "cars": [
+        {
+          "id": "alfa-romeo-giulia-sprint-gta-1965",
+          "name": "Alfa Romeo Giulia Sprint GTA (1965)",
+          "manufacturer": "Alfa Romeo",
+          "model": "Giulia Sprint GTA (1965)",
+          "year": 1965
+        },
+        {
+          "id": "audi-r8-lms-gt2",
+          "name": "Audi R8 LMS GT2",
+          "manufacturer": "Audi",
+          "model": "R8 LMS GT2"
+        },
+        {
+          "id": "audi-r8-lms-gt3-evo-ii",
+          "name": "Audi R8 LMS GT3 Evo II",
+          "manufacturer": "Audi",
+          "model": "R8 LMS GT3 Evo II",
+          "generation": "Evo II"
+        },
+        {
+          "id": "audi-r8-lms-gt4-evo",
+          "name": "Audi R8 LMS GT4 Evo",
+          "manufacturer": "Audi",
+          "model": "R8 LMS GT4 Evo"
+        },
+        {
+          "id": "bmw-m4-gt3-evo",
+          "name": "BMW M4 GT3 EVO",
+          "manufacturer": "BMW",
+          "model": "M4 GT3 EVO"
+        },
+        {
+          "id": "bmw-m2-cs-racing-2020",
+          "name": "BMW M2 CS Racing (2020)",
+          "manufacturer": "BMW",
+          "model": "M2 CS Racing (2020)",
+          "year": 2020
+        },
+        {
+          "id": "caterham-seven-academy-racer",
+          "name": "Caterham Seven Academy Racer",
+          "manufacturer": "Caterham",
+          "model": "Seven Academy Racer"
+        },
+        {
+          "id": "ferrari-296-gt3",
+          "name": "Ferrari 296 GT3",
+          "manufacturer": "Ferrari",
+          "model": "296 GT3"
+        },
+        {
+          "id": "ferrari-488-challenge-evo-2021",
+          "name": "Ferrari 488 Challenge Evo (2021)",
+          "manufacturer": "Ferrari",
+          "model": "488 Challenge Evo (2021)",
+          "year": 2021
+        },
+        {
+          "id": "ferrari-f40-lm-1993",
+          "name": "Ferrari F40 LM (1993)",
+          "manufacturer": "Ferrari",
+          "model": "F40 LM (1993)",
+          "year": 1993,
+          "generation": "F40"
+        },
+        {
+          "id": "ferrari-f2004",
+          "name": "Ferrari F2004",
+          "manufacturer": "Ferrari",
+          "model": "F2004"
+        },
+        {
+          "id": "ferrari-sf-25-2025",
+          "name": "Ferrari SF-25 (2025)",
+          "manufacturer": "Ferrari",
+          "model": "SF-25 (2025)",
+          "year": 2025
+        },
+        {
+          "id": "ford-mustang-gt3",
+          "name": "Ford Mustang GT3",
+          "manufacturer": "Ford",
+          "model": "Mustang GT3"
+        },
+        {
+          "id": "ktm-x-bow-gt2",
+          "name": "KTM X-BOW GT2",
+          "manufacturer": "KTM",
+          "model": "X-BOW GT2"
+        },
+        {
+          "id": "ktm-x-bow-gt4",
+          "name": "KTM X-BOW GT4",
+          "manufacturer": "KTM",
+          "model": "X-BOW GT4"
+        },
+        {
+          "id": "lamborghini-huracan-super-trofeo-evo2",
+          "name": "Lamborghini Huracán Super Trofeo EVO2",
+          "manufacturer": "Lamborghini",
+          "model": "Huracán Super Trofeo EVO2",
+          "generation": "EVO2"
+        },
+        {
+          "id": "maserati-gt2-2023",
+          "name": "Maserati GT2 (2023)",
+          "manufacturer": "Maserati",
+          "model": "GT2 (2023)",
+          "year": 2023
+        },
+        {
+          "id": "mazda-mx5-nd-cup-2017",
+          "name": "Mazda MX5 ND Cup (2017)",
+          "manufacturer": "Mazda",
+          "model": "MX5 ND Cup (2017)",
+          "year": 2017
+        },
+        {
+          "id": "mercedes-amg-gt2-2023",
+          "name": "Mercedes-AMG GT2 (2023)",
+          "manufacturer": "Mercedes-AMG",
+          "model": "GT2 (2023)",
+          "year": 2023
+        },
+        {
+          "id": "porsche-718-cayman-gt4-clubsport",
+          "name": "Porsche 718 Cayman GT4 Clubsport",
+          "manufacturer": "Porsche",
+          "model": "718 Cayman GT4 Clubsport"
+        },
+        {
+          "id": "porsche-935",
+          "name": "Porsche 935",
+          "manufacturer": "Porsche",
+          "model": "935"
+        },
+        {
+          "id": "porsche-911-gt3-cup-992-2021",
+          "name": "Porsche 911 GT3 Cup [992] (2021)",
+          "manufacturer": "Porsche",
+          "model": "911 GT3 Cup [992] (2021)",
+          "year": 2021,
+          "generation": "992"
+        },
+        {
+          "id": "porsche-991ii-gt2-rs-clubsport-evo",
+          "name": "Porsche 991II GT2 RS Clubsport Evo",
+          "manufacturer": "Porsche",
+          "model": "991II GT2 RS Clubsport Evo"
+        },
+        {
+          "id": "porsche-992-gt3-r-rennsport",
+          "name": "Porsche 992 GT3 R Rennsport",
+          "manufacturer": "Porsche",
+          "model": "992 GT3 R Rennsport",
+          "generation": "992"
+        }
+      ]
+    }
+  ]
+}

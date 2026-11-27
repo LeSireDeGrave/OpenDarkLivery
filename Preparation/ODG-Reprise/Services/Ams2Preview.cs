@@ -45,6 +45,15 @@ internal static class Ams2Preview
         return Pack(destination.GetPixelSpan());
     }
 
+    internal static byte[] PreviewPng(byte[] dds)
+    {
+        Validate(dds);
+        var rgba = dds.AsSpan(HeaderBytes).ToArray();
+        for (var i = 0; i < rgba.Length; i += 4)
+            (rgba[i], rgba[i + 2]) = (rgba[i + 2], rgba[i]);
+        return LiveryTextures.EncodePng(Width, Height, rgba);
+    }
+
     private static byte[] Pack(ReadOnlySpan<byte> rgba)
     {
         var data = new byte[FileBytes];

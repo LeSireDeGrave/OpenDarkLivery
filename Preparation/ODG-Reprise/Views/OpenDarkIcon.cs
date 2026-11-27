@@ -30,6 +30,9 @@ public static class OpenDarkIcons
 {
     public static IReadOnlyDictionary<string,string> Paths { get; }=new Dictionary<string,string>
     {
+        ["vehicle"]="F0 M2,18 V13 L5,11 L8,7 H16 L19,11 L22,13 V18 H19 A3,3 0 0 0 13,18 H11 A3,3 0 0 0 5,18 Z M7,12 H17 L15,9 H9 Z M6,18 A2,2 0 1 0 10,18 A2,2 0 1 0 6,18 Z M14,18 A2,2 0 1 0 18,18 A2,2 0 1 0 14,18 Z",
+        ["speed"]="M2,18 A10,10 0 1 1 22,18 H19 A7,7 0 1 0 5,18 Z M10,17 L17,9 L13,19 Z",
+        ["finish-flag"]="F0 M3,3 H5 V22 H3 Z M5,4 H21 V16 H5 Z M6,5 V8 H10 V5 Z M10,8 V12 H14 V8 Z M14,5 V8 H18 V5 Z M14,12 V15 H18 V12 Z M6,12 V15 H10 V12 Z",
         ["image"]="M2,3 H22 V21 H2 Z M4,5 V17 L9,11 L13,15 L16,11 L20,16 V5 Z M6,7 A2,2 0 1 0 10,7 A2,2 0 1 0 6,7 Z",
         ["layers"]="M2,6 L12,1 L22,6 L12,11 Z M2,10 L12,15 L22,10 V13 L12,18 L2,13 Z M2,16 L12,21 L22,16 V19 L12,24 L2,19 Z",
         ["tools"]="M14,2 L14,7 L18,9 L22,6 Q24,15 16,15 L7,23 L1,17 L10,9 Q8,2 14,2 Z M4,17 L7,20 L14,13 L11,10 Z",

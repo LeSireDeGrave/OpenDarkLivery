@@ -5,7 +5,7 @@
         xmlns:core="clr-namespace:OpenDarkLivery.Candidate.Core"
         x:Class="OpenDarkLivery.Candidate.MainWindow"
         x:Name="RootWindow"
-        Title="OpenDarkLivery — candidate ODG"
+        Title="OpenDarkLivery"
         Width="1920" Height="1080"
         WindowStartupLocation="CenterScreen"
         WindowState="Maximized"
@@ -14,12 +14,151 @@
         KeyDown="OnKeyDown"
         KeyUp="OnKeyUp">
 
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://OpenDarkLivery.Candidate/Resources/WorkshopBrand.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Window.Styles>
+        <Style Selector="Border.workshop-card">
+            <Setter Property="Background" Value="{DynamicResource PanelBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Border.workshop-rail">
+            <Setter Property="Background" Value="{DynamicResource ShellSectionBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,1,0" />
+        </Style>
+        <Style Selector="Border.workshop-hero">
+            <Setter Property="Background" Value="{DynamicResource ShellRacingHeadingBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderThickness" Value="3,0,0,0" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+        <Style Selector="Border.workshop-hero TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource ShellRacingHeadingInkBrush}" />
+        </Style>
+        <Style Selector="Button.workshop-command">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="MinHeight" Value="42" />
+            <Setter Property="Padding" Value="13,9" />
+        </Style>
+        <Style Selector="Button.workshop-action">
+            <Setter Property="MinHeight" Value="140" />
+            <Setter Property="Padding" Value="18,14" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Button.workshop-nav, Button.workshop-entry, Button.workshop-game">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Border.workshop-current-step">
+            <Setter Property="Background" Value="{DynamicResource SelectionBackground}" />
+        </Style>
+        <Style Selector="Border.workshop-current-step TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource ShellSelectedTabInkBrush}" />
+        </Style>
+        <Style Selector="Border.workshop-wizard">
+            <Setter Property="Background" Value="{DynamicResource ShellSectionBrush}" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <Style Selector="Border.workshop-selection-section">
+            <Setter Property="Background" Value="{DynamicResource WorkshopSelectionSurface}" />
+        </Style>
+        <Style Selector="ToggleButton.workshop-choice">
+            <Setter Property="MinHeight" Value="88" />
+            <Setter Property="Margin" Value="0,0,10,8" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Background" Value="{DynamicResource ButtonBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter x:Name="PART_ContentPresenter"
+                        Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="2" CornerRadius="7" Padding="12,8" Content="{TemplateBinding Content}"
+                        ContentTemplate="{TemplateBinding ContentTemplate}" VerticalContentAlignment="Center" />
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ToggleButton.workshop-choice.workshop-compact-choice">
+            <Setter Property="MinHeight" Value="70" />
+        </Style>
+        <Style Selector="ToggleButton.workshop-choice:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HoverBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.workshop-choice:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SelectionBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.workshop-choice:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.workshop-choice:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderThickness" Value="3" />
+            <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.workshop-choice:disabled">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+        <Style Selector="ToggleButton.workshop-game-card">
+            <Setter Property="Height" Value="152" />
+            <Setter Property="Margin" Value="4" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Background" Value="{DynamicResource ButtonBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="GameCardFocus" BorderThickness="2" CornerRadius="10" Padding="2">
+                        <ContentPresenter x:Name="PART_ContentPresenter"
+                            Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="2" CornerRadius="7" Padding="12,10"
+                            Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ToggleButton.workshop-game-card:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HoverBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.workshop-game-card:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HoverBackground}" />
+            <Setter Property="BorderBrush" Value="#E21C35" />
+        </Style>
+        <Style Selector="ToggleButton.workshop-game-card Border.game-card-selection">
+            <Setter Property="Background" Value="#E21C35" />
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="ToggleButton.workshop-game-card:checked Border.game-card-selection">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="ToggleButton.workshop-game-card:focus-visible /template/ Border#GameCardFocus">
+            <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.workshop-game-card:disabled">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+        <Style Selector="StackPanel.workshop-form TextBox">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="MinHeight" Value="44" />
+        </Style>
+    </Window.Styles>
     <Window.DataContext>
         <vm:MainWindowViewModel />
     </Window.DataContext>
 
     <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
 
         <!-- ==================== MENU ==================== -->
         <Menu Grid.Row="0" FontSize="14">
@@ -29,6 +168,8 @@
                 <MenuItem x:Name="PageSetupMenu" Header="Format de page" Click="OnPageSetupClick" IsEnabled="False" ToolTip.Tip="Réglage de page indisponible dans cette candidate." />
                 <Separator />
                 <MenuItem x:Name="OpenProjectMenu" Header="Ouvrir…" />
+                <MenuItem x:Name="RecoverProjectMenu" Header="Récupérer un projet…" />
+                <MenuItem Header="Rapport d’import PSD / XCF…" Click="OnLayeredImportReport" />
                 <MenuItem x:Name="OpenRecentMenu" Header="Fichiers récents">
                     <MenuItem x:Name="ClearRecentFilesMenu" Header="Effacer l’historique" />
                 </MenuItem>
@@ -43,10 +184,12 @@
                     <MenuItem x:Name="ExportRasterMenu" Header="{DynamicResource Menu.File.ExportImage}" />
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="Fermer" Click="OnCloseClick" />
+                <MenuItem Header="Fermer le projet" Click="OnCloseWorkshopProject" />
+                <MenuItem Header="Quitter" Click="OnCloseClick" />
             </MenuItem>
-            <MenuItem Header="Livrée">
+            <MenuItem x:Name="LiveryEditingMenu" Header="Livrée">
                 <MenuItem Header="Accueil et bibliothèque…" Click="OnLiveryHome" />
+                <MenuItem Header="Appliquer le design à une voiture…" Click="OnApplyDesignToVehicle" />
                 <Separator />
                 <MenuItem Header="Aperçu 3D…" Click="OnLiveryPreview" />
                 <MenuItem Header="Template et matériaux…" Click="OnLiveryMaterials" />
@@ -79,7 +222,7 @@
                 <Separator />
                 <MenuItem x:Name="SelectAllMenuItem" Header="Tout sélectionner" Command="{Binding #RootWindow.UiCommands.SelectAll}" />
             </MenuItem>
-            <MenuItem Header="{DynamicResource Menu.Shapes}">
+            <MenuItem x:Name="ShapeEditingMenu" Header="{DynamicResource Menu.Shapes}">
                 <MenuItem Header="Ligne" Command="{Binding #RootWindow.UiCommands.CreateShape}" CommandParameter="{x:Static core:ShapeType.Line}" />
                 <MenuItem Header="Rectangle" Command="{Binding #RootWindow.UiCommands.CreateShape}" CommandParameter="{x:Static core:ShapeType.Rectangle}" />
                 <MenuItem Header="Cercle" Command="{Binding #RootWindow.UiCommands.CreateShape}" CommandParameter="{x:Static core:ShapeType.Circle}" />
@@ -101,16 +244,16 @@
                 <MenuItem x:Name="ManageExtensionsMenuItem" Header="{DynamicResource Extensions.Manage}" />
             </MenuItem>
             <MenuItem x:Name="CreationsMenu" Header="{DynamicResource Creations.Title}" Classes="od-navigation" />
-            <MenuItem Header="{DynamicResource TextPath.Menu}">
+            <MenuItem x:Name="TextEditingMenu" Header="{DynamicResource TextPath.Menu}">
                 <MenuItem x:Name="PlaceTextOnPathMenuItem" Header="{DynamicResource TextPath.Place}" />
                 <MenuItem x:Name="RemoveTextFromPathMenuItem" Header="{DynamicResource TextPath.Remove}" />
                 <MenuItem x:Name="ReverseTextOnPathMenuItem" Header="{DynamicResource TextPath.Reverse}" />
             </MenuItem>
-            <MenuItem Header="Calque">
+            <MenuItem x:Name="LayerEditingMenu" Header="Calque">
                 <MenuItem x:Name="MergeLayersMenuItem" Header="Fusionner les calques sélectionnés" />
                 <MenuItem x:Name="MergeLayerContentMenuItem" Header="{DynamicResource Layer.MergeContent.Command}" />
             </MenuItem>
-            <MenuItem Header="Objet">
+            <MenuItem x:Name="ObjectEditingMenu" Header="Objet">
                 <MenuItem x:Name="ImageToolsMenu" Header="{DynamicResource Image.Title}" />
                 <MenuItem Header="Préférences des images">
                     <MenuItem x:Name="ImageImportPreference" Header="Demander les réglages à l'importation" ToggleType="CheckBox" IsChecked="True" />
@@ -229,9 +372,11 @@
             </SplitButton>
         </StackPanel>
 
-        <Grid x:Name="WorkspaceGrid" Grid.Row="1" Margin="6,2">
-            <views:ToolbarDockHost x:Name="OuterToolbarHost" />
-            <StackPanel x:Name="ShellControlStorage" IsVisible="False">
+        <Grid x:Name="WorkspaceGrid" Grid.Row="1" Margin="6,2" ColumnDefinitions="Auto,*">
+            <ContentControl x:Name="WorkshopEditorNavigation" IsVisible="False"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+            <views:ToolbarDockHost x:Name="OuterToolbarHost" Grid.Column="1" />
+            <StackPanel x:Name="ShellControlStorage" IsVisible="False" Grid.Column="1">
                 <views:DockWorkspace x:Name="DockShell" />
                 <views:ResponsiveToolBar x:Name="MainToolBar" />
                 <views:ResponsiveToolBar x:Name="ContextToolBar" />
@@ -305,6 +450,14 @@
             </views:StatusBarControl.FileActions>
         </views:StatusBarControl>
 
+        <ContentControl x:Name="WorkshopDeliveryStrip" Grid.Row="4" IsVisible="False"
+                        HorizontalContentAlignment="Stretch" />
+        <Border x:Name="WorkshopStart" Grid.Row="1" Grid.RowSpan="4" ZIndex="100" IsVisible="False"
+                Background="{DynamicResource WindowBackground}">
+            <ContentControl x:Name="WorkshopStartContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+        </Border>
+        <ContentControl x:Name="WorkshopOperation" Grid.Row="1" Grid.RowSpan="4" ZIndex="110"
+                        IsVisible="False" Background="{DynamicResource PanelBackground}" />
         <Border x:Name="FileDropFeedback" Grid.Row="1" IsVisible="False" IsHitTestVisible="False"
                 VerticalAlignment="Top" HorizontalAlignment="Center" Margin="12" Padding="12,8"
                 Background="{DynamicResource PanelBackground}" BorderBrush="{DynamicResource AccentBrush}"

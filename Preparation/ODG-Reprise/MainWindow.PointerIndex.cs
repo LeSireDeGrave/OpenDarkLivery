@@ -41,6 +41,7 @@ public partial class MainWindow
             ShapeBounds? rootBounds = null;
             foreach (var leaf in GroupHierarchy.RenderLeaves(root))
             {
+                if (!IsArtworkNodeInteractive(leaf)) continue;
                 var bounds = leaf.GetWorldBounds();
                 rootBounds = rootBounds is { } previous ? ShapeBoundsIndex.Union(previous, bounds) : bounds;
                 // Conservative painted extent, also for native shapes whose bounds omit stroke.
@@ -60,10 +61,10 @@ public partial class MainWindow
             // include other visible document objects, as before.
             var documentLeaves = new List<ShapeBoundsIndex.Entry>();
             var documentRoots = new List<ShapeBoundsIndex.Entry>();
-            foreach (var root in _viewModel.Document.Layers.Where(l => l.IsVisible).SelectMany(l => l.Shapes).Where(s => s.IsVisible))
+            foreach (var root in _viewModel.GetTopLevelShapes().Where(s => s.IsVisible && IsArtworkNodeInteractive(s)))
             {
                 documentRoots.Add(new(root,root,root.GetWorldBounds(),documentRoots.Count));
-                foreach (var leaf in GroupHierarchy.VisibleLeaves(root))
+                foreach (var leaf in GroupHierarchy.VisibleLeaves(root).Where(IsArtworkNodeInteractive))
                     documentLeaves.Add(new(leaf,root,PathReferenceBounds(leaf,leaf.GetWorldBounds()),documentLeaves.Count));
             }
             _pathReferenceLeaves = new(documentLeaves);

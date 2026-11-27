@@ -16,8 +16,11 @@ namespace OpenDarkLivery.Candidate;
 
 public partial class MainWindow
 {
+    private Action? _cancelWorkshopOperation;
+
     private async void OnLiveryContinuity(object? sender, RoutedEventArgs e)
     {
+        if (_cancelWorkshopOperation != null) return;
         const string title = "Continuité carrosserie";
         if (_viewModel?.Document is not Document { Livery: { } project } document
             || _selectionService.GetSelectedShapes().ToArray() is not [var source]
@@ -124,11 +127,8 @@ public partial class MainWindow
         Document document, LiveryProject project, LiveryObjMesh mesh, ILayer layer, IShape source,
         LiveryContinuity? existing, VectorColor paint, LiveryVariant? variant)
     {
-        var window = new Window
-        {
-            Title = "Continuité carrosserie", Width = 1050, Height = 730, MinWidth = 650, MinHeight = 525,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner
-        };
+        var completion = new TaskCompletionSource<(LiveryContinuity, LiveryUvContinuity.Projection)?>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
         using var preview = new LiveryPreviewControl(mesh, project.Zones);
         var scale = Math.Min(1, 768.0 / Math.Max(project.Width, project.Height));
         var w = Math.Max(1, (int)(project.Width * scale));
@@ -155,7 +155,8 @@ public partial class MainWindow
         bool busy = false;
         bool closed = false;
         int revision = 0;
-        window.Closed += (_, _) => closed = true;
+        void Cancel() => completion.TrySetResult(null);
+        void CancelOnDocumentChange(object? sender, EventArgs e) => Cancel();
 
         IEnumerable<IShape> PreviewRoots(ILayer currentLayer, GroupShape result)
         {
@@ -240,9 +241,10 @@ public partial class MainWindow
             var settings = new LiveryContinuity(existing?.Group ?? Guid.NewGuid(), mesh.Sha256, camera.Yaw, camera.Pitch,
                 camera.Distance, camera.Pan.X, camera.Pan.Y, frame.Width, frame.Height, points.ToArray(),
                 (double)(width.Value ?? 3) / 100, paint.ToHex(), manual.IsChecked == true, curve.IsChecked == true, result.SurfaceAnchors);
-            window.Close((settings, result));
+            completion.TrySetResult((settings, result));
         };
         var head = new StackPanel { Margin = new Thickness(12), Spacing = 6 };
+        head.Children.Add(WorkshopHeading("Continuité carrosserie"));
         head.Children.Add(LiveryLabel("Orientez la voiture, puis placez la bande sur le modèle. Le premier point verrouille la vue. "
             + (existing == null ? "La nouvelle bande reprend la couleur de la décoration sélectionnée."
                 : "La validation remplace les contours UV de ce raccord par le nouveau tracé.")));
@@ -260,13 +262,30 @@ public partial class MainWindow
                 preview.UnlockRouteView();
                 Update(true);
             })));
-        head.Children.Add(LiveryRow(calculate, manual, accept));
+        head.Children.Add(LiveryRow(calculate, manual, accept, LiveryButton("Annuler", Cancel)));
         head.Children.Add(status);
         var header = new Border { Child = head, Classes = { "od-structure" } };
         DockPanel.SetDock(header, Dock.Top);
-        window.Content = new DockPanel { Children = { header, preview } };
-        WindowUx.Prepare(window);
-        Update(true);
-        return await window.ShowDialog<(LiveryContinuity, LiveryUvContinuity.Projection)?>(this);
+        WorkshopOperation.Content = new DockPanel { Children = { header, preview } };
+        WorkshopOperation.IsVisible = true;
+        _cancelWorkshopOperation = Cancel;
+        Closing += CancelOnDocumentChange;
+        document.StateChanged += CancelOnDocumentChange;
+        try
+        {
+            Update(true);
+            calculate.Focus();
+            return await completion.Task;
+        }
+        finally
+        {
+            closed = true;
+            document.StateChanged -= CancelOnDocumentChange;
+            Closing -= CancelOnDocumentChange;
+            _cancelWorkshopOperation = null;
+            WorkshopOperation.IsVisible = false;
+            WorkshopOperation.Content = null;
+            CanvasViewport.Focus();
+        }
     }
 }

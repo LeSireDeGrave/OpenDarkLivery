@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -25,6 +26,28 @@ internal static class LiveryDelivery
             return result;
         }
         finally { CleanStage(stage, textures.Keys); }
+    }
+
+    internal static void ExportZip(string path, string folder, IReadOnlyDictionary<string, byte[]> files)
+    {
+        var parent = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        CheckDirectory(parent);
+        var stage = Path.Combine(parent, ".odl-zip-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using (var stream = new FileStream(stage, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+                    foreach (var (name, bytes) in files)
+                    {
+                        using var output = zip.CreateEntry(folder + "/" + name, CompressionLevel.NoCompression).Open();
+                        output.Write(bytes);
+                    }
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(stage, path, overwrite: false);
+        }
+        finally { TryDelete(stage); }
     }
 
     internal static string InstallNewLivery(string destination, IReadOnlyDictionary<string, byte[]> textures, int limit)
@@ -168,7 +191,7 @@ internal static class LiveryDelivery
 
     private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
-    private static string? Fingerprint(string path)
+    internal static string? Fingerprint(string path)
     {
         try
         {
@@ -181,7 +204,7 @@ internal static class LiveryDelivery
         catch (FileNotFoundException) { return null; }
     }
 
-    private static void CheckDirectory(string path)
+    internal static void CheckDirectory(string path)
     {
         for (DirectoryInfo? folder = new(Path.GetFullPath(path)); folder != null; folder = folder.Parent)
             if ((File.GetAttributes(folder.FullName) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory)
@@ -196,7 +219,7 @@ internal static class LiveryDelivery
         return path;
     }
 
-    private static void Write(string path, byte[] bytes)
+    internal static void Write(string path, byte[] bytes)
     {
         using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         stream.Write(bytes);

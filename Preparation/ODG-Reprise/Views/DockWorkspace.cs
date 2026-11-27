@@ -62,7 +62,7 @@ public sealed class DockWorkspace : Grid
         "objects"=>"layers","properties"=>"settings","shapes"=>"shapes",
         "vitrail"=>"stained-glass","array"=>"repeat","creations"=>"creations","image"=>"image",
         "colors"=>"palette","library"=>"library",
-        "agent"=>"agent-ai","work"=>"tools",_=>"panels"
+        "agent"=>"agent-ai","work" or "workshop-tools"=>"tools","workshop-resources"=>"image",_=>"panels"
     };
     private static string? PanelTitleResource(string id)=>id switch
     {

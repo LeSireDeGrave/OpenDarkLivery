@@ -25,11 +25,13 @@ public partial class MainWindow
         {
             Diagnostics?.Record(DiagnosticEvent.Ready);
             command.RaiseCanExecuteChanged();
-            if (Diagnostics?.RecoveredPreviousSession == true)
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (IsVisible && command.CanExecute(null)) command.Execute(null);
-                });
+            Dispatcher.UIThread.Post(async () =>
+            {
+                if (!IsVisible) return;
+                await OfferProjectRecoveryAsync(true);
+                if (IsVisible && Diagnostics?.RecoveredPreviousSession == true && command.CanExecute(null))
+                    command.Execute(null);
+            });
         };
     }
 

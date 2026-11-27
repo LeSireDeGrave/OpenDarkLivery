@@ -149,7 +149,7 @@ public sealed partial class Document : IDocument
         Guides.CollectionChanged += OnGuidesCollectionChanged;
         Created = DateTime.Now;
         _modified = DateTime.Now;
-        Title = "Nouveau projet";
+        Title = DefaultTitle;
         Author = Environment.UserName;
         IsModified = false;
         
@@ -159,6 +159,7 @@ public sealed partial class Document : IDocument
     }
 
     private string _title = "", _author = "";
+    internal const string DefaultTitle = "Nouveau projet";
     public string Title { get => _title; set { EnsureNoContractMutation(); _title = value; } }
     public string Author { get => _author; set { EnsureNoContractMutation(); _author = value; } }
     public double WidthMm
@@ -437,6 +438,7 @@ public sealed partial class Document : IDocument
         var activeId = preparedLayers.Any(layer => layer.Id == imported.ActiveLayerId)
             ? imported.ActiveLayerId : preparedLayers[0].Id;
         Livery = null;
+        LayeredSource = null;
 
         // The importer has completed. Transfer its native layers, keeping the document's
         // identity and existing UI subscriptions just as Load does.
@@ -472,7 +474,7 @@ public sealed partial class Document : IDocument
         try
         {
             Clear();
-            Title = "Nouveau projet";
+            Title = DefaultTitle;
             Author = Environment.UserName;
             _widthMm = DefaultWidthMm;
             _heightMm = DefaultHeightMm;
@@ -480,6 +482,7 @@ public sealed partial class Document : IDocument
             _filePath = null;
             OdlId = Guid.NewGuid();
             Livery = null;
+            LayeredSource = null;
             OdlOriginalImages = new();
             OdlOriginalImageObjects = new();
             AddLayer(defaultLayer);

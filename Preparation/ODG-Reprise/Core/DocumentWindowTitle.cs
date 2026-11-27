@@ -6,11 +6,15 @@ namespace OpenDarkLivery.Candidate.Core;
 
 public static class DocumentWindowTitle
 {
-    public static string Format(IDocument document)
+    public static string Format(IDocument? document)
     {
-        var name = document.FilePath is { Length: > 0 } path
-            ? Path.GetFileName(path)
-            : document.Title;
-        return $"OpenDarkLivery — candidate ODG - {name}{(document.IsModified ? "*" : "")}";
+        const string applicationName = "OpenDarkLivery";
+        if (document == null)
+            return applicationName;
+
+        var name = document.Title;
+        if (string.IsNullOrWhiteSpace(name) || name == Document.DefaultTitle)
+            name = document.FilePath is { Length: > 0 } path ? Path.GetFileName(path) : Document.DefaultTitle;
+        return $"{applicationName} — {name}{(document.IsModified ? "*" : "")}";
     }
 }

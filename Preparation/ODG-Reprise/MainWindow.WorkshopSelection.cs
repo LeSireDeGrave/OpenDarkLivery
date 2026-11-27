@@ -1,0 +1,413 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using OpenDarkLivery.Candidate.Services;
+using OpenDarkLivery.Candidate.Views;
+
+namespace OpenDarkLivery.Candidate;
+
+public partial class MainWindow
+{
+    private void ShowWorkshopSelection(WorkshopDraft draft)
+    {
+        var page = WorkshopPage();
+        page.MaxWidth = 1848;
+        var header = new StackPanel { Spacing = 5 };
+        header.Children.Add(WorkshopHeading(draft.Derive ? "Appliquer à une voiture" : "Créer pour une voiture", 36));
+        header.Children.Add(WorkshopSecondary("Choisissez le jeu, la catégorie et la voiture pour ouvrir ses ressources."));
+        page.Children.Add(new Border { Classes = { "workshop-wizard" }, Padding = new Thickness(20, 15), Child = header });
+
+        var known = _workshopCatalog.KnownVehicles;
+        var local = known.Keys.Select(key => key.Split('/', 3))
+            .Where(key => key.Length == 3 && key[0] == draft.Game?.Id)
+            .Select(key => WorkshopCatalog.Resolve(key[0], key[1], key[2])).ToArray();
+        var (gameDeck, games) = WorkshopDeck(205, 5, maxWidth: 1820);
+        var refreshGameLogos = new List<Action>();
+        var manageLogos = WorkshopButton("Logos locaux…",
+            () => ShowWorkshopGameLogos(draft.Game, () => refreshGameLogos.ForEach(refresh => refresh())));
+        var gameHeading = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 10 };
+        gameHeading.Children.Add(WorkshopHeading("Jeu", 23));
+        Grid.SetColumn(manageLogos, 1);
+        gameHeading.Children.Add(manageLogos);
+        var gameSection = WorkshopPanel(new StackPanel { Spacing = 10, Children = { gameHeading, gameDeck } }, 14);
+        gameSection.Classes.Add("workshop-selection-section");
+        page.Children.Add(gameSection);
+        foreach (var game in LiveryGames.Profiles)
+        {
+            var card = WorkshopGameCard(game, draft.Game == game, () =>
+            {
+                if (draft.Game != game)
+                {
+                    draft.Game = game;
+                    draft.Family = null;
+                    draft.Category = null;
+                    draft.Vehicle = null;
+                    draft.VehicleSearch = "";
+                    draft.SearchAllCategories = false;
+                    draft.ManufacturerSearch = "";
+                    draft.ResourceFilter = "Toutes";
+                }
+                draft.Step = 1;
+                RenderWorkshopCreation();
+            }, refreshGameLogos.Add);
+            games.Children.Add(card);
+        }
+
+        Control? categoryFocus = null;
+        Control? vehicleFocus = null;
+        if (draft.Game is { } selectedGame)
+        {
+            var snapshot = VehicleCatalog.For(selectedGame.Id);
+            var allGroups = snapshot.Classes;
+            var families = allGroups.Select(group => group.Family).OfType<string>().Distinct().ToArray();
+            if (families.Length > 1)
+            {
+                var (familyDeck, familyCards) = WorkshopDeck(178, 9);
+                foreach (var family in families.OrderBy(family => family))
+                {
+                    var familyCard = WorkshopChoice(family, "layers", draft.Family == family, () =>
+                    {
+                        if (draft.Family != family)
+                        {
+                            draft.Family = family;
+                            draft.Category = null;
+                            draft.Vehicle = null;
+                        }
+                        draft.Step = 1;
+                        RenderWorkshopCreation();
+                    }, Count(allGroups.Count(group => group.Family == family), "classe"), compact: true);
+                    familyCards.Children.Add(familyCard);
+                    categoryFocus ??= familyCard;
+                }
+                AddSection("Famille de catégories", familyDeck);
+            }
+            var categories = allGroups.Where(group => families.Length <= 1 || group.Family == draft.Family).ToArray();
+            var (categoryDeck, categoryCards) = WorkshopDeck(178, Math.Clamp(categories.Length, 1, 14));
+            var categorySection = new StackPanel { Spacing = 8, Children = { categoryDeck } };
+            Control? firstCategory = null;
+            foreach (var category in categories)
+            {
+                var card = WorkshopChoice(category.Name, "layers", draft.Category == category.Id,
+                    () => ChooseCategory(category.Id), Count(category.Cars.Length, "voiture"), compact: true);
+                categoryCards.Children.Add(card);
+                firstCategory ??= card;
+                if (draft.Category == category.Id) firstCategory = card;
+            }
+            if (categories.Length > 0)
+            {
+                AddSection("2   Catégorie", categorySection);
+                categoryFocus = firstCategory;
+            }
+
+            var allCars = allGroups.SelectMany(group => group.Cars.Select(car =>
+                WorkshopCatalog.Describe(new CatalogVehicle(snapshot, group, car))))
+                .Concat(local.Where(car => car.Reference == null)).DistinctBy(car => car.Key).ToArray();
+            var gallery = new StackPanel { Spacing = 8 };
+            var (vehicleDeck, vehicleCards) = WorkshopDeck(265, 9);
+            var result = WorkshopSecondary("");
+            AutomationProperties.SetLiveSetting(result, AutomationLiveSetting.Polite);
+            var search = WorkshopSelectionField("Rechercher un modèle ou un identifiant", draft.VehicleSearch);
+            var brand = WorkshopSelectionField("Filtrer par marque", draft.ManufacturerSearch);
+            brand.Width = 205;
+            var allCategories = new CheckBox
+            {
+                Content = "Toutes les catégories", IsChecked = draft.SearchAllCategories,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            gallery.Children.Add(LiveryRow(search, brand, allCategories));
+            var availability = new WrapPanel();
+            gallery.Children.Add(availability);
+            gallery.Children.Add(result);
+            gallery.Children.Add(vehicleDeck);
+            if (selectedGame.Id == "acevo")
+            {
+                var garage = new StackPanel { Spacing = 8 };
+                var selection = EvoGaragePicker(garage, null, null, out var vehicles);
+                var open = WorkshopButton("Ouvrir les ressources de cette voiture", () =>
+                {
+                    if (selection.SelectedItem is not AceEvoGarage.SavedCar { KnownIncompatible: false } saved
+                        || AceEvoGarage.Vehicle(saved.Model) is not { } car) return;
+                    if (!draft.Entries.TryGetValue(car.Key, out var inputs))
+                        draft.Entries[car.Key] = inputs = new WorkshopInputs();
+                    inputs.EvoCar = saved;
+                    ChooseCar(car);
+                });
+                open.IsEnabled = false;
+                selection.SelectionChanged += (_, _) =>
+                    open.IsEnabled = selection.SelectedItem is AceEvoGarage.SavedCar { KnownIncompatible: false } saved
+                        && AceEvoGarage.Vehicle(saved.Model) != null;
+                if (vehicles.Length != 0) garage.Children.Add(open);
+                AddSection("Garage Assetto Corsa EVO", garage);
+            }
+            AddSection("3   Voiture", gallery);
+
+            var roots = WorkshopCatalog.InstalledRoot(selectedGame);
+            var searchFolder = _workshopCatalog.SearchDirectory;
+            var models = _workshopCatalog.KnownModels;
+            var presence = allCars.ToDictionary(car => car.Key, car =>
+            {
+                var assets = known.GetValueOrDefault(car.Key);
+                var hasGuide = assets != null && File.Exists(assets.Guide.Path);
+                var foundTemplate = hasGuide || car.Template != null
+                    && WorkshopCatalog.Discover(car, roots, searchFolder).Length > 0;
+                var model = assets == null ? null : assets.Model ?? WorkshopCatalog.UniqueModel(models, car, assets.GuideContentKey);
+                return (HasUv: foundTemplate, HasModel: hasGuide && model != null && File.Exists(model.Path));
+            });
+            var galleryCards = new Dictionary<string, ToggleButton>(StringComparer.Ordinal);
+            void UpdateAvailability()
+            {
+                availability.Children.Clear();
+                foreach (var filter in new[] { "Toutes", "UV détecté", "OBJ associé", "Ressources à importer" })
+                {
+                    var button = WorkshopButton(filter, () =>
+                    {
+                        draft.ResourceFilter = filter;
+                        FilterVehicles();
+                        foreach (var item in availability.Children.OfType<Button>())
+                            item.Classes.Set("accent", Equals(item.Content, filter));
+                    }, major: filter == draft.ResourceFilter);
+                    button.Margin = new Thickness(0, 0, 8, 4);
+                    availability.Children.Add(button);
+                }
+            }
+            void FilterVehicles()
+            {
+                draft.VehicleSearch = search.Text ?? "";
+                draft.ManufacturerSearch = brand.Text ?? "";
+                draft.SearchAllCategories = allCategories.IsChecked == true;
+                var terms = draft.VehicleSearch.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                var make = draft.ManufacturerSearch.Trim();
+                var shown = allCars.Where(car =>
+                {
+                    var files = presence[car.Key];
+                    return (draft.SearchAllCategories || car.Reference?.Class.Id == draft.Category && draft.Category != null)
+                        && MatchesWorkshopSearch(car, terms) && SearchContains(car.Reference?.Car.Manufacturer ?? "", make)
+                        && (draft.ResourceFilter switch
+                        {
+                            "UV détecté" => files.HasUv,
+                            "OBJ associé" => files.HasModel,
+                            "Ressources à importer" => !files.HasUv,
+                            _ => true
+                        });
+                }).ToArray();
+                var visibleCards = new List<ToggleButton>(shown.Length);
+                foreach (var car in shown)
+                {
+                    if (!galleryCards.TryGetValue(car.Key, out var card))
+                    {
+                        var files = presence[car.Key];
+                        var detail = car.DisplayCategory + " · " + (files.HasModel ? "OBJ associé" : files.HasUv ? "UV détecté" : "Guide à importer");
+                        var thumb = draft.Entries.GetValueOrDefault(car.Key)?.Thumbnail ?? known.GetValueOrDefault(car.Key)?.Thumbnail;
+                        card = WorkshopChoice(car.Label, "vehicle", car.Key == draft.Vehicle?.Key, () => ChooseCar(car),
+                            detail + "\n" + car.ExportStatus, thumb);
+                        galleryCards.Add(car.Key, card);
+                    }
+                    visibleCards.Add(card);
+                }
+                if (!vehicleCards.Children.SequenceEqual(visibleCards))
+                {
+                    vehicleCards.Children.Clear();
+                    foreach (var card in visibleCards) vehicleCards.Children.Add(card);
+                }
+                result.Text = draft.Category == null && !draft.SearchAllCategories
+                    ? "Choisissez une catégorie ou activez la recherche dans toutes les catégories."
+                    : shown.Length == 0 ? "Aucune voiture trouvée" : Count(shown.Length, "voiture");
+                vehicleFocus = visibleCards.FirstOrDefault(card => card.IsChecked == true)
+                    ?? (Control?)visibleCards.FirstOrDefault() ?? search;
+            }
+            search.TextChanged += (_, _) => FilterVehicles();
+            brand.TextChanged += (_, _) => FilterVehicles();
+            allCategories.IsCheckedChanged += (_, _) => FilterVehicles();
+            search.KeyDown += (_, e) =>
+            {
+                if (e.Key is Key.Down or Key.Enter && vehicleFocus is not TextBox && vehicleFocus?.Focus() == true) e.Handled = true;
+            };
+            UpdateAvailability();
+            FilterVehicles();
+            var provenance = snapshot.CoverageNote == null ? "" : " · " + snapshot.CoverageNote;
+            var source = WorkshopSecondary($"{snapshot.Version} · {snapshot.AsOf} · {Count(allGroups.Length, "catégorie")} · "
+                + Count(allGroups.Sum(group => group.Cars.Length), "entrée") + provenance);
+            page.Children.Add(source);
+            if (selectedGame.Id is "iracing" or "acevo")
+            {
+                var extras = new StackPanel { Spacing = 8 };
+                var category = WorkshopSelectionField("Catégorie du véhicule", "");
+                var id = WorkshopSelectionField("Identifiant exact de la voiture", "");
+                void OpenCustomCar() => ChooseCar(WorkshopCatalog.Resolve(selectedGame.Id, category.Text!.Trim(), id.Text!.Trim()));
+                var open = WorkshopButton("Ouvrir les ressources", OpenCustomCar);
+                void UpdateCustom() => open.IsEnabled = !string.IsNullOrWhiteSpace(category.Text) && !string.IsNullOrWhiteSpace(id.Text);
+                category.TextChanged += (_, _) => UpdateCustom();
+                id.TextChanged += (_, _) => UpdateCustom();
+                UpdateCustom();
+                extras.Children.Add(LiveryRow(category, id, open));
+                page.Children.Add(new Expander { Header = "Ajouter un véhicule hors catalogue", Content = extras });
+            }
+        }
+        page.Children.Add(WorkshopButton("Annuler", () =>
+        {
+            if (_workshopEditorOpened) ResumeWorkshopEditor();
+            else ShowWorkshopHome();
+        }));
+        var view = WorkshopScreen("Véhicules", page);
+        SetWorkshopScreen(view);
+        Control? FocusTarget() => draft.Step switch
+        {
+            2 => vehicleFocus,
+            1 => categoryFocus,
+            _ => games.Children.OfType<ToggleButton>().FirstOrDefault(card => card.IsChecked == true)
+                ?? games.Children.OfType<ToggleButton>().FirstOrDefault()
+        };
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!ReferenceEquals(WorkshopStartContent.Content, view) || FocusTarget() is not { } focus) return;
+            focus.BringIntoView();
+            focus.Focus(NavigationMethod.Tab);
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (ReferenceEquals(WorkshopStartContent.Content, view) && FocusManager?.GetFocusedElement() == null)
+                    FocusTarget()?.Focus(NavigationMethod.Tab);
+            }, DispatcherPriority.Background);
+        }, DispatcherPriority.Loaded);
+
+        void AddSection(string title, Control content)
+        {
+            var section = new StackPanel { Spacing = 10, Children = { WorkshopHeading(title, 23), content } };
+            var panel = WorkshopPanel(section, 14);
+            panel.Classes.Add("workshop-selection-section");
+            page.Children.Add(panel);
+        }
+
+        void ChooseCategory(string category)
+        {
+            if (draft.Category != category)
+            {
+                draft.Category = category;
+                draft.Vehicle = null;
+                draft.VehicleSearch = "";
+                draft.SearchAllCategories = false;
+            }
+            draft.Step = 2;
+            RenderWorkshopCreation();
+        }
+
+        void ChooseCar(WorkshopVehicle car)
+        {
+            draft.Category = car.Reference?.Class.Id ?? car.Category;
+            draft.Family = car.Reference?.Class.Family;
+            draft.Vehicle = car;
+            draft.Step = 3;
+            RenderWorkshopCreation();
+        }
+    }
+
+    private static bool MatchesWorkshopSearch(WorkshopVehicle car, IEnumerable<string> terms)
+    {
+        var words = $"{car.Label} {car.Id} {car.DisplayCategory} {car.Reference?.Car.Model}";
+        return terms.All(term => SearchContains(words, term));
+    }
+
+    private static bool SearchContains(string text, string query) => CultureInfo.InvariantCulture.CompareInfo.IndexOf(text, query,
+        CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
+
+    private static string Count(int count, string unit) => $"{count} {unit}{(count == 1 ? "" : "s")}";
+
+    private static TextBox WorkshopSelectionField(string label, string value)
+    {
+        var field = new TextBox { PlaceholderText = label, Text = value, Width = 340, FontSize = 16, MaxLength = 128, MinHeight = 42 };
+        AutomationProperties.SetName(field, label);
+        return field;
+    }
+
+    private static (Grid Host, UniformGrid Cards) WorkshopDeck(double targetWidth, int maxColumns, double? maxWidth = null)
+    {
+        var grid = new UniformGrid { HorizontalAlignment = HorizontalAlignment.Left };
+        var host = new Grid { Children = { grid } };
+        host.SizeChanged += (_, e) =>
+        {
+            grid.Width = Math.Min(e.NewSize.Width, maxWidth ?? targetWidth * maxColumns);
+            grid.Columns = Math.Clamp((int)(e.NewSize.Width / targetWidth), 1, maxColumns);
+        };
+        grid.AddHandler(InputElement.KeyDownEvent, (_, e) =>
+        {
+            var cards = grid.Children.OfType<ToggleButton>().Where(card => card.IsEnabled).ToArray();
+            if (e.Source is not ToggleButton current) return;
+            var index = Array.IndexOf(cards, current);
+            if (index < 0) return;
+            var next = e.Key switch
+            {
+                Key.Left => index - 1, Key.Right => index + 1, Key.Up => index - grid.Columns,
+                Key.Down => index + grid.Columns, Key.Home => 0, Key.End => cards.Length - 1, _ => -1
+            };
+            if (next >= 0 && next < cards.Length) e.Handled = cards[next].Focus(NavigationMethod.Directional);
+        });
+        return (host, grid);
+    }
+
+    private static ToggleButton WorkshopChoice(string label, string icon, bool selected, Action choose,
+        string? detail = null, WorkshopAsset? thumbnail = null, bool compact = false)
+    {
+        var caption = new StackPanel { Spacing = 3 };
+        caption.Children.Add(WorkshopHeading(label, compact ? 15 : 17));
+        if (detail != null) caption.Children.Add(WorkshopSecondary(detail));
+        var pictogram = new OpenDarkIcon
+        {
+            Key = icon, Width = compact ? 20 : 28, Height = compact ? 20 : 28,
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        var image = new Image { Height = 58, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left };
+        image.IsVisible = false;
+        Control content;
+        if (compact)
+        {
+            var row = new Grid { ColumnDefinitions = new("28,*"), Children = { pictogram, caption } };
+            Grid.SetColumn(caption, 1);
+            content = row;
+        }
+        else content = new StackPanel { Spacing = 6, Children = { pictogram, image, caption } };
+        var card = new ToggleButton
+        {
+            Classes = { "workshop-choice" }, IsChecked = selected, Content = content, VerticalAlignment = VerticalAlignment.Stretch
+        };
+        if (compact) card.Classes.Add("workshop-compact-choice");
+        AutomationProperties.SetName(card, label);
+        if (detail != null) AutomationProperties.SetHelpText(card, detail);
+        card.Click += (_, _) => choose();
+        if (thumbnail != null)
+        {
+            card.AttachedToVisualTree += (_, _) =>
+            {
+                try
+                {
+                    if (!thumbnail.Matches()) return;
+                    using var stream = File.OpenRead(thumbnail.Path);
+                    image.Source = Bitmap.DecodeToWidth(stream, 300);
+                    image.IsVisible = true;
+                    pictogram.IsVisible = false;
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException
+                    or InvalidOperationException or NotSupportedException) { }
+            };
+            card.DetachedFromVisualTree += (_, _) =>
+            {
+                (image.Source as Bitmap)?.Dispose();
+                image.Source = null;
+                image.IsVisible = false;
+                pictogram.IsVisible = true;
+            };
+        }
+        return card;
+    }
+
+}

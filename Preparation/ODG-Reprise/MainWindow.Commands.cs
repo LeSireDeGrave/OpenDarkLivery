@@ -18,6 +18,7 @@ public partial class MainWindow
         }
         Add("file.new", "Nouveau", NewProjectMenu, () => OnNewClick(this, new RoutedEventArgs()));
         Add("file.open", "Ouvrir", OpenProjectMenu, () => OnOpenProjectClick(this, new RoutedEventArgs()), () => !_odlIoBusy);
+        Add("file.recover", "Récupérer un projet", RecoverProjectMenu, () => _ = OfferProjectRecoveryAsync(false), () => !_odlIoBusy);
         InitializeRecentFilesMenu();
         var save = new UiCommand(() => RunOdlSave(false), () => !_odlIoBusy);
         UiCommands.Register("file.save", save, "Enregistrer", "Fichier");

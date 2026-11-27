@@ -9,6 +9,7 @@ public sealed partial class Document
 {
     internal Guid OdlId { get; private set; } = Guid.NewGuid();
     internal LiveryProject? Livery { get; set; }
+    internal LayeredSource? LayeredSource { get; set; }
     internal Dictionary<string, byte[]> OdlOriginalImages { get; private set; } = new();
     internal Dictionary<Guid, OdlOriginalImage> OdlOriginalImageObjects { get; private set; } = new();
 
@@ -24,6 +25,7 @@ public sealed partial class Document
         _modified = prepared.Modified;
         OdlId = prepared.OdlId;
         Livery = prepared.Livery;
+        LayeredSource = prepared.LayeredSource;
         OdlOriginalImages = prepared.OdlOriginalImages;
         OdlOriginalImageObjects = prepared.OdlOriginalImageObjects;
         _filePath = path;

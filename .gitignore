@@ -24,6 +24,7 @@ artifacts/
 .env.*
 !.env.example
 /LocalData/
+game-logos/
 /Private/
 /Exemples/
 

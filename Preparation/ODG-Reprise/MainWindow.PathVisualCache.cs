@@ -156,7 +156,8 @@ public partial class MainWindow
 
     private Control? RetainedShapeControl(IShape shape)
     {
-        if (shape is not (PathShape or CompoundPathShape) || shape.VisualStyle.StainedGlass != null) return CreateShapeControl(shape);
+        if (shape is not (PathShape or CompoundPathShape) || shape.VisualStyle.StainedGlass != null)
+            return CreateShapeControl(shape, null, shape is IGroupShape ? IsArtworkNodeVisible : null);
         var path=(ITypedPathShape)shape;
         var version = path is PathShape simple?PathGeometryCache.For(simple).GeometryVersion:((CompoundPathShape)path).GeometryRevision;
         var matrix = AffineGeometry.EffectiveTransform(shape);
@@ -215,10 +216,20 @@ public partial class MainWindow
         using var performance=InteractionPerformance.Measure("Drawing.Synchronize");
         var desired = new List<Control>();
         var paths = new HashSet<ITypedPathShape>();
-        foreach (var root in _viewModel!.GetTopLevelShapes()) Add(root);
+        if (_viewModel?.Document is Document { LayeredSource: not null } document)
+        {
+            var page = document.PageBounds;
+            var clip = new Avalonia.Rect(page.MinX, page.MinY, page.Width, page.Height);
+            if (DrawingCanvas.Clip is not RectangleGeometry geometry || geometry.Rect != clip)
+                DrawingCanvas.Clip = new RectangleGeometry(clip);
+        }
+        else DrawingCanvas.Clip = null;
+        AddCreationReference(desired, overlay: false);
+        foreach (var root in ArtworkViewRoots()) Add(root);
+        AddCreationReference(desired, overlay: true);
         void Add(IShape shape)
         {
-            if (!shape.IsVisible || _symmetryActive && shape == _symmetrySession?.Source) return;
+            if (!shape.IsVisible || !IsArtworkNodeVisible(shape) || _symmetryActive && shape == _symmetrySession?.Source) return;
             if (shape is IGroupShape group && shape is not DynamicArrayShape && group.VisualStyle.Opacity == 1)
             {
                 foreach (var child in group.Children) Add(child);
@@ -235,7 +246,8 @@ public partial class MainWindow
         foreach (var path in _pathVisuals.Keys.Where(path => !paths.Contains(path)).ToArray()) _pathVisuals.Remove(path);
         var keep = desired.ToHashSet();
         foreach (var control in DrawingCanvas.Children.ToArray())
-            if (!keep.Contains(control) && control != selectionRect && control != _inlineTextEditor && !_pathInteractionVisuals.Owns(control))
+            if (!keep.Contains(control) && control != selectionRect && control != _inlineTextEditor &&
+                control != _creationPreview && !_pathInteractionVisuals.Owns(control))
                 DrawingCanvas.Children.Remove(control);
         for (var i = 0; i < desired.Count; i++)
         {

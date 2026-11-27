@@ -22,10 +22,16 @@ internal static class LiveryTextures
     }
 
     internal static ImagePixels ReadPng(string path) => ReadImage(path, allowJpeg: false);
+    internal static ImagePixels ReadWorkshopGuide(string path, bool ams2)
+    {
+        if (!ams2) return ReadPng(path);
+        var guide = ReadImage(path, allowJpeg: false, limit: 6144);
+        return (guide.Width, guide.Height) == (4096, 6144) ? Reduce(guide, 2730, 4095) : guide;
+    }
 
     internal static ImagePixels ReadPreviewImage(string path) => ReadImage(path, allowJpeg: true);
 
-    private static ImagePixels ReadImage(string path, bool allowJpeg)
+    private static ImagePixels ReadImage(string path, bool allowJpeg, int limit = 4096)
     {
         using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (source.Length > 80L * 1024 * 1024) throw new InvalidDataException("Image trop volumineuse.");
@@ -33,11 +39,23 @@ internal static class LiveryTextures
         if (codec == null || (codec.EncodedFormat != SKEncodedImageFormat.Png
             && (!allowJpeg || codec.EncodedFormat != SKEncodedImageFormat.Jpeg)))
             throw new InvalidDataException(allowJpeg ? "Choisissez une image PNG ou JPEG." : "Choisissez une image PNG.");
-        return Decode(codec, 4096);
+        return Decode(codec, limit);
     }
 
     internal static ImagePixels ReadReference(string path) =>
         string.Equals(Path.GetExtension(path), ".tga", StringComparison.OrdinalIgnoreCase) ? ReadTga(path) : ReadPng(path);
+
+    internal static int FirstInvalidLmuRegionPixel(ImagePixels regions)
+    {
+        var rgba = regions.Rgba;
+        for (var i = 0; i < rgba.Length; i += 4)
+        {
+            if (rgba[i + 3] == 255 && (rgba[i], rgba[i + 1], rgba[i + 2]) is
+                (0, 0, 0) or (255, 0, 0) or (0, 255, 0) or (0, 0, 255) or (255, 255, 255)) continue;
+            return i / 4;
+        }
+        return -1;
+    }
 
     internal static ImagePixels ReadTga(string path)
     {

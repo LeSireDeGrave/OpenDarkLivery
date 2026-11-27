@@ -25,6 +25,12 @@ public partial class ObjectBrowserControl : UserControl
         return base.ArrangeOverride(finalSize);
     }
     private readonly ListBox _objectBrowserList;
+    private readonly Grid _creationTabs;
+    private readonly Grid _compactCreationPanel;
+    private readonly Grid _fullObjectBrowser;
+    private readonly Expander _compactProperties;
+    private readonly Button _creationLayersTab;
+    private readonly Button _technicalLayersTab;
     private ObjectBrowserShapeRowViewModel? _draggedRow;
     private Avalonia.Point _dragStart;
     private bool _dragStarted;
@@ -40,6 +46,12 @@ public partial class ObjectBrowserControl : UserControl
         InitializeComponent();
         _objectBrowserList = this.FindControl<ListBox>("ObjectBrowserList")
             ?? throw new InvalidOperationException("ObjectBrowserList est introuvable dans le contrôle.");
+        _creationTabs = this.FindControl<Grid>("CreationTabs")!;
+        _compactCreationPanel = this.FindControl<Grid>("CompactCreationPanel")!;
+        _fullObjectBrowser = this.FindControl<Grid>("FullObjectBrowser")!;
+        _compactProperties = this.FindControl<Expander>("CompactProperties")!;
+        _creationLayersTab = this.FindControl<Button>("CreationLayersTab")!;
+        _technicalLayersTab = this.FindControl<Button>("TechnicalLayersTab")!;
         DragDrop.AddDragOverHandler(_objectBrowserList, OnBrowserDragOver);
         DragDrop.AddDragLeaveHandler(_objectBrowserList, OnBrowserDragLeave);
         DragDrop.AddDropHandler(_objectBrowserList, OnBrowserDrop);
@@ -49,6 +61,33 @@ public partial class ObjectBrowserControl : UserControl
     }
 
     public IList? SelectedItems => _objectBrowserList.SelectedItems;
+
+    internal void ConfigureCreationPanel(bool enabled, ShapePropertiesViewModel? properties)
+    {
+        _creationTabs.IsVisible = enabled;
+        _compactProperties.DataContext = properties;
+        SelectLayerTab(technical: false);
+    }
+
+    private void OnCreationLayersTab(object? sender, RoutedEventArgs e) => SelectLayerTab(technical: false);
+    private void OnTechnicalLayersTab(object? sender, RoutedEventArgs e) => SelectLayerTab(technical: true);
+
+    private void SelectLayerTab(bool technical)
+    {
+        _compactCreationPanel.IsVisible = _creationTabs.IsVisible && !technical;
+        _fullObjectBrowser.IsVisible = !_compactCreationPanel.IsVisible;
+        _creationLayersTab.Classes.Set("accent", !technical);
+        _technicalLayersTab.Classes.Set("accent", technical);
+        _browser?.SetTechnicalOnly(technical);
+    }
+
+    private void OnCompactLayerActivate(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ObjectBrowserLayerRowViewModel row } && _browser?.SetActiveLayer(row.Layer) == false)
+            ToolTip.SetTip((Button)sender, "Ce calque doit être visible et déverrouillé pour dessiner.");
+    }
+
+    private void OnTechnicalSectionClick(object? sender, RoutedEventArgs e) => _browser?.ToggleTechnicalSection();
 
     internal void RestoreSelection(IEnumerable<object> rows)
     {
@@ -240,8 +279,14 @@ public partial class ObjectBrowserControl : UserControl
     private void OnActivateLayerClick(object? sender, RoutedEventArgs e) { if (Layer(sender) is { } layer) (DataContext as ObjectBrowserViewModel)?.SetActiveLayer(layer); e.Handled = true; }
     private void OnLayerVisibilityClick(object? sender, RoutedEventArgs e) { if (Layer(sender) is { } layer) (DataContext as ObjectBrowserViewModel)?.ToggleLayerVisibility(layer); e.Handled = true; }
     private void OnLayerLockClick(object? sender, RoutedEventArgs e) { if (Layer(sender) is { } layer) (DataContext as ObjectBrowserViewModel)?.ToggleLayerLocked(layer); e.Handled = true; }
-    private void OnLayerUpClick(object? sender, RoutedEventArgs e) { if (Layer(sender) is { } layer) (DataContext as ObjectBrowserViewModel)?.MoveLayer(layer, -1); e.Handled = true; }
-    private void OnLayerDownClick(object? sender, RoutedEventArgs e) { if (Layer(sender) is { } layer) (DataContext as ObjectBrowserViewModel)?.MoveLayer(layer, 1); e.Handled = true; }
+    private void OnLayerUpClick(object? sender, RoutedEventArgs e) => MoveBrowserLayer(sender, e, 1);
+    private void OnLayerDownClick(object? sender, RoutedEventArgs e) => MoveBrowserLayer(sender, e, -1);
+    private void MoveBrowserLayer(object? sender, RoutedEventArgs e, int direction)
+    {
+        if (sender is Control { DataContext: ObjectBrowserLayerRowViewModel row })
+            (DataContext as ObjectBrowserViewModel)?.MoveLayer(row.Layer, direction * row.UpDirection);
+        e.Handled = true;
+    }
     private void OnDuplicateLayerClick(object? sender, RoutedEventArgs e) { if (Layer(sender) is { } layer) (DataContext as ObjectBrowserViewModel)?.DuplicateLayer(layer); e.Handled = true; }
     private void OnDeleteLayerClick(object? sender, RoutedEventArgs e) { if (Layer(sender) is { } layer) DeleteLayerRequested?.Invoke(this, new LayerRequestedEventArgs(layer)); e.Handled = true; }
     private static ILayer? Layer(object? sender) => (sender as Control)?.DataContext is ObjectBrowserLayerRowViewModel row ? row.Layer : null;

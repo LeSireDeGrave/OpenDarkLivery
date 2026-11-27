@@ -27,7 +27,7 @@ internal sealed class RasterExportScene
         Guid? layerId, Func<IShape, Control?> createVisual, bool localSelectionOpacity = false,
         IReadOnlyDictionary<IShape, ImageShape?>? substitutions = null, bool keepOriginals = false, ShapeBounds? frameBounds = null,
         Func<ILayer, bool>? includeLayer = null, bool respectLayerVisibility = true,
-        Func<ILayer, IEnumerable<IShape>>? rootShapes = null)
+        Func<ILayer, IEnumerable<IShape>>? rootShapes = null, Func<ILayer, IShape, bool>? includeShape = null)
     {
         Dispatcher.UIThread.VerifyAccess();
         if (!Enum.IsDefined(scope)) throw new ArgumentException("Zone d'export invalide.");
@@ -35,22 +35,22 @@ internal sealed class RasterExportScene
         var selected = selection.SelectMany(GroupHierarchy.RenderLeaves).ToHashSet();
         // Preview substitutions affect detached controls only. Unselected nodes stay
         // in their original containers/order; the canvas factory remains the renderer.
-        IEnumerable<(IShape Shape, IShape Context)> Visit(IShape node, bool original = false)
+        IEnumerable<(IShape Shape, IShape Context)> Visit(ILayer layer, IShape node, bool original = false)
         {
-            if (!node.IsVisible) yield break;
+            if (!node.IsVisible || includeShape?.Invoke(layer, node) == false) yield break;
             if (!original && substitutions != null && substitutions.TryGetValue(node, out var image))
             {
-                if (keepOriginals) foreach (var item in Visit(node, true)) yield return item;
+                if (keepOriginals) foreach (var item in Visit(layer, node, true)) yield return item;
                 if (image != null) yield return (image, node);
                 yield break;
             }
             if (node is IGroupShape group && node is not DynamicArrayShape)
-            { foreach (var child in group.Children) foreach (var item in Visit(child)) yield return item; }
+            { foreach (var child in group.Children) foreach (var item in Visit(layer, child)) yield return item; }
             else yield return (node, node);
         }
         var leaves = document.Layers.Where(l => (!respectLayerVisibility || l.IsVisible) && (includeLayer == null || includeLayer(l))
                 && (scope != RasterExportScope.Layer || l.Id == layerId))
-            .SelectMany(l => rootShapes?.Invoke(l) ?? l.Shapes).SelectMany(s => Visit(s))
+            .SelectMany(l => (rootShapes?.Invoke(l) ?? l.Shapes).SelectMany(s => Visit(l, s)))
             .Where(p => scope != RasterExportScope.Selection || selected.Contains(p.Context)).ToArray();
         var world = new Canvas { UseLayoutRounding = false, ClipToBounds = false };
         var groups = new Dictionary<IGroupShape, Canvas>();
@@ -89,6 +89,8 @@ internal sealed class RasterExportScene
             var ancestors = DocumentHierarchyLocator.Find(document, context)?.Ancestors ?? Array.Empty<IGroupShape>();
             foreach (var group in localSelectionOpacity ? ancestors.SkipWhile(g => !selection.Contains(g)) : ancestors)
             {
+                // Match the live canvas for imported groups with no group opacity.
+                if (document is Document { LayeredSource: not null } && group.VisualStyle.Opacity == 1) continue;
                 if (!groups.TryGetValue(group, out var container))
                 {
                     container = new Canvas { UseLayoutRounding = false, ClipToBounds = false, Opacity = group.VisualStyle.Opacity };

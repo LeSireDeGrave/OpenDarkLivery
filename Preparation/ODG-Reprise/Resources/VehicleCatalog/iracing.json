@@ -1,0 +1,1546 @@
+{
+  "schema": 1,
+  "game": "iracing",
+  "version": "2026 S4 · patch 2026.11.02.01",
+  "asOf": "2026-11-25",
+  "source": "https://www.iracing.com/cars/",
+  "coverageNote": "Catalogue incomplet pour les classes internes et les dossiers paint. Les sept divisions et les niveaux d’accès publiés sont recensés.",
+  "classes": [
+    {
+      "id": "1754",
+      "name": "NASCAR",
+      "family": "Oval",
+      "cars": [
+        {
+          "id": "nascar-gen-4-grand-national",
+          "name": "NASCAR Gen 4 Grand National",
+          "generation": "Gen 4",
+          "source": "https://www.iracing.com/cars/nascar-gen-4-grand-national/",
+          "conditions": "Licence additionnelle",
+          "model": "NASCAR Gen 4 Grand National"
+        },
+        {
+          "id": "next-gen-nascar-cup-series-chevrolet-camaro",
+          "name": "Next Gen NASCAR Cup Series Chevrolet Camaro ZL1",
+          "source": "https://www.iracing.com/cars/next-gen-nascar-cup-series-chevrolet-camaro/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Chevrolet",
+          "model": "Camaro ZL1"
+        },
+        {
+          "id": "next-gen-nascar-cup-series-ford-mustang",
+          "name": "Next Gen NASCAR Cup Series Ford Mustang",
+          "source": "https://www.iracing.com/cars/next-gen-nascar-cup-series-ford-mustang/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Ford",
+          "model": "Mustang"
+        },
+        {
+          "id": "next-gen-nascar-cup-series-toyota-camry",
+          "name": "Next Gen NASCAR Cup Series Toyota Camry",
+          "source": "https://www.iracing.com/cars/next-gen-nascar-cup-series-toyota-camry/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Toyota",
+          "model": "Camry"
+        },
+        {
+          "id": "nascar-oreilly-chevrolet-camaro",
+          "name": "NASCAR O’Reilly Chevrolet Camaro",
+          "source": "https://www.iracing.com/cars/nascar-oreilly-chevrolet-camaro/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Chevrolet",
+          "model": "Camaro"
+        },
+        {
+          "id": "nascar-oreilly-ford-mustang",
+          "name": "NASCAR O’Reilly Ford Mustang",
+          "source": "https://www.iracing.com/cars/nascar-oreilly-ford-mustang/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Ford",
+          "model": "Mustang"
+        },
+        {
+          "id": "nascar-oreilly-toyota-supra",
+          "name": "NASCAR O’Reilly Toyota Supra",
+          "source": "https://www.iracing.com/cars/nascar-oreilly-toyota-supra/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Toyota",
+          "model": "Supra"
+        },
+        {
+          "id": "nascar-truck-ram",
+          "name": "NASCAR Truck RAM",
+          "source": "https://www.iracing.com/cars/nascar-truck-ram/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "RAM",
+          "model": "NASCAR Truck RAM"
+        },
+        {
+          "id": "nascar-truck-series-chevrolet-silverado",
+          "name": "NASCAR Truck Series Chevrolet Silverado",
+          "source": "https://www.iracing.com/cars/nascar-truck-series-chevrolet-silverado/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Chevrolet",
+          "model": "Silverado"
+        },
+        {
+          "id": "nascar-truck-series-ford-f-150",
+          "name": "NASCAR Truck Series Ford F-150",
+          "source": "https://www.iracing.com/cars/nascar-truck-series-ford-f-150/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Ford",
+          "model": "F-150"
+        },
+        {
+          "id": "nascar-truck-series-toyota-tundra",
+          "name": "NASCAR Truck Series Toyota Tundra TRD",
+          "source": "https://www.iracing.com/cars/nascar-truck-series-toyota-tundra/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Toyota",
+          "model": "Tundra TRD"
+        },
+        {
+          "id": "arca-chevrolet-ss",
+          "name": "ARCA Chevrolet SS",
+          "source": "https://www.iracing.com/cars/arca-chevrolet-ss/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Chevrolet",
+          "model": "SS"
+        },
+        {
+          "id": "arca-ford-mustang",
+          "name": "ARCA Ford Mustang",
+          "source": "https://www.iracing.com/cars/arca-ford-mustang/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Ford",
+          "model": "Mustang"
+        },
+        {
+          "id": "arca-toyota-camry",
+          "name": "ARCA Toyota Camry",
+          "source": "https://www.iracing.com/cars/arca-toyota-camry/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Toyota",
+          "model": "Camry"
+        },
+        {
+          "id": "nascar-whelen-tour-modified",
+          "name": "NASCAR Whelen Tour Modified",
+          "source": "https://www.iracing.com/cars/nascar-whelen-tour-modified/",
+          "conditions": "Licence additionnelle",
+          "model": "NASCAR Whelen Tour Modified"
+        },
+        {
+          "id": "sk-modified",
+          "name": "SK Modified Car",
+          "source": "https://www.iracing.com/cars/sk-modified/",
+          "conditions": "Licence additionnelle",
+          "model": "SK Modified Car"
+        },
+        {
+          "id": "gen4-chevrolet-monte-carlo-2003",
+          "name": "Gen 4 Chevrolet Monte Carlo – 2003",
+          "year": 2003,
+          "generation": "Gen 4",
+          "source": "https://www.iracing.com/cars/gen4-chevrolet-monte-carlo-2003/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Chevrolet",
+          "model": "Monte Carlo – 2003"
+        },
+        {
+          "id": "gen4-ford-taurus-2003",
+          "name": "Gen 4 Ford Taurus – 2003",
+          "year": 2003,
+          "generation": "Gen 4",
+          "source": "https://www.iracing.com/cars/gen4-ford-taurus-2003/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Ford",
+          "model": "Taurus – 2003"
+        },
+        {
+          "id": "nascar-1987-buick-lesabre",
+          "name": "NASCAR Legends Buick LeSabre – 1987",
+          "year": 1987,
+          "source": "https://www.iracing.com/cars/nascar-1987-buick-lesabre/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Buick",
+          "model": "LeSabre – 1987"
+        },
+        {
+          "id": "nascar-1987-ford-thunderbird",
+          "name": "NASCAR Legends Ford Thunderbird – 1987",
+          "year": 1987,
+          "source": "https://www.iracing.com/cars/nascar-1987-ford-thunderbird/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Ford",
+          "model": "Thunderbird – 1987"
+        },
+        {
+          "id": "nascar-1987-pontiac-grand-prix",
+          "name": "NASCAR Legends Pontiac Grand Prix – 1987",
+          "year": 1987,
+          "source": "https://www.iracing.com/cars/nascar-1987-pontiac-grand-prix/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Pontiac",
+          "model": "Grand Prix – 1987"
+        },
+        {
+          "id": "nascar-1987-chevrolet-monte-carlo",
+          "name": "NASCAR Legends Chevrolet Monte Carlo – 1987",
+          "year": 1987,
+          "source": "https://www.iracing.com/cars/nascar-1987-chevrolet-monte-carlo/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Chevrolet",
+          "model": "Monte Carlo – 1987"
+        },
+        {
+          "id": "late-model-stock",
+          "name": "Late Model Stock",
+          "source": "https://www.iracing.com/cars/late-model-stock/",
+          "conditions": "Licence additionnelle",
+          "model": "Late Model Stock"
+        },
+        {
+          "id": "super-late-model",
+          "name": "Super Late Model",
+          "source": "https://www.iracing.com/cars/super-late-model/",
+          "conditions": "Licence additionnelle",
+          "model": "Super Late Model"
+        },
+        {
+          "id": "srx",
+          "name": "SRX",
+          "source": "https://www.iracing.com/cars/srx/",
+          "conditions": "Licence additionnelle",
+          "model": "SRX"
+        },
+        {
+          "id": "street-stock-panther",
+          "name": "Street Stock – Panther",
+          "source": "https://www.iracing.com/cars/street-stock-panther/",
+          "conditions": "Inclus avec l’abonnement",
+          "model": "Street Stock – Panther"
+        },
+        {
+          "id": "street-stock-eagle",
+          "name": "Street Stock – Eagle",
+          "source": "https://www.iracing.com/cars/street-stock-eagle/",
+          "conditions": "Licence additionnelle",
+          "model": "Street Stock – Eagle"
+        },
+        {
+          "id": "street-stock-casino",
+          "name": "Street Stock – Casino",
+          "source": "https://www.iracing.com/cars/street-stock-casino/",
+          "conditions": "Licence additionnelle",
+          "model": "Street Stock – Casino"
+        },
+        {
+          "id": "mini-stock",
+          "name": "Mini Stock",
+          "manufacturer": "MINI",
+          "model": "Stock",
+          "source": "https://www.iracing.com/cars/mini-stock/",
+          "conditions": "Inclus avec l’abonnement"
+        },
+        {
+          "id": "ford-34-coupe",
+          "name": "Legends Ford ’34 Coupe",
+          "source": "https://www.iracing.com/cars/ford-34-coupe/",
+          "conditions": "Inclus avec l’abonnement",
+          "manufacturer": "Ford",
+          "model": "’34 Coupe"
+        },
+        {
+          "id": "nascar-monster-energy-cup-chevrolet-camaro-zl1",
+          "name": "NASCAR Cup Series Chevrolet Camaro ZL1",
+          "source": "https://www.iracing.com/cars/nascar-monster-energy-cup-chevrolet-camaro-zl1/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Chevrolet",
+          "model": "Camaro ZL1"
+        },
+        {
+          "id": "nascar-monster-energy-cup-ford-mustang",
+          "name": "NASCAR Cup Series Ford Mustang",
+          "source": "https://www.iracing.com/cars/nascar-monster-energy-cup-ford-mustang/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Ford",
+          "model": "Mustang"
+        },
+        {
+          "id": "nascar-cup-series-ford-fusion",
+          "name": "NASCAR Cup Series Ford Fusion",
+          "source": "https://www.iracing.com/cars/nascar-cup-series-ford-fusion/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Ford",
+          "model": "Fusion"
+        },
+        {
+          "id": "toyota-camry-gen6",
+          "name": "NASCAR Cup Series Toyota Camry",
+          "source": "https://www.iracing.com/cars/toyota-camry-gen6/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Toyota",
+          "model": "Camry"
+        },
+        {
+          "id": "chevrolet-ss",
+          "name": "NASCAR Chevrolet SS Cup Car",
+          "source": "https://www.iracing.com/cars/chevrolet-ss/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Chevrolet",
+          "model": "SS Cup Car"
+        },
+        {
+          "id": "nascar-gen-4-cup",
+          "name": "NASCAR Gen 4 Cup",
+          "generation": "Gen 4",
+          "source": "https://www.iracing.com/cars/nascar-gen-4-cup/",
+          "conditions": "Licence additionnelle",
+          "model": "NASCAR Gen 4 Cup"
+        },
+        {
+          "id": "nascar-xfinity-toyota-camry",
+          "name": "NASCAR Xfinity Series Toyota Camry 2018",
+          "year": 2018,
+          "source": "https://www.iracing.com/cars/nascar-xfinity-toyota-camry/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Toyota",
+          "model": "Camry 2018"
+        },
+        {
+          "id": "nascar-xfinity-series-chevrolet-camaro-2018",
+          "name": "NASCAR Xfinity Series Chevrolet Camaro 2018",
+          "year": 2018,
+          "source": "https://www.iracing.com/cars/nascar-xfinity-series-chevrolet-camaro-2018/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Chevrolet",
+          "model": "Camaro 2018"
+        },
+        {
+          "id": "nascar-xfinity-series-ford-mustang-2018",
+          "name": "NASCAR Xfinity Series Ford Mustang 2018",
+          "year": 2018,
+          "source": "https://www.iracing.com/cars/nascar-xfinity-series-ford-mustang-2018/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Ford",
+          "model": "Mustang 2018"
+        },
+        {
+          "id": "chevrolet-impala-ss-sprint-cup-series",
+          "name": "NASCAR Chevrolet Impala SS COT circa 2013",
+          "year": 2013,
+          "source": "https://www.iracing.com/cars/chevrolet-impala-ss-sprint-cup-series/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Chevrolet",
+          "model": "Impala SS COT circa 2013"
+        },
+        {
+          "id": "chevrolet-impala-ss-nationwide-series",
+          "name": "NASCAR Xfinity Series Chevrolet Impala SS – Circa 2011",
+          "year": 2011,
+          "source": "https://www.iracing.com/cars/chevrolet-impala-ss-nationwide-series/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Chevrolet",
+          "model": "Impala SS – Circa 2011"
+        },
+        {
+          "id": "nascar-truck-chevrolet-silverado-2008",
+          "name": "NASCAR Truck Chevrolet Silverado – 2008",
+          "year": 2008,
+          "source": "https://www.iracing.com/cars/nascar-truck-chevrolet-silverado-2008/",
+          "conditions": "Inclus avec l’abonnement",
+          "manufacturer": "Chevrolet",
+          "model": "Silverado – 2008"
+        },
+        {
+          "id": "cr-racing-silver-crown-car",
+          "name": "C&R Racing Silver Crown Car",
+          "source": "https://www.iracing.com/cars/cr-racing-silver-crown-car/",
+          "conditions": "Licence additionnelle",
+          "model": "C&R Racing Silver Crown Car"
+        },
+        {
+          "id": "sprint-car",
+          "name": "Sprint Car",
+          "source": "https://www.iracing.com/cars/sprint-car/",
+          "conditions": "Licence additionnelle",
+          "model": "Sprint Car"
+        }
+      ]
+    },
+    {
+      "id": "1757",
+      "name": "Sports Car",
+      "family": "Circuit",
+      "cars": [
+        {
+          "id": "caterham-420r",
+          "name": "Caterham 420R",
+          "manufacturer": "Caterham",
+          "model": "420R",
+          "source": "https://www.iracing.com/cars/caterham-420r/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "caterham-academy",
+          "name": "Caterham Academy",
+          "manufacturer": "Caterham",
+          "model": "Academy",
+          "source": "https://www.iracing.com/cars/caterham-academy/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "aston-martin-vantage-gt3-evo",
+          "name": "Aston Martin Vantage GT3 EVO",
+          "manufacturer": "Aston Martin",
+          "model": "Vantage GT3 EVO",
+          "source": "https://www.iracing.com/cars/aston-martin-vantage-gt3-evo/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "ford-mustang-gt4",
+          "name": "Ford Mustang GT4",
+          "manufacturer": "Ford",
+          "model": "Mustang GT4",
+          "source": "https://www.iracing.com/cars/ford-mustang-gt4/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "acura-nsx-gt3-evo22",
+          "name": "Acura NSX GT3 EVO 22",
+          "manufacturer": "Acura",
+          "model": "NSX GT3 EVO 22",
+          "source": "https://www.iracing.com/cars/acura-nsx-gt3-evo22/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "audi-r8-lms-evo-ii-gt3",
+          "name": "Audi R8 LMS EVO II GT3",
+          "manufacturer": "Audi",
+          "model": "R8 LMS EVO II GT3",
+          "generation": "EVO II",
+          "source": "https://www.iracing.com/cars/audi-r8-lms-evo-ii-gt3/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "bmw-m4-gt3-evo",
+          "name": "BMW M4 GT3 EVO",
+          "manufacturer": "BMW",
+          "model": "M4 GT3 EVO",
+          "source": "https://www.iracing.com/cars/bmw-m4-gt3-evo/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "chevrolet-corvette-z06-gt3r",
+          "name": "Chevrolet Corvette Z06 GT3.R",
+          "manufacturer": "Chevrolet",
+          "model": "Corvette Z06 GT3.R",
+          "source": "https://www.iracing.com/cars/chevrolet-corvette-z06-gt3r/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "ferrari-296-gt3",
+          "name": "Ferrari 296 GT3",
+          "manufacturer": "Ferrari",
+          "model": "296 GT3",
+          "source": "https://www.iracing.com/cars/ferrari-296-gt3/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "ford-mustang-gt3",
+          "name": "Ford Mustang GT3",
+          "manufacturer": "Ford",
+          "model": "Mustang GT3",
+          "source": "https://www.iracing.com/cars/ford-mustang-gt3/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "lamborghini-huracan-gt3-evo",
+          "name": "Lamborghini Huracan GT3 EVO",
+          "manufacturer": "Lamborghini",
+          "model": "Huracan GT3 EVO",
+          "source": "https://www.iracing.com/cars/lamborghini-huracan-gt3-evo/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "mclaren-720s-gt3-evo",
+          "name": "McLaren 720S GT3 EVO",
+          "manufacturer": "McLaren",
+          "model": "720S GT3 EVO",
+          "source": "https://www.iracing.com/cars/mclaren-720s-gt3-evo/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "mercedes-amg-gt3-2020",
+          "name": "Mercedes-AMG GT3 2020",
+          "manufacturer": "Mercedes-AMG",
+          "model": "GT3 2020",
+          "year": 2020,
+          "source": "https://www.iracing.com/cars/mercedes-amg-gt3-2020/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "porsche-911-gt3-r-992",
+          "name": "Porsche 911 GT3 R (992)",
+          "manufacturer": "Porsche",
+          "model": "911 GT3 R (992)",
+          "generation": "992",
+          "source": "https://www.iracing.com/cars/porsche-911-gt3-r-992/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "ferrari-296-challenge",
+          "name": "Ferrari 296 Challenge",
+          "manufacturer": "Ferrari",
+          "model": "296 Challenge",
+          "source": "https://www.iracing.com/cars/ferrari-296-challenge/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "porsche-911-cup-992-2",
+          "name": "Porsche 911 Cup (992.2)",
+          "manufacturer": "Porsche",
+          "model": "911 Cup (992.2)",
+          "generation": "992.2",
+          "source": "https://www.iracing.com/cars/porsche-911-cup-992-2/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "porsche-911-gt3-cup-992",
+          "name": "Porsche 911 Cup (992.1)",
+          "manufacturer": "Porsche",
+          "model": "911 Cup (992.1)",
+          "generation": "992.1",
+          "source": "https://www.iracing.com/cars/porsche-911-gt3-cup-992/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "euro-nascar",
+          "name": "Euro NASCAR V8GP",
+          "source": "https://www.iracing.com/cars/euro-nascar/",
+          "conditions": "Licence additionnelle",
+          "model": "Euro NASCAR V8GP"
+        },
+        {
+          "id": "supercars-chevrolet-camaro-gen3",
+          "name": "Supercars Chevrolet Camaro Gen 3",
+          "generation": "Gen 3",
+          "source": "https://www.iracing.com/cars/supercars-chevrolet-camaro-gen3/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Chevrolet",
+          "model": "Camaro Gen 3"
+        },
+        {
+          "id": "supercars-ford-mustang-gen3",
+          "name": "Supercars Ford Mustang Gen 3",
+          "generation": "Gen 3",
+          "source": "https://www.iracing.com/cars/supercars-ford-mustang-gen3/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Ford",
+          "model": "Mustang Gen 3"
+        },
+        {
+          "id": "aston-martin-vantage-gt4",
+          "name": "Aston Martin Vantage GT4",
+          "manufacturer": "Aston Martin",
+          "model": "Vantage GT4",
+          "source": "https://www.iracing.com/cars/aston-martin-vantage-gt4/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "bmw-m4-g82-gt4-evo",
+          "name": "BMW M4 G82 GT4 Evo",
+          "manufacturer": "BMW",
+          "model": "M4 G82 GT4 Evo",
+          "generation": "G82",
+          "source": "https://www.iracing.com/cars/bmw-m4-g82-gt4-evo/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "mclaren-570s-gt4",
+          "name": "McLaren 570S GT4",
+          "manufacturer": "McLaren",
+          "model": "570S GT4",
+          "source": "https://www.iracing.com/cars/mclaren-570s-gt4/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "mercedes-amg-gt4",
+          "name": "Mercedes-AMG GT4",
+          "manufacturer": "Mercedes-AMG",
+          "model": "GT4",
+          "source": "https://www.iracing.com/cars/mercedes-amg-gt4/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "porsche-718-cayman",
+          "name": "Porsche 718 Cayman GT4 Clubsport",
+          "manufacturer": "Porsche",
+          "model": "718 Cayman GT4 Clubsport",
+          "source": "https://www.iracing.com/cars/porsche-718-cayman/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "audi-rs3-lms-gen2-tcr",
+          "name": "Audi RS3 LMS Gen2 TCR",
+          "manufacturer": "Audi",
+          "model": "RS3 LMS Gen2 TCR",
+          "generation": "Gen2",
+          "source": "https://www.iracing.com/cars/audi-rs3-lms-gen2-tcr/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "audi-rs-3-lms-tcr",
+          "name": "Audi RS 3 LMS TCR",
+          "manufacturer": "Audi",
+          "model": "RS 3 LMS TCR",
+          "source": "https://www.iracing.com/cars/audi-rs-3-lms-tcr/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "hyundai-elantra-n-tcr",
+          "name": "Hyundai Elantra N TCR",
+          "manufacturer": "Hyundai",
+          "model": "Elantra N TCR",
+          "source": "https://www.iracing.com/cars/hyundai-elantra-n-tcr/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "hyundai-veloster-n-tcr",
+          "name": "Hyundai Veloster N TCR",
+          "manufacturer": "Hyundai",
+          "model": "Veloster N TCR",
+          "source": "https://www.iracing.com/cars/hyundai-veloster-n-tcr/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "honda-civic-type-r-tcr",
+          "name": "Honda Civic Type R TCR",
+          "manufacturer": "Honda",
+          "model": "Civic Type R TCR",
+          "source": "https://www.iracing.com/cars/honda-civic-type-r-tcr/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "bmw-m2-racing-g87",
+          "name": "BMW M2 Racing (G87)",
+          "manufacturer": "BMW",
+          "model": "M2 Racing (G87)",
+          "generation": "G87",
+          "source": "https://www.iracing.com/cars/bmw-m2-racing-g87/",
+          "conditions": "Inclus avec l’abonnement"
+        },
+        {
+          "id": "bmw-m2-cs-racing",
+          "name": "BMW M2 CS Racing",
+          "manufacturer": "BMW",
+          "model": "M2 CS Racing",
+          "source": "https://www.iracing.com/cars/bmw-m2-cs-racing/",
+          "conditions": "Inclus avec l’abonnement"
+        },
+        {
+          "id": "renault-clio-rs-v",
+          "name": "Renault Clio R.S. V",
+          "manufacturer": "Renault",
+          "model": "Clio R.S. V",
+          "source": "https://www.iracing.com/cars/renault-clio-rs-v/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "toyota-gr86",
+          "name": "Toyota GR86",
+          "manufacturer": "Toyota",
+          "model": "GR86",
+          "source": "https://www.iracing.com/cars/toyota-gr86/",
+          "conditions": "Inclus avec l’abonnement"
+        },
+        {
+          "id": "global-mazda-mx-5-cup",
+          "name": "Global Mazda MX-5 Cup",
+          "source": "https://www.iracing.com/cars/global-mazda-mx-5-cup/",
+          "conditions": "Inclus avec l’abonnement",
+          "manufacturer": "Mazda",
+          "model": "MX-5 Cup"
+        },
+        {
+          "id": "stockcar-brasil-chevrolet-cruze",
+          "name": "Stockcar Brasil Chevrolet Cruze",
+          "source": "https://www.iracing.com/cars/stockcar-brasil-chevrolet-cruze/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Chevrolet",
+          "model": "Cruze"
+        },
+        {
+          "id": "stockcar-brasil-toyota-corolla",
+          "name": "Stockcar Brasil Toyota Corolla",
+          "source": "https://www.iracing.com/cars/stockcar-brasil-toyota-corolla/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Toyota",
+          "model": "Corolla"
+        },
+        {
+          "id": "bmw-m8-gte",
+          "name": "BMW M8 GTE",
+          "manufacturer": "BMW",
+          "model": "M8 GTE",
+          "source": "https://www.iracing.com/cars/bmw-m8-gte/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "chevrolet-corvette-c8-r",
+          "name": "Chevrolet Corvette C8.R",
+          "manufacturer": "Chevrolet",
+          "model": "Corvette C8.R",
+          "source": "https://www.iracing.com/cars/chevrolet-corvette-c8-r/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "ferrari-488-gte",
+          "name": "Ferrari 488 GTE",
+          "manufacturer": "Ferrari",
+          "model": "488 GTE",
+          "source": "https://www.iracing.com/cars/ferrari-488-gte/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "ford-gt-gte",
+          "name": "Ford GT GTE",
+          "manufacturer": "Ford",
+          "model": "GT GTE",
+          "source": "https://www.iracing.com/cars/ford-gt-gte/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "porsche-911-rsr",
+          "name": "Porsche 911 RSR",
+          "manufacturer": "Porsche",
+          "model": "911 RSR",
+          "source": "https://www.iracing.com/cars/porsche-911-rsr/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "porsche-mission-r",
+          "name": "Porsche Mission R",
+          "manufacturer": "Porsche",
+          "model": "Mission R",
+          "source": "https://www.iracing.com/cars/porsche-mission-r/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "chevrolet-corvette-c6-r",
+          "name": "Chevrolet Corvette C6.R",
+          "manufacturer": "Chevrolet",
+          "model": "Corvette C6.R",
+          "source": "https://www.iracing.com/cars/chevrolet-corvette-c6-r/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "aston-martin-gt1",
+          "name": "Aston Martin DBR9 GT1",
+          "manufacturer": "Aston Martin",
+          "model": "DBR9 GT1",
+          "source": "https://www.iracing.com/cars/aston-martin-gt1/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "cadillac-cts-v",
+          "name": "Cadillac CTS-V",
+          "manufacturer": "Cadillac",
+          "model": "CTS-V",
+          "source": "https://www.iracing.com/cars/cadillac-cts-v/",
+          "conditions": "Inclus avec l’abonnement"
+        },
+        {
+          "id": "kia-optima",
+          "name": "Kia Optima",
+          "manufacturer": "Kia",
+          "model": "Optima",
+          "source": "https://www.iracing.com/cars/kia-optima/",
+          "conditions": "Inclus avec l’abonnement"
+        },
+        {
+          "id": "ford-mustang-fr500s",
+          "name": "Ford Mustang FR500S",
+          "manufacturer": "Ford",
+          "model": "Mustang FR500S",
+          "source": "https://www.iracing.com/cars/ford-mustang-fr500s/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "audi-90-gto",
+          "name": "Audi 90 GTO",
+          "manufacturer": "Audi",
+          "model": "90 GTO",
+          "source": "https://www.iracing.com/cars/audi-90-gto/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "ferrari-488-gt3",
+          "name": "Ferrari 488 GT3",
+          "manufacturer": "Ferrari",
+          "model": "488 GT3",
+          "source": "https://www.iracing.com/cars/ferrari-488-gt3/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "mclaren-mp4-12c-gt3",
+          "name": "McLaren MP4-12C GT3",
+          "manufacturer": "McLaren",
+          "model": "MP4-12C GT3",
+          "source": "https://www.iracing.com/cars/mclaren-mp4-12c-gt3/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "bmw-z4-gt3",
+          "name": "BMW Z4 GT3",
+          "manufacturer": "BMW",
+          "model": "Z4 GT3",
+          "source": "https://www.iracing.com/cars/bmw-z4-gt3/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "ford-gt",
+          "name": "Ford GT-R",
+          "manufacturer": "Ford",
+          "model": "GT-R",
+          "source": "https://www.iracing.com/cars/ford-gt/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "audi-r8-lms-gt3",
+          "name": "Audi R8 LMS GT3",
+          "manufacturer": "Audi",
+          "model": "R8 LMS GT3",
+          "source": "https://www.iracing.com/cars/audi-r8-lms-gt3/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "ferrari-488-gt3-evo-2020",
+          "name": "Ferrari 488 GT3 Evo 2020",
+          "manufacturer": "Ferrari",
+          "model": "488 GT3 Evo 2020",
+          "year": 2020,
+          "source": "https://www.iracing.com/cars/ferrari-488-gt3-evo-2020/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "mercedes-amg-gt3",
+          "name": "Mercedes-AMG GT3",
+          "manufacturer": "Mercedes-AMG",
+          "model": "GT3",
+          "source": "https://www.iracing.com/cars/mercedes-amg-gt3/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "porsche-911-gt3-r",
+          "name": "Porsche 911 GT3 R",
+          "manufacturer": "Porsche",
+          "model": "911 GT3 R",
+          "source": "https://www.iracing.com/cars/porsche-911-gt3-r/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "supercars-ford-mustang-gt",
+          "name": "Supercars Ford Mustang GT",
+          "source": "https://www.iracing.com/cars/supercars-ford-mustang-gt/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Ford",
+          "model": "Mustang GT"
+        },
+        {
+          "id": "supercars-holden-zb-commodore",
+          "name": "Supercars Holden ZB Commodore",
+          "source": "https://www.iracing.com/cars/supercars-holden-zb-commodore/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Holden",
+          "model": "ZB Commodore"
+        },
+        {
+          "id": "v8-supercar-holden-vf-commodore-2014",
+          "name": "V8 Supercar Holden VF Commodore – 2014",
+          "year": 2014,
+          "source": "https://www.iracing.com/cars/v8-supercar-holden-vf-commodore-2014/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Holden",
+          "model": "VF Commodore – 2014"
+        },
+        {
+          "id": "v8-supercar-ford-fg-falcon-2014",
+          "name": "V8 Supercar Ford FG Falcon – 2014",
+          "year": 2014,
+          "source": "https://www.iracing.com/cars/v8-supercar-ford-fg-falcon-2014/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Ford",
+          "model": "FG Falcon – 2014"
+        },
+        {
+          "id": "v8-supercar-ford-falcon-2009",
+          "name": "V8 Supercar Ford Falcon – 2009",
+          "year": 2009,
+          "source": "https://www.iracing.com/cars/v8-supercar-ford-falcon-2009/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Ford",
+          "model": "Falcon – 2009"
+        },
+        {
+          "id": "porsche-gt3-cup",
+          "name": "Porsche 911 GT3 Cup",
+          "manufacturer": "Porsche",
+          "model": "911 GT3 Cup",
+          "source": "https://www.iracing.com/cars/porsche-gt3-cup/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "bmw-m4-f82-gt4",
+          "name": "BMW M4 F82 GT4 – 2018",
+          "manufacturer": "BMW",
+          "model": "M4 F82 GT4 – 2018",
+          "year": 2018,
+          "generation": "F82",
+          "source": "https://www.iracing.com/cars/bmw-m4-f82-gt4/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "ruf-rt-12-r",
+          "name": "RUF RT 12 R",
+          "manufacturer": "RUF",
+          "model": "RT 12 R",
+          "source": "https://www.iracing.com/cars/ruf-rt-12-r/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "volkswagen-jetta-tdi",
+          "name": "Volkswagen Jetta TDi",
+          "manufacturer": "Volkswagen",
+          "model": "Jetta TDi",
+          "source": "https://www.iracing.com/cars/volkswagen-jetta-tdi/",
+          "conditions": "Inclus avec l’abonnement"
+        },
+        {
+          "id": "pontiac-solstice-club-sport",
+          "name": "Pontiac Solstice Club Sport",
+          "manufacturer": "Pontiac",
+          "model": "Solstice Club Sport",
+          "source": "https://www.iracing.com/cars/pontiac-solstice-club-sport/",
+          "conditions": "Inclus avec l’abonnement"
+        },
+        {
+          "id": "pontiac-solstice-club-sport-rookie",
+          "name": "Pontiac Solstice Club Sport – Rookie",
+          "manufacturer": "Pontiac",
+          "model": "Solstice Club Sport – Rookie",
+          "source": "https://www.iracing.com/cars/pontiac-solstice-club-sport-rookie/",
+          "conditions": "Inclus avec l’abonnement"
+        },
+        {
+          "id": "mazda-mx-5-cup-2010",
+          "name": "Mazda MX-5 Cup – 2010",
+          "manufacturer": "Mazda",
+          "model": "MX-5 Cup – 2010",
+          "year": 2010,
+          "source": "https://www.iracing.com/cars/mazda-mx-5-cup-2010/",
+          "conditions": "Inclus avec l’abonnement"
+        },
+        {
+          "id": "mazda-mx-5-roadster-2010",
+          "name": "Mazda MX-5 Roadster – 2010",
+          "manufacturer": "Mazda",
+          "model": "MX-5 Roadster – 2010",
+          "year": 2010,
+          "source": "https://www.iracing.com/cars/mazda-mx-5-roadster-2010/",
+          "conditions": "Inclus avec l’abonnement"
+        }
+      ]
+    },
+    {
+      "id": "1756",
+      "name": "Prototypes",
+      "family": "Circuit",
+      "cars": [
+        {
+          "id": "aston-martin-valkyrie-amr-lmh",
+          "name": "Aston Martin Valkyrie AMR-LMH",
+          "manufacturer": "Aston Martin",
+          "model": "Valkyrie AMR-LMH",
+          "source": "https://www.iracing.com/cars/aston-martin-valkyrie-amr-lmh/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "bmw-m-hybrid-v8-evo",
+          "name": "BMW M Hybrid V8 Evo",
+          "manufacturer": "BMW",
+          "model": "M Hybrid V8 Evo",
+          "source": "https://www.iracing.com/cars/bmw-m-hybrid-v8-evo/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "ferrari-499p",
+          "name": "Ferrari 499P",
+          "manufacturer": "Ferrari",
+          "model": "499P",
+          "source": "https://www.iracing.com/cars/ferrari-499p/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "acura-arx-06-gtp",
+          "name": "Acura ARX-06 GTP",
+          "manufacturer": "Acura",
+          "model": "ARX-06 GTP",
+          "source": "https://www.iracing.com/cars/acura-arx-06-gtp/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "porsche-963-gtp",
+          "name": "Porsche 963 GTP",
+          "manufacturer": "Porsche",
+          "model": "963 GTP",
+          "source": "https://www.iracing.com/cars/porsche-963-gtp/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "cadillac-v-series-r-gtp",
+          "name": "Cadillac V-Series.R GTP",
+          "manufacturer": "Cadillac",
+          "model": "V-Series.R GTP",
+          "source": "https://www.iracing.com/cars/cadillac-v-series-r-gtp/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "ligier-js-p320",
+          "name": "Ligier JS P320",
+          "manufacturer": "Ligier",
+          "model": "JS P320",
+          "source": "https://www.iracing.com/cars/ligier-js-p320/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "dallara-p217-lmp2",
+          "name": "Dallara P217 LMP2",
+          "manufacturer": "Dallara",
+          "model": "P217 LMP2",
+          "source": "https://www.iracing.com/cars/dallara-p217-lmp2/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "radical-sr10",
+          "name": "Radical SR10",
+          "manufacturer": "Radical",
+          "model": "SR10",
+          "source": "https://www.iracing.com/cars/radical-sr10/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "porsche-919-lmp1",
+          "name": "Porsche 919 LMP1",
+          "manufacturer": "Porsche",
+          "model": "919 LMP1",
+          "source": "https://www.iracing.com/cars/porsche-919-lmp1/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "audi-r18-lmp1",
+          "name": "Audi R18 LMP1",
+          "manufacturer": "Audi",
+          "model": "R18 LMP1",
+          "source": "https://www.iracing.com/cars/audi-r18-lmp1/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "chevrolet-corvette-c7-daytona-prototype",
+          "name": "Chevrolet Corvette C7 Daytona Prototype",
+          "manufacturer": "Chevrolet",
+          "model": "Corvette C7 Daytona Prototype",
+          "source": "https://www.iracing.com/cars/chevrolet-corvette-c7-daytona-prototype/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "hpd-arx-01c",
+          "name": "HPD ARX 01c",
+          "source": "https://www.iracing.com/cars/hpd-arx-01c/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "HPD",
+          "model": "ARX 01c"
+        },
+        {
+          "id": "riley-mkxx-daytona-prototype",
+          "name": "Riley Mk XX Daytona Prototype",
+          "manufacturer": "Riley",
+          "model": "Mk XX Daytona Prototype",
+          "generation": "Mk XX",
+          "source": "https://www.iracing.com/cars/riley-mkxx-daytona-prototype/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "nissan-gtp-zx-t",
+          "name": "Nissan GTP ZX-T",
+          "manufacturer": "Nissan",
+          "model": "GTP ZX-T",
+          "source": "https://www.iracing.com/cars/nissan-gtp-zx-t/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "radical-sr8-v8",
+          "name": "Radical SR8 V8",
+          "manufacturer": "Radical",
+          "model": "SR8 V8",
+          "source": "https://www.iracing.com/cars/radical-sr8-v8/",
+          "conditions": "Inclus avec l’abonnement"
+        },
+        {
+          "id": "scca-spec-racer",
+          "name": "SCCA Spec Racer Ford",
+          "source": "https://www.iracing.com/cars/scca-spec-racer/",
+          "conditions": "Inclus avec l’abonnement",
+          "model": "SCCA Spec Racer Ford"
+        }
+      ]
+    },
+    {
+      "id": "1755",
+      "name": "Formula Car",
+      "family": "Circuit",
+      "cars": [
+        {
+          "id": "formula-vee-conqueror",
+          "name": "Formula Vee – Conqueror",
+          "source": "https://www.iracing.com/cars/formula-vee-conqueror/",
+          "conditions": "Licence additionnelle",
+          "model": "Formula Vee – Conqueror"
+        },
+        {
+          "id": "formula-vee-sabre",
+          "name": "Formula Vee – Sabre",
+          "source": "https://www.iracing.com/cars/formula-vee-sabre/",
+          "conditions": "Licence additionnelle",
+          "model": "Formula Vee – Sabre"
+        },
+        {
+          "id": "dallara-il-15",
+          "name": "Dallara IL-15",
+          "manufacturer": "Dallara",
+          "model": "IL-15",
+          "source": "https://www.iracing.com/cars/dallara-il-15/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "super-formula-lights",
+          "name": "Super Formula Lights",
+          "source": "https://www.iracing.com/cars/super-formula-lights/",
+          "conditions": "Licence additionnelle",
+          "model": "Super Formula Lights"
+        },
+        {
+          "id": "super-formula-sf23-honda",
+          "name": "Super Formula SF23 – Honda",
+          "source": "https://www.iracing.com/cars/super-formula-sf23-honda/",
+          "conditions": "Licence additionnelle",
+          "model": "Super Formula SF23 – Honda"
+        },
+        {
+          "id": "super-formula-sf23-toyota",
+          "name": "Super Formula SF23 – Toyota",
+          "source": "https://www.iracing.com/cars/super-formula-sf23-toyota/",
+          "conditions": "Licence additionnelle",
+          "model": "Super Formula SF23 – Toyota"
+        },
+        {
+          "id": "ray-ff1600",
+          "name": "Ray FF1600",
+          "source": "https://www.iracing.com/cars/ray-ff1600/",
+          "conditions": "Inclus avec l’abonnement",
+          "manufacturer": "Ray",
+          "model": "FF1600"
+        },
+        {
+          "id": "mercedes-amg-w13-e-performance",
+          "name": "Mercedes-AMG F1 W13 E Performance",
+          "manufacturer": "Mercedes-AMG",
+          "model": "F1 W13 E Performance",
+          "source": "https://www.iracing.com/cars/mercedes-amg-w13-e-performance/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "mercedes-amg-f1-w12-e-performance",
+          "name": "Mercedes-AMG F1 W12 E Performance",
+          "manufacturer": "Mercedes-AMG",
+          "model": "F1 W12 E Performance",
+          "source": "https://www.iracing.com/cars/mercedes-amg-f1-w12-e-performance/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "indy-pro-2000",
+          "name": "Indy Pro 2000",
+          "year": 2000,
+          "source": "https://www.iracing.com/cars/indy-pro-2000/",
+          "conditions": "Licence additionnelle",
+          "model": "Indy Pro 2000"
+        },
+        {
+          "id": "fia-f4",
+          "name": "FIA F4",
+          "source": "https://www.iracing.com/cars/fia-f4/",
+          "conditions": "Licence additionnelle",
+          "model": "FIA F4"
+        },
+        {
+          "id": "dallara-ir01",
+          "name": "Dallara iR-01",
+          "manufacturer": "Dallara",
+          "model": "iR-01",
+          "source": "https://www.iracing.com/cars/dallara-ir01/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "formula-vee",
+          "name": "Formula Vee – Classic",
+          "source": "https://www.iracing.com/cars/formula-vee/",
+          "conditions": "Inclus avec l’abonnement",
+          "model": "Formula Vee – Classic"
+        },
+        {
+          "id": "usf2000",
+          "name": "USF2000",
+          "source": "https://www.iracing.com/cars/usf2000/",
+          "conditions": "Licence additionnelle",
+          "model": "USF2000"
+        },
+        {
+          "id": "mclaren-honda-mp4-30",
+          "name": "McLaren Honda MP4-30",
+          "manufacturer": "McLaren",
+          "model": "Honda MP4-30",
+          "source": "https://www.iracing.com/cars/mclaren-honda-mp4-30/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "williams-toyota-fw31",
+          "name": "Williams-Toyota FW31",
+          "source": "https://www.iracing.com/cars/williams-toyota-fw31/",
+          "conditions": "Licence additionnelle",
+          "model": "Williams-Toyota FW31"
+        },
+        {
+          "id": "dallara-ir18",
+          "name": "Dallara IR18 INDYCAR",
+          "manufacturer": "Dallara",
+          "model": "IR18 INDYCAR",
+          "source": "https://www.iracing.com/cars/dallara-ir18/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "formula-renault-3-5",
+          "name": "Formula Renault 3.5",
+          "source": "https://www.iracing.com/cars/formula-renault-3-5/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Renault",
+          "model": "3.5"
+        },
+        {
+          "id": "dallara-f3",
+          "name": "Dallara F3",
+          "manufacturer": "Dallara",
+          "model": "F3",
+          "source": "https://www.iracing.com/cars/dallara-f3/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "formula-renault-2-0",
+          "name": "Formula Renault 2.0",
+          "source": "https://www.iracing.com/cars/formula-renault-2-0/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Renault",
+          "model": "2.0"
+        },
+        {
+          "id": "star-mazda",
+          "name": "Pro Mazda",
+          "source": "https://www.iracing.com/cars/star-mazda/",
+          "conditions": "Licence additionnelle",
+          "model": "Pro Mazda"
+        },
+        {
+          "id": "skip-barber-formula-2000",
+          "name": "Skip Barber Formula 2000",
+          "year": 2000,
+          "source": "https://www.iracing.com/cars/skip-barber-formula-2000/",
+          "conditions": "Licence additionnelle",
+          "model": "Skip Barber Formula 2000"
+        },
+        {
+          "id": "classic-lotus-49",
+          "name": "Lotus 49",
+          "manufacturer": "Lotus",
+          "model": "49",
+          "source": "https://www.iracing.com/cars/classic-lotus-49/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "lotus-79",
+          "name": "Lotus 79",
+          "manufacturer": "Lotus",
+          "model": "79",
+          "source": "https://www.iracing.com/cars/lotus-79/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "dallara-dw12",
+          "name": "Dallara DW12",
+          "manufacturer": "Dallara",
+          "model": "DW12",
+          "source": "https://www.iracing.com/cars/dallara-dw12/",
+          "conditions": "Inclus avec l’abonnement"
+        },
+        {
+          "id": "dallara-ir05",
+          "name": "Dallara IR05- Circa 2009",
+          "manufacturer": "Dallara",
+          "model": "IR05- Circa 2009",
+          "year": 2009,
+          "source": "https://www.iracing.com/cars/dallara-ir05/",
+          "conditions": "Licence additionnelle"
+        }
+      ]
+    },
+    {
+      "id": "9337",
+      "name": "Dirt Oval",
+      "family": "Oval",
+      "cars": [
+        {
+          "id": "mini-stock-dirt",
+          "name": "Mini Stock – Dirt",
+          "manufacturer": "MINI",
+          "model": "Stock – Dirt",
+          "source": "https://www.iracing.com/cars/mini-stock-dirt/",
+          "conditions": "Inclus avec l’abonnement"
+        },
+        {
+          "id": "358-modified",
+          "name": "DIRTcar 358 Small Block Modified",
+          "source": "https://www.iracing.com/cars/358-modified/",
+          "conditions": "Licence additionnelle",
+          "model": "DIRTcar 358 Small Block Modified"
+        },
+        {
+          "id": "big-block-modified",
+          "name": "Super DIRTcar Big Block Modified",
+          "source": "https://www.iracing.com/cars/big-block-modified/",
+          "conditions": "Licence additionnelle",
+          "model": "Super DIRTcar Big Block Modified"
+        },
+        {
+          "id": "dirt-410-sprint-car",
+          "name": "World of Outlaws 410 Sprint Car",
+          "source": "https://www.iracing.com/cars/dirt-410-sprint-car/",
+          "conditions": "Licence additionnelle",
+          "model": "World of Outlaws 410 Sprint Car"
+        },
+        {
+          "id": "dirt-360-sprint-car",
+          "name": "DIRTcar 360 Sprint Car",
+          "source": "https://www.iracing.com/cars/dirt-360-sprint-car/",
+          "conditions": "Licence additionnelle",
+          "model": "DIRTcar 360 Sprint Car"
+        },
+        {
+          "id": "dirt-305-sprint-car",
+          "name": "DIRTcar 305 Sprint Car",
+          "source": "https://www.iracing.com/cars/dirt-305-sprint-car/",
+          "conditions": "Licence additionnelle",
+          "model": "DIRTcar 305 Sprint Car"
+        },
+        {
+          "id": "dirt-micro-sprint",
+          "name": "Dirt Micro Sprint",
+          "source": "https://www.iracing.com/cars/dirt-micro-sprint/",
+          "conditions": "Inclus avec l’abonnement",
+          "model": "Dirt Micro Sprint"
+        },
+        {
+          "id": "dirt-outlaw-micro-sprint",
+          "name": "Dirt Outlaw Micro Sprint – Winged",
+          "source": "https://www.iracing.com/cars/dirt-outlaw-micro-sprint/",
+          "conditions": "Inclus avec l’abonnement",
+          "model": "Dirt Outlaw Micro Sprint – Winged"
+        },
+        {
+          "id": "dirt-micro-sprint-non-winged",
+          "name": "Dirt Micro Sprint – Non Winged",
+          "source": "https://www.iracing.com/cars/dirt-micro-sprint-non-winged/",
+          "conditions": "Inclus avec l’abonnement",
+          "model": "Dirt Micro Sprint – Non Winged"
+        },
+        {
+          "id": "dirt-outlaw-micro-sprint-non-winged",
+          "name": "Dirt Outlaw Micro Sprint – Non Winged",
+          "source": "https://www.iracing.com/cars/dirt-outlaw-micro-sprint-non-winged/",
+          "conditions": "Inclus avec l’abonnement",
+          "model": "Dirt Outlaw Micro Sprint – Non Winged"
+        },
+        {
+          "id": "dirt-midget",
+          "name": "Dirt Midget",
+          "source": "https://www.iracing.com/cars/dirt-midget/",
+          "conditions": "Licence additionnelle",
+          "model": "Dirt Midget"
+        },
+        {
+          "id": "dirt-super-late-model",
+          "name": "World of Outlaws Super Late Model",
+          "source": "https://www.iracing.com/cars/dirt-super-late-model/",
+          "conditions": "Licence additionnelle",
+          "model": "World of Outlaws Super Late Model"
+        },
+        {
+          "id": "dirt-pro-late-model",
+          "name": "DIRTcar Pro Late Model",
+          "source": "https://www.iracing.com/cars/dirt-pro-late-model/",
+          "conditions": "Licence additionnelle",
+          "model": "DIRTcar Pro Late Model"
+        },
+        {
+          "id": "dirt-limited-late-model",
+          "name": "DIRTcar Limited Late Model",
+          "source": "https://www.iracing.com/cars/dirt-limited-late-model/",
+          "conditions": "Licence additionnelle",
+          "model": "DIRTcar Limited Late Model"
+        },
+        {
+          "id": "usac-410-sprint-car",
+          "name": "USAC 410 Sprint Car",
+          "source": "https://www.iracing.com/cars/usac-410-sprint-car/",
+          "conditions": "Licence additionnelle",
+          "model": "USAC 410 Sprint Car"
+        },
+        {
+          "id": "usac-360-sprint-car",
+          "name": "USAC 360 Sprint Car",
+          "source": "https://www.iracing.com/cars/usac-360-sprint-car/",
+          "conditions": "Licence additionnelle",
+          "model": "USAC 360 Sprint Car"
+        },
+        {
+          "id": "ump-modified",
+          "name": "UMP Modified",
+          "source": "https://www.iracing.com/cars/ump-modified/",
+          "conditions": "Inclus avec l’abonnement",
+          "model": "UMP Modified"
+        },
+        {
+          "id": "nascar-dirt-chevrolet-silverado",
+          "name": "NASCAR Truck Series Dirt Chevrolet Silverado",
+          "source": "https://www.iracing.com/cars/nascar-dirt-chevrolet-silverado/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Chevrolet",
+          "model": "Silverado"
+        },
+        {
+          "id": "nascar-dirt-toyota-tundra",
+          "name": "NASCAR Truck Series DIrt Toyota Tundra TRD",
+          "source": "https://www.iracing.com/cars/nascar-dirt-toyota-tundra/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Toyota",
+          "model": "Tundra TRD"
+        },
+        {
+          "id": "legends-dirt-car",
+          "name": "Dirt Legends Ford ’34 Coupe",
+          "source": "https://www.iracing.com/cars/legends-dirt-car/",
+          "conditions": "Inclus avec l’abonnement",
+          "manufacturer": "Ford",
+          "model": "’34 Coupe"
+        },
+        {
+          "id": "nascar-truck-series-dirt-ford-f-150",
+          "name": "NASCAR Truck Series Dirt Ford F-150",
+          "source": "https://www.iracing.com/cars/nascar-truck-series-dirt-ford-f-150/",
+          "conditions": "Licence additionnelle",
+          "manufacturer": "Ford",
+          "model": "F-150"
+        },
+        {
+          "id": "dirt-street-stock",
+          "name": "Dirt Street Stock",
+          "source": "https://www.iracing.com/cars/dirt-street-stock/",
+          "conditions": "Inclus avec l’abonnement",
+          "model": "Dirt Street Stock"
+        }
+      ]
+    },
+    {
+      "id": "9529",
+      "name": "Rallycross",
+      "family": "Terre",
+      "cars": [
+        {
+          "id": "fia-cross-car",
+          "name": "FIA Cross Car",
+          "source": "https://www.iracing.com/cars/fia-cross-car/",
+          "conditions": "Inclus avec l’abonnement",
+          "model": "FIA Cross Car"
+        },
+        {
+          "id": "subaru-wrx-sti",
+          "name": "Subaru WRX STI",
+          "manufacturer": "Subaru",
+          "model": "WRX STI",
+          "source": "https://www.iracing.com/cars/subaru-wrx-sti/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "ford-fiesta-rs-wrc",
+          "name": "Ford Fiesta RS WRC",
+          "manufacturer": "Ford",
+          "model": "Fiesta RS WRC",
+          "source": "https://www.iracing.com/cars/ford-fiesta-rs-wrc/",
+          "conditions": "Licence additionnelle"
+        },
+        {
+          "id": "vw-beetle",
+          "name": "VW Beetle",
+          "source": "https://www.iracing.com/cars/vw-beetle/",
+          "conditions": "Inclus avec l’abonnement",
+          "manufacturer": "Volkswagen",
+          "model": "Beetle"
+        },
+        {
+          "id": "vw-beetle-lite",
+          "name": "VW Beetle Lite",
+          "source": "https://www.iracing.com/cars/vw-beetle-lite/",
+          "conditions": "Inclus avec l’abonnement",
+          "manufacturer": "Volkswagen",
+          "model": "Beetle Lite"
+        }
+      ]
+    },
+    {
+      "id": "9557",
+      "name": "Off-Road",
+      "family": "Terre",
+      "cars": [
+        {
+          "id": "lucas-oil-off-road-pro-2-truck",
+          "name": "Lucas Oil Off Road Pro 2 Truck",
+          "source": "https://www.iracing.com/cars/lucas-oil-off-road-pro-2-truck/",
+          "conditions": "Licence additionnelle",
+          "model": "Lucas Oil Off Road Pro 2 Truck"
+        },
+        {
+          "id": "lucas-oil-off-road-pro-4-truck",
+          "name": "Lucas Oil Off Road Pro 4 Truck",
+          "source": "https://www.iracing.com/cars/lucas-oil-off-road-pro-4-truck/",
+          "conditions": "Licence additionnelle",
+          "model": "Lucas Oil Off Road Pro 4 Truck"
+        },
+        {
+          "id": "pro-2-lite",
+          "name": "Lucas Oil Off-Road Pro 2 Lite Truck",
+          "source": "https://www.iracing.com/cars/pro-2-lite/",
+          "conditions": "Inclus avec l’abonnement",
+          "model": "Lucas Oil Off-Road Pro 2 Lite Truck"
+        }
+      ]
+    }
+  ]
+}

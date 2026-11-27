@@ -28,8 +28,9 @@ public partial class MainWindow
     }
     private Task OdlMessage(string title, string text) => OdlMessageForTests?.Invoke(title, text) ?? ShowMessage(title, text);
     private static readonly FilePickerFileType OdlFiles = new("Projet OpenDarkLivery (.odl)") { Patterns = new[] { "*.odl" } };
+    private static readonly FilePickerFileType LayeredFiles = new("Photoshop PSD / GIMP XCF") { Patterns = ["*.psd", "*.xcf"] };
 
-    private async Task<string?> PickOdlPathAsync(bool save, string? current)
+    private async Task<string?> PickOdlPathAsync(bool save, string? current, bool includeArtwork = false)
     {
         if (OdlPathPickerForTests != null) return await OdlPathPickerForTests(save, current);
         if (save)
@@ -37,6 +38,7 @@ public partial class MainWindow
             var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = OdlSession.SourceV1 != null ? "Conversion V1 → V2 : choisir un autre fichier (V2 illisible par l'application V1)"
+                    : _viewModel?.Document is Document { LayeredSource: not null } ? "Enregistrer le projet ODL V4"
                     : _viewModel?.Document is Document { Livery: not null } ? "Enregistrer la livrée ODL V3" : "Enregistrer le projet ODL V2",
                 SuggestedFileName = current == null ? "projet.odl" : Path.GetFileNameWithoutExtension(current) + (OdlSession.SourceV1 == null ? "" : "-v2") + ".odl",
                 FileTypeChoices = new[] { OdlFiles }, DefaultExtension = "odl", ShowOverwritePrompt = false
@@ -44,7 +46,12 @@ public partial class MainWindow
             return file?.TryGetLocalPath();
         }
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        { Title = "Ouvrir un projet ODL", FileTypeFilter = new[] { OdlFiles }, AllowMultiple = false });
+        {
+            Title = includeArtwork ? "Ouvrir un projet ODL, PSD ou XCF" : "Ouvrir un projet ODL",
+            FileTypeFilter = includeArtwork ? [new FilePickerFileType("Projets ODL, PSD, XCF") { Patterns = ["*.odl", "*.psd", "*.xcf"] },
+                OdlFiles, LayeredFiles] : [OdlFiles],
+            AllowMultiple = false
+        });
         return files.Count == 1 ? files[0].TryGetLocalPath() : null;
     }
     private async Task<bool> ConfirmOdlOverwrite(string path)
@@ -70,12 +77,23 @@ public partial class MainWindow
         {
             OdlLoadedFile prepared;
             SetOdlBusy(true);
-            try { prepared = await OdlSession.PrepareOpenAsync(path); }
+            try
+            {
+                await _recoveryWrite;
+                prepared = await OdlSession.PrepareOpenAsync(path);
+            }
             finally { SetOdlBusy(false); }
             if (!await ConfirmDiscardChangesAsync()) return;
             // Saving from the confirmation may have changed the selected file.
             SetOdlBusy(true);
-            try { prepared = await OdlSession.PrepareOpenAsync(path); }
+            try
+            {
+                if (await OdlSession.FingerprintAsync(path) != prepared.Fingerprint)
+                {
+                    prepared = null!;
+                    prepared = await OdlSession.PrepareOpenAsync(path);
+                }
+            }
             finally { SetOdlBusy(false); }
             OdlSession.AcceptOpen(path, prepared);
             RefreshOpenedDocument();

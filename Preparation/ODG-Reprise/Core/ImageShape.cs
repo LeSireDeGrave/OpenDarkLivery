@@ -17,19 +17,21 @@ public sealed class ImagePixels
     public const double FallbackDpi = 96;
     public const int MaxPixelBytes = RasterMemoryBudget.MaxAssetBytes;
     internal const int LegacyPixelBytes = (int)(Persistence.ProjectPersistenceLimits.MaxFileSizeBytes / 4 * 3);
-    private readonly byte[] _rgba;
+    private readonly byte[]? _rgba;
+    internal CompressedRgba? Compressed { get; }
     private string? _contentKey;
     internal string ContentKey => _contentKey ??= ComputeKey();
     private string ComputeKey()
     {
         using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(Encoding.UTF8.GetBytes(FormattableString.Invariant($"RGBA8-sRGB:{Width}:{Height}:{DpiX:R}:{DpiY:R}:{(int)DpiOriginX}:{(int)DpiOriginY}:{(int)SourceOrientation}:")));
-        hash.AppendData(_rgba);
+        hash.AppendData(Rgba);
         return Convert.ToHexString(hash.GetHashAndReset());
     }
     internal bool ContentEquals(ImagePixels other) => Width==other.Width && Height==other.Height &&
         DpiX==other.DpiX && DpiY==other.DpiY && DpiOriginX==other.DpiOriginX && DpiOriginY==other.DpiOriginY &&
-        SourceOrientation==other.SourceOrientation && _rgba.AsSpan().SequenceEqual(other._rgba);
+        SourceOrientation==other.SourceOrientation &&
+        (_rgba != null && other._rgba != null ? _rgba.AsSpan().SequenceEqual(other._rgba) : ContentKey == other.ContentKey);
     public int Width { get; }
     public int Height { get; }
     public double DpiX { get; }
@@ -41,21 +43,29 @@ public sealed class ImagePixels
     public bool HasAlpha { get; }
     public double WidthMm => Width * 25.4 / DpiX;
     public double HeightMm => Height * 25.4 / DpiY;
-    public byte[] CopyRgba() => (byte[])_rgba.Clone();
+    public byte[] CopyRgba() => _rgba is { } raw ? (byte[])raw.Clone() : Compressed!.Decode(Width * Height * 4);
     // Bounded internal readers can sample without cloning the full asset.
-    internal ReadOnlySpan<byte> Rgba => _rgba;
+    internal ReadOnlySpan<byte> Rgba => _rgba ?? Compressed!.Decode(Width * Height * 4);
     internal int[] LuminanceHistogram()
     {
-        var bins=new int[256];var count=_rgba.Length/4;var stride=Math.Max(1,(count+65535)/65536);
+        var rgba=Rgba;var bins=new int[256];var count=rgba.Length/4;var stride=Math.Max(1,(count+65535)/65536);
         for(var i=0;i<count;i+=stride)
-        {var p=i*4;if(_rgba[p+3]==0)continue;var y=(int)Math.Round(.2126*_rgba[p]+.7152*_rgba[p+1]+.0722*_rgba[p+2]);bins[Math.Clamp(y,0,255)]++;}
+        {var p=i*4;if(rgba[p+3]==0)continue;var y=(int)Math.Round(.2126*rgba[p]+.7152*rgba[p+1]+.0722*rgba[p+2]);bins[Math.Clamp(y,0,255)]++;}
         return bins;
     }
-    private ImagePixels(int width,int height,byte[] rgba,double dpiX,double dpiY,ImageDpiOrigin originX,ImageDpiOrigin originY,ImageOrientation orientation)
+    private ImagePixels(int width,int height,byte[] rgba,double dpiX,double dpiY,ImageDpiOrigin originX,ImageDpiOrigin originY,ImageOrientation orientation,
+        CompressedRgba? compressed = null)
     {
         Validate(width,height,rgba.Length,dpiX,dpiY,originX,originY,orientation);
         Width=width;Height=height;_rgba=rgba;DpiX=dpiX;DpiY=dpiY;DpiOriginX=originX;DpiOriginY=originY;SourceOrientation=orientation;
-        HasAlpha=Enumerable.Range(0,rgba.Length/4).Any(i=>rgba[i*4+3]!=255);
+        for (var i = 3; i < rgba.Length; i += 4)
+            if (rgba[i] != 255) { HasAlpha = true; break; }
+        if (compressed != null)
+        {
+            _contentKey = ComputeKey();
+            Compressed = compressed;
+            _rgba = null;
+        }
     }
     private static void Validate(int width,int height,int length,double dpiX,double dpiY,ImageDpiOrigin originX,ImageDpiOrigin originY,ImageOrientation orientation)
     {
@@ -91,6 +101,15 @@ public sealed class ImagePixels
         if(!applied)throw new ArgumentException("Les pixels documentaires doivent déjà être orientés.");
         return new(width,height,(byte[])rgba.Clone(),dpiX,dpiY,originX,originY,orientation);
     }
+    internal static ImagePixels CompressRgba(int width, int height, byte[] rgba) =>
+        new(width, height, rgba, FallbackDpi, FallbackDpi, ImageDpiOrigin.Fallback, ImageDpiOrigin.Fallback, ImageOrientation.Normal,
+            CompressedRgba.Encode(rgba));
+    internal ImagePixels Compact() => _rgba is { } raw
+        ? new(Width, Height, raw, DpiX, DpiY, DpiOriginX, DpiOriginY, SourceOrientation, CompressedRgba.Encode(raw))
+        : this;
+    internal static ImagePixels TakeRgba(int width, int height, byte[] ownedRgba, double dpiX, double dpiY,
+        ImageDpiOrigin originX, ImageDpiOrigin originY, ImageOrientation orientation, CompressedRgba? compressed = null) =>
+        new(width, height, ownedRgba, dpiX, dpiY, originX, originY, orientation, compressed);
 }
 
 /// <summary>The sole documentary raster shape. Its four corners use the standard Shape transforms/history.</summary>
@@ -101,6 +120,8 @@ internal sealed class ImageShape : ShapeBase
     internal string? ReferencePath { get; set; }
     internal string? SourceName { get; private set; }
     internal DocumentFormat? SourceFormat { get; private set; }
+    internal string? ArtworkBlend { get; set; }
+    internal bool ArtworkMaskBaked { get; set; }
     internal void SetSourceMetadata(string? name,DocumentFormat? format)
     { SourceName=name??SourceName;SourceFormat=format; }
     internal ImageSampling Sampling { get; private set; }
@@ -227,7 +248,12 @@ internal sealed class ImageShape : ShapeBase
         CaptureInitialSizeReference(w,h);VisualStyle.FillEnabled=true;VisualStyle.Stroke.IsEnabled=false;
     }
     private ImageShape CopyImageState(ImageShape copy)
-    { copy.RestoreParameters(CaptureParameters());return copy; }
+    {
+        copy.RestoreParameters(CaptureParameters());
+        copy.ArtworkBlend = ArtworkBlend;
+        copy.ArtworkMaskBaked = ArtworkMaskBaked;
+        return copy;
+    }
     public override IShape Clone()=>CompleteClone(CopyImageState(new ImageShape(InitialWidth,InitialHeight)));
     internal ImageShape WithIdentity(Guid id)=>(ImageShape)CompleteClone(CopyImageState(new ImageShape(InitialWidth,InitialHeight,id,Name)));
 }

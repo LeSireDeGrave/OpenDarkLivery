@@ -21,8 +21,17 @@ internal sealed class DocumentImageControl : Control
 {
     private static readonly ConditionalWeakTable<ImagePixels,SKBitmap> Bitmaps = new();
     private readonly ImageShape _shape;
+    private readonly bool _previewResolution;
     private RasterPaintRegion? _paintRegion;
     private PathGeometry? _clipGeometry;
+    private double _paintOpacity = 1;
+
+    internal void SetPaintOpacity(double value)
+    {
+        if (_paintOpacity == value) return;
+        _paintOpacity = value;
+        InvalidateVisual();
+    }
     internal static void Compose(IReadOnlyList<Control> controls)
     {
         var plan=RasterComposition.Plan(controls.Select(c=>c is DocumentImageControl image?(IShape?)image._shape:null).ToArray());
@@ -40,9 +49,9 @@ internal sealed class DocumentImageControl : Control
         if(_shape.Clip is null)return null;
         using var path=_shape.Clip.BuildPath();return path.ToSvgPathData();
     }
-    internal DocumentImageControl(ImageShape shape)
+    internal DocumentImageControl(ImageShape shape, bool previewResolution = false)
     {
-        _shape=shape;Tag=shape;IsHitTestVisible=false;
+        _shape=shape;_previewResolution=previewResolution;Tag=shape;IsHitTestVisible=false;
         RenderOptions.SetBitmapInterpolationMode(this,BitmapInterpolationMode.None);
         var b=PlacementBounds();Width=b.Width;Height=b.Height;Canvas.SetLeft(this,b.MinX);Canvas.SetTop(this,b.MinY);
         var data=DefaultClipData();_clipGeometry=data==null?null:PathGeometry.Parse(data);
@@ -51,7 +60,19 @@ internal sealed class DocumentImageControl : Control
     private static SKBitmap CreateBitmap(ImagePixels pixels)
     {
         using var reservation=RasterMemoryBudget.Reserve(checked(2*RasterMemoryBudget.PixelBytes(pixels.Width,pixels.Height)+8L*1024*1024));
-        return PreviewSceneRenderer.Raster(pixels);
+        var bitmap = PreviewSceneRenderer.Raster(pixels);
+        const int previewLimit = 1536;
+        var longEdge = Math.Max(pixels.Width, pixels.Height);
+        if (pixels.Compressed == null || longEdge <= previewLimit) return bitmap;
+        using (bitmap)
+        {
+            var width = Math.Max(1, pixels.Width * previewLimit / longEdge);
+            var height = Math.Max(1, pixels.Height * previewLimit / longEdge);
+            var preview = bitmap.Resize(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul),
+                new SKSamplingOptions(SKFilterMode.Linear)) ?? throw new InvalidOperationException("Aperçu du calque indisponible.");
+            preview.SetImmutable();
+            return preview;
+        }
     }
     public override void Render(DrawingContext context)
     {
@@ -76,8 +97,15 @@ internal sealed class DocumentImageControl : Control
             else Draw(context);
         }
     }
-    private void Draw(DrawingContext context)=>context.Custom(new ImageDraw(Bitmaps.GetValue(_shape.Pixels,CreateBitmap),_shape.VisibleAdjustments,_shape.Sampling));
-    private sealed class ImageDraw(SKBitmap bitmap,ImageAdjustments adjustments,ImageSampling sampling) : ICustomDrawOperation
+    private void Draw(DrawingContext context)
+    {
+        var pixels = _shape.Pixels;
+        var cached = _previewResolution || pixels.Compressed == null ? Bitmaps.GetValue(pixels, CreateBitmap) : null;
+        context.Custom(new ImageDraw(pixels, cached, _shape.VisibleAdjustments, _shape.Sampling,
+            _shape.ArtworkBlend ?? "norm", _paintOpacity));
+    }
+    private sealed class ImageDraw(ImagePixels pixels, SKBitmap? cached, ImageAdjustments adjustments,
+        ImageSampling sampling, string blend, double opacity) : ICustomDrawOperation
     {
         public Rect Bounds=>new(0,0,1,1);
         public bool HitTest(Avalonia.Point p)=>false;
@@ -88,7 +116,18 @@ internal sealed class DocumentImageControl : Control
             var feature=context.TryGetFeature<ISkiaSharpApiLeaseFeature>()
                 ?? throw new NotSupportedException("Le rendu image nécessite le backend Skia ODG.");
             using var lease=feature.Lease();
-            ImageAdjustmentRendering.Draw(lease.SkCanvas,bitmap,new(0,0,1,1),adjustments,lease.CurrentOpacity,sampling);
+            var canvas = lease.SkCanvas;
+            using var full = cached == null || NeedsSourceResolution(cached, canvas.TotalMatrix)
+                ? PreviewSceneRenderer.Raster(pixels) : null;
+            ImageAdjustmentRendering.Draw(canvas, full ?? cached!, new(0, 0, 1, 1), adjustments, opacity * lease.CurrentOpacity, sampling,
+                ArtworkBlending.Map(blend) ?? SKBlendMode.SrcOver, ArtworkBlending.Blender(blend));
+        }
+
+        private bool NeedsSourceResolution(SKBitmap preview, SKMatrix matrix)
+        {
+            if (preview.Width == pixels.Width && preview.Height == pixels.Height) return false;
+            return double.Hypot(matrix.ScaleX, matrix.SkewY) > preview.Width
+                || double.Hypot(matrix.SkewX, matrix.ScaleY) > preview.Height;
         }
     }
     private ShapeBounds PlacementBounds()=>new(_shape.Points.Min(p=>p.X),_shape.Points.Min(p=>p.Y),_shape.Points.Max(p=>p.X),_shape.Points.Max(p=>p.Y));

@@ -1,0 +1,252 @@
+{
+  "schema": 1,
+  "game": "acr",
+  "version": "Early Access 0.7",
+  "asOf": "2026-11-25",
+  "source": "https://assettocorsa.gg/assetto-corsa-rally/",
+  "coverageNote": "Groupes et spécifications des modèles documentés; la catégorie Spéciale désigne le prototype Italtecnica, dont la filiation Groupe S ne correspond pas à une homologation.",
+  "classes": [
+    {
+      "id": "group-2",
+      "name": "Gr.2",
+      "cars": [
+        {
+          "id": "alfa-romeo-gta-1300-junior-gr-2-1972",
+          "name": "Alfa Romeo GTA 1300 Junior Gr.2 – 1972",
+          "manufacturer": "Alfa Romeo",
+          "model": "GTA 1300 Junior Gr.2 – 1972",
+          "year": 1972,
+          "nativeId": "AlfaRomeoGTA1300",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally/"
+        },
+        {
+          "id": "mini-cooper-s-gr-2-1964",
+          "name": "Mini Cooper S Gr.2 – 1964",
+          "manufacturer": "MINI",
+          "model": "Cooper S Gr.2 – 1964",
+          "year": 1964,
+          "nativeId": "MiniCooperS1275",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally/"
+        }
+      ]
+    },
+    {
+      "id": "group-4",
+      "name": "Gr.4",
+      "cars": [
+        {
+          "id": "alpine-a110-group-4-1973",
+          "name": "Alpine A110 Group 4 – 1973",
+          "manufacturer": "Alpine",
+          "model": "A110 Group 4 – 1973",
+          "year": 1973,
+          "nativeId": "AlpineA110",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally/"
+        },
+        {
+          "id": "audi-quattro-gr-4-1980",
+          "name": "Audi Quattro Gr.4 – 1980",
+          "manufacturer": "Audi",
+          "model": "Quattro Gr.4 – 1980",
+          "year": 1980,
+          "nativeId": "AudiQuattroGr4",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally/"
+        },
+        {
+          "id": "fiat-124-sport-abarth-rally-16v-gr-4-1973",
+          "name": "FIAT 124 Sport Abarth Rally 16V Gr.4 – 1973",
+          "manufacturer": "Fiat",
+          "model": "124 Sport Abarth Rally 16V Gr.4 – 1973",
+          "year": 1973,
+          "nativeId": "Fiat124Abarth",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally/"
+        },
+        {
+          "id": "fiat-131-abarth-gr-4-1976",
+          "name": "Fiat 131 Abarth Gr.4 – 1976",
+          "manufacturer": "Fiat",
+          "model": "131 Abarth Gr.4 – 1976",
+          "year": 1976,
+          "nativeId": "Fiat131Abarth",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally/"
+        },
+        {
+          "id": "lancia-fulvia-coupe-1-6-hf-gr-4-1970",
+          "name": "Lancia Fulvia Coupé 1.6 HF Gr.4 – 1970",
+          "manufacturer": "Lancia",
+          "model": "Fulvia Coupé 1.6 HF Gr.4 – 1970",
+          "year": 1970,
+          "nativeId": "LanciaFulviaHF",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally/"
+        },
+        {
+          "id": "lancia-stratos-gr-4-1976",
+          "name": "Lancia Stratos Gr.4 – 1976",
+          "manufacturer": "Lancia",
+          "model": "Stratos Gr.4 – 1976",
+          "year": 1976,
+          "nativeId": "LanciaStratosHF",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally/"
+        }
+      ]
+    },
+    {
+      "id": "group-a",
+      "name": "Gr.A",
+      "cars": [
+        {
+          "id": "lancia-delta-hf-integrale-evo-gr-a-1992",
+          "name": "Lancia Delta HF integrale EVO Gr.A – 1992",
+          "manufacturer": "Lancia",
+          "model": "Delta HF integrale EVO Gr.A – 1992",
+          "year": 1992,
+          "nativeId": "LanciaDeltaIntegraleEvo",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally/"
+        },
+        {
+          "id": "subaru-impreza-s3-group-a-1993",
+          "name": "Subaru Impreza S3 Group A – 1993",
+          "manufacturer": "Subaru",
+          "model": "Impreza S3 Group A – 1993",
+          "year": 1993,
+          "nativeId": "SubaruImprezaS3",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally/"
+        }
+      ]
+    },
+    {
+      "id": "group-b",
+      "name": "Gr.B",
+      "cars": [
+        {
+          "id": "lancia-delta-s4-group-b-1986",
+          "name": "Lancia Delta S4 Group B – 1986",
+          "manufacturer": "Lancia",
+          "model": "Delta S4 Group B – 1986",
+          "year": 1986,
+          "nativeId": "LanciaDeltaS4GroupB",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally-ea-07-out-now/"
+        },
+        {
+          "id": "lancia-rally-037-evo-2-gr-b-1984",
+          "name": "Lancia Rally 037 EVO 2 Gr.B – 1984",
+          "manufacturer": "Lancia",
+          "model": "Rally 037 EVO 2 Gr.B – 1984",
+          "year": 1984,
+          "generation": "EVO 2",
+          "nativeId": "LanciaRally037Evo2",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally/"
+        }
+      ]
+    },
+    {
+      "id": "special",
+      "name": "Spéciale",
+      "cars": [
+        {
+          "id": "lancia-delta-s4-evo2-italtecnica-2021",
+          "name": "Lancia Delta S4 Evo2 Italtecnica – 2021",
+          "manufacturer": "Lancia",
+          "model": "Delta S4 Evo2 Italtecnica – 2021",
+          "year": 2021,
+          "generation": "Evo2",
+          "nativeId": "LanciaDeltaS4Evo2",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally-ea-07-out-now/"
+        }
+      ]
+    },
+    {
+      "id": "kit-car",
+      "name": "Kit Car",
+      "cars": [
+        {
+          "id": "peugeot-306-maxi-kit-car-1997",
+          "name": "Peugeot 306 Maxi Kit Car – 1997",
+          "manufacturer": "Peugeot",
+          "model": "306 Maxi Kit Car – 1997",
+          "year": 1997,
+          "nativeId": "Peugeot306IIMaxi",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally/"
+        }
+      ]
+    },
+    {
+      "id": "rally2",
+      "name": "Rally2",
+      "cars": [
+        {
+          "id": "hyundai-i20n-rally2-2021",
+          "name": "Hyundai i20N Rally2 – 2021",
+          "manufacturer": "Hyundai",
+          "model": "i20N Rally2 – 2021",
+          "year": 2021,
+          "nativeId": "HyundaiI20NRally2",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally/"
+        },
+        {
+          "id": "skoda-fabia-rs-rally2-2022",
+          "name": "ŠKODA Fabia RS Rally2 – 2022",
+          "manufacturer": "ŠKODA",
+          "model": "Fabia RS Rally2 – 2022",
+          "year": 2022,
+          "nativeId": "SkodaFabiaRSRally2",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally/"
+        }
+      ]
+    },
+    {
+      "id": "rally4",
+      "name": "Rally4",
+      "cars": [
+        {
+          "id": "peugeot-208-rally4-2020",
+          "name": "Peugeot 208 Rally4 – 2020",
+          "manufacturer": "Peugeot",
+          "model": "208 Rally4 – 2020",
+          "year": 2020,
+          "nativeId": "Peugeot208Rally4",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally/"
+        }
+      ]
+    },
+    {
+      "id": "r5",
+      "name": "R5",
+      "cars": [
+        {
+          "id": "volkswagen-polo-gti-r5-2018",
+          "name": "Volkswagen Polo GTI R5 – 2018",
+          "manufacturer": "Volkswagen",
+          "model": "Polo GTI R5 – 2018",
+          "year": 2018,
+          "nativeId": "VWPoloGTIR5",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally/"
+        }
+      ]
+    },
+    {
+      "id": "wrc",
+      "name": "WRC",
+      "cars": [
+        {
+          "id": "citroen-xsara-wrc-2001",
+          "name": "Citroën Xsara WRC – 2001",
+          "manufacturer": "Citroën",
+          "model": "Xsara WRC – 2001",
+          "year": 2001,
+          "nativeId": "CitroenXsaraWRC",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally/"
+        },
+        {
+          "id": "peugeot-206-wrc-1999",
+          "name": "Peugeot 206 WRC – 1999",
+          "manufacturer": "Peugeot",
+          "model": "206 WRC – 1999",
+          "year": 1999,
+          "nativeId": "Peugeot206",
+          "source": "https://assettocorsa.gg/assetto-corsa-rally/"
+        }
+      ]
+    }
+  ]
+}

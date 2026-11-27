@@ -58,7 +58,7 @@ public partial class MainWindow
         InitializeEditingGuideVisibility();
         var document=new ToolbarDockHost();
         foreach(var control in ShellControlStorage.Children.ToArray())ShellControlStorage.Children.Remove(control);
-        document.SetContent(CanvasViewport);OuterToolbarHost.SetContent(DockShell);
+        document.SetContent(CreateWorkshopWorkspace());OuterToolbarHost.SetContent(DockShell);
         _colorsPanel=new ColorsPanelControl(_shapeProperties!,()=>_viewModel!.Document);
         _colorsPanel.PaletteChanged+=RefreshRecentPalette;
         var paletteDocument=_viewModel!.Document;
@@ -81,7 +81,9 @@ public partial class MainWindow
         {
             ("objects","Objets & calques",ObjectBrowserView),("properties","Propriétés",ShapePropertiesView),("vitrail","Vitrail",_stainedGlassPanel),
             ("shapes","Formes",Scroll(CreationToolPalette)),("creations",WindowUx.Text("Creations.Title"),new CreationsPanelControl(_creationCatalog)),
-            ("library","Bibliothèque",LibraryPanel),("agent","Agent IA",AgentDockHost),("colors","Couleurs",_colorsPanel)
+            ("library","Bibliothèque",LibraryPanel),("agent","Agent IA",AgentDockHost),("colors","Couleurs",_colorsPanel),
+            ("workshop-tools","Outils de création",CreateWorkshopTools()),
+            ("workshop-resources","Ressources de la livrée",CreateWorkshopResourcesPanel())
         },CreateStartupLayout());
         // A former session must not hide Properties, including at compact widths.
         DockShell.ShowPanel("properties");

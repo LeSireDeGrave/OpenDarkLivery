@@ -129,7 +129,7 @@
                 </ControlTemplate>
             </Setter>
         </Style>
-        <Style Selector="ToggleButton:checked">
+        <Style Selector="ToggleButton:checked:not(.workshop-choice)">
             <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />

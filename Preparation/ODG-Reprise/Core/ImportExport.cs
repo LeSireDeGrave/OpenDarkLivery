@@ -133,6 +133,9 @@ public sealed class ImportExportService : IImportExportService
     {
         if (paths.Count == 0) return new(FileDropAction.Reject, "Déposez un fichier local.");
         if (paths.Any(Directory.Exists)) return new(FileDropAction.Reject, "Le glisser-déposer de dossiers n'est pas encore pris en charge.");
+        if (paths.Any(OpenDarkLivery.Candidate.Services.LayeredArtwork.Supports))
+            return paths.Count == 1 ? new(FileDropAction.Open, "Relâcher pour ouvrir le document PSD ou XCF")
+                : new(FileDropAction.Reject, "Ouvrez un document PSD ou XCF à la fois.");
         try
         {
             var detected = paths.Select(DocumentFormatDetector.Detect).ToArray();

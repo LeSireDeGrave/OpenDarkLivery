@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Win32;
+using OpenDarkLivery.Candidate.Core;
+
+namespace OpenDarkLivery.Candidate.Services;
+
+internal sealed record WorkshopVehicle(string Game, string Category, string Id, string Label, string? Template = null,
+    int Width = 0, int Height = 0, CatalogVehicle? Reference = null, string? InstalledId = null)
+{
+    internal bool IsCorvette => Game == "lmu" && Id == WorkshopCatalog.Corvette.Id;
+    internal bool IsMercedes => Game == "ams2" && Id == WorkshopCatalog.Mercedes.Id;
+    internal bool IsPeugeot => Game == "acr" && Id == "Peugeot306IIMaxi";
+    internal bool IsPorscheRsr => InstalledId == WorkshopCatalog.PorscheRsr.InstalledId;
+    internal string DisplayCategory => Reference?.Class.Name ?? Category;
+    internal bool HasQualifiedExport => IsCorvette || IsMercedes || IsPeugeot;
+    internal string ExportStatus => HasQualifiedExport ? "Export natif qualifié" : Game switch
+    {
+        "acevo" => "Livrée externe · gabarit UV et voiture du garage requis",
+        "ams2" => "Export natif non disponible pour ce véhicule",
+        "iracing" => "Profil TGA conditionnel · dossier et template requis",
+        _ => "Profil natif disponible · véhicule non qualifié en jeu"
+    };
+    internal string Key => Game + "/" + (IsMercedes ? WorkshopCatalog.Mercedes.Category : Game == "acr" ? "Rallye" : Category) + "/" + Id;
+    public override string ToString() => Label;
+}
+
+internal sealed record WorkshopAsset(string Path, string Sha256, string Source)
+{
+    internal static WorkshopAsset Read(string path, string source)
+    {
+        using var file = File.OpenRead(path);
+        return new(System.IO.Path.GetFullPath(path), Convert.ToHexString(SHA256.HashData(file)), source);
+    }
+
+    internal bool Matches()
+    {
+        try { return Read(Path, Source).Sha256 == Sha256; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+}
+
+internal sealed record WorkshopResources(WorkshopAsset Guide, string GuideContentKey, int Width, int Height,
+    WorkshopAsset? Paint, WorkshopAsset? Regions, WorkshopAsset? Protection, WorkshopAsset? Model,
+    bool Prepared, WorkshopAsset? Template = null, WorkshopAsset? Thumbnail = null, string? PaintFolder = null,
+    PsdTemplatePart[]? PsdParts = null, LiveryLevels? PsdLevels = null);
+
+internal sealed class WorkshopCatalog
+{
+    private sealed record Data(int Version, string? SearchDirectory, Dictionary<string, WorkshopResources> Vehicles,
+        Dictionary<string, WorkshopAsset>? Models = null, string? ProjectDirectory = null);
+    private readonly string _path = Path.Combine(CandidatePaths.DataDirectory, "workshop-catalog.json");
+
+    internal static readonly WorkshopVehicle Corvette = new("lmu", "LMGT3", "Chevrolet Corvette Z06 LMGT3.R",
+        "Chevrolet Corvette Z06 LMGT3.R · WEC", "Template_GT3_CorvetteZ06LMGT3", 4096, 4096);
+    internal static readonly WorkshopVehicle Mercedes = new("ams2", "GT3 Gen 2", Automobilista2Profile.Vehicle,
+        "Mercedes-AMG GT3 Evo", "AMS2_merc_amg_gt3_evo_template", 4096, 6144);
+    internal static readonly WorkshopVehicle PorscheRsr = new("lmu", "GTE", "porsche-911-rsr-19",
+        "Porsche 911 RSR-19", "Template_GTE_PorscheRSR", 4096, 4096, InstalledId: "Porsche_911RSR-19_2023");
+    internal static readonly WorkshopVehicle PorscheGt3 = new("lmu", "LMGT3", "porsche-911-gt3-r",
+        "Porsche 911 GT3 R", "Template_GT3_Porsche911LMGT3R", 4096, 4096, InstalledId: "911GT3R_2024");
+    private static readonly string[] PorscheGt3TemplateSuffixes = ["_2025", "_2025_ELMS", "_2026"];
+
+    internal static Uri? OfficialSource(string game) => game switch
+    {
+        "lmu" => new("https://guide.lemansultimate.com/hc/en-gb/articles/13211180344719-How-to-Create-Upload-and-Manage-custom-liveries-in-Le-Mans-Ultimate"),
+        "ams2" => new("https://forum.reizastudios.com/threads/ams2-user-livery-overrides.14819/"),
+        "acr" => new("https://support.505games.com/hc/en/assetto-corsa-rally/articles/assetto-corsa-rally-0-6-update-steam-6"),
+        "acevo" => new("https://docs.google.com/document/d/1djiHP4WTgt3l3LT41PaN7xJxW6SI4MMlRRsJNi2y-Ww/edit"),
+        "iracing" => new("https://support.iracing.com/support/solutions/articles/31000133480-how-do-i-custom-paint-my-iracing-cars-"),
+        _ => null
+    };
+
+    internal static Uri? Download(WorkshopVehicle vehicle) => vehicle.IsMercedes
+        ? new("https://downloads.game-automobilista2.com/AMS2/templates/AMS2_merc_amg_gt3_evo_template.rar") : null;
+
+    internal WorkshopResources? Find(WorkshopVehicle vehicle) => Read().Vehicles.GetValueOrDefault(vehicle.Key);
+    internal string? SearchDirectory => Read().SearchDirectory;
+    internal string? ProjectDirectory => Read().ProjectDirectory;
+    internal IReadOnlyDictionary<string, WorkshopResources> KnownVehicles => Read().Vehicles;
+    internal IReadOnlyDictionary<string, WorkshopAsset> KnownModels => Read().Models ?? new(StringComparer.Ordinal);
+    internal void SetSearchDirectory(string directory) => Write(Read() with { SearchDirectory = directory });
+    internal void SetProjectDirectory(string directory) => Write(Read() with { ProjectDirectory = directory });
+    internal void Save(WorkshopVehicle vehicle, WorkshopResources entry)
+    {
+        var data = Read();
+        data.Vehicles[vehicle.Key] = entry;
+        Write(data);
+    }
+
+    internal WorkshopAsset? FindModel(LiveryProject project)
+    {
+        if (project.Model is not { UvConfirmed: true } model) return null;
+        var data = Read();
+        if (data.Models?.GetValueOrDefault(ModelKey(project)) is { } registered) return registered;
+        var resources = data.Vehicles.GetValueOrDefault(Resolve(project.Game, project.VehicleClass, project.Vehicle).Key);
+        return resources?.GuideContentKey == project.GuideHash && resources.Model?.Sha256 == model.Sha256
+            ? resources.Model : null;
+    }
+
+    internal void SaveModel(LiveryProject project, WorkshopAsset asset)
+    {
+        var data = Read();
+        var models = data.Models ?? new(StringComparer.Ordinal);
+        models[ModelKey(project)] = asset;
+        Write(data with { Models = models });
+    }
+
+    internal static WorkshopAsset? UniqueModel(IReadOnlyDictionary<string, WorkshopAsset> models,
+        WorkshopVehicle vehicle, string guideHash)
+    {
+        var prefix = $"{vehicle.Key}/{guideHash}/";
+        var available = models.Where(pair => pair.Key.StartsWith(prefix, StringComparison.Ordinal)
+            && File.Exists(pair.Value.Path)).Select(pair => pair.Value).Take(2).ToArray();
+        return available.Length == 1 ? available[0] : null;
+    }
+
+    private static string ModelKey(LiveryProject project) =>
+        Resolve(project.Game, project.VehicleClass, project.Vehicle).Key + "/" + project.GuideHash + "/" + project.Model?.Sha256;
+
+    internal static WorkshopVehicle Resolve(string game, string category, string id)
+    {
+        if (game == "lmu")
+        {
+            if (id.Equals(PorscheRsr.InstalledId, StringComparison.OrdinalIgnoreCase)) id = PorscheRsr.Id;
+            if (id.Equals(PorscheGt3.InstalledId, StringComparison.OrdinalIgnoreCase)) id = PorscheGt3.Id;
+        }
+        if (VehicleCatalog.Find(game, category, id) is { } reference) return Describe(reference);
+        return TechnicalVehicle(game, category, id, id);
+    }
+
+    internal static WorkshopVehicle Describe(CatalogVehicle reference)
+    {
+        var car = reference.Car;
+        return TechnicalVehicle(reference.Snapshot.Game, reference.Class.Name, car.NativeId ?? car.Id, car.Name)
+            with { Reference = reference, Label = car.Name };
+    }
+
+    private static WorkshopVehicle TechnicalVehicle(string game, string category, string id, string label)
+    {
+        if (game == Corvette.Game && id == Corvette.Id) return Corvette;
+        if (game == Mercedes.Game && id == Mercedes.Id) return Mercedes;
+        if (game == "lmu" && (id == PorscheRsr.Id || id == PorscheRsr.Label))
+            return PorscheRsr with { Id = id };
+        if (game == "lmu" && (id == PorscheGt3.Id || id == PorscheGt3.Label || id == "Porsche 911 GT3 R LMGT3"))
+            return PorscheGt3 with { Id = id };
+        if (game == "acr" && id == "Peugeot306IIMaxi")
+            return new(game, category, id, label, "Peugeot306IIMaxi_Body", 4096, 4096);
+        if (game == "acevo" && AceEvoGarage.TemplateFolder(id) is { } evo)
+            return id == AceEvoGarage.PorscheCatalogId
+                ? new(game, category, id, label, evo, 4096, 4096)
+                : new(game, category, id, label, evo);
+        return new(game, category, id, label);
+    }
+
+    private static bool MatchesTemplate(WorkshopVehicle vehicle, string stem) => vehicle.Template is { } template
+        && (stem.Equals(template, StringComparison.OrdinalIgnoreCase)
+            || (vehicle.InstalledId == PorscheGt3.InstalledId && PorscheGt3TemplateSuffixes.Any(suffix =>
+                stem.Equals(template + suffix, StringComparison.OrdinalIgnoreCase))));
+
+    internal static string? LmuTemplateConflict(WorkshopVehicle vehicle, string template)
+    {
+        if (vehicle.Game != "lmu") return null;
+        var stem = Path.GetFileNameWithoutExtension(template);
+        var owner = MatchesTemplate(PorscheRsr, stem) ? PorscheRsr : MatchesTemplate(PorscheGt3, stem) ? PorscheGt3 : null;
+        return owner != null && owner.InstalledId != vehicle.InstalledId
+            ? TemplateConflict(vehicle, owner, template)
+            : null;
+    }
+
+    internal static void ValidateLmuPsd(WorkshopVehicle vehicle, string path, string? installedRoot = null)
+    {
+        if (vehicle.Game != "lmu") return;
+        if (LmuTemplateConflict(vehicle, path) is { } conflict) throw new InvalidDataException(conflict);
+        var root = installedRoot ?? InstalledRoot(LiveryGames.Get("lmu"));
+        if (root == null) return;
+        var directory = Path.Combine(root, "Support", "LiveryTemplates");
+        if (!Directory.Exists(directory)) return;
+
+        var length = new FileInfo(path).Length;
+        string? hash = null;
+        foreach (var owner in new[] { PorscheRsr, PorscheGt3 }.Where(car => car.InstalledId != vehicle.InstalledId))
+        foreach (var official in Directory.EnumerateFiles(directory, "*.psd")
+            .Where(file => MatchesTemplate(owner, Path.GetFileNameWithoutExtension(file))))
+        {
+            if (new FileInfo(official).Length != length) continue;
+            hash ??= WorkshopAsset.Read(path, "PSD").Sha256;
+            if (WorkshopAsset.Read(official, "Studio 397").Sha256 == hash)
+                throw new InvalidDataException(TemplateConflict(vehicle, owner, path));
+        }
+    }
+
+    private static string TemplateConflict(WorkshopVehicle vehicle, WorkshopVehicle owner, string path) =>
+        $"Le gabarit {Path.GetFileName(path)} correspond à {owner.Label} ({owner.Category}). "
+        + $"Véhicule sélectionné · {vehicle.Label} ({vehicle.DisplayCategory}).";
+
+    internal static string? InstalledRoot(LiveryGameProfile profile)
+    {
+        if (profile.DetectRoot() is { } detected && profile.Id is "lmu" or "ams2" or "iracing") return detected;
+        var folder = profile.Id switch
+        {
+            "lmu" => "Le Mans Ultimate", "ams2" => "Automobilista 2",
+            "acr" => "Assetto Corsa Rally", "acevo" => "Assetto Corsa EVO", _ => null
+        };
+        if (folder == null || !OperatingSystem.IsWindows()) return null;
+        var steam = (profile.Id == "acevo" ? Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string : null)
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam");
+        var libraries = new List<string> { steam };
+        var config = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
+        try
+        {
+            if (File.Exists(config) && new FileInfo(config).Length < 1024 * 1024)
+                foreach (Match match in Regex.Matches(File.ReadAllText(config), """(?m)^\s*"path"\s*"([^"]+)"\s*$"""))
+                    libraries.Add(match.Groups[1].Value.Replace(@"\\", @"\", StringComparison.Ordinal));
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return libraries.Select(path => Path.Combine(path, "steamapps", "common", folder)).FirstOrDefault(path =>
+            Directory.Exists(path) && (profile.Id != "acevo" || File.Exists(Path.Combine(path, "AssettoCorsaEVO.exe"))));
+    }
+
+    internal static string[] Discover(WorkshopVehicle vehicle, string? installed, string? userDirectory)
+    {
+        if (vehicle.Template == null) return [];
+        var roots = new List<string>();
+        if (installed != null)
+        {
+            if (vehicle.Game == "lmu") roots.Add(Path.Combine(installed, "Support", "LiveryTemplates"));
+            if (vehicle.Game == "acr") roots.Add(Path.Combine(installed, "acr", "Content", "LiveryTemplates"));
+        }
+        if (userDirectory != null) roots.Add(userDirectory);
+        var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4,
+            IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        return roots.Where(Directory.Exists).SelectMany(root => Directory.EnumerateFiles(root, "*", options).Take(10000))
+            .Where(file => (vehicle.Game == "acevo" ? AceEvoGarage.MatchesTemplate(vehicle.Id, file)
+                : MatchesTemplate(vehicle, Path.GetFileNameWithoutExtension(file)))
+                && Path.GetExtension(file).ToLowerInvariant() is ".psd" or ".xcf" or ".png")
+            .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(path => Path.GetExtension(path) == ".png").ToArray();
+    }
+
+    internal static (int Width, int Height) PngDimensions(string path)
+    {
+        using var file = File.OpenRead(path);
+        Span<byte> header = stackalloc byte[24];
+        file.ReadExactly(header);
+        if (!header.Slice(12, 4).SequenceEqual("IHDR"u8))
+            throw new InvalidDataException("En-tête PNG invalide.");
+        return (BinaryPrimitives.ReadInt32BigEndian(header[16..20]), BinaryPrimitives.ReadInt32BigEndian(header[20..24]));
+    }
+
+    private Data Read()
+    {
+        try
+        {
+            if (File.Exists(_path) && new FileInfo(_path).Length <= 2 * 1024 * 1024
+                && JsonSerializer.Deserialize<Data>(File.ReadAllText(_path)) is { Version: 1, Vehicles: not null } data)
+                return data;
+        }
+        catch (JsonException) { }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return new(1, null, new(StringComparer.Ordinal));
+    }
+
+    private void Write(Data data)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+        var temp = _path + "." + Guid.NewGuid().ToString("N");
+        try { File.WriteAllText(temp, JsonSerializer.Serialize(data)); File.Move(temp, _path, overwrite: true); }
+        finally { if (File.Exists(temp)) File.Delete(temp); }
+    }
+}

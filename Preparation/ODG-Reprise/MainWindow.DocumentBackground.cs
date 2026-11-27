@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
+using OpenDarkLivery.Candidate.Core;
 using OpenDarkLivery.Candidate.Services;
 using OpenDarkLivery.Candidate.ViewModels;
 
@@ -41,6 +43,7 @@ public partial class MainWindow
             ? _viewModel == null ? DocumentBackgroundMode.Light : DocumentBackgroundContrast.Choose(_viewModel.Document)
             : _documentBackgroundMode;
         CanvasViewport.BoundsOverlay.SetDocumentBackground(resolved);
+        RefreshLiveryPaintBackground(_viewModel?.Document as Document);
         DocumentBackgroundAuto.IsChecked = _documentBackgroundMode == DocumentBackgroundMode.Auto;
         DocumentBackgroundLight.IsChecked = _documentBackgroundMode == DocumentBackgroundMode.Light;
         DocumentBackgroundDark.IsChecked = _documentBackgroundMode == DocumentBackgroundMode.Dark;
@@ -51,5 +54,12 @@ public partial class MainWindow
             _ => "Automatique"
         };
         ToolTip.SetTip(DocumentBackgroundButton, "Fond du document : " + label);
+    }
+
+    private void RefreshLiveryPaintBackground(Document? document)
+    {
+        var project = document?.Livery;
+        CanvasViewport.BoundsOverlay.SetLiveryPaint(_documentBackgroundMode == DocumentBackgroundMode.Auto &&
+            project != null && !LiveryGames.Get(project.Game).PreserveAlpha(project) ? Color.Parse(project.BaseColor) : null);
     }
 }

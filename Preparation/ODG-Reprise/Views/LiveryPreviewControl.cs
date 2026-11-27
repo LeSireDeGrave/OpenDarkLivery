@@ -58,6 +58,37 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
         QueueRender();
     }
 
+    internal Task<byte[]> CaptureAms2Preview(double exposure, int background)
+    {
+        var texture = _texture ?? throw new InvalidOperationException("La livrée doit être rendue avant la capture.");
+        var (width, height, camera) = (_textureWidth, _textureHeight, _camera);
+        return Task.Run(() =>
+        {
+            var frame = LiveryPreviewRenderer.Render(mesh, texture, width, height, zones, camera,
+                LiveryPreviewMode.Paint, Ams2Preview.Width, Ams2Preview.Height, CancellationToken.None);
+            var rgba = new byte[frame.Pixels.Length * 4];
+            var gain = Math.Pow(2, Math.Clamp(exposure, -2, 2));
+            for (var i = 0; i < frame.Pixels.Length; i++)
+            {
+                var at = i * 4;
+                var pixel = frame.Pixels[i];
+                if (frame.FaceIndices[i] < 0)
+                {
+                    if (background == 2) continue;
+                    if (background == 1) pixel = 0xf2f0eb;
+                }
+                double multiplier = frame.FaceIndices[i] < 0 ? 1 : gain;
+                rgba[at] = Channel(pixel >> 16, multiplier);
+                rgba[at + 1] = Channel(pixel >> 8, multiplier);
+                rgba[at + 2] = Channel(pixel, multiplier);
+                rgba[at + 3] = 255;
+            }
+            return Ams2Preview.Encode(ImagePixels.FromRgba(frame.Width, frame.Height, rgba));
+        });
+
+        static byte Channel(int channel, double gain) => (byte)Math.Min(255, Math.Round((channel & 255) * gain));
+    }
+
     internal void SetMode(LiveryPreviewMode mode) { _mode = mode; QueueRender(); }
     internal void SetSelection(Vector4? bounds)
     {

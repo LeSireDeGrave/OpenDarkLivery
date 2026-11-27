@@ -53,13 +53,14 @@ public partial class MainWindow
             position.X,
             position.Y);
         BeginInteractionHistory("Déplacer", _groupDrag.DragShapes);
+        using var hierarchy = new DocumentHierarchyReadScope();
         var dragged = _groupDrag.DragShapes.ToHashSet();
         var draggedLeaves = dragged.SelectMany(GroupHierarchy.Leaves).ToHashSet();
-        _smartGuideTargetBounds = ShapeMoveSmartGuides.ReferenceBounds(_viewModel!.Document, dragged);
+        _smartGuideTargetBounds = ShapeMoveSmartGuides.ReferenceBounds(_viewModel!.Document, dragged, IsArtworkNodeInteractive);
         _snapTargetBounds = _viewModel!.Document.Layers
             .Where(layer => layer.IsVisible)
             .SelectMany(layer => layer.Shapes)
-            .Where(shape => !dragged.Contains(shape) &&
+            .Where(shape => IsArtworkNodeInteractive(shape) && !dragged.Contains(shape) &&
                 (shape is not IGroupShape group || !dragged.Any(draggedShape => GroupHierarchy.Contains(group, draggedShape))))
             .Select(shape => shape.GetWorldBounds())
             .ToArray();
@@ -70,7 +71,7 @@ public partial class MainWindow
             .Where(layer => layer.IsVisible)
             .SelectMany(layer => layer.Shapes)
             .SelectMany(shape => shape is IGroupShape group ? GroupHierarchy.VisibleLeaves(group) : new[] { shape })
-            .Where(shape => !draggedLeaves.Contains(shape))
+            .Where(shape => IsArtworkNodeInteractive(shape) && !draggedLeaves.Contains(shape))
             .SelectMany(ShapeSnapAnchorProvider.GetAnchors)
             .ToArray();
         _snapAnchorTargets=_isSnapEnabled?new ShapeSnapService.FrozenAnchors(_snapTargetAnchors):null;

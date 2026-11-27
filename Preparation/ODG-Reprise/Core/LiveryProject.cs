@@ -59,15 +59,28 @@ internal sealed record LiveryLevels(int InputBlack, int InputWhite, double Gamma
         && double.IsFinite(Gamma) && Gamma is >= .1 and <= 10 && OutputBlack is >= 0 and <= 255
         && OutputWhite >= OutputBlack && OutputWhite <= 255;
 }
+internal sealed record AceEvoTarget(string NativeModel, string GuideHash, Guid? CarGuid, string? Profile)
+{
+    internal static bool ValidModel(string model) => model is { Length: > 0 and <= 128 }
+        && model.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_');
+
+    internal bool IsValid(string guideHash) => ValidModel(NativeModel) && GuideHash == guideHash
+        && CarGuid != Guid.Empty
+        && (CarGuid.HasValue ? Profile is { Length: > 0 and <= 128 } : Profile == null);
+}
+
 internal sealed record LiveryProject(string Game, string Vehicle, string VehicleClass, string Template, int Width, int Height,
     Guid GuideLayer, Guid? RegionLayer, Guid? ProtectedLayer, bool LevelsPrepared,
     LiveryZone[] Zones, LiveryModel? Model, LiveryVariant[] Variants, string GuideHash,
     string? RegionHash, string? ProtectedHash, string Category = "", int CustomerId = 0,
     string BaseColor = "#FFFFFF", LiveryLevels? Levels = null, LiverySymmetry[]? Symmetries = null,
     bool LmuShowroomFormat = false, LiveryContinuity[]? Continuities = null, IRacingPaint? IRacing = null,
-    RallyPaint? Rally = null, int? Ams2Slot = null)
+    RallyPaint? Rally = null, int? Ams2Slot = null, Guid[]? TemplateLayers = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    AceEvoTarget? AceEvo = null)
 {
-    internal bool IsTechnical(Guid id) => id == GuideLayer || id == RegionLayer || id == ProtectedLayer;
+    internal bool IsTechnical(Guid id) => id == GuideLayer || id == RegionLayer || id == ProtectedLayer
+        || TemplateLayers?.Contains(id) == true;
     internal bool IsVariantLayer(Guid id) => Variants.Any(variant => variant.CustomLayer == id);
 
     internal bool IncludesPaintLayer(ILayer layer, LiveryVariant? variant) =>
@@ -84,9 +97,12 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
             || ProtectedLayer == GuideLayer || (RegionLayer.HasValue && RegionLayer == ProtectedLayer)
             || !Hash(GuideHash) || (RegionLayer.HasValue ? !Hash(RegionHash) : RegionHash != null)
             || (ProtectedLayer.HasValue ? !Hash(ProtectedHash) : ProtectedHash != null)
+            || (TemplateLayers is { } technical && (technical.Length > 20 || technical.Distinct().Count() != technical.Length
+                || technical.Any(id => id == Guid.Empty || id == GuideLayer || id == RegionLayer || id == ProtectedLayer)))
             || BaseColor is not { Length: 7 } || BaseColor[0] != '#' || !BaseColor.Skip(1).All(Uri.IsHexDigit)
             || Levels is { IsValid: false }
             || Rally is { IsValid: false } || (Ams2Slot is < 0)
+            || (AceEvo != null && (Game != "acevo" || !AceEvo.IsValid(GuideHash)))
             || (Continuities is { } routes && (routes.Length > 128 || routes.Any(r => r is not { IsValid: true })
                 || routes.Select(r => r.Group).Distinct().Count() != routes.Length))
             || CustomerId < 0 || Zones is not { Length: <= 256 } || Variants is not { Length: <= 128 }

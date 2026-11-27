@@ -52,9 +52,11 @@ internal static class ImageAdjustmentRendering
         }
         catch {pipeline?.Dispose();throw;}
     }
-    internal static void Draw(SKCanvas canvas,SKBitmap source,SKRect destination,ImageAdjustments adjustments,double opacity=1,ImageSampling sampling=ImageSampling.Default)
+    internal static void Draw(SKCanvas canvas,SKBitmap source,SKRect destination,ImageAdjustments adjustments,double opacity=1,
+        ImageSampling sampling=ImageSampling.Default, SKBlendMode blend = SKBlendMode.SrcOver, SKBlender? blender = null)
     {
-        using var filter=Filter(adjustments);using var paint=new SKPaint{ColorFilter=filter,Color=SKColors.White.WithAlpha((byte)Math.Round(Math.Clamp(opacity,0,1)*255)),IsAntialias=sampling!=ImageSampling.Pixelated};
+        using var filter=Filter(adjustments);using var paint=new SKPaint{ColorFilter=filter,Color=SKColors.White.WithAlpha((byte)Math.Round(Math.Clamp(opacity,0,1)*255)),IsAntialias=sampling!=ImageSampling.Pixelated,BlendMode=blend};
+        if (blender != null) paint.Blender = blender;
         using var image=SKImage.FromBitmap(source);
         var options=sampling==ImageSampling.Smooth?new SKSamplingOptions(SKCubicResampler.Mitchell):new SKSamplingOptions(SKFilterMode.Nearest);
         canvas.DrawImage(image,destination,options,paint);

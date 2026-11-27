@@ -264,6 +264,45 @@ public class MainWindowViewModel
         OnShapesChanged?.Invoke();
     }
 
+    internal bool AddDrawnShape(IShape shape, IReadOnlyList<IShape> previousSelection,
+        Action<IReadOnlyList<IShape>> select)
+    {
+        var previousLayer = GetActiveLayer();
+        var vehicleArtwork = _document is Document { Livery: not null } or Document { LayeredSource: not null };
+        bool Editable(ILayer layer) => ActiveLayerNavigation.IsValidCreationDestination(layer)
+            && (!vehicleArtwork || ArtworkLayerRoles.ForLayer((Document)_document, layer) == ArtworkLayerRole.Decoration);
+        var layer = previousLayer is not null && Editable(previousLayer)
+            ? previousLayer : vehicleArtwork ? _document.Layers.LastOrDefault(Editable) : null;
+        if (layer == null && !vehicleArtwork) return false;
+        var createdLayer = layer == null;
+        layer ??= new Layer("Décoration", "#4E8DD6");
+        var destination = layer;
+        void Insert()
+        {
+            if (createdLayer) _document.AddLayer(destination);
+            _document.ActiveLayerId = destination.Id;
+            destination.AddShape(shape);
+        }
+        void Undo()
+        {
+            destination.RemoveShape(shape);
+            if (createdLayer) _document.RemoveLayer(destination);
+            if (previousLayer != null && _document.Layers.Contains(previousLayer)) _document.ActiveLayerId = previousLayer.Id;
+            select(previousSelection);
+            OnShapesChanged?.Invoke();
+        }
+        Insert();
+        _document.History.Record(new UndoableAction("Créer", Undo, () =>
+        {
+            Insert();
+            select([shape]);
+            OnShapesChanged?.Invoke();
+        }));
+        AddRecentShape(ShapeCatalog.Get(shape.Type).DisplayName);
+        OnShapesChanged?.Invoke();
+        return true;
+    }
+
     public Dictionary<string, int> GetShapeCounts()
     {
         var counts = new Dictionary<string, int>();

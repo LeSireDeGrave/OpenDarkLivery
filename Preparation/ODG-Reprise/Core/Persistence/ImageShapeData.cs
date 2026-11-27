@@ -18,6 +18,10 @@ public sealed class ImageShapeData
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
     public DocumentFormat? SourceFormat { get; set; }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public string? ArtworkBlend { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ArtworkMaskBaked { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
     public string? RasterAssetId { get; set; }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
     public PathShapeData? Clip { get; set; }
@@ -56,7 +60,7 @@ internal static class ImageShapeMapper
         geometry.Points=shape.Points.Select(p=>new PointData{X=p.X,Y=p.Y}).ToList();
         geometry.InitialSizeReference=new(){Width=shape.InitialWidth,Height=shape.InitialHeight};
         if(shape.Link is not null) return new(){Geometry=geometry,Link=ImageLinkResolver.ForSave(shape,destination),Rgba=null,
-            Clip=shape.BaseClip?.ToData(),Crop=shape.Crop,Adjustments=shape.Adjustments,Sampling=shape.Sampling,SourceName=shape.SourceName,SourceFormat=shape.SourceFormat};
+            Clip=shape.BaseClip?.ToData(),Crop=shape.Crop,Adjustments=shape.Adjustments,Sampling=shape.Sampling,SourceName=shape.SourceName,SourceFormat=shape.SourceFormat,ArtworkBlend=shape.ArtworkBlend,ArtworkMaskBaked=shape.ArtworkMaskBaked};
         var p=shape.Pixels;
         if(assets!=null)
         {
@@ -64,12 +68,12 @@ internal static class ImageShapeMapper
             if(!assets.ContainsKey(key)){assets.Add(key,RasterAssetData.Write(p));sources!.Add(key,p);}
             else if(!ReferenceEquals(sources![key],p) && !sources[key].ContentEquals(p))throw new InvalidDataException("Raster resource collision.");
             return new(){Geometry=geometry,RasterAssetId=key,Rgba=null,Clip=shape.BaseClip?.ToData(),Crop=shape.Crop,
-                Sampling=shape.Sampling,SourceName=shape.SourceName,SourceFormat=shape.SourceFormat,Adjustments=shape.Adjustments==ImageAdjustments.Neutral?null:shape.Adjustments};
+                Sampling=shape.Sampling,SourceName=shape.SourceName,SourceFormat=shape.SourceFormat,ArtworkBlend=shape.ArtworkBlend,ArtworkMaskBaked=shape.ArtworkMaskBaked,Adjustments=shape.Adjustments==ImageAdjustments.Neutral?null:shape.Adjustments};
         }
         if(shape.Clip!=null)throw new InvalidDataException("A clipped image requires shared raster persistence.");
         return new(){Geometry=geometry,PixelWidth=p.Width,PixelHeight=p.Height,Rgba=p.CopyRgba(),DpiX=p.DpiX,DpiY=p.DpiY,
             DpiOriginX=p.DpiOriginX,DpiOriginY=p.DpiOriginY,SourceOrientation=p.SourceOrientation,OrientationApplied=true,
-            Sampling=shape.Sampling,SourceName=shape.SourceName,SourceFormat=shape.SourceFormat,Adjustments=shape.Adjustments==ImageAdjustments.Neutral?null:shape.Adjustments};
+            Sampling=shape.Sampling,SourceName=shape.SourceName,SourceFormat=shape.SourceFormat,ArtworkBlend=shape.ArtworkBlend,ArtworkMaskBaked=shape.ArtworkMaskBaked,Adjustments=shape.Adjustments==ImageAdjustments.Neutral?null:shape.Adjustments};
     }
     internal static ImageShape Read(ImageShapeData data, IReadOnlyDictionary<string,ImagePixels>? assets=null,
         Dictionary<string,ImagePixels>? inlineSources=null)
@@ -117,6 +121,9 @@ internal static class ImageShapeMapper
             shape.IsVisible=g.IsVisible;shape.IsLocked=g.IsLocked;
             if(data.SourceFormat is {} format&&!RasterImporter.Supports(format))throw new ArgumentException("Format source raster invalide.");
             shape.SetSourceMetadata(data.SourceName,data.SourceFormat);
+            if (data.ArtworkBlend is { Length: > 16 }) throw new ArgumentException("Identifiant de fusion invalide.");
+            shape.ArtworkBlend = data.ArtworkBlend;
+            shape.ArtworkMaskBaked = data.ArtworkMaskBaked;
             if(data.Link is null)shape.SetEmbedded(pixels!,data.SourceName);
             shape.SetSampling(data.Sampling);
             shape.RestoreTransformState(new(g.RotationDegrees,g.RotationPivotMode==RotationPivotMode.Custom?new Point(g.RotationPivotX!.Value,g.RotationPivotY!.Value):null,

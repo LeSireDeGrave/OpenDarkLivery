@@ -4,6 +4,7 @@ Versions r?solues depuis les caches install?s ; aucune copie de cache. Les texte
 
 | Package | Licence d?clar?e | Texte conserv? |
 |---|---|---|
+| Magick.NET-Q8-AnyCPU et Magick.NET.Core/15.1.0 | Apache-2.0 | Notice du paquet copiée à la compilation |
 | ACadSharp/3.7.16 | MIT | M?tadonn?es seulement |
 | Avalonia/12.1.1 | MIT | M?tadonn?es seulement |
 | Avalonia.Angle.Windows.Natives/2.1.27548.20260419 | LICENSE | Oui |

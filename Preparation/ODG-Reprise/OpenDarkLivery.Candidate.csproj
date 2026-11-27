@@ -25,6 +25,7 @@
     <PackageReference Include="OpenDark.VectorCore" Version="[0.1.0-advancedcompact001.1]" />
     <PackageReference Include="Clipper2" Version="2.0.0" />
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="[15.1.0]" GeneratePathProperty="true" />
     <PackageReference Include="PdfPig" Version="0.1.16" />
     <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="8.3.1.5" />
     <PackageReference Include="ACadSharp" Version="3.7.16" />
@@ -32,7 +33,10 @@
     <ProjectReference Include="Contracts/OpenDark.DocumentContracts/OpenDark.DocumentContracts.csproj" />
     <ProjectReference Include="PluginSdk/OpenDark.PluginSdk/OpenDark.PluginSdk.csproj" />
     <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Resources/VehicleCatalog/*.json" LogicalName="ODL.VehicleCatalog.%(Filename)" />
     <None Update="Notices/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PkgMagick_NET_Q8_AnyCPU)/Notice.txt" Link="Notices/Magick.NET-Notice.txt"
+          Condition="'$(PkgMagick_NET_Q8_AnyCPU)' != ''" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../Docs/THIRD_PARTY_NOTICES.md" Link="BOOTSTRAP-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../Docs/Licenses/**" Link="Licenses/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -1,0 +1,125 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:app="clr-namespace:OpenDarkLivery.Candidate">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="WorkshopBrandBacking" Color="#29242A" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Default">
+            <SolidColorBrush x:Key="WorkshopBrandBacking" Color="#29242A" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="WorkshopBrandBacking" Color="Transparent" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="{x:Static app:App.SportTheme}">
+            <SolidColorBrush x:Key="WorkshopBrandBacking" Color="Transparent" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <GeometryDrawing x:Key="WorkshopBrandLetters" Brush="White" Geometry="
+        F0 M 424,411 H 484 C 522,411 539,425 525,454 L 498,512
+        C 485,540 466,550 426,550 H 356 C 320,550 306,538 318,510 L 345,453
+        C 360,422 384,411 424,411 Z
+        M 413,443 H 466 C 476,443 478,446 474,455 L 451,505
+        C 446,516 442,518 430,518 H 376 C 367,518 365,515 369,507 L 393,456
+        C 398,446 403,443 413,443 Z
+        M 565,411 H 685 C 723,411 744,421 730,452 L 702,513
+        C 689,541 666,550 625,550 H 500 Z
+        M 601,440 H 665 C 676,440 679,444 674,455 L 652,502
+        C 646,516 640,519 623,519 H 563 Z
+        M 770,409 H 820 L 769,516 H 877 L 861,550 H 705 Z" />
+
+    <GeometryDrawing x:Key="WorkshopBrandChecks" Geometry="
+        M 153,425 L 208,418 186,455 132,460 Z M 262,410 L 318,401 294,445 239,451 Z
+        M 186,455 L 239,451 216,492 162,496 Z M 294,445 L 345,440 322,484 269,488 Z
+        M 108,501 L 162,496 140,535 87,537 Z M 216,492 L 269,488 247,530 193,533 Z">
+        <GeometryDrawing.Brush>
+            <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+                <GradientStop Color="#72FFFFFF" Offset="0" />
+                <GradientStop Color="White" Offset="0.40" />
+                <GradientStop Color="White" Offset="0.68" />
+                <GradientStop Color="#8CFFFFFF" Offset="1" />
+            </LinearGradientBrush>
+        </GeometryDrawing.Brush>
+    </GeometryDrawing>
+
+    <LinearGradientBrush x:Key="WorkshopBrandRacingRed" StartPoint="0%,0%" EndPoint="100%,42%">
+        <GradientStop Color="#00FFFFFF" Offset="0" />
+        <GradientStop Color="White" Offset="0.29" />
+        <GradientStop Color="#FFF5F6" Offset="0.66" />
+        <GradientStop Color="#FF344A" Offset="0.85" />
+        <GradientStop Color="#FF1B33" Offset="1" />
+    </LinearGradientBrush>
+
+    <DrawingBrush x:Key="WorkshopBrandFull" SourceRect="86,343,866,284" Stretch="Uniform">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource WorkshopBrandRacingRed}" Geometry="
+                    M 185,415 C 398,365 586,341 704,344 C 815,345 908,362 937,399
+                    C 967,438 937,493 878,551 C 924,489 934,443 899,413
+                    C 861,377 789,363 700,359 C 553,354 370,375 185,415 Z" />
+                <StaticResource ResourceKey="WorkshopBrandChecks" />
+                <StaticResource ResourceKey="WorkshopBrandLetters" />
+                <!-- Outlined signature and flanking rules from the approved lockup. -->
+                <GeometryDrawing Brush="White" Geometry="
+                    F0 M 280,575 H 288 L 276,608 H 295 L 292,615 H 265 Z
+                    M 319,585 H 327 L 316,615 H 308 Z M 324,573 H 331 L 328,581 H 320 Z
+                    M 343,585 H 351 L 351,607 L 365,585 H 374 L 353,615 H 344 Z
+                    M 410,602 H 388 C 387,608 392,612 403,605 L 406,611
+                    C 394,619 380,617 380,607 C 380,594 389,584 401,584 C 411,584 415,591 410,602 Z
+                    M 391,596 H 405 C 406,592 404,590 400,590 C 396,590 393,592 391,596 Z
+                    M 434,585 H 441 L 439,590 C 443,585 449,583 453,586 L 449,593
+                    C 442,590 438,595 435,601 L 430,615 H 422 Z
+                    M 466,585 H 474 L 474,606 L 488,585 H 496 L 474,617
+                    C 469,625 465,627 454,625 L 457,619 C 462,620 465,618 467,614 Z
+                    M 562,586 C 556,580 545,580 544,586 C 543,592 565,590 561,603
+                    C 557,616 540,619 526,610 L 531,603 C 540,611 551,609 553,603
+                    C 555,597 532,599 536,586 C 540,573 556,570 567,579 Z
+                    M 587,578 H 595 L 592,585 H 600 L 598,592 H 590 L 585,605
+                    C 584,609 586,610 591,608 L 589,614 C 579,618 574,614 577,606 L 582,592 H 577 L 579,585 H 584 Z
+                    M 616,585 H 624 L 617,603 C 614,612 624,611 628,603 L 635,585 H 643
+                    L 632,615 H 624 L 626,611 C 616,619 605,616 609,604 Z
+                    M 685,574 H 693 L 678,615 H 671 L 672,611 C 663,619 652,616 652,607
+                    C 652,596 662,584 672,584 C 676,584 679,586 680,589 Z
+                    M 677,594 C 674,587 664,592 661,602 C 657,612 669,612 673,604 Z
+                    M 707,585 H 715 L 704,615 H 696 Z M 711,573 H 719 L 716,581 H 708 Z
+                    M 746,584 C 757,584 761,592 756,603 C 752,611 746,616 736,616
+                    C 726,616 723,609 727,599 C 731,589 738,584 746,584 Z
+                    M 745,591 C 740,591 736,596 734,602 C 732,608 734,610 738,610
+                    C 744,610 747,605 749,599 C 751,593 749,591 745,591 Z" />
+                <GeometryDrawing Geometry="M 104,598 H 229 L 225,604 H 102 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+                            <GradientStop Color="#00FFFFFF" Offset="0" />
+                            <GradientStop Color="White" Offset="0.80" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M 801,598 H 929 L 927,604 H 797 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+                            <GradientStop Color="White" Offset="0.20" />
+                            <GradientStop Color="#00FFFFFF" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+
+    <DrawingBrush x:Key="WorkshopBrandCompact" SourceRect="0,0,648,246" Stretch="Uniform">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <DrawingGroup Transform="0.63,0,0,0.63,-46,-252">
+                    <StaticResource ResourceKey="WorkshopBrandChecks" />
+                </DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource WorkshopBrandRacingRed}" Geometry="
+                    M 165,75 C 321,28 474,15 563,35 C 675,58 660,139 580,239
+                    C 637,146 644,83 554,61 C 470,40 322,42 165,75 Z" />
+                <DrawingGroup Transform="1,0,0,1,-302,-306">
+                    <StaticResource ResourceKey="WorkshopBrandLetters" />
+                </DrawingGroup>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+</ResourceDictionary>

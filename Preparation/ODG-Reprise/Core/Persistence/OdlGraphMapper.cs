@@ -3,7 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
+using OpenDarkLivery.Candidate.Services;
 
 namespace OpenDarkLivery.Candidate.Core.Persistence;
 
@@ -19,6 +21,24 @@ internal static class OdlGraphMapper
 
     private const int LegacyPixelBudget = 16_000_000;
     private const int LiveryPixelBudget = 67_108_864;
+    private const int LayeredTemplatePixelBudget = 134_217_728;
+
+    private static int PixelBudget(LiveryProject? livery, LayeredSource? source) => livery switch
+    {
+        _ when source != null => LayeredArtwork.MaxPixels + (livery != null ? LiveryPixelBudget : 0),
+        null => LegacyPixelBudget,
+        { TemplateLayers.Length: > 0 } => LayeredTemplatePixelBudget,
+        _ => LiveryPixelBudget
+    };
+    private static readonly ConditionalWeakTable<ImagePixels, List<(string Path, byte[] Bytes)>> CompressedImages = new();
+
+    private static List<(string Path, byte[] Bytes)> CompressImage(ImagePixels p)
+    {
+        var blocks = new List<(string, byte[])>();
+        foreach (var encoded in (p.Compressed ?? CompressedRgba.Encode(p.Rgba)).Blocks)
+            blocks.Add(("assets/" + OdlArchive.Hash(encoded) + ".rgz", encoded));
+        return blocks;
+    }
 
     internal static OdlSnapshot Capture(Document doc, bool captureBlobs = true)
     {
@@ -31,6 +51,7 @@ internal static class OdlGraphMapper
         var preflight = new HashSet<Guid>();
         var preflightPixels = new HashSet<string>(StringComparer.Ordinal);
         long pixelCount = 0;
+        long pendingCompression = 0;
         void Check(IShape shape, int depth)
         {
             OdlArchive.Require(depth <= 32 && preflight.Count < 10000 && preflight.Add(shape.Id), "Hiérarchie invalide.");
@@ -41,13 +62,19 @@ internal static class OdlGraphMapper
             if (shape is ImageShape raster && preflightPixels.Add(raster.Pixels.ContentKey))
             {
                 pixelCount = checked(pixelCount + (long)raster.Pixels.Width * raster.Pixels.Height);
+                if (raster.Pixels.Compressed == null)
+                    pendingCompression += RasterMemoryBudget.PixelBytes(raster.Pixels.Width, raster.Pixels.Height);
                 OdlArchive.Require(preflightPixels.Count <= 128
-                    && pixelCount <= (doc.Livery == null ? LegacyPixelBudget : LiveryPixelBudget), "Budget des ressources/pixels dépassé avant copie.");
+                    && pixelCount <= PixelBudget(doc.Livery, doc.LayeredSource), "Budget des ressources/pixels dépassé avant copie.");
             }
             if (shape is IGroupShape g) foreach (var child in g.Children) Check(child, depth + 1);
         }
         foreach (var root in doc.Layers.SelectMany(l => l.Shapes)) Check(root, 0);
-        if (doc.Livery != null && captureBlobs) RasterMemoryBudget.Ensure(pixelCount * 8);
+        doc.LayeredSource?.Validate();
+        if (doc.LayeredSource != null && captureBlobs)
+            RasterMemoryBudget.Ensure(Math.Min(pendingCompression * 2, LayeredArtwork.MaxCompressedBytes)
+                + RasterMemoryBudget.WorkspaceBytes);
+        else if (doc.Livery != null && captureBlobs) RasterMemoryBudget.Ensure(pixelCount * 8);
         void Visit(IShape shape, int depth)
         {
             OdlArchive.Require(depth <= 32 && nodes.Count < 10000 && seen.Add(shape.Id), "Hiérarchie cyclique, dupliquée ou trop grande.");
@@ -100,6 +127,21 @@ internal static class OdlGraphMapper
             var parts = new List<string>();
             string path;
             if (originals.Length > 0) path = originals[0];
+            else if (doc.LayeredSource != null)
+            {
+                foreach (var (block, encoded) in CompressedImages.GetValue(p, CompressImage))
+                {
+                    parts.Add(block);
+                    if (captureBlobs) blobs.TryAdd(block, encoded);
+                }
+                path = parts[0]; parts.RemoveAt(0);
+            }
+            else if (doc.Livery is { TemplateLayers.Length: > 0 } && p.Width <= 4096 && p.Height <= 4096
+                && LiveryTextures.EncodePng(p.Width, p.Height, p.Rgba) is { Length: <= OdlArchive.MaxAssetBytes } encoded)
+            {
+                path = "assets/" + OdlArchive.Hash(encoded) + ".png";
+                if (captureBlobs) blobs.TryAdd(path, encoded);
+            }
             else
             {
                 var bytes = p.Rgba;
@@ -118,6 +160,7 @@ internal static class OdlGraphMapper
         return new(new OdlScene
         {
             Livery = doc.Livery,
+            LayeredSource = doc.LayeredSource,
             Id = doc.OdlId, Title = doc.Title, Author = doc.Author, Created = doc.Created, Modified = doc.Modified,
             Page = new(doc.PageBounds.MinX, doc.PageBounds.MinY, doc.WidthMm, doc.HeightMm), ActiveLayer = doc.ActiveLayerId,
             Layers = doc.Layers.Select(l => new OdlLayer(l.Id, l.Name, l.Color, l.IsVisible, l.IsLocked, l.Shapes.Select(s => s.Id).ToArray())).ToList(),
@@ -147,6 +190,7 @@ internal static class OdlGraphMapper
     internal static Document Restore(OdlSnapshot snapshot)
     {
         var s = snapshot.Scene;
+        s.LayeredSource?.Validate();
         OdlArchive.Require(s.Id != Guid.Empty && s.Page != null && s.Objects != null && s.Layers != null && s.Guides != null && s.Resources != null &&
             s.Objects.Count <= 10000 && s.Layers.Count is > 0 and <= 256 && s.Resources.Count <= 128, "Structure V2 invalide.");
         var pixels = new Dictionary<string, ImagePixels>(StringComparer.Ordinal);
@@ -154,15 +198,42 @@ internal static class OdlGraphMapper
         var used = new HashSet<string>(StringComparer.Ordinal);
         long totalPixels = 0;
         long originalPixels = 0;
+        if (s.LayeredSource != null || s.Livery is { TemplateLayers.Length: > 0 })
+        {
+            long decodedPixels = 0;
+            foreach (var resource in s.Resources)
+            {
+                OdlArchive.Require(resource != null && resource.Width > 0 && resource.Height > 0, "Ressource invalide.");
+                decodedPixels = checked(decodedPixels + (long)resource.Width * resource.Height);
+                OdlArchive.Require((long)resource.Width * resource.Height * 4 <= ImagePixels.MaxPixelBytes
+                    && decodedPixels <= PixelBudget(s.Livery, s.LayeredSource), "Budget des pixels du template dépassé.");
+            }
+            RasterMemoryBudget.Ensure(s.LayeredSource != null ? s.Resources.Select(r => (long)r.Width * r.Height * 4).DefaultIfEmpty().Max() * 2
+                : decodedPixels * 8);
+        }
         foreach (var r in s.Resources)
         {
             OdlArchive.Require(r != null && r.Width > 0 && r.Height > 0, "Ressource invalide.");
             totalPixels = checked(totalPixels + (long)r.Width * r.Height);
-            var maxPixels = s.Livery == null ? LegacyPixelBudget : LiveryPixelBudget;
+            var maxPixels = PixelBudget(s.Livery, s.LayeredSource);
             OdlArchive.Require(totalPixels <= maxPixels && snapshot.Blobs.ContainsKey(r.Path) && r.Parts != null
-                && r.Parts.Length <= (s.Livery == null ? 3 : 7), "Pixels absents ou budget dépassé.");
+                && r.Parts.Length <= (s.Livery == null && s.LayeredSource == null ? 3 : 7), "Pixels absents ou budget dépassé.");
             byte[] raw;
-            if (r.Path.EndsWith(".rgba", StringComparison.Ordinal))
+            CompressedRgba? compressed = null;
+            if (r.Path.EndsWith(".rgz", StringComparison.Ordinal))
+            {
+                OdlArchive.Require(s.LayeredSource != null, "Bloc compressé hors d’un projet PSD/XCF.");
+                var slices = new[] { r.Path }.Concat(r.Parts).ToArray();
+                foreach (var path in slices)
+                {
+                    OdlArchive.Require(path.EndsWith(".rgz", StringComparison.Ordinal)
+                        && snapshot.Blobs.ContainsKey(path), "Blocs compressés incohérents.");
+                    used.Add(path);
+                }
+                compressed = new(slices.Select(path => snapshot.Blobs[path]).ToArray());
+                raw = compressed.Decode(checked(r.Width * r.Height * 4));
+            }
+            else if (r.Path.EndsWith(".rgba", StringComparison.Ordinal))
             {
                 var slices = new[] { r.Path }.Concat(r.Parts).ToArray();
                 OdlArchive.Require(slices.All(path => path.EndsWith(".rgba", StringComparison.Ordinal) && snapshot.Blobs.ContainsKey(path)) &&
@@ -173,12 +244,15 @@ internal static class OdlGraphMapper
             else
             {
                 OdlArchive.Require(r.Parts.Length == 0, "Blocs inattendus pour une image encodée.");
-                var decoded = OdlArchive.DecodeImage(snapshot.Blobs[r.Path]);
+                var decoded = OdlArchive.DecodeImage(snapshot.Blobs[r.Path],
+                    s.Livery is { TemplateLayers.Length: > 0 } ? (r.Width, r.Height) : null);
                 OdlArchive.Require(decoded.Width == r.Width && decoded.Height == r.Height, "Dimensions d'image encodée incohérentes.");
                 raw = decoded.CopyRgba(); used.Add(r.Path);
             }
             OdlArchive.Require(raw.LongLength == (long)r.Width * r.Height * 4, "Longueur des pixels incohérente.");
-            var p = ImagePixels.Restore(r.Width, r.Height, raw, r.DpiX, r.DpiY, r.OriginX, r.OriginY, r.Orientation, true);
+            var p = ImagePixels.TakeRgba(r.Width, r.Height, raw, r.DpiX, r.DpiY, r.OriginX, r.OriginY, r.Orientation, compressed);
+            if (compressed != null)
+                CompressedImages.Add(p, new[] { r.Path }.Concat(r.Parts).Select(path => (path, snapshot.Blobs[path])).ToList());
             OdlArchive.Require(p.ContentKey == r.Id && pixels.TryAdd(r.Id, p), "Identité de ressource incohérente/dupliquée.");
             OdlArchive.Require(r.Originals != null && r.Originals.Length <= 128, "Originaux invalides.");
             foreach (var path in r.Originals)
@@ -317,6 +391,7 @@ internal static class OdlGraphMapper
             if (shape is TextShape text && n.V1TextBox is { } box) text.SetOdlV1Box(box);
         }
         doc.ActiveLayerId = s.ActiveLayer;
+        doc.LayeredSource = s.LayeredSource;
         doc.PageBounds = new ShapeBounds(s.Page.X, s.Page.Y, s.Page.X + s.Page.Width, s.Page.Y + s.Page.Height);
         foreach (var g in s.Guides) doc.Guides.Add(new WorkspaceGuide(g.Orientation, g.PositionMm, g.Id) { IsLocked = g.IsLocked, IsVisible = g.IsVisible });
         foreach (var (id, bytes) in originals) doc.OdlOriginalImages.Add(id, bytes);

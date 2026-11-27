@@ -25,7 +25,7 @@ internal static class OdlArchive
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
     };
-    private static readonly Regex AssetPath = new(@"\Aassets/[a-f0-9]{64}\.(rgba|png|jpg)\z", RegexOptions.CultureInvariant);
+    private static readonly Regex AssetPath = new(@"\Aassets/[a-f0-9]{64}\.(rgba|rgz|png|jpg)\z", RegexOptions.CultureInvariant);
     internal static string Hash(ReadOnlySpan<byte> data) => Convert.ToHexStringLower(SHA256.HashData(data));
     internal static void Require([DoesNotReturnIf(false)] bool condition, string message) { if (!condition) throw new InvalidDataException(message); }
 
@@ -36,10 +36,11 @@ internal static class OdlArchive
         var expected = JsonSerializer.SerializeToElement(snapshot.Scene, Json);
         var actual = JsonSerializer.SerializeToElement(rebuilt.Scene, Json);
         Require(Equivalent(expected, actual), "Propriété graphique non conservée : " + FirstDifference(expected, actual) + ". Sauvegarde refusée.");
-        ValidateBlobs(snapshot.Blobs, snapshot.Scene.Livery == null ? 2 : 3);
+        var version = snapshot.Scene.LayeredSource != null ? 4 : snapshot.Scene.Livery == null ? 2 : 3;
+        ValidateBlobs(snapshot.Blobs, version);
         var document = JsonSerializer.SerializeToUtf8Bytes(snapshot.Scene, Json);
         Require(document.Length <= MaxDocumentBytes, "Description graphique supérieure à 4 Mio.");
-        var manifest = new OdlManifest("OpenDarkLivery", snapshot.Scene.Livery == null ? 2 : 3, snapshot.Scene.Id, Hash(document));
+        var manifest = new OdlManifest("OpenDarkLivery", version, snapshot.Scene.Id, Hash(document));
         using var zip = new ZipArchive(output, ZipArchiveMode.Create, true);
         WriteEntry(zip, "manifest.json", JsonSerializer.SerializeToUtf8Bytes(manifest, Json));
         WriteEntry(zip, "document.json", document);
@@ -69,10 +70,12 @@ internal static class OdlArchive
             }
             Require(entries.ContainsKey("manifest.json") && entries.ContainsKey("document.json"), "Manifeste/document absent.");
             var manifest = Parse<OdlManifest>(ReadEntry(entries["manifest.json"]));
-            Require(manifest.Format == "OpenDarkLivery" && manifest.SchemaVersion is 1 or 2 or 3 && manifest.DocumentId != Guid.Empty, "Format ou version ODL non pris en charge.");
+            Require(manifest.Format == "OpenDarkLivery" && manifest.SchemaVersion is >= 1 and <= 4 && manifest.DocumentId != Guid.Empty, "Format ou version ODL non pris en charge.");
             Require(expanded <= AssetBudget(manifest.SchemaVersion) + MaxDocumentBytes + 16384, "Budget décompressé dépassé.");
-            Require(manifest.SchemaVersion == 3 || input.Length <= LegacyArchiveBytes, "Archive V1/V2 trop volumineuse.");
-            if (manifest.SchemaVersion == 3) RasterMemoryBudget.Ensure(expanded * 3);
+            Require(manifest.SchemaVersion >= 3 || input.Length <= LegacyArchiveBytes, "Archive V1/V2 trop volumineuse.");
+            if (manifest.SchemaVersion == 4)
+                RasterMemoryBudget.Ensure(expanded + entries["document.json"].Length * 8 + RasterMemoryBudget.WorkspaceBytes);
+            else if (manifest.SchemaVersion == 3) RasterMemoryBudget.Ensure(expanded * 3);
             var bytes = ReadEntry(entries["document.json"]);
             Require(Hash(bytes) == manifest.DocumentSha256, "Empreinte du document incorrecte.");
             var blobs = entries.Where(p => p.Key.StartsWith("assets/", StringComparison.Ordinal)).ToDictionary(p => p.Key, p => ReadEntry(p.Value), StringComparer.Ordinal);
@@ -83,7 +86,8 @@ internal static class OdlArchive
                 return new(OdlV1Reader.Read(bytes, manifest.DocumentId, blobs), 1);
             }
             var scene = Parse<OdlScene>(bytes);
-            Require((scene.Livery != null) == (manifest.SchemaVersion == 3), "Schéma des données de livrée incohérent.");
+            Require((scene.LayeredSource != null) == (manifest.SchemaVersion == 4)
+                && (manifest.SchemaVersion == 4 || (scene.Livery != null) == (manifest.SchemaVersion == 3)), "Schéma des données de projet incohérent.");
             scene.Livery?.Validate();
             Require(scene.Id == manifest.DocumentId, "Identité documentaire incohérente.");
             var doc = OdlGraphMapper.Restore(new(scene, blobs));
@@ -97,7 +101,7 @@ internal static class OdlArchive
         { throw new InvalidDataException("Projet ODL invalide : " + ex.Message, ex); }
     }
 
-    private static long AssetBudget(int version) => (version == 3 ? 256L : 64L) * 1024 * 1024;
+    private static long AssetBudget(int version) => (version >= 3 ? 256L : 64L) * 1024 * 1024;
 
     private static void ValidateBlobs(Dictionary<string, byte[]> blobs, int version)
     {
@@ -106,6 +110,7 @@ internal static class OdlArchive
         foreach (var (path, bytes) in blobs)
         {
             Require(AssetPath.IsMatch(path) && bytes.Length is > 0 and <= MaxAssetBytes && Path.GetFileNameWithoutExtension(path) == Hash(bytes), "Ressource/empreinte incorrecte.");
+            Require(version == 4 || !path.EndsWith(".rgz", StringComparison.Ordinal), "Bloc compressé réservé au format ODL V4.");
             total = checked(total + bytes.LongLength);
             Require(total <= AssetBudget(version), "Budget des ressources dépassé.");
         }
@@ -160,11 +165,11 @@ internal static class OdlArchive
     }
     private static byte[] ReadEntry(ZipArchiveEntry e)
     {
-        using var source = e.Open(); using var target = new MemoryStream();
-        var buffer = new byte[81920]; int count;
-        while ((count = source.Read(buffer)) > 0)
-        { Require(target.Length + count <= e.Length, "Entrée décompressée hors limite."); target.Write(buffer, 0, count); }
-        Require(target.Length == e.Length, "Entrée tronquée."); return target.ToArray();
+        using var source = e.Open();
+        var bytes = new byte[checked((int)e.Length)];
+        Require(source.ReadAtLeast(bytes.AsSpan(), bytes.Length, false) == bytes.Length, "Entrée tronquée.");
+        Require(source.ReadByte() == -1, "Entrée décompressée hors limite.");
+        return bytes;
     }
     private static void WriteEntry(ZipArchive z, string path, byte[] bytes)
     { using var s = z.CreateEntry(path, CompressionLevel.Optimal).Open(); s.Write(bytes); }
@@ -175,12 +180,17 @@ internal static class OdlArchive
         if (bytes.Length > 2 && bytes[0] == 255 && bytes[1] == 216) return ".jpg";
         throw new InvalidDataException("Ressource autre que PNG/JPEG.");
     }
-    internal static ImagePixels DecodeImage(byte[] bytes)
+    internal static ImagePixels DecodeImage(byte[] bytes, (int Width, int Height)? templateSize = null)
     {
         _ = ImageExtension(bytes);
         using var data = SKData.CreateCopy(bytes);
         using var codec = SKCodec.Create(data) ?? throw new InvalidDataException("Image indécodable.");
-        Require(codec.Info.Width > 0 && codec.Info.Height > 0 && (long)codec.Info.Width * codec.Info.Height <= 16000000 && codec.FrameCount <= 1, "Budget image dépassé ou image animée.");
+        var width = codec.Info.Width;
+        var height = codec.Info.Height;
+        var admissibleSize = templateSize is { } size
+            ? width == size.Width && height == size.Height && width <= 4096 && height <= 4096
+            : (long)width * height <= 16000000;
+        Require(width > 0 && height > 0 && admissibleSize && codec.FrameCount <= 1, "Budget image dépassé ou image animée.");
         using var space = SKColorSpace.CreateSrgb();
         var raw = new byte[checked(codec.Info.Width * codec.Info.Height * 4)];
         Require(codec.GetPixels(new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul, space), raw) == SKCodecResult.Success, "Image incomplète.");

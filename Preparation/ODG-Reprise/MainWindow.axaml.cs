@@ -269,6 +269,7 @@ public partial class MainWindow : Window
         _shapeProperties?.Dispose();
         if (_viewModel != null)
             _viewModel.Document.StateChanged -= OnDocumentStateChanged;
+        RetireProjectRecovery();
         Closing -= OnWindowClosing;
         App.LanguageChanged -= OnHistoryLanguageChanged;
         App.LanguageChanged -= RefreshThemeLabels;
@@ -277,7 +278,7 @@ public partial class MainWindow : Window
     private void OnWindowOpened(object? sender, EventArgs e)
     {
         // Candidate isolation: do not occupy ODG's existing Stream Deck endpoint.
-        CanvasViewport.ScheduleInitialWorkspaceFitAfterLayout();
+        ShowWorkshopHome();
     }
 
     private void ZoomIn() => CanvasViewport.ZoomIn();
@@ -350,14 +351,14 @@ public partial class MainWindow : Window
 
     private void OnLockAllGuidesClick(object? sender, RoutedEventArgs e)
     {
-        if (_viewModel == null) return;
+        if (IsFinalArtworkPreview || _viewModel == null) return;
         foreach (var guide in _viewModel.Document.Guides) guide.IsLocked = true;
         CanvasViewport.RefreshViewportDecorations();
     }
 
     private void OnDeleteAllGuidesClick(object? sender, RoutedEventArgs e)
     {
-        if (_viewModel == null) return;
+        if (IsFinalArtworkPreview || _viewModel == null) return;
         _viewModel.Document.Guides.Clear();
     }
 
@@ -814,6 +815,12 @@ public partial class MainWindow : Window
         if (DrawingCanvas == null) return;
 
         var worldPosition = GetWorldPointerPosition(e);
+        if (_creationPointer == e.Pointer)
+        {
+            UpdateDragCreation(worldPosition);
+            e.Handled = true;
+            return;
+        }
         if (HasAffineGesture) { MoveAffineHandle(new(worldPosition.X, worldPosition.Y), e.KeyModifiers.HasFlag(KeyModifiers.Shift)); e.Handled = true; return; }
 
         if (WorkspaceStatusBar != null)
@@ -1256,6 +1263,7 @@ public partial class MainWindow : Window
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        if (IsFinalArtworkPreview) return;
         CanvasViewport.ClearImportFeedback();
         if(_cropImage!=null){ImageCropPress(e);return;}
         if (_smartCutActive) { SmartCutPress(e); return; }
@@ -1343,6 +1351,8 @@ public partial class MainWindow : Window
 
         var screenPoint = e.GetPosition(CanvasViewport.InteractionSurface);
         var position = CanvasViewport.ViewportState.ScreenToWorld(screenPoint);
+        if (PlaceCreationImage(new Point(position.X, position.Y))) { e.Handled = true; return; }
+        if (PressDragCreation(e, screenPoint, position)) return;
         if (_textTool.IsCreationActive)
         {
             CreateTextAt(new OpenDarkLivery.Candidate.Core.Point(position.X, position.Y));
@@ -1516,7 +1526,8 @@ public partial class MainWindow : Window
         }
         var clickedShape = GetShapeAtPosition(position);
         if (clickedShape == null && !_isCtrlPressed && e.ClickCount == 1 && selectedShapes.Count == 1 &&
-            selectedShapes[0] is IGroupShape && CanEditSelection(ShapeEditingLocks.Position) &&
+            (selectedShapes[0] is IGroupShape || _viewModel?.Document is Document { Livery: not null }) &&
+            IsArtworkNodeInteractive(selectedShapes[0]) && CanEditSelection(ShapeEditingLocks.Position) &&
             CanvasViewport.IsInsideTransformationFrame(screenPoint))clickedShape=selectedShapes[0];
         if (clickedShape != null)clickedShape=ResolveGroupSelectionTarget(clickedShape);
 
@@ -1536,6 +1547,8 @@ public partial class MainWindow : Window
             if(e.ClickCount>=2&&clickedShape is ImageShape clickedImage)
             {
                 _selectionService.Select(clickedImage);_selectedShapes=new(){clickedImage};UpdateSelectionUI();
+                if (_viewModel?.Document is Document { LayeredSource: not null })
+                    CreationHint("Cet élément est rasterisé. Son contenu ne peut pas être modifié avec l’outil Texte.");
                 if(CanImageProperties()){_ =EditSelectedImageAsync();e.Handled=true;return;}
             }
             if (e.ClickCount >= 2 && clickedShape is ITextShape editableText && CanEditShape(editableText, ShapeEditingLocks.Geometry | ShapeEditingLocks.Dimensions))
@@ -1553,18 +1566,8 @@ public partial class MainWindow : Window
                 BeginObjectPathEditing(clickedShape);
                 e.Handled = true; return;
             }
-            Control? clickedControl = null;
-            foreach (var child in DrawingCanvas.Children)
-            {
-                if (child.Tag is IShape shape && (ReferenceEquals(shape, clickedShape) ||
-                    clickedShape is IGroupShape group && GroupHierarchy.Contains(group, shape)))
-                {
-                    clickedControl = child;
-                    break;
-                }
-            }
-
-            if (clickedControl != null)
+            if (_pointerVisuals.ContainsKey(clickedShape) || clickedShape is IGroupShape group &&
+                GroupHierarchy.RenderLeaves(group).Any(_pointerVisuals.ContainsKey))
             {
                 var sameSelection = !_isCtrlPressed && _selectionService.IsSelected(clickedShape) && !exitedPathEditing;
                 var toggleTransformMode = !_isCtrlPressed && ReferenceEquals(_lastTransformBodyClick, clickedShape) && _selectionService.IsSelected(clickedShape);
@@ -1648,6 +1651,7 @@ public partial class MainWindow : Window
 
     private void CompletePointerRelease(object? sender, PointerReleasedEventArgs e)
     {
+        if (ReleaseDragCreation(e)) return;
         if (_nodeSelectionPointer != null) { UpdateNodeSelection(e); EndNodeSelection(false); e.Handled = true; return; }
         if (FinishTextPathPointer(e, false)) return;
         if (_measurement.IsActive) { e.Handled=true;return; }
@@ -1864,7 +1868,15 @@ public partial class MainWindow : Window
             shadowPresenter.InvalidateMeasure();
             return;
         }
-        control.Opacity = ShapeVisualOpacity(shape, isPreview);
+        var opacity = ShapeVisualOpacity(shape, isPreview);
+        if (control is DocumentImageControl image && shape is ImageShape { ArtworkBlend: not null })
+        {
+            // Apply source opacity before blending with the backdrop. A visual opacity
+            // may isolate the image in a surface that has no access to lower layers.
+            control.Opacity = 1;
+            image.SetPaintOpacity(opacity);
+        }
+        else control.Opacity = opacity;
         if (control is Avalonia.Controls.Shapes.Shape visualShape)
         {
             // Document ink stays in world millimetres. The canvas transform applies
@@ -1875,6 +1887,7 @@ public partial class MainWindow : Window
 
     private void OnPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
+        if (_creationPointer == e.Pointer) { CancelDragCreation(); return; }
         if (_nodeSelectionPointer != null) { EndNodeSelection(true); return; }
         if(_cropImage!=null){_cropPointer=null;_cropHandle=-1;_cropStart=null;return;}
         if (_smartCutDrawPointer != null)
@@ -1985,9 +1998,8 @@ public partial class MainWindow : Window
         TrimGroupEditPathToDocument();
         if (_viewModel == null) return Array.Empty<IShape>();
         if (_groupEditPath.Any(group => !group.IsVisible)) return Array.Empty<IShape>();
-        return _groupEditPath.Count == 0
-            ? _viewModel.GetTopLevelShapes().ToArray()
-            : _groupEditPath[^1].Children.ToArray();
+        return (_groupEditPath.Count == 0 ? _viewModel.GetTopLevelShapes() : _groupEditPath[^1].Children)
+            .Where(IsArtworkNodeInteractive).ToArray();
     }
 
     private bool IsEffectivelyLocked(IShape shape)
@@ -2438,6 +2450,18 @@ public partial class MainWindow : Window
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
+        if (IsFinalArtworkPreview) return;
+        if (WorkshopOperation.IsVisible)
+        {
+            if (e.Key == Key.Escape) { _cancelWorkshopOperation?.Invoke(); e.Handled = true; }
+            return;
+        }
+        if (WorkshopStart.IsVisible)
+        {
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key == Key.O)
+            { OdlLastOperation = OpenProjectAsync(); e.Handled = true; }
+            return;
+        }
         if (HasWorkOperation && e.Key == Key.Escape && !OperationPaletteDecisionPending)
         { _workCancel?.Invoke(); e.Handled = true; return; }
         if(_vectorSession!=null && e.Key==Key.Escape && e.Source is not TextBox and not NumericUpDown)
@@ -2551,10 +2575,14 @@ public partial class MainWindow : Window
         }
         else if (e.Key == Key.Escape)
         {
+            if (CancelImagePlacement()) { e.Handled = true; return; }
+            if (_dragCreationTool != null) { CancelDragCreation(); e.Handled = true; return; }
             if (_textTool.Escape())
             {
                 CanvasViewport.InteractionSurface.Cursor = new Cursor(StandardCursorType.Arrow);
                 CanvasViewport.InteractionSurface.Focus();
+                CreationHint("");
+                RefreshTransformationSelection();
                 e.Handled = true;
                 return;
             }
@@ -2827,11 +2855,14 @@ public partial class MainWindow : Window
         UpdateShapeCount();
         UpdateRecentShapes();
         CanvasViewport.FitWorkspace();
+        EnterWorkshopEditor();
     }
 
     /// <summary>Clears all editor state whose lifetime must not outlive the current document.</summary>
     private void ResetTransientEditorState()
     {
+        CancelImagePlacement();
+        CancelDragCreation();
         ClearTranslationVisuals();
         ClearDenseDragVisuals();
         SuspendBooleanEligibility();
@@ -2912,12 +2943,19 @@ public partial class MainWindow : Window
             if (string.IsNullOrWhiteSpace(path)) return false;
             if (!string.Equals(System.IO.Path.GetExtension(path), ".odl", StringComparison.OrdinalIgnoreCase))
                 throw new System.IO.IOException("L'extension du projet doit être .odl.");
+            if (_workshopDesignSourcePath != null
+                && OpenDarkLivery.Candidate.Core.Persistence.OdlProjectSession.SamePath(path, _workshopDesignSourcePath))
+                throw new System.IO.IOException("Choisissez un autre fichier pour conserver le design source.");
             if (OdlSession.SourceV1 != null && OpenDarkLivery.Candidate.Core.Persistence.OdlProjectSession.SamePath(path, OdlSession.SourceV1))
                 throw new System.IO.IOException("Choisissez un fichier V2 distinct pour conserver le V1 d'origine.");
             var expected = saveAs ? await OdlSession.FingerprintAsync(path) : null;
             if (saveAs && expected != null && !await ConfirmOdlOverwrite(path)) return false;
             SetOdlBusy(true);
-            try { await OdlSession.SaveAsync(path, expected); }
+            try
+            {
+                await _recoveryWrite;
+                await OdlSession.SaveAsync(path, expected);
+            }
             finally { SetOdlBusy(false); }
             UpdateWindowTitle();
             _recentFiles.RecordUsed(path);
@@ -3017,12 +3055,14 @@ public partial class MainWindow : Window
         var path = suppliedPath ?? recent?.Path;
         if (path == null)
         {
-            path = await PickOdlPathAsync(false, null);
+            path = await PickOdlPathAsync(false, null, includeArtwork: true);
             if (path == null) return;
         }
 
         if (string.Equals(System.IO.Path.GetExtension(path), ".odl", StringComparison.OrdinalIgnoreCase))
         { await OpenOdlProjectAsync(path); return; }
+        if (OpenDarkLivery.Candidate.Services.LayeredArtwork.Supports(path))
+        { await OpenLayeredArtworkAsync(path); return; }
         if (!await ConfirmDiscardChangesAsync()) return;
         var openingFormat = DocumentFormat.Unknown;
         var openingService = ImportExportService.CreateDefault();
@@ -3095,6 +3135,7 @@ public partial class MainWindow : Window
     private void RefreshOpenedDocument()
     {
         if (_viewModel == null) return;
+        ConfigureArtworkViews(_viewModel.Document as Document);
             ResetTransientEditorState();
             _objectBrowser?.Dispose();
             _shapeProperties?.Dispose();
@@ -3105,6 +3146,7 @@ public partial class MainWindow : Window
                 groupTransformationState: _groupTransformationState, validateEdit: ValidateDynamicArraySourceEdit);
             ObjectBrowserView.DataContext = _objectBrowser;
             ShapePropertiesView.DataContext = _shapeProperties;
+            ObjectBrowserView.ConfigureCreationPanel(_objectBrowser.HasLiverySections, _shapeProperties);
             ConfigureLockProperties();
             CanvasViewport.SetDocumentSize(_viewModel.Document.WidthMm, _viewModel.Document.HeightMm,
                 _viewModel.Document.PageBounds.MinX, _viewModel.Document.PageBounds.MinY);
@@ -3113,6 +3155,7 @@ public partial class MainWindow : Window
             UpdateShapeCount();
             RedrawShapes();
             UpdateWindowTitle();
+        EnterWorkshopEditor();
     }
 
     private async void OnImportClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
@@ -3127,6 +3170,10 @@ public partial class MainWindow : Window
     private Control? CreateShapeControl(IShape shape) => CreateShapeControl(shape, null);
 
     private Control? CreateShapeControl(IShape shape, Func<ITextShape, ITextShape>? renderText)
+        => CreateShapeControl(shape, renderText, null);
+
+    private Control? CreateShapeControl(IShape shape, Func<ITextShape, ITextShape>? renderText,
+        Func<IShape, bool>? includeChild)
     {
         if (renderText != null && shape is ITextShape textSource) shape = renderText(textSource);
         if (shape is DynamicArrayShape array) return CreateDynamicArrayControl(array, renderText);
@@ -3135,8 +3182,8 @@ public partial class MainWindow : Window
             var canvas = new Canvas { Tag = shape, IsHitTestVisible = false,
                 Opacity = ShapeVisualOpacity(shape, _selectionPreview.Contains(shape)) };
             RenderOptions.SetRequiresFullOpacityHandling(canvas, true);
-            foreach (var child in group.Children.Where(c => c.IsVisible))
-                if (CreateShapeControl(child, renderText) is { } visual) canvas.Children.Add(visual);
+            foreach (var child in group.Children.Where(c => c.IsVisible && (includeChild?.Invoke(c) ?? true)))
+                if (CreateShapeControl(child, renderText, includeChild) is { } visual) canvas.Children.Add(visual);
             DocumentImageControl.Compose(canvas.Children.ToArray());
             return canvas;
         }
@@ -3160,7 +3207,7 @@ public partial class MainWindow : Window
         else if (shape is ITypedPathShape pathBounds) _ = PathRoundedGeometry.Bounds(pathBounds);
         if(shape is ImageShape image)
         {
-            var visual=new DocumentImageControl(image);
+            var visual=new DocumentImageControl(image, previewResolution: renderText == null);
             ApplyPreviewVisualState(visual,shape);
             return DocumentAffineRendering.Apply(visual, shape);
         }
@@ -3566,6 +3613,7 @@ public partial class MainWindow : Window
         if(DenseDragActive){UpdateDenseDrag();return;}
         if(_denseDragFrame!=null||_denseDragOffset!=null)ClearDenseDragVisuals();
         using var performance = OpenDarkLivery.Candidate.Core.InteractionPerformance.Measure("MainWindow.axaml.RedrawShapes");
+        using var hierarchy = new DocumentHierarchyReadScope();
         _shapeProperties?.SetPathNodeSelection(_compositePathEditing == null ? _pathNodeEditing?.Path : null, _pathNodeEditing?.SelectedNodeIds);
         if (DrawingCanvas == null || _viewModel == null)
             return;
@@ -3601,8 +3649,9 @@ public partial class MainWindow : Window
         using var performance = OpenDarkLivery.Candidate.Core.InteractionPerformance.Measure("MainWindow.axaml.RefreshTransformationSelection");
         using var geometryReads = new PathGeometryCache.ReadScope();
         var selectedShapes = _selectionService.GetSelectedShapes();
-        var transformShapes = _cropImage==null && _colorTool == ColorTool.None && !_symmetryActive && !_booleanActive && !_contourActive && !_smartCutActive && TransformationOverlayModePolicy.ShowGlobalHandles(_pathNodeEditing != null) && _inlineTextEditor == null
-            ? EffectiveTransformShapes(selectedShapes)
+        IReadOnlyList<IShape> transformShapes = !IsFinalArtworkPreview && _dragCreationTool == null && !_textTool.IsCreationActive &&
+            _pathCreation == null && _cropImage==null && _colorTool == ColorTool.None && !_symmetryActive && !_booleanActive && !_contourActive && !_smartCutActive && TransformationOverlayModePolicy.ShowGlobalHandles(_pathNodeEditing != null) && _inlineTextEditor == null
+            ? EffectiveTransformShapes(selectedShapes).Where(IsArtworkNodeInteractive).ToArray()
             : Array.Empty<IShape>();
         var aggregateBounds = transformShapes.Count > 1 ? CanvasViewportControl.SelectionBounds(transformShapes) : (ShapeBounds?)null;
         _groupTransformationState.UpdateSelection(selectedShapes, transformShapes, aggregateBounds);
@@ -3673,18 +3722,11 @@ public partial class MainWindow : Window
     private void FinishPathCreation(bool close)
     {
         if (_pathCreation == null) return;
-        var path = _viewModel == null ? null : PathCreationFinalization.Commit(
-            _pathCreation, close, shape => _viewModel.AddShape(shape));
+        var path = _pathCreation.Build(close);
         ResetPathCreationTransientState();
-        if (path != null)
-        {
-            _selectionService.Select((IShape)path);
-            _selectedShapes = new List<IShape> { (IShape)path };
-            _objectBrowser?.RefreshTree();
-            _shapeProperties?.Refresh();
-        }
+        if (path is IShape shape) CommitDrawnShape(shape);
+        else CreationHint("Placez au moins deux nœuds pour terminer un tracé.");
         RedrawShapes();
-        UpdateRecentShapes();
     }
 
     private void CancelPathCreation() => ResetPathCreationTransientState();
@@ -3695,6 +3737,7 @@ public partial class MainWindow : Window
         _pathCreation = null;
         _pathCreationPointer = null;
         _pathClosureTargetActive = false;
+        CreationHint("");
         CanvasViewport.SetTransformationFeedback(null);
         CanvasViewport.SetSnapFeedback(null);
         CanvasViewport.SetSmartGuideFeedback(null);
@@ -4080,13 +4123,20 @@ public partial class MainWindow : Window
     private void UpdateWindowTitle()
     {
         RefreshStatusBarPremium();
-        Title = _viewModel == null ? "OpenDarkLivery.Candidate" : DocumentWindowTitle.Format(_viewModel.Document);
+        Title = DocumentWindowTitle.Format(_workshopEditorOpened ? _viewModel?.Document : null);
         WorkspaceStatusBar.SetSaveState(SaveProjectMenu.Command!, _viewModel?.Document.IsModified == true);
     }
 
     private void OnDocumentStateChanged(object? sender, EventArgs e)
     {
         using var performance=InteractionPerformance.Measure("Document.UIStateChanged");
+        if (sender is Document changedDocument) TrackProjectRecovery(changedDocument);
+        QueueFinalExportRefresh();
+        if (sender is Document workshopDocument)
+        {
+            RefreshLiveryPaintBackground(workshopDocument);
+            RefreshWorkshopFooter(workshopDocument);
+        }
         CanvasViewport.ClearImportFeedback();
         ImageDocumentChanged();
         if (_smartCutActive) CancelSmartCut();
@@ -4135,7 +4185,7 @@ public partial class MainWindow : Window
     private void Undo()
     {
         using var performance=InteractionPerformance.Measure("Command.Undo");
-        if (_viewModel?.Document.History.CanUndo != true) return;
+        if (IsFinalArtworkPreview || _viewModel?.Document.History.CanUndo != true) return;
         CancelPathEditingGesture();
         var localState = _viewModel.Document.History is History { UndoRestoresShapeState: true };
         var grouping = _viewModel.Document.History.UndoName is "Grouper" or "Dégrouper";
@@ -4148,7 +4198,7 @@ public partial class MainWindow : Window
     private void Redo()
     {
         using var performance=InteractionPerformance.Measure("Command.Redo");
-        if (_viewModel?.Document.History.CanRedo != true) return;
+        if (IsFinalArtworkPreview || _viewModel?.Document.History.CanRedo != true) return;
         CancelPathEditingGesture();
         var localState = _viewModel.Document.History is History { RedoRestoresShapeState: true };
         var grouping = _viewModel.Document.History.RedoName is "Grouper" or "Dégrouper";
@@ -4231,6 +4281,10 @@ public partial class MainWindow : Window
 
     private void CreateShape(ShapeType type)
     {
+        if (IsFinalArtworkPreview) return;
+        EndInlineTextEditing();
+        CancelImagePlacement();
+        CancelDragCreation();
         if (_smartCutActive) CancelSmartCut();
         EndMeasurement();
         if (DrawingCanvas == null || _viewModel == null)
@@ -4249,8 +4303,7 @@ public partial class MainWindow : Window
             CanvasViewport.SetPathNodeContextMode(false);
             _pathCreation = new PathCreationInteraction(_editingPreferences.LineAngularConstraint);
             _pathClosureTargetActive = false;
-            _selectionService.DeselectAll();
-            _selectedShapes.Clear();
+            CreationHint("Cliquez ou glissez pour placer les nœuds. Entrée termine le tracé.");
             CanvasViewport.InteractionSurface.Cursor = new Cursor(StandardCursorType.Cross);
             CanvasViewport.InteractionSurface.Focus();
             RedrawShapes();
@@ -4265,8 +4318,7 @@ public partial class MainWindow : Window
             _textTool.Reset();
             CanvasViewport.SetPathNodeContextMode(false);
             _textTool.ActivateCreation();
-            _selectionService.DeselectAll();
-            _selectedShapes.Clear();
+            CreationHint("Cliquez sur le dessin, saisissez votre texte puis validez avec Entrée.");
             CanvasViewport.InteractionSurface.Cursor = new Cursor(StandardCursorType.Ibeam);
             CanvasViewport.InteractionSurface.Focus();
             RedrawShapes();
@@ -4279,27 +4331,33 @@ public partial class MainWindow : Window
         _pathSegmentEditing = null;
         _pathExtension = null;
         CanvasViewport.SetPathNodeContextMode(false);
-        _viewModel.CreateDefaultShape(type);
-        RedrawShapes();
-        UpdateShapeCount();
-        UpdateRecentShapes();
+        if (type is ShapeType.Rectangle or ShapeType.Ellipse &&
+            _viewModel.Document is Document { Livery: not null } or Document { LayeredSource: not null })
+        {
+            BeginDragCreation(type);
+            return;
+        }
+        CommitDrawnShape(ShapeCatalog.CreateDefault(type, _viewModel.GetDefaultCreationCenter()));
     }
 
     private void CreateTextAt(OpenDarkLivery.Candidate.Core.Point position)
     {
-        if (_viewModel?.CreateDefaultShapeAt(ShapeType.Text, position) is not ITextShape text)
-            return;
-        ApplyInitialTextFill(text, SemanticThemeResource.GetBrush(this, "InlineEditorTextBrush"));
+        if (ShapeCatalog.CreateDefault(ShapeType.Text, position) is not ITextShape text) return;
+        if (_viewModel?.Document is Document { Livery: not null })
+        {
+            var heightInMillimeters = 24 / CanvasViewport.ViewportState.EffectivePixelsPerMillimeter;
+            text.FontSize = Math.Clamp(TypographyUnits.MillimetersToPoints(heightInMillimeters),
+                TextShape.DefaultFontSize, TextShape.MaxFontSize);
+        }
+        var fill = SemanticThemeResource.GetBrush(this, "InlineEditorTextBrush");
+        if (_viewModel?.Document is Document { Livery: not null } &&
+            CanvasViewport.BoundsOverlay.DocumentBackgroundBrush is ISolidColorBrush background)
+            fill = WorkspaceBoundsOverlay.IsDarkPaint(background.Color) ? Brushes.White : Brushes.Black;
+        ApplyInitialTextFill(text, fill);
+        if (!CommitDrawnShape((IShape)text)) return;
         _textTool.CompleteCreation(text);
-        _selectionService.DeselectAll();
-        _selectionService.Select((IShape)text);
-        _selectedShapes = new List<IShape> { (IShape)text };
         CanvasViewport.InteractionSurface.Cursor = new Cursor(StandardCursorType.Arrow);
-        _objectBrowser?.RefreshTree();
-        UpdateSelectionUI();
-        UpdateShapeCount();
-        UpdateRecentShapes();
-        RedrawShapes();
+        CreationHint("Entrée valide le texte. Maj + Entrée insère une ligne.");
         BeginInlineTextEditing(text, selectAll: true);
     }
 
@@ -4355,6 +4413,13 @@ public partial class MainWindow : Window
         DrawingCanvas.IsHitTestVisible = true;
         UpdateInlineTextEditorMetrics(editor, text, updateDocumentMetrics: false);
         editor.TextChanged += OnInlineTextChanged;
+        editor.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key != Key.Enter || e.KeyModifiers.HasFlag(KeyModifiers.Shift)) return;
+            EndInlineTextEditing();
+            CanvasViewport.InteractionSurface.Focus();
+            e.Handled = true;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         editor.PropertyChanged += OnInlineTextEditorPropertyChanged;
         editor.LostFocus += OnInlineTextLostFocus;
         DrawingCanvas.Children.Add(editor);
@@ -4425,7 +4490,10 @@ public partial class MainWindow : Window
     }
 
     private void OnInlineTextLostFocus(object? sender, RoutedEventArgs e) =>
-        Avalonia.Threading.Dispatcher.UIThread.Post(EndInlineTextEditing, Avalonia.Threading.DispatcherPriority.Input);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (ReferenceEquals(sender, _inlineTextEditor)) EndInlineTextEditing();
+        }, Avalonia.Threading.DispatcherPriority.Input);
 
     private void EndInlineTextEditing()
     {
@@ -4451,6 +4519,7 @@ public partial class MainWindow : Window
             _inlineTextVisual = null;
             _inlineTextEditingOverlay = null;
             _textTool.Reset();
+            CreationHint("");
             RedrawShapes();
         }
         finally { _endingInlineTextEditing = false; }

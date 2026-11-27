@@ -4,7 +4,59 @@
              xmlns:views="clr-namespace:OpenDarkLivery.Candidate.Views"
              x:Class="OpenDarkLivery.Candidate.Views.ObjectBrowserControl"
              x:DataType="vm:ObjectBrowserViewModel">
-    <Grid Margin="6" RowDefinitions="Auto,Auto,*,Auto">
+    <Grid Margin="6" RowDefinitions="Auto,*">
+      <Grid x:Name="CreationTabs" ColumnDefinitions="*,*" IsVisible="False" Margin="0,0,0,6">
+        <Button x:Name="CreationLayersTab" Content="Calques Création" Classes="accent" Click="OnCreationLayersTab"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+        <Button x:Name="TechnicalLayersTab" Grid.Column="1" Content="Calques Techniques" Click="OnTechnicalLayersTab"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+      </Grid>
+      <Grid x:Name="CompactCreationPanel" Grid.Row="1" IsVisible="False" RowDefinitions="Auto,Auto,*">
+        <Button Content="+ Nouveau calque" Click="OnNewLayerClick" HorizontalAlignment="Left" Margin="0,0,0,5" />
+        <ScrollViewer Grid.Row="1" MaxHeight="250" HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl x:Name="CompactCreationLayers" ItemsSource="{Binding CreationLayers}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ObjectBrowserLayerRowViewModel">
+                <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource BorderBrush}">
+                  <Grid ColumnDefinitions="Auto,*,Auto" Margin="1,1">
+                    <Button Classes="od-icon od-small" AutomationProperties.Name="Visibilité du calque"
+                            ToolTip.Tip="Afficher ou masquer ce calque" Click="OnLayerVisibilityClick">
+                      <views:OpenDarkIcon Key="{Binding VisibilityIcon}" />
+                    </Button>
+                    <Button Grid.Column="1" Content="{Binding DisplayText}" Classes.selected="{Binding ActiveState}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="7,2"
+                            Click="OnCompactLayerActivate" ToolTip.Tip="{Binding DisplayText}" />
+                    <Button Grid.Column="2" Classes="od-icon od-small" AutomationProperties.Name="Verrouillage du calque"
+                            ToolTip.Tip="Verrouiller ou déverrouiller ce calque" Click="OnLayerLockClick">
+                      <views:OpenDarkIcon Key="{Binding LockIcon}" />
+                    </Button>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        <Expander x:Name="CompactProperties" Grid.Row="2" Header="Propriétés" IsExpanded="True" VerticalAlignment="Top" Margin="0,8,0,0"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+          <StackPanel x:DataType="vm:ShapePropertiesViewModel" Spacing="5" Margin="6">
+            <TextBlock Text="{Binding SelectionStatus}" TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="*,2*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="4" IsVisible="{Binding !HasNoSelection}">
+              <TextBlock Text="Police" IsVisible="{Binding ShowsText}" VerticalAlignment="Center" />
+              <TextBox Grid.Column="1" Text="{Binding TextFontFamily, Mode=TwoWay}" IsVisible="{Binding ShowsText}" />
+              <TextBlock Grid.Row="1" Text="Taille (pt)" IsVisible="{Binding ShowsText}" VerticalAlignment="Center" />
+              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding TextFontSizePoints, Mode=TwoWay}" IsVisible="{Binding ShowsText}" />
+              <TextBlock Grid.Row="2" Text="Couleur" IsVisible="{Binding ShowsFill}" VerticalAlignment="Center" />
+              <views:CompactColorPickerControl Grid.Row="2" Grid.Column="1" ColorHex="{Binding FillColor, Mode=TwoWay}"
+                                               IsVisible="{Binding ShowsFill}" />
+              <TextBlock Grid.Row="3" Text="X (mm)" VerticalAlignment="Center" />
+              <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding PositionX, Mode=TwoWay}" IsEnabled="{Binding CanChangePosition}" />
+              <TextBlock Grid.Row="4" Text="Y (mm)" VerticalAlignment="Center" />
+              <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding PositionY, Mode=TwoWay}" IsEnabled="{Binding CanChangePosition}" />
+            </Grid>
+          </StackPanel>
+        </Expander>
+      </Grid>
+      <Grid x:Name="FullObjectBrowser" Grid.Row="1" RowDefinitions="Auto,Auto,*,Auto">
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,5">
             <Border Grid.ColumnSpan="3" Background="{DynamicResource ShellRacingHeadingBrush}" IsHitTestVisible="False" CornerRadius="3" />
             <TextBlock Text="Objets &amp; Calques" TextTrimming="CharacterEllipsis"
@@ -23,7 +75,10 @@
             </Button>
         </Grid>
 
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10" Margin="0,0,0,5">
+        <StackPanel Grid.Row="1" Spacing="3" Margin="0,0,0,5">
+            <CheckBox Content="Structure complète" IsVisible="{Binding HasLiverySections}"
+                      IsChecked="{Binding FullLayerStructure, Mode=TwoWay}" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
             <TextBlock FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}">
                 <Run Text="Objets : " />
                 <Run Text="{Binding TotalObjectCount}" />
@@ -32,6 +87,7 @@
                 <Run Text="Sélectionnés : " />
                 <Run Text="{Binding SelectedObjectCount}" />
             </TextBlock>
+            </StackPanel>
         </StackPanel>
 
         <ListBox x:Name="ObjectBrowserList"
@@ -57,35 +113,49 @@
                 </ItemsPanelTemplate>
             </ListBox.ItemsPanel>
             <ListBox.DataTemplates>
+                <DataTemplate DataType="{x:Type vm:ObjectBrowserSection}" x:DataType="vm:ObjectBrowserSection">
+                    <Grid>
+                        <TextBlock Text="{Binding Title}" IsVisible="{Binding IsDecoration}"
+                                   FontWeight="SemiBold" Margin="5,5" />
+                        <Button Content="{Binding Title}" IsVisible="{Binding IsTechnical}"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                Click="OnTechnicalSectionClick" />
+                    </Grid>
+                </DataTemplate>
                 <DataTemplate DataType="{x:Type vm:ObjectBrowserLayerRowViewModel}"
                               x:DataType="vm:ObjectBrowserLayerRowViewModel">
-                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="3" MinHeight="26"
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="3" MinHeight="26"
                           Classes="od-layer" Classes.drop-target="{Binding IsDropTarget}">
                         <Button Classes="od-icon od-small" Classes.selected="{Binding ActiveState}" ToolTip.Tip="Activer ce calque" Click="OnActivateLayerClick"
                                 Padding="2,0" Background="Transparent" BorderThickness="0"
                                    FontSize="11"
                                    Foreground="{DynamicResource AccentBrush}"
                                    VerticalAlignment="Center" ><views:OpenDarkIcon Key="active" /></Button>
-                        <TextBox Grid.Column="1"
+                        <TextBox Grid.Column="1" Grid.ColumnSpan="2"
                                    Text="{Binding EditableName, Mode=TwoWay}"
-                                   FontSize="12.5"
+                                   FontSize="14"
+                                   TextWrapping="Wrap"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource PrimaryTextBrush}"
                                    VerticalAlignment="Center"
                                    ToolTip.Tip="{Binding ToolTip}" />
-                        <views:CompactColorPickerControl Grid.Column="2" ColorHex="{Binding Color, Mode=TwoWay}"
+                        <views:CompactColorPickerControl Grid.Row="1" Grid.Column="4" ColorHex="{Binding Color, Mode=TwoWay}"
                                                          ToolTip.Tip="Couleur d’identification du calque" />
                         <Button Grid.Column="3" Classes="od-icon od-small" ToolTip.Tip="Visible / Masqué" Click="OnLayerVisibilityClick" Padding="2,0" ><views:OpenDarkIcon Key="{Binding VisibilityIcon}" /></Button>
                         <Button Grid.Column="4" Classes="od-icon od-small" Classes.locked="{Binding LockedState}" ToolTip.Tip="Verrouillé / Déverrouillé" Click="OnLayerLockClick" Padding="2,0" ><views:OpenDarkIcon Key="{Binding LockIcon}" /></Button>
                         <Button Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" Classes="od-icon od-small" ToolTip.Tip="Monter le calque" IsEnabled="{Binding CanMoveUp}" Click="OnLayerUpClick" Padding="3,0" ><views:OpenDarkIcon Key="up" /></Button>
                         <Button Grid.Row="1" Grid.Column="1" Margin="32,0,0,0" HorizontalAlignment="Left" Classes="od-icon od-small" ToolTip.Tip="Descendre le calque" IsEnabled="{Binding CanMoveDown}" Click="OnLayerDownClick" Padding="3,0" ><views:OpenDarkIcon Key="down" /></Button>
                         <Button Grid.Row="1" Grid.Column="1" Margin="64,0,0,0" HorizontalAlignment="Left" Classes="od-icon od-small" ToolTip.Tip="Dupliquer le calque" Click="OnDuplicateLayerClick" Padding="3,0" ><views:OpenDarkIcon Key="copy" /></Button>
-                        <Button Grid.Column="5" Classes="od-icon od-small" Foreground="{DynamicResource ErrorBrush}" ToolTip.Tip="Supprimer le calque" Click="OnDeleteLayerClick" Padding="3,0" ><views:OpenDarkIcon Key="close" /></Button>
+                        <Button Grid.Row="1" Grid.Column="5" Classes="od-icon od-small" Foreground="{DynamicResource ErrorBrush}" ToolTip.Tip="Supprimer le calque" Click="OnDeleteLayerClick" Padding="3,0" ><views:OpenDarkIcon Key="close" /></Button>
+                        <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="5" Text="{Binding RoleText}"
+                                   IsVisible="{Binding HasRole}" TextWrapping="Wrap" FontSize="11"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" />
                     </Grid>
                 </DataTemplate>
                 <DataTemplate DataType="{x:Type vm:ObjectBrowserShapeRowViewModel}"
                               x:DataType="vm:ObjectBrowserShapeRowViewModel">
-                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="2" MinHeight="30">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="2" MinHeight="30"
+                          Margin="{Binding TreeIndent}">
                         <Button Classes="od-icon od-small" ToolTip.Tip="{Binding ExpansionToolTip}"
                                 Click="OnGroupToggleClick"
                                 Padding="2,0"
@@ -94,22 +164,25 @@
                                    FontSize="11"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
                                    VerticalAlignment="Center" ><views:OpenDarkIcon Key="{Binding ExpansionIcon}" /></Button>
-                        <TextBlock Grid.Column="1"
-                                   Text="{Binding DisplayText}"
-                                   FontSize="12.5"
-                                   Foreground="{DynamicResource PrimaryTextBrush}"
-                                   VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis"
-                                   ToolTip.Tip="{Binding ToolTip}" />
+                        <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="5" ToolTip.Tip="{Binding ToolTip}">
+                            <Image Source="{Binding Thumbnail}" IsVisible="{Binding HasThumbnail}" Width="30" Height="30"
+                                   Stretch="Uniform" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding DisplayText}" FontSize="14" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock Text="{Binding ArtworkDetails}" IsVisible="{Binding HasArtworkDetails}"
+                                           FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </StackPanel>
+                        </Grid>
                         <Button Grid.Column="2" Classes="od-icon od-small" ToolTip.Tip="Visible / Masqué"
                                 Click="OnVisibilityClick" Padding="3,0" Background="Transparent" BorderThickness="0" ><views:OpenDarkIcon Key="{Binding VisibilityIcon}" /></Button>
                         <Button Grid.Column="3" Classes="od-icon od-small" Classes.locked="{Binding LockedState}" ToolTip.Tip="Verrouillé / Déverrouillé"
                                 Click="OnLockClick" Padding="3,0" Background="Transparent" BorderThickness="0" ><views:OpenDarkIcon Key="{Binding LockIcon}" /></Button>
                         <Button Grid.Column="4" Classes="od-icon od-small" ToolTip.Tip="Déplacer vers le calque précédent"
-                                IsEnabled="{Binding CanMoveToPreviousLayer}" Click="OnMoveToPreviousLayerClick"
+                                IsVisible="{Binding CanMoveToPreviousLayer}" Click="OnMoveToPreviousLayerClick"
                                 Padding="3,0" Background="Transparent" BorderThickness="0" ><views:OpenDarkIcon Key="up" /></Button>
                         <Button Grid.Column="5" Classes="od-icon od-small" ToolTip.Tip="Déplacer vers le calque suivant"
-                                IsEnabled="{Binding CanMoveToNextLayer}" Click="OnMoveToNextLayerClick"
+                                IsVisible="{Binding CanMoveToNextLayer}" Click="OnMoveToNextLayerClick"
                                 Padding="3,0" Background="Transparent" BorderThickness="0" ><views:OpenDarkIcon Key="down" /></Button>
                     </Grid>
                 </DataTemplate>
@@ -122,5 +195,6 @@
             <views:OpenDarkIcon Key="merge-layers" />
         </Button>
         </Border>
+      </Grid>
     </Grid>
 </UserControl>

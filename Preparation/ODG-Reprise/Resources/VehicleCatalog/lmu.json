@@ -1,0 +1,325 @@
+{
+  "schema": 1,
+  "game": "lmu",
+  "version": "1.4.2 / WEC et ELMS",
+  "asOf": "2026-11-25",
+  "source": "https://lemansultimate.com/cars/",
+  "coverageNote": "Versions saisonnières détaillées uniquement quand elles sont publiées comme modèles ou spécifications distincts. Le catalogue ne recense pas les livrées par saison.",
+  "classes": [
+    {
+      "id": "hypercar",
+      "name": "Hypercar",
+      "source": "https://lemansultimate.com/cars/",
+      "cars": [
+        {
+          "id": "alpine-a424",
+          "name": "Alpine A424",
+          "manufacturer": "Alpine",
+          "model": "A424",
+          "source": "https://lemansultimate.com/cars/alpine-a424/",
+          "conditions": "2024 Pack 2 / RaceControl Pro+",
+          "store": "https://guide.lemansultimate.com/hc/en-gb/articles/13210558071439-2024-Season-Content-Cars-and-Tracks"
+        },
+        {
+          "id": "aston-martin-valkyrie",
+          "name": "Aston Martin Valkyrie AMR-LMH",
+          "manufacturer": "Aston Martin",
+          "model": "Valkyrie AMR-LMH",
+          "source": "https://lemansultimate.com/cars/aston-martin-valkyrie/"
+        },
+        {
+          "id": "bmw-m-hybrid-v8",
+          "name": "BMW M Hybrid V8",
+          "manufacturer": "BMW",
+          "model": "M Hybrid V8",
+          "source": "https://lemansultimate.com/cars/bmw-m-hybrid-v8/"
+        },
+        {
+          "id": "cadillac-v-series-r",
+          "name": "Cadillac V-Series.R",
+          "manufacturer": "Cadillac",
+          "model": "V-Series.R",
+          "source": "https://lemansultimate.com/cars/cadillac-v-series-r/"
+        },
+        {
+          "id": "ferrari-499p",
+          "name": "Ferrari 499P",
+          "manufacturer": "Ferrari",
+          "model": "499P",
+          "source": "https://lemansultimate.com/cars/ferrari-499p/"
+        },
+        {
+          "id": "genesis-gmr-001",
+          "name": "Genesis GMR-001",
+          "manufacturer": "Genesis",
+          "model": "GMR-001",
+          "source": "https://lemansultimate.com/cars/genesis-gmr-001/",
+          "conditions": "Contenu gratuit (mise à jour 1.3)"
+        },
+        {
+          "id": "glickenhaus-scg-007",
+          "name": "Glickenhaus SCG 007",
+          "manufacturer": "Glickenhaus",
+          "model": "SCG 007",
+          "source": "https://lemansultimate.com/cars/glickenhaus-scg-007/"
+        },
+        {
+          "id": "isotta-fraschini-tipo-6",
+          "name": "Isotta Fraschini Tipo 6-C",
+          "manufacturer": "Isotta Fraschini",
+          "model": "Tipo 6-C",
+          "source": "https://lemansultimate.com/cars/isotta-fraschini-tipo-6/",
+          "conditions": "2024 Pack 2 / RaceControl Pro+",
+          "store": "https://guide.lemansultimate.com/hc/en-gb/articles/13210558071439-2024-Season-Content-Cars-and-Tracks"
+        },
+        {
+          "id": "lamborghini-sc63",
+          "name": "Lamborghini SC63",
+          "manufacturer": "Lamborghini",
+          "model": "SC63",
+          "source": "https://lemansultimate.com/cars/lamborghini-sc63/",
+          "conditions": "2024 Pack 1 / RaceControl Pro+",
+          "store": "https://guide.lemansultimate.com/hc/en-gb/articles/13210558071439-2024-Season-Content-Cars-and-Tracks"
+        },
+        {
+          "id": "peugeot-9x8",
+          "name": "Peugeot 9X8",
+          "manufacturer": "Peugeot",
+          "model": "9X8",
+          "source": "https://lemansultimate.com/cars/peugeot-9x8/"
+        },
+        {
+          "id": "peugeot-9x8-2024",
+          "name": "Peugeot 9X8 2024",
+          "manufacturer": "Peugeot",
+          "model": "9X8 2024",
+          "year": 2024,
+          "source": "https://lemansultimate.com/cars/peugeot-9x8-2024/",
+          "conditions": "2024 Pack 1 / RaceControl Pro+",
+          "store": "https://guide.lemansultimate.com/hc/en-gb/articles/13210558071439-2024-Season-Content-Cars-and-Tracks"
+        },
+        {
+          "id": "porsche-963",
+          "name": "Porsche 963",
+          "manufacturer": "Porsche",
+          "model": "963",
+          "source": "https://lemansultimate.com/cars/porsche-963/"
+        },
+        {
+          "id": "toyota-gr010-hybrid",
+          "name": "Toyota GR010-Hybrid",
+          "manufacturer": "Toyota",
+          "model": "GR010-Hybrid",
+          "source": "https://lemansultimate.com/cars/toyota-gr010-hybrid/"
+        },
+        {
+          "id": "vanwall-vandervell-680",
+          "name": "Vanwall Vandervell 680",
+          "manufacturer": "Vanwall",
+          "model": "Vandervell 680",
+          "source": "https://lemansultimate.com/cars/vanwall-vandervell-680/"
+        }
+      ]
+    },
+    {
+      "id": "lmgt3",
+      "name": "LMGT3",
+      "source": "https://lemansultimate.com/cars/",
+      "cars": [
+        {
+          "id": "ford-mustang-lmgt3",
+          "name": "Ford Mustang LMGT3",
+          "manufacturer": "Ford",
+          "model": "Mustang LMGT3",
+          "source": "https://lemansultimate.com/cars/ford-mustang-lmgt3/"
+        },
+        {
+          "id": "mclaren-720s-lmgt3-evo",
+          "name": "McLaren 720S LMGT3 Evo",
+          "manufacturer": "McLaren",
+          "model": "720S LMGT3 Evo",
+          "source": "https://lemansultimate.com/cars/mclaren-720s-lmgt3-evo/"
+        },
+        {
+          "id": "mercedes-amg-lmgt3",
+          "name": "Mercedes-AMG LMGT3",
+          "manufacturer": "Mercedes-AMG",
+          "model": "LMGT3",
+          "source": "https://lemansultimate.com/cars/mercedes-amg-lmgt3/"
+        },
+        {
+          "id": "bmw-m4-lmgt3",
+          "name": "BMW M4 LMGT3",
+          "manufacturer": "BMW",
+          "model": "M4 LMGT3",
+          "source": "https://lemansultimate.com/cars/bmw-m4-lmgt3/",
+          "conditions": "2024 Pack 3 / RaceControl Pro+",
+          "store": "https://guide.lemansultimate.com/hc/en-gb/articles/13210558071439-2024-Season-Content-Cars-and-Tracks"
+        },
+        {
+          "id": "aston-martin-vantage-amr-lmgt3",
+          "name": "Aston Martin Vantage AMR LMGT3 Evo",
+          "manufacturer": "Aston Martin",
+          "model": "Vantage AMR LMGT3 Evo",
+          "source": "https://lemansultimate.com/cars/aston-martin-vantage-amr-lmgt3/",
+          "conditions": "2024 Pack 4 / RaceControl Pro+",
+          "store": "https://guide.lemansultimate.com/hc/en-gb/articles/13210558071439-2024-Season-Content-Cars-and-Tracks"
+        },
+        {
+          "id": "corvette-z06-lmgt3-r",
+          "name": "Chevrolet Corvette Z06 LMGT3.R",
+          "manufacturer": "Chevrolet",
+          "model": "Corvette Z06 LMGT3.R",
+          "source": "https://lemansultimate.com/cars/corvette-z06-lmgt3-r/",
+          "conditions": "2024 Pack 3 / RaceControl Pro+",
+          "nativeId": "Chevrolet Corvette Z06 LMGT3.R",
+          "store": "https://guide.lemansultimate.com/hc/en-gb/articles/13210558071439-2024-Season-Content-Cars-and-Tracks"
+        },
+        {
+          "id": "ferrari-296-lmgt3",
+          "name": "Ferrari 296 LMGT3",
+          "manufacturer": "Ferrari",
+          "model": "296 LMGT3",
+          "source": "https://lemansultimate.com/cars/ferrari-296-lmgt3/",
+          "conditions": "2024 Pack 3 / RaceControl Pro+",
+          "store": "https://guide.lemansultimate.com/hc/en-gb/articles/13210558071439-2024-Season-Content-Cars-and-Tracks"
+        },
+        {
+          "id": "lamborghini-huracan-lmgt3-evo2",
+          "name": "Lamborghini Huracán LMGT3 Evo 2",
+          "manufacturer": "Lamborghini",
+          "model": "Huracán LMGT3 Evo 2",
+          "generation": "Evo2",
+          "source": "https://lemansultimate.com/cars/lamborghini-huracan-lmgt3-evo2/",
+          "conditions": "2024 Pack 5 / RaceControl Pro+",
+          "store": "https://guide.lemansultimate.com/hc/en-gb/articles/13210558071439-2024-Season-Content-Cars-and-Tracks"
+        },
+        {
+          "id": "lexus-rc-f-lmgt3",
+          "name": "Lexus RC F LMGT3",
+          "manufacturer": "Lexus",
+          "model": "RC F LMGT3",
+          "source": "https://lemansultimate.com/cars/lexus-rc-f-lmgt3/",
+          "conditions": "2024 Pack 5 / RaceControl Pro+",
+          "store": "https://guide.lemansultimate.com/hc/en-gb/articles/13210558071439-2024-Season-Content-Cars-and-Tracks"
+        },
+        {
+          "id": "porsche-911-gt3-r",
+          "name": "Porsche 911 GT3 R",
+          "manufacturer": "Porsche",
+          "model": "911 GT3 R",
+          "source": "https://lemansultimate.com/cars/porsche-911-gt3-r/",
+          "conditions": "2024 Pack 4 / RaceControl Pro+",
+          "store": "https://guide.lemansultimate.com/hc/en-gb/articles/13210558071439-2024-Season-Content-Cars-and-Tracks"
+        }
+      ]
+    },
+    {
+      "id": "lmp2",
+      "name": "LMP2",
+      "source": "https://lemansultimate.com/cars/",
+      "cars": [
+        {
+          "id": "oreca-07-gibson",
+          "name": "ORECA 07 Gibson 2023",
+          "manufacturer": "Oreca",
+          "model": "07 Gibson 2023",
+          "year": 2023,
+          "source": "https://lemansultimate.com/cars/oreca-07-gibson/",
+          "nativeId": "Oreca 07 Gibson"
+        },
+        {
+          "id": "oreca-07-gibson-2024",
+          "name": "ORECA 07 Gibson 2024",
+          "manufacturer": "Oreca",
+          "model": "07 Gibson 2024",
+          "year": 2024,
+          "source": "https://lemansultimate.com/cars/oreca-07-gibson-2024/"
+        },
+        {
+          "id": "oreca-07-gibson-elms-spec",
+          "name": "ORECA 07 Gibson (ELMS Spec)",
+          "manufacturer": "ORECA",
+          "model": "07 Gibson (ELMS Spec)",
+          "nativeId": "Oreca 07 ELMS",
+          "source": "https://guide.lemansultimate.com/hc/en-gb/articles/13210587620495-European-Le-Mans-Series-Content"
+        }
+      ]
+    },
+    {
+      "id": "lmp3",
+      "name": "LMP3",
+      "source": "https://lemansultimate.com/cars/",
+      "cars": [
+        {
+          "id": "adess-ad25",
+          "name": "ADESS AD25",
+          "manufacturer": "ADESS",
+          "model": "AD25",
+          "source": "https://lemansultimate.com/le-mans-ultimate-gets-2026-season-update-and-free-content-ahead-of-24-hours-le-mans/",
+          "conditions": "Contenu gratuit (mise à jour WEC 2026)"
+        },
+        {
+          "id": "duqueine-d09",
+          "name": "Duqueine D09",
+          "manufacturer": "Duqueine",
+          "model": "D09",
+          "source": "https://lemansultimate.com/cars/duqueine-d09/",
+          "conditions": "ELMS Pack 3 / RaceControl Pro+"
+        },
+        {
+          "id": "ginetta-g61-lt-p325-evo",
+          "name": "Ginetta G61-LT-P325-Evo",
+          "manufacturer": "Ginetta",
+          "model": "G61-LT-P325-Evo",
+          "generation": "G61",
+          "source": "https://lemansultimate.com/cars/ginetta-g61-lt-p325-evo/",
+          "conditions": "ELMS Pack 2 / RaceControl Pro+"
+        },
+        {
+          "id": "ligier-js-p325",
+          "name": "Ligier JS P325",
+          "manufacturer": "Ligier",
+          "model": "JS P325",
+          "source": "https://lemansultimate.com/cars/ligier-js-p325/",
+          "conditions": "ELMS Pack 1 / RaceControl Pro+"
+        }
+      ]
+    },
+    {
+      "id": "gte",
+      "name": "GTE",
+      "source": "https://lemansultimate.com/cars/",
+      "cars": [
+        {
+          "id": "aston-martin-vantage-amr",
+          "name": "Aston Martin Vantage AMR",
+          "manufacturer": "Aston Martin",
+          "model": "Vantage AMR",
+          "source": "https://lemansultimate.com/cars/aston-martin-vantage-amr/"
+        },
+        {
+          "id": "chevrolet-corvette-c8-r",
+          "name": "Chevrolet Corvette C8.R",
+          "manufacturer": "Chevrolet",
+          "model": "Corvette C8.R",
+          "source": "https://lemansultimate.com/cars/chevrolet-corvette-c8-r/"
+        },
+        {
+          "id": "ferrari-488-gte-evo",
+          "name": "Ferrari 488 GTE Evo",
+          "manufacturer": "Ferrari",
+          "model": "488 GTE Evo",
+          "source": "https://lemansultimate.com/cars/ferrari-488-gte-evo/"
+        },
+        {
+          "id": "porsche-911-rsr-19",
+          "name": "Porsche 911 RSR-19",
+          "manufacturer": "Porsche",
+          "model": "911 RSR-19",
+          "source": "https://lemansultimate.com/cars/porsche-911-rsr-19/"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2595 @@
+{
+  "schema": 1,
+  "game": "ams2",
+  "version": "1.6.9.96 / catalogue public",
+  "asOf": "2026-11-25",
+  "source": "https://automobilista.gg/classes",
+  "coverageNote": "Index et fiches publiques rapprochés. Correspondance exhaustive avec les installations, variantes de livrées et identifiants internes non vérifiable.",
+  "classes": [
+    {
+      "id": "arc-camaro",
+      "name": "ARC Camaro",
+      "family": "Tourisme et coupes",
+      "source": "https://automobilista.gg/classes/arc-camaro",
+      "cars": [
+        {
+          "id": "arc-camaro",
+          "name": "ARC Camaro",
+          "model": "ARC Camaro"
+        }
+      ]
+    },
+    {
+      "id": "caterham-620r",
+      "name": "Caterham 620R",
+      "family": "Tourisme et coupes",
+      "source": "https://automobilista.gg/classes/caterham-620r",
+      "cars": [
+        {
+          "id": "caterham-620r",
+          "name": "Caterham 620R",
+          "manufacturer": "Caterham",
+          "model": "620R"
+        }
+      ]
+    },
+    {
+      "id": "caterham-academy",
+      "name": "Caterham Academy",
+      "family": "Tourisme et coupes",
+      "source": "https://automobilista.gg/classes/caterham-academy",
+      "cars": [
+        {
+          "id": "caterham-academy",
+          "name": "Caterham Academy",
+          "manufacturer": "Caterham",
+          "model": "Academy"
+        }
+      ]
+    },
+    {
+      "id": "caterham-superlight",
+      "name": "Caterham Superlight",
+      "family": "Tourisme et coupes",
+      "source": "https://automobilista.gg/classes/caterham-superlight",
+      "cars": [
+        {
+          "id": "caterham-superlight",
+          "name": "Caterham Superlight",
+          "manufacturer": "Caterham",
+          "model": "Superlight"
+        }
+      ]
+    },
+    {
+      "id": "caterham-supersport",
+      "name": "Caterham Supersport",
+      "family": "Tourisme et coupes",
+      "source": "https://automobilista.gg/classes/caterham-supersport",
+      "cars": [
+        {
+          "id": "caterham-supersport",
+          "name": "Caterham Supersport",
+          "manufacturer": "Caterham",
+          "model": "Supersport"
+        }
+      ]
+    },
+    {
+      "id": "copa-classic-b",
+      "name": "Copa Classic B",
+      "family": "Tourisme et coupes",
+      "source": "https://automobilista.gg/classes/copa-classic-b",
+      "cars": [
+        {
+          "id": "chevrolet-chevette",
+          "name": "Chevrolet Chevette",
+          "manufacturer": "Chevrolet",
+          "model": "Chevette"
+        },
+        {
+          "id": "gol-classic-b",
+          "name": "Gol Classic B",
+          "model": "Gol Classic B"
+        },
+        {
+          "id": "mini-cooper-s-1965-b",
+          "name": "MINI Cooper S 1965 B",
+          "manufacturer": "MINI",
+          "model": "Cooper S 1965 B",
+          "year": 1965
+        },
+        {
+          "id": "passat-classic-b",
+          "name": "Passat Classic B",
+          "model": "Passat Classic B"
+        },
+        {
+          "id": "puma-gte",
+          "name": "Puma GTE",
+          "manufacturer": "Puma",
+          "model": "GTE"
+        },
+        {
+          "id": "uno-classic-b",
+          "name": "Uno Classic B",
+          "model": "Uno Classic B"
+        }
+      ]
+    },
+    {
+      "id": "copa-classic-fl",
+      "name": "Copa Classic FL",
+      "family": "Tourisme et coupes",
+      "source": "https://automobilista.gg/classes/copa-classic-fl",
+      "cars": [
+        {
+          "id": "fusca-classic-fl",
+          "name": "Fusca Classic FL",
+          "model": "Fusca Classic FL"
+        },
+        {
+          "id": "gol-classic-fl",
+          "name": "Gol Classic FL",
+          "model": "Gol Classic FL"
+        },
+        {
+          "id": "passat-classic-fl",
+          "name": "Passat Classic FL",
+          "model": "Passat Classic FL"
+        },
+        {
+          "id": "puma-gtb",
+          "name": "Puma GTB",
+          "manufacturer": "Puma",
+          "model": "GTB"
+        }
+      ]
+    },
+    {
+      "id": "copa-fusca",
+      "name": "Copa Fusca",
+      "family": "Tourisme et coupes",
+      "source": "https://automobilista.gg/classes/copa-fusca",
+      "cars": [
+        {
+          "id": "copa-fusca",
+          "name": "Copa Fusca",
+          "model": "Copa Fusca"
+        }
+      ]
+    },
+    {
+      "id": "copa-montana",
+      "name": "Copa Montana",
+      "family": "Tourisme et coupes",
+      "source": "https://automobilista.gg/classes/copa-montana",
+      "cars": [
+        {
+          "id": "copa-montana",
+          "name": "Copa Montana",
+          "model": "Copa Montana"
+        }
+      ]
+    },
+    {
+      "id": "copa-truck",
+      "name": "Copa Truck",
+      "family": "Camions",
+      "source": "https://automobilista.gg/classes/copa-truck",
+      "cars": [
+        {
+          "id": "iveco-stralis",
+          "name": "Iveco Stralis",
+          "manufacturer": "Iveco",
+          "model": "Stralis"
+        },
+        {
+          "id": "man-tgx",
+          "name": "MAN TGX",
+          "manufacturer": "MAN",
+          "model": "TGX"
+        },
+        {
+          "id": "mercedes-benz-actros",
+          "name": "Mercedes-Benz Actros",
+          "manufacturer": "Mercedes-Benz",
+          "model": "Actros"
+        },
+        {
+          "id": "volkswagen-constellation",
+          "name": "Volkswagen Constellation",
+          "manufacturer": "Volkswagen",
+          "model": "Constellation"
+        },
+        {
+          "id": "vulkan-truck",
+          "name": "Vulkan Truck",
+          "manufacturer": "Vulkan",
+          "model": "Truck"
+        }
+      ]
+    },
+    {
+      "id": "copa-uno",
+      "name": "Copa Uno",
+      "family": "Tourisme et coupes",
+      "source": "https://automobilista.gg/classes/copa-uno",
+      "cars": [
+        {
+          "id": "copa-uno",
+          "name": "Copa Uno",
+          "model": "Copa Uno"
+        }
+      ]
+    },
+    {
+      "id": "dpi",
+      "name": "DPI",
+      "family": "Prototypes",
+      "source": "https://automobilista.gg/classes/dpi",
+      "cars": [
+        {
+          "id": "cadillac-dpi-vr",
+          "name": "Cadillac DPi-VR",
+          "manufacturer": "Cadillac",
+          "model": "DPi-VR",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648061/Automobilista_2__Racin_USA_Pack_Pt1/"
+        }
+      ]
+    },
+    {
+      "id": "f-hitech-gen1",
+      "name": "F-Hitech Gen1",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/f-hitech-gen1",
+      "cars": [
+        {
+          "id": "formula-hitech-gen1-model1",
+          "name": "Formula HiTech Gen1 Model1",
+          "generation": "Gen1",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2697780/Automobilista_2__Formula_HiTech/",
+          "model": "Formula HiTech Gen1 Model1"
+        },
+        {
+          "id": "formula-hitech-gen1-model2",
+          "name": "Formula HiTech Gen1 Model2",
+          "generation": "Gen1",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2697780/Automobilista_2__Formula_HiTech/",
+          "model": "Formula HiTech Gen1 Model2"
+        },
+        {
+          "id": "formula-hitech-gen1-model3",
+          "name": "Formula HiTech Gen1 Model3",
+          "generation": "Gen1",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2697780/Automobilista_2__Formula_HiTech/",
+          "model": "Formula HiTech Gen1 Model3"
+        },
+        {
+          "id": "formula-hitech-gen1-model4",
+          "name": "Formula HiTech Gen1 Model4",
+          "generation": "Gen1",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2697780/Automobilista_2__Formula_HiTech/",
+          "model": "Formula HiTech Gen1 Model4"
+        },
+        {
+          "id": "mclaren-honda-mp4-7a",
+          "name": "McLaren Honda MP4/7A",
+          "manufacturer": "McLaren",
+          "model": "Honda MP4/7A",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2697780/Automobilista_2__Formula_HiTech/"
+        }
+      ]
+    },
+    {
+      "id": "f-hitech-gen2",
+      "name": "F-Hitech Gen2",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/f-hitech-gen2",
+      "cars": [
+        {
+          "id": "formula-hitech-gen2-model1",
+          "name": "Formula HiTech Gen2 Model1",
+          "generation": "Gen2",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2697780/Automobilista_2__Formula_HiTech/",
+          "model": "Formula HiTech Gen2 Model1"
+        },
+        {
+          "id": "formula-hitech-gen2-model2",
+          "name": "Formula HiTech Gen2 Model2",
+          "generation": "Gen2",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2697780/Automobilista_2__Formula_HiTech/",
+          "model": "Formula HiTech Gen2 Model2"
+        },
+        {
+          "id": "formula-hitech-gen2-model3",
+          "name": "Formula HiTech Gen2 Model3",
+          "generation": "Gen2",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2697780/Automobilista_2__Formula_HiTech/",
+          "model": "Formula HiTech Gen2 Model3"
+        },
+        {
+          "id": "mclaren-cosworth-mp4-8",
+          "name": "McLaren Cosworth MP4/8",
+          "manufacturer": "McLaren",
+          "model": "Cosworth MP4/8",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2697780/Automobilista_2__Formula_HiTech/"
+        }
+      ]
+    },
+    {
+      "id": "f3-brasil",
+      "name": "F3 Brasil",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/f3-brasil",
+      "cars": [
+        {
+          "id": "dallara-f301",
+          "name": "Dallara F301",
+          "manufacturer": "Dallara",
+          "model": "F301"
+        },
+        {
+          "id": "dallara-f309",
+          "name": "Dallara F309",
+          "manufacturer": "Dallara",
+          "model": "F309"
+        }
+      ]
+    },
+    {
+      "id": "formula-classic-gen1",
+      "name": "Formula Classic Gen1",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-classic-gen1",
+      "cars": [
+        {
+          "id": "formula-classic-gen1-model1",
+          "name": "Formula Classic Gen1 Model1",
+          "generation": "Gen1",
+          "model": "Formula Classic Gen1 Model1"
+        },
+        {
+          "id": "formula-classic-gen1-model2",
+          "name": "Formula Classic Gen1 Model2",
+          "generation": "Gen1",
+          "model": "Formula Classic Gen1 Model2"
+        },
+        {
+          "id": "lotus-renault-98t",
+          "name": "Lotus Renault 98T",
+          "manufacturer": "Lotus",
+          "model": "Renault 98T",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2238190/Automobilista_2_Brazilian_Racing_Legends_Pack/"
+        }
+      ]
+    },
+    {
+      "id": "formula-classic-gen2",
+      "name": "Formula Classic Gen2",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-classic-gen2",
+      "cars": [
+        {
+          "id": "formula-classic-gen2-model1",
+          "name": "Formula Classic Gen2 Model1",
+          "generation": "Gen2",
+          "model": "Formula Classic Gen2 Model1"
+        },
+        {
+          "id": "formula-classic-gen2-model2",
+          "name": "Formula Classic Gen2 Model2",
+          "generation": "Gen2",
+          "model": "Formula Classic Gen2 Model2"
+        },
+        {
+          "id": "formula-classic-gen2-model3",
+          "name": "Formula Classic Gen2 Model3",
+          "generation": "Gen2",
+          "model": "Formula Classic Gen2 Model3"
+        },
+        {
+          "id": "mclaren-honda-mp4-4",
+          "name": "McLaren Honda MP4/4",
+          "manufacturer": "McLaren",
+          "model": "Honda MP4/4",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2238190/Automobilista_2_Brazilian_Racing_Legends_Pack/"
+        }
+      ]
+    },
+    {
+      "id": "formula-classic-gen3",
+      "name": "Formula Classic Gen3",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-classic-gen3",
+      "cars": [
+        {
+          "id": "formula-classic-gen3-model1",
+          "name": "Formula Classic Gen3 Model1",
+          "generation": "Gen3",
+          "model": "Formula Classic Gen3 Model1"
+        },
+        {
+          "id": "formula-classic-gen3-model2",
+          "name": "Formula Classic Gen3 Model2",
+          "generation": "Gen3",
+          "model": "Formula Classic Gen3 Model2"
+        },
+        {
+          "id": "formula-classic-gen3-model3",
+          "name": "Formula Classic Gen3 Model3",
+          "generation": "Gen3",
+          "model": "Formula Classic Gen3 Model3"
+        },
+        {
+          "id": "formula-classic-gen3-model4",
+          "name": "Formula Classic Gen3 Model4",
+          "generation": "Gen3",
+          "model": "Formula Classic Gen3 Model4"
+        },
+        {
+          "id": "mclaren-honda-mp4-5b",
+          "name": "McLaren Honda MP4/5B",
+          "manufacturer": "McLaren",
+          "model": "Honda MP4/5B",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2238190/Automobilista_2_Brazilian_Racing_Legends_Pack/"
+        }
+      ]
+    },
+    {
+      "id": "formula-classic-gen4",
+      "name": "Formula Classic Gen4",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-classic-gen4",
+      "cars": [
+        {
+          "id": "formula-classic-gen4-model1",
+          "name": "Formula Classic Gen4 Model1",
+          "generation": "Gen4",
+          "model": "Formula Classic Gen4 Model1"
+        },
+        {
+          "id": "formula-classic-gen4-model2",
+          "name": "Formula Classic Gen4 Model2",
+          "generation": "Gen4",
+          "model": "Formula Classic Gen4 Model2"
+        },
+        {
+          "id": "formula-classic-gen4-model3",
+          "name": "Formula Classic Gen4 Model3",
+          "generation": "Gen4",
+          "model": "Formula Classic Gen4 Model3"
+        },
+        {
+          "id": "mclaren-honda-mp4-6",
+          "name": "McLaren Honda MP4/6",
+          "manufacturer": "McLaren",
+          "model": "Honda MP4/6",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2238190/Automobilista_2_Brazilian_Racing_Legends_Pack/"
+        }
+      ]
+    },
+    {
+      "id": "formula-dirt",
+      "name": "Formula Dirt",
+      "family": "Hors-piste",
+      "source": "https://automobilista.gg/classes/formula-dirt",
+      "cars": [
+        {
+          "id": "formula-dirt",
+          "name": "Formula Dirt",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2518750/Automobilista_2__Adrenaline_Pack_Pt1/",
+          "model": "Formula Dirt"
+        }
+      ]
+    },
+    {
+      "id": "formula-inter",
+      "name": "Formula Inter",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-inter",
+      "cars": [
+        {
+          "id": "formula-inter-mg-15",
+          "name": "Formula Inter MG-15",
+          "model": "Formula Inter MG-15"
+        }
+      ]
+    },
+    {
+      "id": "formula-junior",
+      "name": "Formula Junior",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-junior",
+      "cars": [
+        {
+          "id": "formula-junior",
+          "name": "Formula Junior",
+          "model": "Formula Junior"
+        }
+      ]
+    },
+    {
+      "id": "formula-reiza",
+      "name": "Formula Reiza",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-reiza",
+      "cars": [
+        {
+          "id": "formula-reiza",
+          "name": "Formula Reiza",
+          "model": "Formula Reiza"
+        }
+      ]
+    },
+    {
+      "id": "formula-retro-gen1",
+      "name": "Formula Retro Gen1",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-retro-gen1",
+      "cars": [
+        {
+          "id": "brabham-bt44",
+          "name": "Brabham BT44",
+          "manufacturer": "Brabham",
+          "model": "BT44"
+        },
+        {
+          "id": "formula-retro-v12",
+          "name": "Formula Retro V12",
+          "model": "Formula Retro V12"
+        },
+        {
+          "id": "formula-retro-v8",
+          "name": "Formula Retro V8",
+          "model": "Formula Retro V8"
+        },
+        {
+          "id": "lotus-72e",
+          "name": "Lotus 72E",
+          "manufacturer": "Lotus",
+          "model": "72E"
+        },
+        {
+          "id": "mclaren-m23",
+          "name": "McLaren M23",
+          "manufacturer": "McLaren",
+          "model": "M23"
+        }
+      ]
+    },
+    {
+      "id": "formula-retro-gen2",
+      "name": "Formula Retro Gen2",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-retro-gen2",
+      "cars": [
+        {
+          "id": "brabham-alfa-romeo-bt46b",
+          "name": "Brabham Alfa Romeo BT46B",
+          "manufacturer": "Brabham",
+          "model": "Alfa Romeo BT46B"
+        },
+        {
+          "id": "brabham-cosworth-bt49",
+          "name": "Brabham Cosworth BT49",
+          "manufacturer": "Brabham",
+          "model": "Cosworth BT49",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2238190/Automobilista_2_Brazilian_Racing_Legends_Pack/"
+        },
+        {
+          "id": "formula-retro-gen2",
+          "name": "Formula Retro Gen2",
+          "generation": "Gen2",
+          "model": "Formula Retro Gen2"
+        },
+        {
+          "id": "lotus-79",
+          "name": "Lotus 79",
+          "manufacturer": "Lotus",
+          "model": "79"
+        }
+      ]
+    },
+    {
+      "id": "formula-retro-gen3",
+      "name": "Formula Retro Gen3",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-retro-gen3",
+      "cars": [
+        {
+          "id": "brabham-bmw-bt52",
+          "name": "Brabham BMW BT52",
+          "manufacturer": "Brabham",
+          "model": "BMW BT52",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2238190/Automobilista_2_Brazilian_Racing_Legends_Pack/"
+        },
+        {
+          "id": "formula-retro-gen3-dfy",
+          "name": "Formula Retro Gen3 DFY",
+          "generation": "Gen3",
+          "model": "Formula Retro Gen3 DFY"
+        },
+        {
+          "id": "formula-retro-gen3-turbo",
+          "name": "Formula Retro Gen3 Turbo",
+          "generation": "Gen3",
+          "model": "Formula Retro Gen3 Turbo"
+        },
+        {
+          "id": "mclaren-cosworth-mp4-1c",
+          "name": "McLaren Cosworth MP4/1C",
+          "manufacturer": "McLaren",
+          "model": "Cosworth MP4/1C"
+        }
+      ]
+    },
+    {
+      "id": "formula-trainer",
+      "name": "Formula Trainer",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-trainer",
+      "cars": [
+        {
+          "id": "formula-trainer",
+          "name": "Formula Trainer",
+          "model": "Formula Trainer"
+        }
+      ]
+    },
+    {
+      "id": "formula-trainer-advanced",
+      "name": "Formula Trainer Advanced",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-trainer-advanced",
+      "cars": [
+        {
+          "id": "formula-trainer-advanced",
+          "name": "Formula Trainer Advanced",
+          "model": "Formula Trainer Advanced"
+        }
+      ]
+    },
+    {
+      "id": "formula-usa-2023",
+      "name": "Formula USA 2023",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-usa-2023",
+      "cars": [
+        {
+          "id": "formula-usa-2023",
+          "name": "Formula USA 2023",
+          "year": 2023,
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648063/Automobilista_2__Racin_USA_Pack_Pt3/",
+          "model": "Formula USA 2023"
+        }
+      ]
+    },
+    {
+      "id": "formula-usa-gen1",
+      "name": "Formula USA Gen1",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-usa-gen1",
+      "cars": [
+        {
+          "id": "lola-t95-00-ford-cosworth",
+          "name": "Lola T95/00 Ford-Cosworth",
+          "manufacturer": "Lola",
+          "model": "T95/00 Ford-Cosworth",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648062/Automobilista_2__Racin_USA_Pack_Pt2/"
+        },
+        {
+          "id": "lola-t95-00-mercedes-benz",
+          "name": "Lola T95/00 Mercedes-Benz",
+          "manufacturer": "Lola",
+          "model": "T95/00 Mercedes-Benz",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648062/Automobilista_2__Racin_USA_Pack_Pt2/"
+        },
+        {
+          "id": "reynard-95i-ford-cosworth",
+          "name": "Reynard 95i Ford-Cosworth",
+          "manufacturer": "Reynard",
+          "model": "95i Ford-Cosworth",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648062/Automobilista_2__Racin_USA_Pack_Pt2/"
+        },
+        {
+          "id": "reynard-95i-honda",
+          "name": "Reynard 95i Honda",
+          "manufacturer": "Reynard",
+          "model": "95i Honda",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648062/Automobilista_2__Racin_USA_Pack_Pt2/"
+        },
+        {
+          "id": "reynard-95i-mercedes-benz",
+          "name": "Reynard 95i Mercedes-Benz",
+          "manufacturer": "Reynard",
+          "model": "95i Mercedes-Benz",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648062/Automobilista_2__Racin_USA_Pack_Pt2/"
+        }
+      ]
+    },
+    {
+      "id": "formula-usa-gen2",
+      "name": "Formula USA Gen2",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-usa-gen2",
+      "cars": [
+        {
+          "id": "lola-t98-00-ford-cosworth",
+          "name": "Lola T98/00 Ford-Cosworth",
+          "manufacturer": "Lola",
+          "model": "T98/00 Ford-Cosworth",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648062/Automobilista_2__Racin_USA_Pack_Pt2/"
+        },
+        {
+          "id": "reynard-98i-ford-cosworth",
+          "name": "Reynard 98i Ford-Cosworth",
+          "manufacturer": "Reynard",
+          "model": "98i Ford-Cosworth",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648062/Automobilista_2__Racin_USA_Pack_Pt2/"
+        },
+        {
+          "id": "reynard-98i-honda",
+          "name": "Reynard 98i Honda",
+          "manufacturer": "Reynard",
+          "model": "98i Honda",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648062/Automobilista_2__Racin_USA_Pack_Pt2/"
+        },
+        {
+          "id": "reynard-98i-mercedes-benz",
+          "name": "Reynard 98i Mercedes-Benz",
+          "manufacturer": "Reynard",
+          "model": "98i Mercedes-Benz",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648062/Automobilista_2__Racin_USA_Pack_Pt2/"
+        },
+        {
+          "id": "reynard-98i-toyota",
+          "name": "Reynard 98i Toyota",
+          "manufacturer": "Reynard",
+          "model": "98i Toyota",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648062/Automobilista_2__Racin_USA_Pack_Pt2/"
+        },
+        {
+          "id": "swift-009c-ford-cosworth",
+          "name": "Swift 009c Ford-Cosworth",
+          "manufacturer": "Swift",
+          "model": "009c Ford-Cosworth",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648062/Automobilista_2__Racin_USA_Pack_Pt2/"
+        }
+      ]
+    },
+    {
+      "id": "formula-usa-gen3",
+      "name": "Formula USA Gen3",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-usa-gen3",
+      "cars": [
+        {
+          "id": "lola-b2k00-ford-cosworth",
+          "name": "Lola B2K00 Ford-Cosworth",
+          "manufacturer": "Lola",
+          "model": "B2K00 Ford-Cosworth",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648062/Automobilista_2__Racin_USA_Pack_Pt2/"
+        },
+        {
+          "id": "lola-b2k00-mercedes-benz",
+          "name": "Lola B2K00 Mercedes-Benz",
+          "manufacturer": "Lola",
+          "model": "B2K00 Mercedes-Benz",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648062/Automobilista_2__Racin_USA_Pack_Pt2/"
+        },
+        {
+          "id": "lola-b2k00-toyota",
+          "name": "Lola B2K00 Toyota",
+          "manufacturer": "Lola",
+          "model": "B2K00 Toyota",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648062/Automobilista_2__Racin_USA_Pack_Pt2/"
+        },
+        {
+          "id": "reynard-2ki-ford-cosworth",
+          "name": "Reynard 2Ki Ford-Cosworth",
+          "manufacturer": "Reynard",
+          "model": "2Ki Ford-Cosworth",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648062/Automobilista_2__Racin_USA_Pack_Pt2/"
+        },
+        {
+          "id": "reynard-2ki-honda",
+          "name": "Reynard 2Ki Honda",
+          "manufacturer": "Reynard",
+          "model": "2Ki Honda",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648062/Automobilista_2__Racin_USA_Pack_Pt2/"
+        },
+        {
+          "id": "reynard-2ki-mercedes-benz",
+          "name": "Reynard 2Ki Mercedes-Benz",
+          "manufacturer": "Reynard",
+          "model": "2Ki Mercedes-Benz",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648062/Automobilista_2__Racin_USA_Pack_Pt2/"
+        },
+        {
+          "id": "reynard-2ki-toyota",
+          "name": "Reynard 2Ki Toyota",
+          "manufacturer": "Reynard",
+          "model": "2Ki Toyota",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648062/Automobilista_2__Racin_USA_Pack_Pt2/"
+        }
+      ]
+    },
+    {
+      "id": "formula-ultimate",
+      "name": "Formula Ultimate",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-ultimate",
+      "cars": [
+        {
+          "id": "formula-ultimate-gen1",
+          "name": "Formula Ultimate Gen1",
+          "generation": "Gen1",
+          "model": "Formula Ultimate Gen1"
+        }
+      ]
+    },
+    {
+      "id": "formula-ultimate-gen2",
+      "name": "Formula Ultimate Gen2",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-ultimate-gen2",
+      "cars": [
+        {
+          "id": "formula-ultimate-gen2",
+          "name": "Formula Ultimate Gen2",
+          "generation": "Gen2",
+          "model": "Formula Ultimate Gen2"
+        }
+      ]
+    },
+    {
+      "id": "formula-v10-gen1",
+      "name": "Formula V10 Gen1",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-v10-gen1",
+      "cars": [
+        {
+          "id": "formula-v10-gen1",
+          "name": "Formula V10 Gen1",
+          "generation": "Gen1",
+          "model": "Formula V10 Gen1"
+        },
+        {
+          "id": "mclaren-mercedes-mp4-12",
+          "name": "McLaren Mercedes MP4/12",
+          "manufacturer": "McLaren",
+          "model": "Mercedes MP4/12"
+        }
+      ]
+    },
+    {
+      "id": "formula-v10-gen2",
+      "name": "Formula V10 Gen2",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-v10-gen2",
+      "cars": [
+        {
+          "id": "formula-v10-gen2",
+          "name": "Formula V10 Gen2",
+          "generation": "Gen2",
+          "model": "Formula V10 Gen2"
+        }
+      ]
+    },
+    {
+      "id": "formula-v12",
+      "name": "Formula V12",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-v12",
+      "cars": [
+        {
+          "id": "formula-v12",
+          "name": "Formula V12",
+          "model": "Formula V12"
+        }
+      ]
+    },
+    {
+      "id": "formula-v8-gen2",
+      "name": "Formula V8 Gen2",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-v8-gen2",
+      "cars": [
+        {
+          "id": "formula-v8-gen2",
+          "name": "Formula V8 Gen2",
+          "generation": "Gen2",
+          "model": "Formula V8 Gen2"
+        }
+      ]
+    },
+    {
+      "id": "formula-vee-brazil-gen1",
+      "name": "Formula Vee Brazil Gen1",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-vee-brazil-gen1",
+      "cars": [
+        {
+          "id": "formula-vee-gen1",
+          "name": "Formula Vee Gen1",
+          "generation": "Gen1",
+          "model": "Formula Vee Gen1"
+        },
+        {
+          "id": "formula-vee-gen1-fin",
+          "name": "Formula Vee Gen1 + Fin",
+          "generation": "Gen1",
+          "model": "Formula Vee Gen1 + Fin"
+        }
+      ]
+    },
+    {
+      "id": "formula-vee-brazil-gen2",
+      "name": "Formula Vee Brazil Gen2",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-vee-brazil-gen2",
+      "cars": [
+        {
+          "id": "formula-vee-gen2",
+          "name": "Formula Vee Gen2",
+          "generation": "Gen2",
+          "model": "Formula Vee Gen2"
+        }
+      ]
+    },
+    {
+      "id": "formula-vintage-gen1",
+      "name": "Formula Vintage Gen1",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-vintage-gen1",
+      "cars": [
+        {
+          "id": "formula-vintage-gen1-model1",
+          "name": "Formula Vintage Gen1 Model1",
+          "generation": "Gen1",
+          "model": "Formula Vintage Gen1 Model1"
+        },
+        {
+          "id": "formula-vintage-gen1-model2",
+          "name": "Formula Vintage Gen1 Model2",
+          "generation": "Gen1",
+          "model": "Formula Vintage Gen1 Model2"
+        }
+      ]
+    },
+    {
+      "id": "formula-vintage-gen2",
+      "name": "Formula Vintage Gen2",
+      "family": "Monoplaces",
+      "source": "https://automobilista.gg/classes/formula-vintage-gen2",
+      "cars": [
+        {
+          "id": "formula-vintage-gen2-model1",
+          "name": "Formula Vintage Gen2 Model1",
+          "generation": "Gen2",
+          "model": "Formula Vintage Gen2 Model1"
+        },
+        {
+          "id": "formula-vintage-gen2-model2",
+          "name": "Formula Vintage Gen2 Model2",
+          "generation": "Gen2",
+          "model": "Formula Vintage Gen2 Model2"
+        }
+      ]
+    },
+    {
+      "id": "g40cup",
+      "name": "G40Cup",
+      "family": "Tourisme et coupes",
+      "source": "https://automobilista.gg/classes/g40cup",
+      "cars": [
+        {
+          "id": "ginetta-g40-cup",
+          "name": "Ginetta G40 Cup",
+          "manufacturer": "Ginetta",
+          "model": "G40 Cup",
+          "generation": "G40"
+        }
+      ]
+    },
+    {
+      "id": "g55-supercup",
+      "name": "G55 Supercup",
+      "family": "Tourisme et coupes",
+      "source": "https://automobilista.gg/classes/g55-supercup",
+      "cars": [
+        {
+          "id": "ginetta-g55-gt4-supercup",
+          "name": "Ginetta G55 GT4 Supercup",
+          "manufacturer": "Ginetta",
+          "model": "G55 GT4 Supercup",
+          "generation": "G55"
+        }
+      ]
+    },
+    {
+      "id": "gt-classics",
+      "name": "GT Classics",
+      "family": "GT et coupes",
+      "source": "https://automobilista.gg/classes/gt-classics",
+      "cars": [
+        {
+          "id": "chevrolet-corvette-c3-r",
+          "name": "Chevrolet Corvette C3.R",
+          "manufacturer": "Chevrolet",
+          "model": "Corvette C3.R"
+        },
+        {
+          "id": "porsche-911-rsr-1974",
+          "name": "Porsche 911 RSR 1974",
+          "manufacturer": "Porsche",
+          "model": "911 RSR 1974",
+          "year": 1974
+        }
+      ]
+    },
+    {
+      "id": "gt-open",
+      "name": "GT Open",
+      "family": "GT et coupes",
+      "source": "https://automobilista.gg/classes/gt-open",
+      "cars": [
+        {
+          "id": "ginetta-g55-gt3",
+          "name": "Ginetta G55 GT3",
+          "manufacturer": "Ginetta",
+          "model": "G55 GT3",
+          "generation": "G55"
+        },
+        {
+          "id": "ultima-gtr-race",
+          "name": "Ultima GTR Race",
+          "manufacturer": "Ultima",
+          "model": "GTR Race"
+        }
+      ]
+    },
+    {
+      "id": "gt1",
+      "name": "GT1",
+      "family": "GT et coupes",
+      "source": "https://automobilista.gg/classes/gt1",
+      "cars": [
+        {
+          "id": "mclaren-f1-gtr",
+          "name": "McLaren F1 GTR",
+          "manufacturer": "McLaren",
+          "model": "F1 GTR"
+        },
+        {
+          "id": "mercedes-benz-clk-lm",
+          "name": "Mercedes-Benz CLK LM",
+          "manufacturer": "Mercedes-Benz",
+          "model": "CLK LM"
+        },
+        {
+          "id": "nissan-r390-gt1",
+          "name": "Nissan R390 GT1",
+          "manufacturer": "Nissan",
+          "model": "R390 GT1"
+        },
+        {
+          "id": "porsche-911-gt1-98",
+          "name": "Porsche 911 GT1-98",
+          "manufacturer": "Porsche",
+          "model": "911 GT1-98"
+        }
+      ]
+    },
+    {
+      "id": "gt1-2005",
+      "name": "GT1 2005",
+      "family": "GT et coupes",
+      "source": "https://automobilista.gg/classes/gt1-2005",
+      "cars": [
+        {
+          "id": "aston-martin-dbr9",
+          "name": "Aston Martin DBR9",
+          "manufacturer": "Aston Martin",
+          "model": "DBR9"
+        },
+        {
+          "id": "chevrolet-corvette-c5-r",
+          "name": "Chevrolet Corvette C5-R",
+          "manufacturer": "Chevrolet",
+          "model": "Corvette C5-R"
+        },
+        {
+          "id": "dodge-viper-gts-r",
+          "name": "Dodge Viper GTS-R",
+          "manufacturer": "Dodge",
+          "model": "Viper GTS-R"
+        },
+        {
+          "id": "lamborghini-murcielago-r-gt",
+          "name": "Lamborghini Murcielago R-GT",
+          "manufacturer": "Lamborghini",
+          "model": "Murcielago R-GT",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3532180/Automobilista_2__Lamborghini_Dream_Pack_Pt2/"
+        },
+        {
+          "id": "lister-storm-gtm",
+          "name": "Lister Storm GTM",
+          "manufacturer": "Lister",
+          "model": "Storm GTM"
+        },
+        {
+          "id": "maserati-mc12-gt1",
+          "name": "Maserati MC12 GT1",
+          "manufacturer": "Maserati",
+          "model": "MC12 GT1"
+        },
+        {
+          "id": "milano-gt55",
+          "name": "Milano GT55",
+          "manufacturer": "Milano",
+          "model": "GT55"
+        },
+        {
+          "id": "saleen-s7-r-gt1",
+          "name": "Saleen S7-R GT1",
+          "manufacturer": "Saleen",
+          "model": "S7-R GT1"
+        }
+      ]
+    },
+    {
+      "id": "gt2-2005",
+      "name": "GT2 2005",
+      "family": "GT et coupes",
+      "source": "https://automobilista.gg/classes/gt2-2005",
+      "cars": [
+        {
+          "id": "milano-gt36",
+          "name": "Milano GT36",
+          "manufacturer": "Milano",
+          "model": "GT36"
+        },
+        {
+          "id": "panoz-esperante-gtlm",
+          "name": "Panoz Esperante GTLM",
+          "manufacturer": "Panoz",
+          "model": "Esperante GTLM",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/4674630/Automobilista_2__Historical_Endurance_Pack_Pt2_2005_Endurance/"
+        },
+        {
+          "id": "porsche-996-gt3-rsr",
+          "name": "Porsche 996 GT3 RSR",
+          "manufacturer": "Porsche",
+          "model": "996 GT3 RSR"
+        },
+        {
+          "id": "spyker-c8-spyder-gt2r",
+          "name": "Spyker C8 Spyder GT2R",
+          "manufacturer": "Spyker",
+          "model": "C8 Spyder GT2R",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/4674630/Automobilista_2__Historical_Endurance_Pack_Pt2_2005_Endurance/"
+        },
+        {
+          "id": "tvr-tuscan-t400r-gt2",
+          "name": "TVR Tuscan T400R GT2",
+          "manufacturer": "TVR",
+          "model": "Tuscan T400R GT2",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/4674630/Automobilista_2__Historical_Endurance_Pack_Pt2_2005_Endurance/"
+        }
+      ]
+    },
+    {
+      "id": "gt3",
+      "name": "GT3",
+      "family": "GT et coupes",
+      "source": "https://automobilista.gg/classes/gt3",
+      "cars": [
+        {
+          "id": "audi-r8-lms-gt3",
+          "name": "Audi R8 LMS GT3",
+          "manufacturer": "Audi",
+          "model": "R8 LMS GT3"
+        },
+        {
+          "id": "bmw-m6-gt3",
+          "name": "BMW M6 GT3",
+          "manufacturer": "BMW",
+          "model": "M6 GT3"
+        },
+        {
+          "id": "lamborghini-diablo-sv-r",
+          "name": "Lamborghini Diablo SV-R",
+          "manufacturer": "Lamborghini",
+          "model": "Diablo SV-R",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3532180/Automobilista_2__Lamborghini_Dream_Pack_Pt2/"
+        },
+        {
+          "id": "mclaren-720s-gt3",
+          "name": "McLaren 720S GT3",
+          "manufacturer": "McLaren",
+          "model": "720S GT3"
+        },
+        {
+          "id": "mercedes-amg-gt3",
+          "name": "Mercedes-AMG GT3",
+          "manufacturer": "Mercedes-AMG",
+          "model": "GT3"
+        },
+        {
+          "id": "nissan-gt-r-nismo-gt3",
+          "name": "Nissan GT-R Nismo GT3",
+          "manufacturer": "Nissan",
+          "model": "GT-R Nismo GT3"
+        },
+        {
+          "id": "porsche-911-gt3-r",
+          "name": "Porsche 911 GT3 R",
+          "manufacturer": "Porsche",
+          "model": "911 GT3 R"
+        }
+      ]
+    },
+    {
+      "id": "gt3-gen2",
+      "name": "GT3 Gen2",
+      "family": "GT et coupes",
+      "source": "https://automobilista.gg/classes/gt3-gen2",
+      "cars": [
+        {
+          "id": "aston-martin-vantage-gt3-evo",
+          "name": "Aston Martin Vantage GT3 Evo",
+          "manufacturer": "Aston Martin",
+          "model": "Vantage GT3 Evo",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3532160/Automobilista_2__Endurance_Pack_Pt3/"
+        },
+        {
+          "id": "audi-r8-lms-gt3-evo-ii",
+          "name": "Audi R8 LMS GT3 evo II",
+          "manufacturer": "Audi",
+          "model": "R8 LMS GT3 evo II",
+          "generation": "evo II",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3022990/Automobilista_2__Endurance_Pack_Pt2/"
+        },
+        {
+          "id": "bmw-m4-gt3",
+          "name": "BMW M4 GT3",
+          "manufacturer": "BMW",
+          "model": "M4 GT3",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2697800/Automobilista_2__Endurance_Pack_Pt1/"
+        },
+        {
+          "id": "chevrolet-corvette-z06-gt3-r",
+          "name": "Chevrolet Corvette Z06 GT3.R",
+          "manufacturer": "Chevrolet",
+          "model": "Corvette Z06 GT3.R",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3022990/Automobilista_2__Endurance_Pack_Pt2/"
+        },
+        {
+          "id": "lamborghini-huracan-gt3-evo2",
+          "name": "Lamborghini Huracan GT3 EVO2",
+          "manufacturer": "Lamborghini",
+          "model": "Huracan GT3 EVO2",
+          "generation": "EVO2",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3023000/Automobilista_2__Lamborghini_Dream_Pack_Pt1/"
+        },
+        {
+          "id": "mclaren-720s-gt3-evo",
+          "name": "McLaren 720S GT3 Evo",
+          "manufacturer": "McLaren",
+          "model": "720S GT3 Evo",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2697800/Automobilista_2__Endurance_Pack_Pt1/"
+        },
+        {
+          "id": "mercedes-amg-gt3-evo",
+          "name": "Mercedes-AMG GT3 Evo",
+          "manufacturer": "Mercedes-AMG",
+          "model": "GT3 Evo",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2697800/Automobilista_2__Endurance_Pack_Pt1/",
+          "nativeId": "mercedes_amg_gt3_evo"
+        },
+        {
+          "id": "porsche-992-gt3-r",
+          "name": "Porsche 992 GT3 R",
+          "manufacturer": "Porsche",
+          "model": "992 GT3 R",
+          "generation": "992",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2697800/Automobilista_2__Endurance_Pack_Pt1/"
+        }
+      ]
+    },
+    {
+      "id": "gt4",
+      "name": "GT4",
+      "family": "GT et coupes",
+      "source": "https://automobilista.gg/classes/gt4",
+      "cars": [
+        {
+          "id": "alpine-a110-gt4-evo",
+          "name": "Alpine A110 GT4 Evo",
+          "manufacturer": "Alpine",
+          "model": "A110 GT4 Evo",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3532160/Automobilista_2__Endurance_Pack_Pt3/"
+        },
+        {
+          "id": "aston-martin-vantage-gt4-evo",
+          "name": "Aston Martin Vantage GT4 Evo",
+          "manufacturer": "Aston Martin",
+          "model": "Vantage GT4 Evo",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3532160/Automobilista_2__Endurance_Pack_Pt3/"
+        },
+        {
+          "id": "audi-r8-lms-gt4",
+          "name": "Audi R8 LMS GT4",
+          "manufacturer": "Audi",
+          "model": "R8 LMS GT4"
+        },
+        {
+          "id": "bmw-m4-gt4",
+          "name": "BMW M4 GT4",
+          "manufacturer": "BMW",
+          "model": "M4 GT4"
+        },
+        {
+          "id": "chevrolet-camaro-gt4-r",
+          "name": "Chevrolet Camaro GT4.R",
+          "manufacturer": "Chevrolet",
+          "model": "Camaro GT4.R"
+        },
+        {
+          "id": "ginetta-g55-gt4",
+          "name": "Ginetta G55 GT4",
+          "manufacturer": "Ginetta",
+          "model": "G55 GT4",
+          "generation": "G55"
+        },
+        {
+          "id": "mclaren-570s-gt4",
+          "name": "McLaren 570S GT4",
+          "manufacturer": "McLaren",
+          "model": "570S GT4"
+        },
+        {
+          "id": "mercedes-amg-gt4",
+          "name": "Mercedes-AMG GT4",
+          "manufacturer": "Mercedes-AMG",
+          "model": "GT4"
+        },
+        {
+          "id": "porsche-cayman-gt4-clubsport-mr",
+          "name": "Porsche Cayman GT4 Clubsport MR",
+          "manufacturer": "Porsche",
+          "model": "Cayman GT4 Clubsport MR"
+        }
+      ]
+    },
+    {
+      "id": "gt5",
+      "name": "GT5",
+      "family": "GT et coupes",
+      "source": "https://automobilista.gg/classes/gt5",
+      "cars": [
+        {
+          "id": "ginetta-g40",
+          "name": "Ginetta G40",
+          "manufacturer": "Ginetta",
+          "model": "G40",
+          "generation": "G40"
+        },
+        {
+          "id": "puma-p052",
+          "name": "Puma P052",
+          "manufacturer": "Puma",
+          "model": "P052"
+        }
+      ]
+    },
+    {
+      "id": "gte",
+      "name": "GTE",
+      "family": "GT et coupes",
+      "source": "https://automobilista.gg/classes/gte",
+      "cars": [
+        {
+          "id": "aston-martin-vantage-gte",
+          "name": "Aston Martin Vantage GTE",
+          "manufacturer": "Aston Martin",
+          "model": "Vantage GTE",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3532160/Automobilista_2__Endurance_Pack_Pt3/"
+        },
+        {
+          "id": "bmw-m8-gte",
+          "name": "BMW M8 GTE",
+          "manufacturer": "BMW",
+          "model": "M8 GTE",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648061/Automobilista_2__Racin_USA_Pack_Pt1/"
+        },
+        {
+          "id": "chevrolet-corvette-c8-r",
+          "name": "Chevrolet Corvette C8.R",
+          "manufacturer": "Chevrolet",
+          "model": "Corvette C8.R",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648061/Automobilista_2__Racin_USA_Pack_Pt1/"
+        },
+        {
+          "id": "porsche-911-rsr-gte",
+          "name": "Porsche 911 RSR GTE",
+          "manufacturer": "Porsche",
+          "model": "911 RSR GTE",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648061/Automobilista_2__Racin_USA_Pack_Pt1/"
+        }
+      ]
+    },
+    {
+      "id": "gtr-2004",
+      "name": "GTR 2004",
+      "family": "GT et coupes",
+      "source": "https://automobilista.gg/classes/gtr-2004",
+      "cars": [
+        {
+          "id": "bmw-m3-e46-gtr",
+          "name": "BMW M3 E46 GTR",
+          "manufacturer": "BMW",
+          "model": "M3 E46 GTR",
+          "generation": "E46"
+        }
+      ]
+    },
+    {
+      "id": "group-a",
+      "name": "Group A",
+      "family": "Tourisme et coupes",
+      "source": "https://automobilista.gg/classes/group-a",
+      "cars": [
+        {
+          "id": "audi-v8-quattro-dtm",
+          "name": "Audi V8 quattro DTM",
+          "manufacturer": "Audi",
+          "model": "V8 quattro DTM"
+        },
+        {
+          "id": "bmw-m3-sport-evo-group-a",
+          "name": "BMW M3 Sport Evo Group A",
+          "manufacturer": "BMW",
+          "model": "M3 Sport Evo Group A"
+        },
+        {
+          "id": "mercedes-benz-190e-2-5-16-evo-ii-dtm",
+          "name": "Mercedes-Benz 190E 2.5-16 Evo II DTM",
+          "manufacturer": "Mercedes-Benz",
+          "model": "190E 2.5-16 Evo II DTM",
+          "generation": "Evo II"
+        }
+      ]
+    },
+    {
+      "id": "group-c",
+      "name": "Group C",
+      "family": "Prototypes",
+      "source": "https://automobilista.gg/classes/group-c",
+      "cars": [
+        {
+          "id": "chevrolet-corvette-gtp",
+          "name": "Chevrolet Corvette GTP",
+          "manufacturer": "Chevrolet",
+          "model": "Corvette GTP"
+        },
+        {
+          "id": "nissan-r89c",
+          "name": "Nissan R89C",
+          "manufacturer": "Nissan",
+          "model": "R89C"
+        },
+        {
+          "id": "porsche-962c",
+          "name": "Porsche 962C",
+          "manufacturer": "Porsche",
+          "model": "962C"
+        },
+        {
+          "id": "sauber-mercedes-c9",
+          "name": "Sauber Mercedes C9",
+          "manufacturer": "Sauber",
+          "model": "Mercedes C9"
+        }
+      ]
+    },
+    {
+      "id": "hot-cars",
+      "name": "Hot Cars",
+      "family": "Tourisme et coupes",
+      "source": "https://automobilista.gg/classes/hot-cars",
+      "cars": [
+        {
+          "id": "fusca-1-hot-cars",
+          "name": "Fusca 1 Hot Cars",
+          "model": "Fusca 1 Hot Cars"
+        },
+        {
+          "id": "fusca-2-hot-cars",
+          "name": "Fusca 2 Hot Cars",
+          "model": "Fusca 2 Hot Cars"
+        },
+        {
+          "id": "gol-hot-cars",
+          "name": "Gol Hot Cars",
+          "model": "Gol Hot Cars"
+        },
+        {
+          "id": "passat-hot-cars",
+          "name": "Passat Hot Cars",
+          "model": "Passat Hot Cars"
+        }
+      ]
+    },
+    {
+      "id": "hypercars",
+      "name": "Hypercars",
+      "family": "Voitures de route",
+      "source": "https://automobilista.gg/classes/hypercars",
+      "cars": [
+        {
+          "id": "aston-martin-valkyrie",
+          "name": "Aston Martin Valkyrie",
+          "manufacturer": "Aston Martin",
+          "model": "Valkyrie",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/4256590/Automobilista_2__Supercars_Pack_Pt2/"
+        },
+        {
+          "id": "brabham-bt26a",
+          "name": "Brabham BT26A",
+          "manufacturer": "Brabham",
+          "model": "BT26A"
+        },
+        {
+          "id": "brabham-bt62",
+          "name": "Brabham BT62",
+          "manufacturer": "Brabham",
+          "model": "BT62",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1392091/Automobilista_2__Supercars_Pack_Pt1/"
+        },
+        {
+          "id": "lamborghini-revuelto",
+          "name": "Lamborghini Revuelto",
+          "manufacturer": "Lamborghini",
+          "model": "Revuelto",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3532180/Automobilista_2__Lamborghini_Dream_Pack_Pt2/"
+        },
+        {
+          "id": "lamborghini-veneno-roadster",
+          "name": "Lamborghini Veneno Roadster",
+          "manufacturer": "Lamborghini",
+          "model": "Veneno Roadster",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3023000/Automobilista_2__Lamborghini_Dream_Pack_Pt1/"
+        },
+        {
+          "id": "mclaren-senna",
+          "name": "McLaren Senna",
+          "manufacturer": "McLaren",
+          "model": "Senna",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1392091/Automobilista_2__Supercars_Pack_Pt1/"
+        }
+      ]
+    },
+    {
+      "id": "kart-125cc",
+      "name": "Kart 125cc",
+      "family": "Karts",
+      "source": "https://automobilista.gg/classes/kart-125cc",
+      "cars": [
+        {
+          "id": "kart-2-stroke-125cc-direct",
+          "name": "Kart 2-Stroke 125cc Direct",
+          "model": "Kart 2-Stroke 125cc Direct"
+        }
+      ]
+    },
+    {
+      "id": "kart-gx390",
+      "name": "Kart GX390",
+      "family": "Karts",
+      "source": "https://automobilista.gg/classes/kart-gx390",
+      "cars": [
+        {
+          "id": "kart-4-stroke-race",
+          "name": "Kart 4-Stroke Race",
+          "model": "Kart 4-Stroke Race"
+        }
+      ]
+    },
+    {
+      "id": "kart-rental",
+      "name": "Kart Rental",
+      "family": "Karts",
+      "source": "https://automobilista.gg/classes/kart-rental",
+      "cars": [
+        {
+          "id": "kart-4-stroke-rental",
+          "name": "Kart 4-Stroke Rental",
+          "model": "Kart 4-Stroke Rental"
+        }
+      ]
+    },
+    {
+      "id": "kart-shifter",
+      "name": "Kart Shifter",
+      "family": "Karts",
+      "source": "https://automobilista.gg/classes/kart-shifter",
+      "cars": [
+        {
+          "id": "kart-2-stroke-125cc-shifter",
+          "name": "Kart 2-Stroke 125cc Shifter",
+          "model": "Kart 2-Stroke 125cc Shifter"
+        }
+      ]
+    },
+    {
+      "id": "kartcross",
+      "name": "Kartcross",
+      "family": "Hors-piste",
+      "source": "https://automobilista.gg/classes/kartcross",
+      "cars": [
+        {
+          "id": "kart-cross",
+          "name": "Kart Cross",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2518750/Automobilista_2__Adrenaline_Pack_Pt1/",
+          "model": "Kart Cross"
+        }
+      ]
+    },
+    {
+      "id": "lmdh",
+      "name": "LMDh",
+      "family": "Prototypes",
+      "source": "https://automobilista.gg/classes/lmdh",
+      "cars": [
+        {
+          "id": "alpine-a424",
+          "name": "Alpine A424",
+          "manufacturer": "Alpine",
+          "model": "A424",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3022990/Automobilista_2__Endurance_Pack_Pt2/"
+        },
+        {
+          "id": "aston-martin-valkyrie-hypercar",
+          "name": "Aston Martin Valkyrie Hypercar",
+          "manufacturer": "Aston Martin",
+          "model": "Valkyrie Hypercar",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3532160/Automobilista_2__Endurance_Pack_Pt3/"
+        },
+        {
+          "id": "bmw-m-hybrid-v8",
+          "name": "BMW M Hybrid V8",
+          "manufacturer": "BMW",
+          "model": "M Hybrid V8",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2697800/Automobilista_2__Endurance_Pack_Pt1/"
+        },
+        {
+          "id": "cadillac-v-series-r",
+          "name": "Cadillac V-Series.R",
+          "manufacturer": "Cadillac",
+          "model": "V-Series.R",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2697800/Automobilista_2__Endurance_Pack_Pt1/"
+        },
+        {
+          "id": "lamborghini-sc63",
+          "name": "Lamborghini SC63",
+          "manufacturer": "Lamborghini",
+          "model": "SC63",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3023000/Automobilista_2__Lamborghini_Dream_Pack_Pt1/"
+        },
+        {
+          "id": "porsche-963",
+          "name": "Porsche 963",
+          "manufacturer": "Porsche",
+          "model": "963",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2697800/Automobilista_2__Endurance_Pack_Pt1/"
+        }
+      ]
+    },
+    {
+      "id": "lmp1-2005",
+      "name": "LMP1 2005",
+      "family": "Prototypes",
+      "source": "https://automobilista.gg/classes/lmp1-2005",
+      "cars": [
+        {
+          "id": "audi-r8-lmp1",
+          "name": "Audi R8 LMP1",
+          "manufacturer": "Audi",
+          "model": "R8 LMP1"
+        },
+        {
+          "id": "courage-c60-hybrid",
+          "name": "Courage C60 Hybrid",
+          "manufacturer": "Courage",
+          "model": "C60 Hybrid"
+        },
+        {
+          "id": "dallara-sp1",
+          "name": "Dallara SP1",
+          "manufacturer": "Dallara",
+          "model": "SP1"
+        }
+      ]
+    },
+    {
+      "id": "lmp2",
+      "name": "LMP2",
+      "family": "Prototypes",
+      "source": "https://automobilista.gg/classes/lmp2",
+      "cars": [
+        {
+          "id": "ligier-js-p217-gen-2",
+          "name": "Ligier JS P217 (Gen 2)",
+          "manufacturer": "Ligier",
+          "model": "JS P217 (Gen 2)",
+          "generation": "Gen 2",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3022990/Automobilista_2__Endurance_Pack_Pt2/"
+        },
+        {
+          "id": "oreca-07",
+          "name": "Oreca 07",
+          "manufacturer": "Oreca",
+          "model": "07",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3022990/Automobilista_2__Endurance_Pack_Pt2/"
+        }
+      ]
+    },
+    {
+      "id": "lmp2-2005",
+      "name": "LMP2 2005",
+      "family": "Prototypes",
+      "source": "https://automobilista.gg/classes/lmp2-2005",
+      "cars": [
+        {
+          "id": "lola-b05-40-turbo",
+          "name": "Lola B05/40 Turbo",
+          "manufacturer": "Lola",
+          "model": "B05/40 Turbo"
+        },
+        {
+          "id": "lola-b05-40-v8",
+          "name": "Lola B05/40 V8",
+          "manufacturer": "Lola",
+          "model": "B05/40 V8"
+        }
+      ]
+    },
+    {
+      "id": "lmp2-gen1",
+      "name": "LMP2 Gen1",
+      "family": "Prototypes",
+      "source": "https://automobilista.gg/classes/lmp2-gen1",
+      "cars": [
+        {
+          "id": "ligier-js-p217",
+          "name": "Ligier JS P217",
+          "manufacturer": "Ligier",
+          "model": "JS P217",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/dlc/1066890"
+        },
+        {
+          "id": "oreca-07-gen1",
+          "name": "Oreca 07 Gen1",
+          "manufacturer": "Oreca",
+          "model": "07 Gen1",
+          "generation": "Gen1",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/dlc/1066890"
+        }
+      ]
+    },
+    {
+      "id": "lancer-cup",
+      "name": "Lancer Cup",
+      "family": "Tourisme et coupes",
+      "source": "https://automobilista.gg/classes/lancer-cup",
+      "cars": [
+        {
+          "id": "mitsubishi-lancer-r",
+          "name": "Mitsubishi Lancer R",
+          "manufacturer": "Mitsubishi",
+          "model": "Lancer R"
+        },
+        {
+          "id": "mitsubishi-lancer-rs",
+          "name": "Mitsubishi Lancer RS",
+          "manufacturer": "Mitsubishi",
+          "model": "Lancer RS"
+        }
+      ]
+    },
+    {
+      "id": "ligier-european-series",
+      "name": "Ligier European Series",
+      "family": "Prototypes",
+      "source": "https://automobilista.gg/classes/ligier-european-series",
+      "cars": [
+        {
+          "id": "ligier-js2-r",
+          "name": "Ligier JS2 R",
+          "manufacturer": "Ligier",
+          "model": "JS2 R",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3532160/Automobilista_2__Endurance_Pack_Pt3/"
+        }
+      ]
+    },
+    {
+      "id": "mini-jcw-uk",
+      "name": "Mini JCW UK",
+      "family": "Tourisme et coupes",
+      "source": "https://automobilista.gg/classes/mini-jcw-uk",
+      "cars": [
+        {
+          "id": "mini-cooper-jcw",
+          "name": "MINI Cooper JCW",
+          "manufacturer": "MINI",
+          "model": "Cooper JCW"
+        }
+      ]
+    },
+    {
+      "id": "old-stock",
+      "name": "Old Stock",
+      "family": "Stock-car",
+      "source": "https://automobilista.gg/classes/old-stock",
+      "cars": [
+        {
+          "id": "chevrolet-opala-old-stock-race",
+          "name": "Chevrolet Opala Old Stock Race",
+          "manufacturer": "Chevrolet",
+          "model": "Opala Old Stock Race"
+        }
+      ]
+    },
+    {
+      "id": "opala-79",
+      "name": "Opala 79",
+      "family": "Stock-car",
+      "source": "https://automobilista.gg/classes/opala-79",
+      "cars": [
+        {
+          "id": "chevrolet-opala-stock-cars-1979",
+          "name": "Chevrolet Opala Stock Cars 1979",
+          "manufacturer": "Chevrolet",
+          "model": "Opala Stock Cars 1979",
+          "year": 1979
+        }
+      ]
+    },
+    {
+      "id": "opala-86",
+      "name": "Opala 86",
+      "family": "Stock-car",
+      "source": "https://automobilista.gg/classes/opala-86",
+      "cars": [
+        {
+          "id": "chevrolet-opala-stock-cars-1986",
+          "name": "Chevrolet Opala Stock Cars 1986",
+          "manufacturer": "Chevrolet",
+          "model": "Opala Stock Cars 1986",
+          "year": 1986
+        }
+      ]
+    },
+    {
+      "id": "p1",
+      "name": "P1",
+      "family": "Prototypes",
+      "source": "https://automobilista.gg/classes/p1",
+      "cars": [
+        {
+          "id": "ginetta-g58",
+          "name": "Ginetta G58",
+          "manufacturer": "Ginetta",
+          "model": "G58",
+          "generation": "G58"
+        },
+        {
+          "id": "metalmoro-ajr-chevrolet",
+          "name": "MetalMoro AJR Chevrolet",
+          "manufacturer": "MetalMoro",
+          "model": "AJR Chevrolet"
+        },
+        {
+          "id": "metalmoro-ajr-honda",
+          "name": "MetalMoro AJR Honda",
+          "manufacturer": "MetalMoro",
+          "model": "AJR Honda"
+        },
+        {
+          "id": "metalmoro-ajr-judd",
+          "name": "MetalMoro AJR Judd",
+          "manufacturer": "MetalMoro",
+          "model": "AJR Judd"
+        },
+        {
+          "id": "metalmoro-ajr-nissan",
+          "name": "MetalMoro AJR Nissan",
+          "manufacturer": "MetalMoro",
+          "model": "AJR Nissan"
+        }
+      ]
+    },
+    {
+      "id": "p1-gen2",
+      "name": "P1 Gen2",
+      "family": "Prototypes",
+      "source": "https://automobilista.gg/classes/p1-gen2",
+      "cars": [
+        {
+          "id": "ginetta-g58-gen2",
+          "name": "Ginetta G58 Gen2",
+          "manufacturer": "Ginetta",
+          "model": "G58 Gen2",
+          "generation": "G58"
+        },
+        {
+          "id": "ligier-js-p320",
+          "name": "Ligier JS P320",
+          "manufacturer": "Ligier",
+          "model": "JS P320"
+        },
+        {
+          "id": "metalmoro-ajr-gen2-chevrolet",
+          "name": "MetalMoro AJR Gen2 Chevrolet",
+          "generation": "Gen2",
+          "manufacturer": "MetalMoro",
+          "model": "AJR Gen2 Chevrolet"
+        },
+        {
+          "id": "metalmoro-ajr-gen2-honda",
+          "name": "MetalMoro AJR Gen2 Honda",
+          "generation": "Gen2",
+          "manufacturer": "MetalMoro",
+          "model": "AJR Gen2 Honda"
+        },
+        {
+          "id": "metalmoro-ajr-gen2-nissan",
+          "name": "MetalMoro AJR Gen2 Nissan",
+          "generation": "Gen2",
+          "manufacturer": "MetalMoro",
+          "model": "AJR Gen2 Nissan"
+        },
+        {
+          "id": "sigma-p1-g5",
+          "name": "Sigma P1 G5",
+          "manufacturer": "Sigma",
+          "model": "P1 G5"
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "name": "P2",
+      "family": "Prototypes",
+      "source": "https://automobilista.gg/classes/p2",
+      "cars": [
+        {
+          "id": "metalmoro-mrx-duratec-turbo-p2",
+          "name": "MetalMoro MRX Duratec Turbo P2",
+          "manufacturer": "MetalMoro",
+          "model": "MRX Duratec Turbo P2"
+        },
+        {
+          "id": "sigma-p1",
+          "name": "Sigma P1",
+          "manufacturer": "Sigma",
+          "model": "P1"
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "name": "P3",
+      "family": "Prototypes",
+      "source": "https://automobilista.gg/classes/p3",
+      "cars": [
+        {
+          "id": "metalmoro-mrx-duratec-turbo-p3",
+          "name": "MetalMoro MRX Duratec Turbo P3",
+          "manufacturer": "MetalMoro",
+          "model": "MRX Duratec Turbo P3"
+        },
+        {
+          "id": "metalmoro-mrx-honda-p3",
+          "name": "MetalMoro MRX Honda P3",
+          "manufacturer": "MetalMoro",
+          "model": "MRX Honda P3"
+        },
+        {
+          "id": "roco-001",
+          "name": "Roco 001",
+          "manufacturer": "Roco",
+          "model": "001"
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "name": "P4",
+      "family": "Prototypes",
+      "source": "https://automobilista.gg/classes/p4",
+      "cars": [
+        {
+          "id": "mcr-s2000",
+          "name": "MCR S2000",
+          "manufacturer": "MCR",
+          "model": "S2000"
+        },
+        {
+          "id": "metalmoro-mrx-duratec-p4",
+          "name": "MetalMoro MRX Duratec P4",
+          "manufacturer": "MetalMoro",
+          "model": "MRX Duratec P4"
+        }
+      ]
+    },
+    {
+      "id": "porsche-carrera-cup",
+      "name": "Porsche Carrera Cup",
+      "family": "GT et coupes",
+      "source": "https://automobilista.gg/classes/porsche-carrera-cup",
+      "cars": [
+        {
+          "id": "porsche-911-gt3-cup-3-8",
+          "name": "Porsche 911 GT3 Cup 3.8",
+          "manufacturer": "Porsche",
+          "model": "911 GT3 Cup 3.8"
+        },
+        {
+          "id": "porsche-911-gt3-cup-4-0",
+          "name": "Porsche 911 GT3 Cup 4.0",
+          "manufacturer": "Porsche",
+          "model": "911 GT3 Cup 4.0"
+        }
+      ]
+    },
+    {
+      "id": "procar",
+      "name": "Procar",
+      "family": "GT et coupes",
+      "source": "https://automobilista.gg/classes/procar",
+      "cars": [
+        {
+          "id": "bmw-m1-procar",
+          "name": "BMW M1 Procar",
+          "manufacturer": "BMW",
+          "model": "M1 Procar"
+        }
+      ]
+    },
+    {
+      "id": "rx",
+      "name": "RX",
+      "family": "Hors-piste",
+      "source": "https://automobilista.gg/classes/rx",
+      "cars": [
+        {
+          "id": "citroen-ds3-rx",
+          "name": "Citroen DS3 RX",
+          "manufacturer": "Citroen",
+          "model": "DS3 RX",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2518750/Automobilista_2__Adrenaline_Pack_Pt1/"
+        },
+        {
+          "id": "mini-countryman-r60-rx",
+          "name": "MINI Countryman R60 RX",
+          "manufacturer": "MINI",
+          "model": "Countryman R60 RX",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2518750/Automobilista_2__Adrenaline_Pack_Pt1/"
+        },
+        {
+          "id": "mitsubishi-lancer-evo10-rx",
+          "name": "Mitsubishi Lancer Evo10 RX",
+          "manufacturer": "Mitsubishi",
+          "model": "Lancer Evo10 RX",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2518750/Automobilista_2__Adrenaline_Pack_Pt1/"
+        },
+        {
+          "id": "volkswagen-polo-rx",
+          "name": "Volkswagen Polo RX",
+          "manufacturer": "Volkswagen",
+          "model": "Polo RX",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2518750/Automobilista_2__Adrenaline_Pack_Pt1/"
+        }
+      ]
+    },
+    {
+      "id": "stt",
+      "name": "STT",
+      "family": "Camions",
+      "source": "https://automobilista.gg/classes/stt",
+      "cars": [
+        {
+          "id": "super-trophy-trucks",
+          "name": "Super Trophy Trucks",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/2518760/Automobilista_2__Adrenaline_Pack_Pt2/",
+          "model": "Super Trophy Trucks"
+        }
+      ]
+    },
+    {
+      "id": "sprint-race",
+      "name": "Sprint Race",
+      "family": "Tourisme et coupes",
+      "source": "https://automobilista.gg/classes/sprint-race",
+      "cars": [
+        {
+          "id": "sprint-race",
+          "name": "Sprint Race",
+          "model": "Sprint Race"
+        }
+      ]
+    },
+    {
+      "id": "stock-car-99",
+      "name": "Stock Car 99",
+      "family": "Stock-car",
+      "source": "https://automobilista.gg/classes/stock-car-99",
+      "cars": [
+        {
+          "id": "chevrolet-omega-stock-car-1999",
+          "name": "Chevrolet Omega Stock Car 1999",
+          "manufacturer": "Chevrolet",
+          "model": "Omega Stock Car 1999",
+          "year": 1999
+        }
+      ]
+    },
+    {
+      "id": "stock-car-brasil-2019",
+      "name": "Stock Car Brasil 2019",
+      "family": "Stock-car",
+      "source": "https://automobilista.gg/classes/stock-car-brasil-2019",
+      "cars": [
+        {
+          "id": "chevrolet-cruze-stock-car-2019",
+          "name": "Chevrolet Cruze Stock Car 2019",
+          "manufacturer": "Chevrolet",
+          "model": "Cruze Stock Car 2019",
+          "year": 2019
+        }
+      ]
+    },
+    {
+      "id": "stock-car-brasil-2020",
+      "name": "Stock Car Brasil 2020",
+      "family": "Stock-car",
+      "source": "https://automobilista.gg/classes/stock-car-brasil-2020",
+      "cars": [
+        {
+          "id": "chevrolet-cruze-stock-car-2020",
+          "name": "Chevrolet Cruze Stock Car 2020",
+          "manufacturer": "Chevrolet",
+          "model": "Cruze Stock Car 2020",
+          "year": 2020
+        },
+        {
+          "id": "toyota-corolla-stock-car-2020",
+          "name": "Toyota Corolla Stock Car 2020",
+          "manufacturer": "Toyota",
+          "model": "Corolla Stock Car 2020",
+          "year": 2020
+        }
+      ]
+    },
+    {
+      "id": "stock-car-brasil-2021",
+      "name": "Stock Car Brasil 2021",
+      "family": "Stock-car",
+      "source": "https://automobilista.gg/classes/stock-car-brasil-2021",
+      "cars": [
+        {
+          "id": "chevrolet-cruze-stock-car-2021",
+          "name": "Chevrolet Cruze Stock Car 2021",
+          "manufacturer": "Chevrolet",
+          "model": "Cruze Stock Car 2021",
+          "year": 2021
+        },
+        {
+          "id": "toyota-corolla-stock-car-2021",
+          "name": "Toyota Corolla Stock Car 2021",
+          "manufacturer": "Toyota",
+          "model": "Corolla Stock Car 2021",
+          "year": 2021
+        }
+      ]
+    },
+    {
+      "id": "stock-car-pro-series-2022",
+      "name": "Stock Car Pro Series 2022",
+      "family": "Stock-car",
+      "source": "https://automobilista.gg/classes/stock-car-pro-series-2022",
+      "cars": [
+        {
+          "id": "chevrolet-cruze-stock-car-2022",
+          "name": "Chevrolet Cruze Stock Car 2022",
+          "manufacturer": "Chevrolet",
+          "model": "Cruze Stock Car 2022",
+          "year": 2022
+        },
+        {
+          "id": "toyota-corolla-stock-car-2022",
+          "name": "Toyota Corolla Stock Car 2022",
+          "manufacturer": "Toyota",
+          "model": "Corolla Stock Car 2022",
+          "year": 2022
+        }
+      ]
+    },
+    {
+      "id": "stock-car-pro-series-2023",
+      "name": "Stock Car Pro Series 2023",
+      "family": "Stock-car",
+      "source": "https://automobilista.gg/classes/stock-car-pro-series-2023",
+      "cars": [
+        {
+          "id": "chevrolet-cruze-stock-car-2023",
+          "name": "Chevrolet Cruze Stock Car 2023",
+          "manufacturer": "Chevrolet",
+          "model": "Cruze Stock Car 2023",
+          "year": 2023
+        },
+        {
+          "id": "toyota-corolla-stock-car-2023",
+          "name": "Toyota Corolla Stock Car 2023",
+          "manufacturer": "Toyota",
+          "model": "Corolla Stock Car 2023",
+          "year": 2023
+        }
+      ]
+    },
+    {
+      "id": "stock-car-pro-series-2024",
+      "name": "Stock Car Pro Series 2024",
+      "family": "Stock-car",
+      "source": "https://automobilista.gg/classes/stock-car-pro-series-2024",
+      "cars": [
+        {
+          "id": "chevrolet-cruze-stock-car-2024",
+          "name": "Chevrolet Cruze Stock Car 2024",
+          "manufacturer": "Chevrolet",
+          "model": "Cruze Stock Car 2024",
+          "year": 2024
+        },
+        {
+          "id": "toyota-corolla-stock-car-2024",
+          "name": "Toyota Corolla Stock Car 2024",
+          "manufacturer": "Toyota",
+          "model": "Corolla Stock Car 2024",
+          "year": 2024
+        }
+      ]
+    },
+    {
+      "id": "stock-us",
+      "name": "Stock US",
+      "family": "Stock-car",
+      "source": "https://automobilista.gg/classes/stock-us",
+      "cars": [
+        {
+          "id": "stock-usa-gen1",
+          "name": "Stock USA Gen1",
+          "generation": "Gen1",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648110/Automobilista_2__Racin_USA_Expansion_Pack/",
+          "model": "Stock USA Gen1"
+        },
+        {
+          "id": "stock-usa-gen2",
+          "name": "Stock USA Gen2",
+          "generation": "Gen2",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648110/Automobilista_2__Racin_USA_Expansion_Pack/",
+          "model": "Stock USA Gen2"
+        },
+        {
+          "id": "stock-usa-gen3",
+          "name": "Stock USA Gen3",
+          "generation": "Gen3",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648110/Automobilista_2__Racin_USA_Expansion_Pack/",
+          "model": "Stock USA Gen3"
+        },
+        {
+          "id": "stock-usa-gen3-lm",
+          "name": "Stock USA Gen3 LM",
+          "generation": "Gen3",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1648110/Automobilista_2__Racin_USA_Expansion_Pack/",
+          "model": "Stock USA Gen3 LM"
+        }
+      ]
+    },
+    {
+      "id": "street",
+      "name": "Street",
+      "family": "Voitures de route",
+      "source": "https://automobilista.gg/classes/street",
+      "cars": [
+        {
+          "id": "chevrolet-camaro-ss",
+          "name": "Chevrolet Camaro SS",
+          "manufacturer": "Chevrolet",
+          "model": "Camaro SS"
+        }
+      ]
+    },
+    {
+      "id": "super-trofeo",
+      "name": "Super Trofeo",
+      "family": "GT et coupes",
+      "source": "https://automobilista.gg/classes/super-trofeo",
+      "cars": [
+        {
+          "id": "lamborghini-huracan-super-trofeo-evo2",
+          "name": "Lamborghini Huracan Super Trofeo EVO2",
+          "manufacturer": "Lamborghini",
+          "model": "Huracan Super Trofeo EVO2",
+          "generation": "EVO2",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3023000/Automobilista_2__Lamborghini_Dream_Pack_Pt1/"
+        }
+      ]
+    },
+    {
+      "id": "super-trofeo-96",
+      "name": "Super Trofeo 96",
+      "family": "GT et coupes",
+      "source": "https://automobilista.gg/classes/super-trofeo-96",
+      "cars": [
+        {
+          "id": "lamborghini-diablo-sv-r",
+          "name": "Lamborghini Diablo SV-R",
+          "manufacturer": "Lamborghini",
+          "model": "Diablo SV-R",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/3532180/Automobilista_2__Lamborghini_Dream_Pack_Pt2/"
+        }
+      ]
+    },
+    {
+      "id": "super-v8",
+      "name": "Super V8",
+      "family": "Stock-car",
+      "source": "https://automobilista.gg/classes/super-v8",
+      "cars": [
+        {
+          "id": "super-v8",
+          "name": "Super V8",
+          "model": "Super V8"
+        }
+      ]
+    },
+    {
+      "id": "supercars",
+      "name": "Supercars",
+      "family": "Voitures de route",
+      "source": "https://automobilista.gg/classes/supercars",
+      "cars": [
+        {
+          "id": "audi-r8-v10-gt",
+          "name": "Audi R8 V10 GT",
+          "manufacturer": "Audi",
+          "model": "R8 V10 GT",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/4256590/Automobilista_2__Supercars_Pack_Pt2/"
+        },
+        {
+          "id": "chevrolet-corvette-c8-z06-z07-upgrade",
+          "name": "Chevrolet Corvette C8 Z06 (+Z07 Upgrade)",
+          "manufacturer": "Chevrolet",
+          "model": "Corvette C8 Z06 (+Z07 Upgrade)",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/1392091/Automobilista_2__Supercars_Pack_Pt1/"
+        },
+        {
+          "id": "dodge-viper-acr",
+          "name": "Dodge Viper ACR",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/4256590/Automobilista_2__Supercars_Pack_Pt2/",
+          "manufacturer": "Dodge",
+          "model": "Viper ACR"
+        },
+        {
+          "id": "maserati-gt2-stradale",
+          "name": "Maserati GT2 Stradale",
+          "manufacturer": "Maserati",
+          "model": "GT2 Stradale",
+          "conditions": "DLC",
+          "store": "https://store.steampowered.com/app/4256590/Automobilista_2__Supercars_Pack_Pt2/"
+        },
+        {
+          "id": "mclaren-f1-lm",
+          "name": "McLaren F1 LM",
+          "manufacturer": "McLaren",
+          "model": "F1 LM"
+        },
+        {
+          "id": "ultima-gtr",
+          "name": "Ultima GTR",
+          "manufacturer": "Ultima",
+          "model": "GTR"
+        }
+      ]
+    },
+    {
+      "id": "superkart",
+      "name": "Superkart",
+      "family": "Karts",
+      "source": "https://automobilista.gg/classes/superkart",
+      "cars": [
+        {
+          "id": "superkart-250cc",
+          "name": "Superkart 250cc",
+          "model": "Superkart 250cc"
+        }
+      ]
+    },
+    {
+      "id": "tsi-cup",
+      "name": "TSI Cup",
+      "family": "Tourisme et coupes",
+      "source": "https://automobilista.gg/classes/tsi-cup",
+      "cars": [
+        {
+          "id": "mercedes-benz-clk-lm",
+          "name": "Mercedes-Benz CLK LM",
+          "manufacturer": "Mercedes-Benz",
+          "model": "CLK LM"
+        },
+        {
+          "id": "volkswagen-polo",
+          "name": "Volkswagen Polo",
+          "manufacturer": "Volkswagen",
+          "model": "Polo"
+        },
+        {
+          "id": "volkswagen-polo-gts",
+          "name": "Volkswagen Polo GTS",
+          "manufacturer": "Volkswagen",
+          "model": "Polo GTS"
+        },
+        {
+          "id": "volkswagen-virtus",
+          "name": "Volkswagen Virtus",
+          "manufacturer": "Volkswagen",
+          "model": "Virtus"
+        },
+        {
+          "id": "volkswagen-virtus-gts",
+          "name": "Volkswagen Virtus GTS",
+          "manufacturer": "Volkswagen",
+          "model": "Virtus GTS"
+        }
+      ]
+    },
+    {
+      "id": "vintage-cars-tier-1",
+      "name": "Vintage Cars - Tier 1",
+      "family": "Voitures de route",
+      "source": "https://automobilista.gg/classes/vintage-cars-tier-1",
+      "cars": [
+        {
+          "id": "bmw-2002-turbo",
+          "name": "BMW 2002 Turbo",
+          "manufacturer": "BMW",
+          "model": "2002 Turbo",
+          "year": 2002
+        },
+        {
+          "id": "chevrolet-corvette-c3",
+          "name": "Chevrolet Corvette C3",
+          "manufacturer": "Chevrolet",
+          "model": "Corvette C3"
+        }
+      ]
+    },
+    {
+      "id": "vintage-cars-tier-2",
+      "name": "Vintage Cars - Tier 2",
+      "family": "Voitures de route",
+      "source": "https://automobilista.gg/classes/vintage-cars-tier-2",
+      "cars": [
+        {
+          "id": "lotus-23",
+          "name": "Lotus 23",
+          "manufacturer": "Lotus",
+          "model": "23"
+        },
+        {
+          "id": "mini-cooper-s-1965",
+          "name": "MINI Cooper S 1965",
+          "manufacturer": "MINI",
+          "model": "Cooper S 1965",
+          "year": 1965
+        },
+        {
+          "id": "metalmoro-ajr-honda",
+          "name": "MetalMoro AJR Honda",
+          "manufacturer": "MetalMoro",
+          "model": "AJR Honda"
+        }
+      ]
+    }
+  ]
+}
