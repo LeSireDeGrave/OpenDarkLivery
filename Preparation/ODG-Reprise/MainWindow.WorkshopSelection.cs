@@ -133,13 +133,17 @@ public partial class MainWindow
             gallery.Children.Add(availability);
             gallery.Children.Add(result);
             gallery.Children.Add(vehicleDeck);
+            AceEvoGarage.SavedCar[] evoCars = [];
+            ComboBox? evoPicker = null;
             if (selectedGame.Id == "acevo")
             {
                 var garage = new StackPanel { Spacing = 8 };
                 var selection = EvoGaragePicker(garage, null, null, out var vehicles);
+                evoPicker = selection;
+                evoCars = vehicles;
                 var open = WorkshopButton("Ouvrir les ressources de cette voiture", () =>
                 {
-                    if (selection.SelectedItem is not AceEvoGarage.SavedCar { KnownIncompatible: false } saved
+                    if (selection.SelectedItem is not AceEvoGarage.SavedCar { CanAssociate: true } saved
                         || AceEvoGarage.Vehicle(saved.Model) is not { } car) return;
                     if (!draft.Entries.TryGetValue(car.Key, out var inputs))
                         draft.Entries[car.Key] = inputs = new WorkshopInputs();
@@ -148,9 +152,9 @@ public partial class MainWindow
                 });
                 open.IsEnabled = false;
                 selection.SelectionChanged += (_, _) =>
-                    open.IsEnabled = selection.SelectedItem is AceEvoGarage.SavedCar { KnownIncompatible: false } saved
+                    open.IsEnabled = selection.SelectedItem is AceEvoGarage.SavedCar { CanAssociate: true } saved
                         && AceEvoGarage.Vehicle(saved.Model) != null;
-                if (vehicles.Length != 0) garage.Children.Add(open);
+                garage.Children.Add(open);
                 AddSection("Garage Assetto Corsa EVO", garage);
             }
             AddSection("3   Voiture", gallery);
@@ -213,7 +217,7 @@ public partial class MainWindow
                         var detail = car.DisplayCategory + " · " + (files.HasModel ? "OBJ associé" : files.HasUv ? "UV détecté" : "Guide à importer");
                         var thumb = draft.Entries.GetValueOrDefault(car.Key)?.Thumbnail ?? known.GetValueOrDefault(car.Key)?.Thumbnail;
                         card = WorkshopChoice(car.Label, "vehicle", car.Key == draft.Vehicle?.Key, () => ChooseCar(car),
-                            detail + "\n" + car.ExportStatus, thumb);
+                            detail + "\n" + (selectedGame.Id == "acevo" ? AceEvoGarage.CatalogStatus(car.Id, evoCars) : car.ExportStatus), thumb);
                         galleryCards.Add(car.Key, card);
                     }
                     visibleCards.Add(card);
@@ -232,6 +236,17 @@ public partial class MainWindow
             search.TextChanged += (_, _) => FilterVehicles();
             brand.TextChanged += (_, _) => FilterVehicles();
             allCategories.IsCheckedChanged += (_, _) => FilterVehicles();
+            if (evoPicker != null)
+            {
+                var picker = evoPicker;
+                picker.PropertyChanged += (_, change) =>
+                {
+                    if (change.Property != ItemsControl.ItemsSourceProperty) return;
+                    evoCars = picker.Items.OfType<AceEvoGarage.SavedCar>().ToArray();
+                    galleryCards.Clear();
+                    FilterVehicles();
+                };
+            }
             search.KeyDown += (_, e) =>
             {
                 if (e.Key is Key.Down or Key.Enter && vehicleFocus is not TextBox && vehicleFocus?.Focus() == true) e.Handled = true;

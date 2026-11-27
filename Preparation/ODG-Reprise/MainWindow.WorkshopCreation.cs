@@ -256,7 +256,7 @@ public partial class MainWindow
         if (game.Id == "acevo")
         {
             var pick = EvoGaragePicker(body, vehicle.Id, inputs.EvoCar?.Id, out _);
-            pick.SelectionChanged += (_, _) => inputs.EvoCar = pick.SelectedItem as AceEvoGarage.SavedCar;
+            pick.SelectionChanged += (_, _) => inputs.EvoCar = pick.SelectedItem is AceEvoGarage.SavedCar { CanAssociate: true } saved ? saved : null;
             body.Children.Add(WorkshopButton("Ouvrir les gabarits officiels Kunos", () => OpenSource(AceEvoGarage.TemplatesUrl)));
         }
         var results = new StackPanel { Spacing = 8 };
@@ -708,7 +708,7 @@ public partial class MainWindow
             if (vehicle.Game == "acevo" && options.Template is { } evoPsd && AceEvoGarage.MatchesTemplate(vehicle.Id, evoPsd)
                 && AceEvoGarage.NativeId(vehicle.Id) is { } native)
             {
-                var car = options.EvoCar?.Model == native ? options.EvoCar : null;
+                var car = options.EvoCar is { CanAssociate: true } saved && saved.Model == native ? saved : null;
                 evo = new(native, guide.ContentKey, car?.Id, car?.Profile);
                 derived.LayeredSource ??= new("PSD", guide.Width, guide.Height, [$"Guide UV importé de {templateName}/EXT_Skin.psd."]);
             }

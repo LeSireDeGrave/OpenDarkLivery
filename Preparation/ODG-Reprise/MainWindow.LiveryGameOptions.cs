@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.IO;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -32,13 +33,18 @@ public partial class MainWindow
                     var car = EvoGaragePicker(body, project.Vehicle, target.CarGuid, out _);
                     var destination = LiveryLabel("");
                     body.Children.Add(destination);
-                    void RefreshDestination() => destination.Text = car.SelectedItem is AceEvoGarage.SavedCar
-                        && AceEvoGarage.DetectRoot() is { } root
-                        ? AceEvoDelivery.Destination(root, document.OdlId, document.Title)
-                        : "PNG de travail disponible. Sélectionnez une voiture pour produire un paquet natif.";
+                    void RefreshDestination()
+                    {
+                        destination.Text = "PNG de travail disponible. Sélectionnez une sauvegarde compatible pour produire un paquet natif.";
+                        if (car.SelectedItem is AceEvoGarage.SavedCar { CanAssociate: true } saved && EvoGarageRoot() is { } root)
+                        {
+                            try { destination.Text = AceEvoDelivery.Inspect(root, document.OdlId, document.Title, saved.Id).Destination; }
+                            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { destination.Text = error.Message; }
+                        }
+                    }
                     car.SelectionChanged += (_, _) => RefreshDestination();
                     RefreshDestination();
-                    update = () => project with { AceEvo = car.SelectedItem is AceEvoGarage.SavedCar picked
+                    update = () => project with { AceEvo = car.SelectedItem is AceEvoGarage.SavedCar { CanAssociate: true } picked
                         ? target with { CarGuid = picked.Id, Profile = picked.Profile }
                         : target with { CarGuid = null, Profile = null } };
                     break;

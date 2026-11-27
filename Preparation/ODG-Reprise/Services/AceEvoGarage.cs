@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using OpenDarkLivery.Candidate.Core;
 
 namespace OpenDarkLivery.Candidate.Services;
@@ -12,17 +13,41 @@ namespace OpenDarkLivery.Candidate.Services;
 internal static class AceEvoGarage
 {
     internal const string SaveExtension = ".carfinalstatewithconsumable";
-    internal const string SaveHelp = "Dans le garage AC EVO, choisissez une finition standard ou la livrée unie de course, personnalisez puis sauvegardez la voiture. Relancez ensuite cette sélection.";
+    internal const string SaveHelp = "Dans Mes voitures, choisissez le modèle exact et une finition standard ou une livrée de course unie. Personnalisez et sauvegardez la voiture, fermez AC EVO puis actualisez le garage dans ODL.";
     internal const string TemplatesUrl = "https://drive.google.com/drive/folders/1_Chr0B0DqgzDfcXlbS4mKDclIcsZbxpF";
     internal const string PorscheCatalogId = "porsche-911-gt3-cup-992-2021";
     internal const string PorscheModel = "ks_porsche_992_gt3_cup";
     private static readonly Guid SavedGamesFolder = new("4c5c32ff-bb9d-43b0-b5b4-2d72e54eaaa4");
 
+    internal enum Compatibility { VerifiedTemplateProfile, Conditional, Unverified, Incompatible }
+    private static readonly Regex StockSkin = new(@"(?<![A-Z0-9_])EXT_SKIN\.material(?![A-Z0-9_])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     internal sealed record SavedCar(string Model, Guid Id, string Profile, DateTime SavedUtc, string Path,
-        bool KnownIncompatible)
+        Compatibility Status)
     {
-        public override string ToString() => $"{Vehicle(Model)?.Label ?? Model} · profil {Profile} · {SavedUtc.ToLocalTime():g} · {Id.ToString("D")[..8]}"
-            + (KnownIncompatible ? " · finition incompatible" : "");
+        internal bool KnownIncompatible => Status == Compatibility.Incompatible;
+        internal bool CanAssociate => Status is Compatibility.VerifiedTemplateProfile or Compatibility.Conditional;
+        public override string ToString() => $"{Vehicle(Model)?.Label ?? Model} · {SavedUtc.ToLocalTime():g} · {Id.ToString("D")[..8]} · {CompatibilityLabel(Status)}";
+    }
+
+    internal static string CompatibilityLabel(Compatibility status) => status switch
+    {
+        Compatibility.VerifiedTemplateProfile => "Compatible techniquement · rendu en jeu à vérifier",
+        Compatibility.Conditional => "Compatible sous conditions · finition standard détectée",
+        Compatibility.Incompatible => "Non compatible · finition spéciale détectée",
+        _ => "Non vérifié · sauvegarde ou gabarit compatible à confirmer"
+    };
+
+    internal static string CatalogStatus(string vehicle, IEnumerable<SavedCar> garage)
+    {
+        var model = NativeId(vehicle);
+        var cars = garage.Where(car => car.Model == model).ToArray();
+        return cars.Any(car => car.CanAssociate)
+            ? CompatibilityLabel(cars.First(car => car.CanAssociate).Status)
+            : cars.Length > 0 && cars.All(car => car.KnownIncompatible)
+                ? "Non compatible · sauvegardes locales en finition spéciale"
+                : CompatibilityLabel(Compatibility.Unverified);
     }
 
     // Catalogue IDs stay stable while Kunos' garage keys and PSD folder names remain exact.
@@ -128,7 +153,12 @@ internal static class AceEvoGarage
                 if (stem.Length <= 37 || stem[^37] != '_' || !Guid.TryParseExact(stem.AsSpan(stem.Length - 36), "D", out var id)
                     || id == Guid.Empty || !AceEvoTarget.ValidModel(stem[..^37]) || new FileInfo(path).Length == 0) continue;
                 var model = stem[..^37];
-                cars.Add(new(model, id, Path.GetFileName(profile), File.GetLastWriteTimeUtc(path), path, FactoryLivery(model, path)));
+                try
+                {
+                    cars.Add(new(model, id, Path.GetFileName(profile), File.GetLastWriteTimeUtc(path), path, ReadCompatibility(model, path)));
+                }
+                catch (IOException) { /* The game can replace a SavedCar while the garage is being read. */ }
+                catch (UnauthorizedAccessException) { /* Leave inaccessible saves out of the selectable garage. */ }
             }
         }
         return cars.OrderBy(car => Vehicle(car.Model)?.Label ?? car.Model).ThenByDescending(car => car.SavedUtc).ToArray();
@@ -137,24 +167,25 @@ internal static class AceEvoGarage
     internal static SavedCar? Find(string? root, AceEvoTarget? target) =>
         root != null && target?.CarGuid is { } id
             ? Read(root).FirstOrDefault(car => car.Id == id && car.Model == target.NativeModel && car.Profile == target.Profile
-                && !car.KnownIncompatible)
+                && car.CanAssociate)
             : null;
 
-    private static bool FactoryLivery(string model, string path)
+    private static Compatibility ReadCompatibility(string model, string path)
     {
-        if (model is not (PorscheModel or "ks_toyota_gr86" or "ks_toyota_supra_mkiv")) return false;
         using var stream = File.OpenRead(path);
-        if (stream.Length > 128 * 1024) return false;
+        if (stream.Length > 128 * 1024) return Compatibility.Unverified;
         var bytes = new byte[(int)stream.Length];
         stream.ReadExactly(bytes);
         var data = Encoding.ASCII.GetString(bytes);
-        return model switch
-        {
-            PorscheModel => data.Contains("EXT_SKIN_PRESENTATION_", StringComparison.OrdinalIgnoreCase),
-            "ks_toyota_gr86" => data.Contains("EXT_SKIN_TRUENO.material", StringComparison.OrdinalIgnoreCase)
-                || data.Contains("EXT_SKIN_HAKONE.material", StringComparison.OrdinalIgnoreCase),
-            _ => data.Contains("EXT_SKIN_DRIFT.material", StringComparison.OrdinalIgnoreCase)
-        };
+        if (data.Contains("EXT_SKIN_PRESENTATION", StringComparison.OrdinalIgnoreCase)
+            || model == "ks_toyota_gr86" && (data.Contains("EXT_SKIN_TRUENO.material", StringComparison.OrdinalIgnoreCase)
+                || data.Contains("EXT_SKIN_HAKONE.material", StringComparison.OrdinalIgnoreCase))
+            || model == "ks_toyota_supra_mkiv" && data.Contains("EXT_SKIN_DRIFT.material", StringComparison.OrdinalIgnoreCase))
+            return Compatibility.Incompatible;
+        if (TemplateFolder(model) == null || !StockSkin.IsMatch(data))
+            return Compatibility.Unverified;
+        return model == PorscheModel
+            ? Compatibility.VerifiedTemplateProfile : Compatibility.Conditional;
     }
 
     private static bool OrdinaryDirectory(string path) =>

@@ -37,11 +37,19 @@ internal static class AceEvoDelivery
         var owner = new Owner(project, car);
         if (Directory.Exists(parent))
         {
-            var others = Directory.EnumerateDirectories(parent, "*",
+            var folders = Directory.EnumerateDirectories(parent, "*",
                 new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint });
-            if (others.Any(other => !string.Equals(Normalize(other), target, StringComparison.OrdinalIgnoreCase)
-                && ReadManifestCar(other) == car))
-                throw new IOException("Une autre livrée externe est déjà liée à cette voiture. Sélectionnez une autre sauvegarde du même modèle.");
+            string? owned = null;
+            foreach (var folder in folders)
+            {
+                if (ReadManifestCar(folder) != car) continue;
+                if (ReadOwner(folder) != owner)
+                    throw new IOException("Une autre livrée externe est déjà liée à cette voiture. Sélectionnez une autre sauvegarde du même modèle.");
+                if (owned != null)
+                    throw new IOException("Plusieurs installations ODL correspondent à cette même voiture. Aucune n’a été remplacée.");
+                owned = Normalize(folder);
+            }
+            target = owned ?? target;
         }
         return new(target, owner, Path.Exists(target) ? InspectOwned(target, owner) : null);
     }
@@ -49,6 +57,7 @@ internal static class AceEvoDelivery
     internal static string? Install(string root, string title, Snapshot expected, AceEvoTarget target,
         IReadOnlyDictionary<string, byte[]> files)
     {
+        EnsureGameClosed();
         var storage = Storage(root);
         using var lease = Lock(storage);
         EnsureGameClosed();
@@ -92,13 +101,26 @@ internal static class AceEvoDelivery
     internal static string Restore(string root, string title, Snapshot expected, string backup,
         Dictionary<string, string?> expectedBackup)
     {
+        EnsureGameClosed();
         var storage = Storage(root);
         using var lease = Lock(storage);
         EnsureGameClosed();
         VerifyExpected(root, title, expected);
         if (expected.Files == null || !Same(InspectBackup(root, expected, backup), expectedBackup))
             throw new IOException("L’installation ou la sauvegarde a changé. Sélectionnez de nouveau la version à restaurer.");
+        EnsureGameClosed();
         return Swap(storage, backup, expected)!;
+    }
+
+    internal static string[] BackupPaths(string root, Snapshot expected)
+    {
+        var storage = Path.Combine(Normalize(root), BackupDirectory);
+        if (!Directory.Exists(storage)) return [];
+        LiveryDelivery.CheckDirectory(storage);
+        var prefix = Path.GetFileName(expected.Destination) + "-";
+        return Directory.EnumerateDirectories(storage, "*", new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint })
+            .Where(path => Path.GetFileName(path).StartsWith(prefix, StringComparison.Ordinal) && ReadOwner(path) == expected.Owner)
+            .OrderByDescending(Directory.GetCreationTimeUtc).ToArray();
     }
 
     internal static Dictionary<string, string?> InspectBackup(string root, Snapshot expected, string backup)
@@ -124,11 +146,17 @@ internal static class AceEvoDelivery
     private static Dictionary<string, string?> InspectOwned(string path, Owner owner)
     {
         LiveryDelivery.CheckDirectory(path);
-        var marker = Path.Combine(path, OwnerFile);
-        if (!File.Exists(marker) || LiveryDelivery.Fingerprint(marker) == null || new FileInfo(marker).Length > 4096
-            || JsonSerializer.Deserialize<Owner>(File.ReadAllBytes(marker)) != owner || ReadManifestCar(path) != owner.Car)
+        if (ReadOwner(path) != owner || ReadManifestCar(path) != owner.Car)
             throw new IOException("Ce dossier n’appartient pas à ce projet ODL et à cette voiture.");
         return LiveryDelivery.Inspect(path, Directory.EnumerateFileSystemEntries(path).Select(file => Path.GetFileName(file)));
+    }
+
+    private static Owner? ReadOwner(string path)
+    {
+        var marker = Path.Combine(path, OwnerFile);
+        if (!File.Exists(marker) || new FileInfo(marker).Length > 4096 || LiveryDelivery.Fingerprint(marker) == null) return null;
+        try { return JsonSerializer.Deserialize<Owner>(File.ReadAllBytes(marker)); }
+        catch (JsonException) { return null; }
     }
 
     private static Guid? ReadManifestCar(string directory)

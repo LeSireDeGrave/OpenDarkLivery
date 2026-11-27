@@ -244,7 +244,8 @@ public partial class MainWindow
             if (profile is AssettoCorsaEvoProfile)
             {
                 var native = AceEvoGarage.NativeId(project.Vehicle);
-                if (root == null || native == null || !AceEvoGarage.Read(root).Any(car => car.Model == native && !car.KnownIncompatible))
+                root = EvoGarageRoot();
+                if (root == null || native == null || !AceEvoGarage.Read(root).Any(car => car.Model == native && car.CanAssociate))
                     return (root, null, "SavedCar compatible manquant. " + AceEvoGarage.SaveHelp);
                 var car = AceEvoGarage.Find(root, project.AceEvo);
                 if (car == null) return (root, null, "Associez une sauvegarde compatible dans Options du jeu.");

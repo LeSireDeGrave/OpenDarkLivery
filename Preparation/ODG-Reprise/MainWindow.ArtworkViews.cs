@@ -141,6 +141,8 @@ public partial class MainWindow
             string? blockingReason = null;
             if (document.Livery is { } project)
             {
+                if (project.AceEvo is { CarGuid: not null } target && AceEvoGarage.Find(EvoGarageRoot(), target) == null)
+                    project = project with { AceEvo = target with { CarGuid = null, Profile = null } };
                 var profile = LiveryGames.Get(project);
                 var vehicle = WorkshopCatalog.Resolve(project.Game, project.VehicleClass, project.Vehicle);
                 var chosen = _artworkVariant == null ? null : SelectedLiveryVariant(project, _artworkVariant);

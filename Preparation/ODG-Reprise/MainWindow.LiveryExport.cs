@@ -55,17 +55,27 @@ public partial class MainWindow
                 : "Format du guide · peinture 32 bits et régions 24 bits non compressées."));
         }
         var canInstall = profile.CanInstall;
-        var evoRoot = profile is AssettoCorsaEvoProfile ? AceEvoGarage.DetectRoot() : null;
-        var evoNative = profile is AssettoCorsaEvoProfile && project.AceEvo?.CarGuid != null;
+        var evoRoot = profile is AssettoCorsaEvoProfile ? EvoGarageRoot() : null;
+        var evoNative = false;
+        var deliveryProject = project;
         if (profile is AssettoCorsaEvoProfile)
         {
             var car = AceEvoGarage.Find(evoRoot, project.AceEvo);
-            canInstall = car != null;
+            canInstall = evoNative = car != null;
+            if (!evoNative && project.AceEvo is { } stale)
+                deliveryProject = project with { AceEvo = stale with { CarGuid = null, Profile = null } };
             body.Children.Add(LiveryLabel(car != null ? $"Voiture sauvegardée · {car}"
-                : evoNative ? "Voiture associée absente du garage local. Seul l’export du paquet reste disponible."
-                : "PNG de travail disponible. Pour le paquet natif, associez un gabarit Kunos et une voiture dans Options du jeu."));
+                : project.AceEvo?.CarGuid != null ? "SavedCar associé absent ou incompatible. Seul le PNG de travail est disponible."
+                : "PNG de travail disponible. Pour le paquet natif, associez un gabarit Kunos et une voiture compatible dans Options du jeu."));
             if (evoRoot != null && evoNative)
-                body.Children.Add(LiveryLabel($"Destination · {AceEvoDelivery.Destination(evoRoot, document.OdlId, document.Title)}"));
+            {
+                try { body.Children.Add(LiveryLabel($"Destination · {AceEvoDelivery.Inspect(evoRoot, document.OdlId, document.Title, car!.Id).Destination}")); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    canInstall = false;
+                    body.Children.Add(LiveryLabel(error.Message));
+                }
+            }
         }
         if (profile is Automobilista2Profile { Car: { } ams2Car } ams2)
         {
@@ -217,14 +227,14 @@ public partial class MainWindow
         install.IsVisible = profile.CanInstall;
         var restore = LiveryButton("Restaurer une version…", () => dialog.Close("restore"));
         restore.IsVisible = profile.CanInstall && (!profile.InstallAsNewFolder || profile is AssettoCorsaRallyProfile)
-            && (profile is not AssettoCorsaEvoProfile || evoNative && evoRoot != null)
+            && (profile is not AssettoCorsaEvoProfile || project.AceEvo?.CarGuid != null && evoRoot != null)
             && (profile is not Automobilista2Profile || project.Ams2Slot.HasValue);
         body.Children.Add(LiveryRow(export, zip, batch, isolated, install, restore));
         if (installPreview.IsVisible) body.Children.Add(installPreview);
 
         ImagePixels? regions = null;
         Bc3Export? bc3 = null;
-        var preserveAlpha = profile.PreserveAlpha(project);
+        var preserveAlpha = profile.PreserveAlpha(deliveryProject);
         void Preflight()
         {
             paint = null;
@@ -235,7 +245,7 @@ public partial class MainWindow
             try
             {
                 var chosen = SelectedLiveryVariant(project, variant);
-                var errors = PrepareLiveryOutput(document, project, profile, chosen, out paint, out regions, out bc3);
+                var errors = PrepareLiveryOutput(document, deliveryProject, profile, chosen, out paint, out regions, out bc3);
                 if (errors.Count != 0) status.Text = string.Join("\n", errors.Select(error => "• " + error));
                 else
                 {
@@ -289,7 +299,7 @@ public partial class MainWindow
                 await InstallAms2Preview(document, project, ams2Preview, preview);
                 return;
             }
-            var exportProject = profile is Automobilista2Profile && !canInstall ? project with { Ams2Slot = null } : project;
+            var exportProject = profile is Automobilista2Profile && !canInstall ? project with { Ams2Slot = null } : deliveryProject;
             if (action == "batch")
             {
                 await ExportLiveryVariants(document, project, exportProject, profile,
