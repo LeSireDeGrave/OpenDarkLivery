@@ -40,7 +40,7 @@ public partial class MainWindow
     }
 
     private async Task TransferAceEvo(Document document, LiveryProject project, byte[]? paint,
-        IReadOnlyDictionary<string, byte[]>? materials, bool restore)
+        IReadOnlyDictionary<string, byte[]>? materials, bool restore, string? key)
     {
         if (project.AceEvo is not { CarGuid: { } id } target || AceEvoGarage.DetectRoot() is not { } root)
             throw new IOException("Sélectionnez une voiture sauvegardée dans Options du jeu.");
@@ -55,18 +55,23 @@ public partial class MainWindow
             if (!await ConfirmAsync("Restaurer la livrée AC EVO", $"{expected.Destination}\n\nLa version actuelle sera sauvegardée. Fermez AC EVO.",
                     "Sauvegarder et restaurer", 330)) return;
             var recovery = await RunLiveryIo(() => AceEvoDelivery.Restore(root, title, expected, backup, snapshot));
-            await ShowMessage("Livrée restaurée", $"Version remplacée conservée dans {recovery}.\n\nRedémarrez AC EVO.");
+            await ShowMessage("Livrée restaurée", $"Version remplacée conservée dans {recovery}.\n\nRedémarrez AC EVO."
+                + UpdateGuideEvidence(document, key, log => log with { Installation = null, Observation = null }));
             return;
         }
         if (paint == null || !ReferenceEquals(document.Livery, project)) return;
-        var existing = expected.Files != null;
-        var message = existing ? "La version installée et ses fichiers générés par le jeu seront sauvegardés."
-            : "ODL créera un nouveau dossier pour cette voiture sans remplacer de fichiers existants.";
-        if (!await ConfirmAsync("Installer la livrée AC EVO", $"{expected.Destination}\n\n{message}\nFermez AC EVO.",
-                existing ? "Sauvegarder et remplacer" : "Installer", 330)) return;
-        var result = await RunLiveryIo(() => AceEvoDelivery.Install(root, title, expected, target,
-            AceEvoTextures.Encode(project, paint, materials)));
-        await ShowMessage("Livrée installée", expected.Destination + (result == null ? "" : $"\nSauvegarde · {result}")
-            + "\n\nRedémarrez AC EVO et sélectionnez la livrée dans la personnalisation de cette voiture.");
+        var files = await RunLiveryIo(() => AceEvoTextures.Encode(project, paint, materials));
+        await CheckInstallationInSandbox(document, project, LiveryGames.Get(project), root, expected.Destination, files, key);
+        if (!ReferenceEquals(document.Livery, project)) return;
+        const string withdrawal = "Pour retirer cette première installation, déplacez uniquement ce dossier hors d’ExternalLiveries, jeu fermé.";
+        var restoration = expected.Files != null
+            ? "La version précédente, caches compris, sera conservée dans ODL-LiveryBackups. Utilisez Restaurer une version."
+            : withdrawal;
+        if (!await ConfirmGuideInstall(project, expected.Destination, files.Keys.Append(AceEvoDelivery.OwnerFile), expected.Files,
+            $"SavedCar · {id:D}\nFermez AC EVO avant l’installation.", restoration)
+            || !ReferenceEquals(document.Livery, project)) return;
+        var result = await RunLiveryIo(() => AceEvoDelivery.Install(root, title, expected, target, files));
+        await CompleteGuideInstall(document, project, key, $"{expected.Destination}\nSavedCar · {id:D}\n"
+            + (result == null ? withdrawal : $"Sauvegarde · {result}"));
     }
 }

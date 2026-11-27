@@ -62,7 +62,9 @@ public partial class MainWindow
                 draft.Step = 1;
                 RenderWorkshopCreation();
             }, refreshGameLogos.Add);
-            games.Children.Add(card);
+            var help = WorkshopButton(GuideCaption, () => OpenLiveryGuide(game.Id));
+            AutomationProperties.SetName(help, $"{GuideCaption} · {game.Name}");
+            games.Children.Add(new StackPanel { Spacing = 4, Children = { card, help } });
         }
 
         Control? categoryFocus = null;
@@ -266,8 +268,8 @@ public partial class MainWindow
         {
             2 => vehicleFocus,
             1 => categoryFocus,
-            _ => games.Children.OfType<ToggleButton>().FirstOrDefault(card => card.IsChecked == true)
-                ?? games.Children.OfType<ToggleButton>().FirstOrDefault()
+            _ => DeckChoices(games).FirstOrDefault(card => card.IsChecked == true)
+                ?? DeckChoices(games).FirstOrDefault()
         };
         Dispatcher.UIThread.Post(() =>
         {
@@ -330,6 +332,10 @@ public partial class MainWindow
         return field;
     }
 
+    private static IEnumerable<ToggleButton> DeckChoices(Panel grid) => grid.Children
+        .Select(child => child is StackPanel entry ? entry.Children.OfType<ToggleButton>().FirstOrDefault() : child as ToggleButton)
+        .OfType<ToggleButton>();
+
     private static (Grid Host, UniformGrid Cards) WorkshopDeck(double targetWidth, int maxColumns, double? maxWidth = null)
     {
         var grid = new UniformGrid { HorizontalAlignment = HorizontalAlignment.Left };
@@ -341,7 +347,7 @@ public partial class MainWindow
         };
         grid.AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
-            var cards = grid.Children.OfType<ToggleButton>().Where(card => card.IsEnabled).ToArray();
+            var cards = DeckChoices(grid).Where(card => card.IsEnabled).ToArray();
             if (e.Source is not ToggleButton current) return;
             var index = Array.IndexOf(cards, current);
             if (index < 0) return;

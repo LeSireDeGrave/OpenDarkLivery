@@ -12,7 +12,7 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal static class AceEvoDelivery
 {
-    private const string OwnerFile = ".odl-installation.json";
+    internal const string OwnerFile = ".odl-installation.json";
     private const string BackupDirectory = "ODL-LiveryBackups";
     internal sealed record Owner(Guid Project, Guid Car);
     internal sealed record Snapshot(string Destination, Owner Owner, Dictionary<string, string?>? Files);

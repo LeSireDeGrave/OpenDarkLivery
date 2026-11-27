@@ -281,7 +281,7 @@ public partial class MainWindow
         }
         void SetGuide(string? path, string source = "Import utilisateur")
         {
-            if (path != null && WorkshopCatalog.LmuTemplateConflict(vehicle, path) is { } conflict)
+            if (path != null && WorkshopCatalog.KnownTemplateConflict(vehicle, path) is { } conflict)
                 throw new InvalidDataException(conflict);
             if (path != inputs.Guide)
             {
@@ -420,7 +420,7 @@ public partial class MainWindow
             if (draft.PendingTemplate is { } pending)
             {
                 draft.PendingTemplate = null;
-                if (WorkshopCatalog.LmuTemplateConflict(vehicle, pending) is { } conflict)
+                if (WorkshopCatalog.KnownTemplateConflict(vehicle, pending) is { } conflict)
                     throw new InvalidDataException(conflict);
                 await Preview(pending);
                 return;
@@ -431,7 +431,7 @@ public partial class MainWindow
                 var entry = await Task.Run(() =>
                 {
                     var known = _workshopCatalog.Find(vehicle);
-                    return known != null && WorkshopCatalog.LmuTemplateConflict(vehicle, (known.Template ?? known.Guide).Path) == null
+                    return known != null && WorkshopCatalog.KnownTemplateConflict(vehicle, (known.Template ?? known.Guide).Path) == null
                         && known.Guide.Matches() ? known : null;
                 });
                 if (entry != null && inputs.Guide == null)
@@ -616,7 +616,7 @@ public partial class MainWindow
             body.IsEnabled = false;
             error.Text = "Préparation des ressources du véhicule…";
             var templateSource = options.Template ?? options.Guide!;
-            if (WorkshopCatalog.LmuTemplateConflict(vehicle, templateSource) is { } conflict)
+            if (WorkshopCatalog.KnownTemplateConflict(vehicle, templateSource) is { } conflict)
                 throw new InvalidDataException(conflict);
             var resources = await Task.Run(() =>
             {
@@ -702,7 +702,7 @@ public partial class MainWindow
             var model = mesh != null ? new LiveryModel(Path.GetFileName(options.Model!), mesh.Sha256, true) : null;
             var projectVehicleId = vehicle.Game == "iracing" && !string.IsNullOrWhiteSpace(options.NativeVehicleId)
                 ? options.NativeVehicleId : vehicle.Id;
-            var templateName = vehicle.Game == "lmu" ? Path.GetFileName(templateSource)
+            var templateName = vehicle.Game is "lmu" or "ams2" ? Path.GetFileName(templateSource)
                 : vehicle.Template ?? Path.GetFileNameWithoutExtension(options.Guide!);
             AceEvoTarget? evo = null;
             if (vehicle.Game == "acevo" && options.Template is { } evoPsd && AceEvoGarage.MatchesTemplate(vehicle.Id, evoPsd)
@@ -744,8 +744,8 @@ public partial class MainWindow
         var compact = options.Template is { } template && LayeredArtwork.Supports(template);
         ImagePixels Texture(ImagePixels pixels) => compact ? pixels.Compact() : pixels;
         var guide = Texture(LiveryTextures.ReadWorkshopGuide(asset.Path, vehicle.Game == "ams2"));
-        if (vehicle.IsMercedes && guide.Width * 3 != guide.Height * 2)
-            throw new InvalidDataException("Utilisez l’atlas BODY 2:3 de la Mercedes-AMG GT3 Evo.");
+        if (vehicle.HasAms2Export && guide.Width * 3 != guide.Height * 2)
+            throw new InvalidDataException($"Utilisez l’atlas BODY 2:3 de la {vehicle.Label}.");
         if (vehicle.Width > 0 && vehicle.Game != "ams2" && (guide.Width != vehicle.Width || guide.Height != vehicle.Height))
             throw new InvalidDataException($"Le guide exact doit mesurer {vehicle.Width} × {vehicle.Height} px.");
         var matchingModelGuide = options.ModelGuide == null || options.ModelGuide == guide.ContentKey;

@@ -300,22 +300,22 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
                 layer.PropertyChanged += OnLayerPropertyChanged;
                 _subscribedLayers.Add(layer);
                 if (_document is Document { Livery: not null } livery &&
-                    ArtworkLayerRoles.ForLayer(livery, layer) == ArtworkLayerRole.Decoration)
+                    ArtworkLayerRoles.IsCreationLayer(livery, layer))
                     CreationLayers.Add(new ObjectBrowserLayerRowViewModel(layer, _document, this));
             }
             if (HasLiverySections && !FullLayerStructure && _document is Document artwork && _technicalOnly)
             {
-                foreach (var layer in layers.Where(layer => ArtworkLayerRoles.ForLayer(artwork, layer) != ArtworkLayerRole.Decoration))
+                foreach (var layer in layers.Where(layer => !ArtworkLayerRoles.IsCreationLayer(artwork, layer)))
                     AddLayerRows(layer);
             }
             else if (HasLiverySections && !FullLayerStructure && _document is Document project)
             {
                 Rows.Add(new ObjectBrowserSection("Ma livrée", false));
-                foreach (var layer in layers.Where(layer => ArtworkLayerRoles.ForLayer(project, layer) == ArtworkLayerRole.Decoration))
+                foreach (var layer in layers.Where(layer => ArtworkLayerRoles.IsCreationLayer(project, layer)))
                     AddLayerRows(layer, project);
                 Rows.Add(new ObjectBrowserSection(_technicalExpanded ? "▾  Références techniques" : "▸  Références techniques", true));
                 if (_technicalExpanded)
-                    foreach (var layer in layers.Where(layer => ArtworkLayerRoles.ForLayer(project, layer) != ArtworkLayerRole.Decoration))
+                    foreach (var layer in layers.Where(layer => !ArtworkLayerRoles.IsCreationLayer(project, layer)))
                         AddLayerRows(layer);
             }
             else

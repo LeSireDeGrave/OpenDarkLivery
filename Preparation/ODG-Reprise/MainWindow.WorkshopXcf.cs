@@ -18,7 +18,7 @@ public partial class MainWindow
         var vehicle = draft.Vehicle!;
         var (source, original, companions) = await Task.Run(() =>
         {
-            if (WorkshopCatalog.LmuTemplateConflict(vehicle, path) is { } conflict)
+            if (WorkshopCatalog.KnownTemplateConflict(vehicle, path) is { } conflict)
                 throw new System.IO.InvalidDataException(conflict);
             using var guard = System.IO.File.OpenRead(path);
             var asset = WorkshopAsset.Read(path, "GIMP XCF");

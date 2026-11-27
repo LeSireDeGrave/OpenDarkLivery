@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text.Json;
+using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Core.Persistence;
+using SkiaSharp;
+
+namespace OpenDarkLivery.Candidate.Services;
+
+internal sealed record LiveryGuideInstructions(string Template, string Verify, string Files, string Install, string Play)
+{
+    internal static LiveryGuideInstructions For(string game) => game switch
+    {
+        "lmu" => new(
+            "Chargez le PSD ou XCF de la voiture dans Support/LiveryTemplates. Gardez le carbone, les plaques et le calque de niveaux. Associez la carte de régions de cette voiture.",
+            "Vérifiez les protections et les couleurs de la carte de régions. La Porsche RSR-19 GTE et la Porsche GT3 R LMGT3 ont des templates distincts.",
+            "Exportez customskin.tga et customskin_region.tga ensemble. La carte de régions règle les matériaux.",
+            "Le dossier UserData/Liveries est partagé par le showroom. Vérifiez le modèle sélectionné dans LMU avant de remplacer les deux fichiers.",
+            "Dans LMU, ouvrez Teams → Liveries, sélectionnez votre équipe puis Apply to a New Car. Choisissez le modèle exact et cliquez sur RELOAD dans le showroom. Examinez les faces et les matériaux. Statut de publication ODL : non publiée. L’upload, son approbation et l’assignation à la course se font dans LMU."),
+        "ams2" => new(
+            "Chargez le gabarit BODY Reiza du modèle exact. Deux atlas aux mêmes dimensions peuvent appartenir à des voitures différentes.",
+            "Dans Options du jeu, choisissez un slot disponible pour cette voiture et ce build. ODL vérifie son XML et l’entrée BODY.",
+            "Préparez le BODY DDS. L’export d’un slot vérifié peut aussi inclure le XML et une vignette.",
+            "Fermez AMS2. Relisez le slot, le dossier Overrides de cette voiture et le lien BODY qui sera remplacé. ODL conserve les fichiers précédents.",
+            "Relancez AMS2. Ouvrez la sélection de véhicules, choisissez la catégorie et le modèle indiqués ici, puis sélectionnez la livrée du slot remplacé. Ouvrez le showroom et examinez l’avant, les deux flancs et l’arrière."),
+        "acevo" => new(
+            "Utilisez le PSD Kunos de ce modèle. Dans AC EVO, choisissez une livrée de course unie sur la bonne voiture, personnalisez-la et enregistrez-la dans Mes voitures.",
+            "Dans Options du jeu, associez le vrai SavedCar au template. Vérifiez les PNG de couleur, détail et matériaux et leur liaison dans le manifeste.",
+            "Le paquet natif contient external_livery.json et EXT_Skin_C.png. Joignez EXT_Skin_D.png et les autres cartes prévues pour cette livrée si vous les utilisez. Le ZIP est facultatif.",
+            "Fermez AC EVO. Relisez le GUID de la voiture et le dossier ExternalLiveries de cette livrée avant de confirmer.",
+            "Relancez AC EVO → Mes voitures. Ouvrez la sauvegarde liée puis la personnalisation et sélectionnez la livrée externe. Contrôlez peinture, bordures et reflets. Si nécessaire, régénérez uniquement les caches de cette livrée selon le guide Kunos."),
+        "acr" => new(
+            "Dans acr/Content/LiveryTemplates, consultez le Readme.pdf fourni avec votre version et chargez l’atlas carrosserie du bon modèle. Identifiez les vitrages et le bandeau séparément.",
+            "Vérifiez l’identité du modèle, l’alpha et les cartes ou paramètres de matériau selon le Readme du jeu installé.",
+            "Préparez body_livery_albedo.dds, livery.json, l’icône et les cartes nécessaires à ce modèle.",
+            "Fermez Rally. ODL crée un sous-dossier pour votre livrée dans Documents/My Games/acr/Liveries, sous le dossier du modèle.",
+            "Relancez Rally et ouvrez le menu de sélection du véhicule. Sur le bon modèle, choisissez votre nouvelle livrée. Vérifiez-la au garage puis lancez une spéciale pour contrôler le rendu en situation."),
+        "iracing" => new(
+            "Téléchargez le PSD officiel de la voiture possédée depuis son écran de peinture. Associez le dossier paint réellement créé par iRacing pour ce modèle.",
+            "Dans Options du jeu, renseignez votre identifiant pilote ou équipe et les options de numéro et d’alpha du template. Contrôlez le nom de fichier calculé.",
+            "Préparez le TGA de la variante choisie. Exportez séparément la carte spéculaire si elle est utilisée.",
+            "Vérifiez le dossier Documents/iRacing/paint de la voiture et le TGA de votre identifiant. ODL conserve les fichiers remplacés.",
+            "Lancez une session d’essai avec la voiture exacte et le compte correspondant. Si les textures sont déjà en mémoire, rechargez les peintures avec Ctrl+R. Examinez le numéro, les sponsors et les matériaux. L’affichage local et le partage aux autres pilotes sont distincts."),
+        _ => throw new ArgumentException("Jeu inconnu.", nameof(game))
+    };
+}
+
+internal sealed record LiveryGuideEvent(DateTimeOffset At, string Details);
+internal sealed record LiveryGuideObservation(DateTimeOffset At, bool Visible, string GameVersion, string Details, string? Capture);
+internal sealed record LiveryGuideEvidence(LiveryGuideEvent? Export = null, LiveryGuideEvent? Isolated = null,
+    LiveryGuideEvent? Installation = null, LiveryGuideObservation? Observation = null, int Step = -1);
+
+internal static class LiveryGuideJournal
+{
+    internal static string Key(Document document)
+    {
+        var s = OdlGraphMapper.Capture(document, captureBlobs: false).Scene;
+        // The active layer, guide visibility and save timestamp are not part of the livery.
+        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            s.Id, s.Title, s.Livery, s.LayeredSource, s.Page, s.Layers, s.Objects, s.Resources
+        })));
+    }
+
+    private static string Folder(Guid project) => Path.Combine(CandidatePaths.DataDirectory, "guide-livrees", project.ToString("N"));
+    private static string FilePath(Guid project, string key) => Path.Combine(Folder(project), key + ".json");
+    private static string PositionKey(LiveryProject project) => "position-" + Convert.ToHexString(SHA256.HashData(
+        JsonSerializer.SerializeToUtf8Bytes(new { project.Game, project.Vehicle, project.VehicleClass, project.GuideHash })));
+
+    internal static int ReadStep(Guid id, LiveryProject project) => Read(id, PositionKey(project)).Step;
+    internal static void SaveStep(Guid id, LiveryProject project, int step) =>
+        Update(id, PositionKey(project), log => log with { Step = step });
+
+    internal static LiveryGuideEvidence Read(Guid project, string key)
+    {
+        var file = FilePath(project, key);
+        return File.Exists(file) ? JsonSerializer.Deserialize<LiveryGuideEvidence>(File.ReadAllBytes(file)) ?? new() : new();
+    }
+
+    internal static void Update(Guid project, string key, Func<LiveryGuideEvidence, LiveryGuideEvidence> change)
+    {
+        var file = FilePath(project, key);
+        var folder = Directory.CreateDirectory(Folder(project)).FullName;
+        var stage = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            File.WriteAllBytes(stage, JsonSerializer.SerializeToUtf8Bytes(change(Read(project, key))));
+            File.Move(stage, file, overwrite: true);
+        }
+        finally { if (File.Exists(stage)) File.Delete(stage); }
+    }
+
+    internal static string Attach(Guid project, string source)
+    {
+        using var input = File.OpenRead(source);
+        if (input.Length is < 16 or > 24 * 1024 * 1024) throw new InvalidDataException("Choisissez une capture PNG ou JPEG de 24 Mio maximum.");
+        using var codec = SKCodec.Create(input) ?? throw new InvalidDataException("Capture illisible.");
+        var extension = codec.EncodedFormat switch
+        {
+            SKEncodedImageFormat.Png => ".png", SKEncodedImageFormat.Jpeg => ".jpg",
+            _ => throw new InvalidDataException("Choisissez une capture PNG ou JPEG.")
+        };
+        if (codec.Info.Width <= 0 || codec.Info.Height <= 0 || (long)codec.Info.Width * codec.Info.Height > 40_000_000)
+            throw new InvalidDataException("Dimensions de capture hors limites.");
+        var folder = Directory.CreateDirectory(Folder(project)).FullName;
+        var destination = Path.Combine(folder, Guid.NewGuid().ToString("N") + extension);
+        using var original = File.OpenRead(source);
+        using var output = File.Open(destination, FileMode.CreateNew);
+        original.CopyTo(output);
+        return destination;
+    }
+}

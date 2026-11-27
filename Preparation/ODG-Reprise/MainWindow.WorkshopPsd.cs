@@ -27,6 +27,7 @@ public partial class MainWindow
         var vehicle = draft.Vehicle!;
         var (info, companions) = await Task.Run(() =>
         {
+            if (WorkshopCatalog.Ams2TemplateConflict(vehicle, path) is { } conflict) throw new InvalidDataException(conflict);
             WorkshopCatalog.ValidateLmuPsd(vehicle, path);
             var info = NativeWorkshopPsd.Inspect(path);
             return (info, vehicle.Game == "lmu" ? FindTemplateCompanions(path, discovered, info.Index.Width, info.Index.Height) : []);
@@ -97,13 +98,19 @@ public partial class MainWindow
         var attach = WorkshopButton(draft.Derive ? "Associer le PSD au projet" : "Importer et ouvrir l’atelier", async () => await run(async () =>
         {
             if (guide.SelectedItem is not PsdTemplateLayer selected) return;
-            var data = await Task.Run(() =>
+            var (data, confirmed) = await Task.Run(() =>
             {
                 WorkshopCatalog.ValidateLmuPsd(vehicle, path);
-                return NativeWorkshopPsd.Prepare(vehicle, path, selected.Scene);
+                using var source = File.OpenRead(path);
+                var prepared = NativeWorkshopPsd.Prepare(vehicle, path, selected.Scene);
+                var verified = vehicle.Game == "ams2" && Ams2Vehicle.Find(vehicle.Id) is { OfficialPsdHash: { } hash } car
+                    && Ams2Vehicle.TemplateOwner(path) == car && NativeWorkshopPsd.FindGuide(index)?.Scene == selected.Scene
+                    && Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(source)) == hash;
+                return (prepared, verified);
             });
             if (_workshopDraft != draft || draft.Step != 3) return;
             associate(data, choices.Where(choice => choice.Selector.IsChecked == true).Select(choice => choice.Asset).ToArray());
+            if (confirmed) draft.Inputs.Prepared = true;
             if (draft.Derive) RenderWorkshopCreation();
             else await open();
         }), major: true);

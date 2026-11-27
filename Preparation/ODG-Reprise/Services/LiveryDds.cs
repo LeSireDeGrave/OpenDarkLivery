@@ -4,7 +4,7 @@ using System.Buffers.Binary;
 
 namespace OpenDarkLivery.Candidate.Services;
 
-internal static class LiveryDds
+internal static partial class LiveryDds
 {
     internal static byte[] EncodeBc1(int width, int height, ReadOnlySpan<byte> rgba)
         => Encode(width, height, rgba, alpha: false, mipmaps: true);

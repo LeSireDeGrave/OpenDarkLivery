@@ -32,7 +32,7 @@ internal static class XcfWorkshopTemplate
         var path = asset.Path;
         if (source.Width > 4096 || source.Height > 4096 || vehicle.Width != 0 && (source.Width, source.Height) != (vehicle.Width, vehicle.Height))
             throw new InvalidDataException($"Dimensions du XCF incompatibles avec l’atlas de {vehicle.Label}.");
-        if (WorkshopCatalog.LmuTemplateConflict(vehicle, path) is { } conflict) throw new InvalidDataException(conflict);
+        if (WorkshopCatalog.KnownTemplateConflict(vehicle, path) is { } conflict) throw new InvalidDataException(conflict);
         if (vehicle.Game == "lmu" && !vehicle.IsPorscheRsr && source.Layers.Any(l => l.Name == "Number Plates(Don't Move)")
             && source.Layers.Any(l => l.Name == "Car Stickers") && source.Layers.Any(l => l.Name == "Plastic")
             && source.Layers.Any(l => l.Children?.Any(child => child.Name == "Region 4") == true))

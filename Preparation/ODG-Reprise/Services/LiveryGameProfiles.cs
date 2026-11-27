@@ -32,7 +32,7 @@ internal static class LiveryGames
     internal static IReadOnlyList<LiveryGameProfile> Profiles { get; } =
     [
         new LeMansUltimateProfile(),
-        new Automobilista2Profile(),
+        new Automobilista2Profile(null, IsGameSelection: true),
         new AssettoCorsaEvoProfile(),
         new AssettoCorsaRallyProfile(),
         new IRacingProfile()
@@ -40,56 +40,111 @@ internal static class LiveryGames
     internal static LiveryGameProfile Get(string id) =>
         System.Linq.Enumerable.FirstOrDefault(Profiles, profile => profile.Id == id)
         ?? new UnavailableGame(id, id, "Profil de jeu inconnu.");
+    internal static LiveryGameProfile Get(LiveryProject project) => project.Game == "ams2"
+        ? new Automobilista2Profile(Ams2Vehicle.Find(project.Vehicle)) : Get(project.Game);
     private sealed record UnavailableGame(string Key, string Label, string Description) : LiveryGameProfile(Key, Label, Description);
 }
 
-internal sealed record Automobilista2Profile() : LiveryGameProfile("ams2", "Automobilista 2",
-    "Texture BODY de la Mercedes-AMG GT3 Evo. L’installation met à jour la seule entrée BODY du slot choisi et conserve une sauvegarde.")
+internal sealed record Automobilista2Profile(Ams2Vehicle? Car, bool IsGameSelection = false) : LiveryGameProfile("ams2", "Automobilista 2",
+    Car != null ? $"Texture BODY de la {Car.Name}. L’installation met à jour l’entrée BODY du slot choisi et conserve une sauvegarde."
+    : IsGameSelection ? "Sélectionnez une voiture pour vérifier la disponibilité de l’export BODY DDS." : NoExport)
 {
     internal const string Vehicle = "mercedes_amg_gt3_evo";
-    internal override bool CanExport => true;
+    internal const string NoExport = "Export non encore disponible pour cette voiture";
+    internal Automobilista2Profile() : this(Ams2Vehicle.Mercedes) { }
+    internal override bool CanExport => Car != null;
     internal override string? DetectRoot()
     {
         if (!OperatingSystem.IsWindows()) return null;
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
             "Steam", "steamapps", "common", "Automobilista 2");
-        return File.Exists(Path.Combine(OverrideDirectory(root), Ams2Overrides.TemplateFile)) ? root : null;
+        if (IsGameSelection) return File.Exists(Path.Combine(root, "AMS2.exe")) ? root : null;
+        return Car != null && File.Exists(Path.Combine(OverrideDirectory(root, Car), Car.DistributionFile)) ? root : null;
     }
 
     internal override string Destination(string root, LiveryProject project)
     {
-        if (project.Ams2Slot == null || !string.Equals(project.Vehicle, Vehicle, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("Choisissez le slot AMS2 de la Mercedes-AMG GT3 Evo dans Options du jeu.");
-        var folder = OverrideDirectory(root);
-        if (!File.Exists(Path.Combine(folder, Ams2Overrides.TemplateFile)))
+        EnsureCompatible(project);
+        var car = Car!;
+        if (!Ams2SlotCatalog.IsKnown(project.Ams2Slot, car))
+            throw new IOException($"Choisissez le slot AMS2 de la {car.Name} dans Options du jeu.");
+        var folder = OverrideDirectory(root, car);
+        if (!File.Exists(Path.Combine(folder, car.DistributionFile)))
             throw new IOException("Choisissez la racine Automobilista 2 contenant le XML de distribution de la voiture.");
         return folder;
     }
 
-    internal static string OverrideDirectory(string root) =>
-        Path.Combine(root, "Vehicles", "Textures", "CustomLiveries", "Overrides", Vehicle);
-    internal override (int Width, int Height) OutputSize(LiveryProject project) => (4096, 6144);
-    internal override string[] TextureNames(LiveryProject project) => Ams2SlotCatalog.IsKnown(project.Ams2Slot)
-        ? ["body.dds", "override.xml"] : ["body.dds"];
+    internal static string OverrideDirectory(string root, Ams2Vehicle? car = null) =>
+        Path.Combine(root, "Vehicles", "Textures", "CustomLiveries", "Overrides", (car ?? Ams2Vehicle.Mercedes).Id);
+    internal override (int Width, int Height) OutputSize(LiveryProject project) =>
+        Car == null ? base.OutputSize(project) : (4096, 6144);
+    private string ConfigurationName => Car == Ams2Vehicle.Mercedes ? "override.xml" : Car!.UserFile;
+    internal override string[] TextureNames(LiveryProject project) => Car == null ? []
+        : Ams2SlotCatalog.IsKnown(project.Ams2Slot, Car) ? ["body.dds", ConfigurationName] : ["body.dds"];
 
     internal override void Check(LiveryProject project, ImagePixels? regions, ImagePixels? overlay, List<string> errors)
     {
-        if (!string.Equals(project.Vehicle, Vehicle, StringComparison.OrdinalIgnoreCase))
-            errors.Add("L’export DDS est disponible pour la Mercedes-AMG GT3 Evo (mercedes_amg_gt3_evo).");
+        var vehicle = WorkshopCatalog.Resolve(project.Game, project.VehicleClass, project.Vehicle);
+        if (CompatibilityError(project, vehicle) is { } reason)
+        {
+            errors.Add(reason);
+            return;
+        }
         if (3 * project.Width != 2 * project.Height)
-            errors.Add("Le guide UV de cette voiture doit avoir le rapport 2:3 du template Reiza.");
+            errors.Add($"Le guide UV de la {vehicle.Label} doit avoir le rapport 2:3 du template Reiza.");
         if (!project.LevelsPrepared)
-            errors.Add("Confirmez que le guide reprend l’atlas BODY de la Mercedes-AMG GT3 Evo.");
+            errors.Add($"Confirmez que le guide reprend l’atlas BODY de la {vehicle.Label}.");
+    }
+
+    private string? CompatibilityError(LiveryProject project, WorkshopVehicle vehicle)
+    {
+        if (project.Game != Id)
+            return $"Le profil {Name} est incompatible avec le projet {LiveryGames.Get(project.Game).Name} de la {vehicle.Label}.";
+        if (WorkshopCatalog.Ams2TemplateConflict(vehicle, project.Template) is { } conflict) return conflict;
+        if (Car == null) return $"{NoExport} ({vehicle.Label}).";
+        if (Ams2Vehicle.Find(project.Vehicle) != Car)
+            return $"Le profil d’export de la {Car.Name} est incompatible avec la {vehicle.Label}.";
+        var category = vehicle.Reference?.Class;
+        if (category != null && !string.Equals(project.VehicleClass, category.Name, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(project.VehicleClass.Replace(" ", ""), category.Name.Replace(" ", ""), StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(project.VehicleClass, category.Id, StringComparison.OrdinalIgnoreCase)
+            && !(Car == Ams2Vehicle.Mercedes && project.VehicleClass == "GT3"))
+            return $"La catégorie {project.VehicleClass} ne correspond pas à la {vehicle.Label} ({category.Name}).";
+        if (Car == Ams2Vehicle.McLaren && Ams2Vehicle.TemplateOwner(project.Template) != Car)
+            return $"Identité du template UV non vérifiée pour la {vehicle.Label}. Associez son gabarit BODY Reiza.";
+        return null;
+    }
+
+    private void EnsureCompatible(LiveryProject project)
+    {
+        var errors = new List<string>();
+        Check(project, null, null, errors);
+        if (errors.Count > 0) throw new InvalidDataException(string.Join("\n", errors));
     }
 
     internal override Dictionary<string, byte[]> Encode(LiveryProject project, byte[] paint, ImagePixels? regions) =>
         EncodeWithPreview(project, paint, null);
 
-    internal Dictionary<string, byte[]> EncodeWithPreview(LiveryProject project, byte[] paint, byte[]? preview)
+    internal Dictionary<string, byte[]> EncodeWithPreview(LiveryProject project, byte[] paint, byte[]? preview,
+        string? bc3Directory = null, byte[]? bc3Body = null)
     {
+        EnsureCompatible(project);
         var (width, height) = OutputSize(project);
+        if (Car == Ams2Vehicle.McLaren && project.Ams2Slot is { } nativeSlot)
+        {
+            if (bc3Directory == null || bc3Body == null)
+                throw new InvalidDataException("L’export pour un slot McLaren exige le BODY BC3 d’origine et un masque de peinture confirmé.");
+            var configuration = Ams2Overrides.PrepareBc3Configuration(bc3Directory, nativeSlot, bc3Body, preview, Car);
+            var native = new Dictionary<string, byte[]>(StringComparer.Ordinal)
+            {
+                ["body.dds"] = bc3Body,
+                [ConfigurationName] = configuration
+            };
+            if (preview != null) native.Add(Ams2Preview.ExportName, preview);
+            return native;
+        }
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal) { ["body.dds"] = LiveryDds.EncodeBc1(width, height, paint) };
-        if (project.Ams2Slot is { } slot && Ams2SlotCatalog.IsKnown(slot))
+        if (project.Ams2Slot is { } slot && Ams2SlotCatalog.IsKnown(slot, Car))
         {
             var image = preview == null ? null : new XElement("PREVIEWIMAGE", new XAttribute("PATH", Ams2Preview.ExportName));
             var document = new XElement("USER_OVERRIDES",
@@ -97,7 +152,7 @@ internal sealed record Automobilista2Profile() : LiveryGameProfile("ams2", "Auto
                     new XAttribute("NAME", "OpenDarkLivery"), new XAttribute("BASELIVERY", "Default"),
                     image,
                     new XElement("TEXTURE", new XAttribute("NAME", "BODY"), new XAttribute("PATH", "body.dds"))));
-            files["override.xml"] = Encoding.UTF8.GetBytes(document.ToString());
+            files[ConfigurationName] = Encoding.UTF8.GetBytes(document.ToString());
         }
         if (preview != null)
         {

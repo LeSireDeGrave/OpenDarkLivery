@@ -69,6 +69,9 @@ internal sealed record AceEvoTarget(string NativeModel, string GuideHash, Guid? 
         && (CarGuid.HasValue ? Profile is { Length: > 0 and <= 128 } : Profile == null);
 }
 
+internal sealed record LiveryBasePaint(Guid Layer, string Game, string Vehicle, string TextureRole, string GuideHash,
+    string Origin, string Source, string SourceHash, string? ProtectionHash, string Color, string PixelsHash);
+
 internal sealed record LiveryProject(string Game, string Vehicle, string VehicleClass, string Template, int Width, int Height,
     Guid GuideLayer, Guid? RegionLayer, Guid? ProtectedLayer, bool LevelsPrepared,
     LiveryZone[] Zones, LiveryModel? Model, LiveryVariant[] Variants, string GuideHash,
@@ -77,7 +80,9 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
     bool LmuShowroomFormat = false, LiveryContinuity[]? Continuities = null, IRacingPaint? IRacing = null,
     RallyPaint? Rally = null, int? Ams2Slot = null, Guid[]? TemplateLayers = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    AceEvoTarget? AceEvo = null)
+    AceEvoTarget? AceEvo = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    LiveryBasePaint? Paint = null)
 {
     internal bool IsTechnical(Guid id) => id == GuideLayer || id == RegionLayer || id == ProtectedLayer
         || TemplateLayers?.Contains(id) == true;
@@ -103,6 +108,13 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
             || Levels is { IsValid: false }
             || Rally is { IsValid: false } || (Ams2Slot is < 0)
             || (AceEvo != null && (Game != "acevo" || !AceEvo.IsValid(GuideHash)))
+            || (Paint is { } paint && (paint.Layer == Guid.Empty || IsTechnical(paint.Layer) || Variants?.Any(v => v?.CustomLayer == paint.Layer) == true
+                || !Text(paint.Game) || !Text(paint.Vehicle) || !Text(paint.TextureRole)
+                || !Hash(paint.GuideHash) || !Hash(paint.PixelsHash) || !Hash(paint.SourceHash)
+                || (paint.ProtectionHash != null && !Hash(paint.ProtectionHash))
+                || paint.Origin is not ("PNG" or "Zones") || !Text(paint.Source) || string.IsNullOrWhiteSpace(paint.Source)
+                || paint.Source.Contains('/') || paint.Source.Contains('\\')
+                || paint.Color is not { Length: 7 } || paint.Color[0] != '#' || !paint.Color.Skip(1).All(Uri.IsHexDigit)))
             || (Continuities is { } routes && (routes.Length > 128 || routes.Any(r => r is not { IsValid: true })
                 || routes.Select(r => r.Group).Distinct().Count() != routes.Length))
             || CustomerId < 0 || Zones is not { Length: <= 256 } || Variants is not { Length: <= 128 }

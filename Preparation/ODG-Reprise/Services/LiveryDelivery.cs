@@ -15,13 +15,20 @@ internal static class LiveryDelivery
     private sealed record Receipt(Dictionary<string, string?> Before, Dictionary<string, string?> After);
 
     internal static string Export(string parent, IReadOnlyDictionary<string, byte[]> textures, string label = "Livree")
+        => Publish(parent, textures, NewLiveryName(label));
+
+    internal static string NewLiveryName(string label = "Livree") => label + "-" + Guid.NewGuid().ToString("N")[..12];
+
+    private static string Publish(string parent, IReadOnlyDictionary<string, byte[]> textures, string name)
     {
         CheckDirectory(parent);
+        if (string.IsNullOrWhiteSpace(name) || Path.GetFileName(name) != name || name is "." or "..")
+            throw new IOException("Nom de dossier de livrée invalide.");
         var stage = NewDirectory(parent, "_odl-export-");
-        var result = Path.Combine(parent, label + "-" + Guid.NewGuid().ToString("N")[..12]);
+        var result = Path.Combine(parent, name);
         try
         {
-            foreach (var (name, bytes) in textures) Write(Path.Combine(stage, name), bytes);
+            foreach (var (file, bytes) in textures) Write(Path.Combine(stage, file), bytes);
             Directory.Move(stage, result);
             return result;
         }
@@ -50,14 +57,33 @@ internal static class LiveryDelivery
         finally { TryDelete(stage); }
     }
 
-    internal static string InstallNewLivery(string destination, IReadOnlyDictionary<string, byte[]> textures, int limit)
+    internal static string InstallNewLivery(string destination, IReadOnlyDictionary<string, byte[]> textures, int limit, string? name = null)
     {
         CheckDirectory(destination);
         using var lease = new FileStream(Path.Combine(destination, ".odl-install.lock"), FileMode.CreateNew,
             FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
         if (Directory.EnumerateDirectories(destination).Count(path => !Path.GetFileName(path).StartsWith('_')) >= limit)
             throw new IOException($"Ce dossier contient déjà {limit} livrées. Choisissez un emplacement d’export.");
-        return Export(destination, textures);
+        return Publish(destination, textures, name ?? NewLiveryName());
+    }
+
+    internal static void VerifyExport(string path, IReadOnlyDictionary<string, byte[]> files, string? zipFolder = null)
+    {
+        if (zipFolder == null)
+        {
+            foreach (var (name, bytes) in files)
+                if (Fingerprint(Path.Combine(path, name)) != Hash(bytes))
+                    throw new IOException($"Vérification impossible pour {name}.");
+            return;
+        }
+        using var zip = ZipFile.OpenRead(path);
+        if (zip.Entries.Count != files.Count) throw new IOException("Nombre de fichiers inattendu dans le ZIP.");
+        foreach (var (name, bytes) in files)
+        {
+            using var input = (zip.GetEntry(zipFolder + "/" + name) ?? throw new IOException($"Fichier absent du ZIP : {name}")).Open();
+            if (!SHA256.HashData(input).AsSpan().SequenceEqual(SHA256.HashData(bytes)))
+                throw new IOException($"Le fichier {name} du ZIP diffère de la sortie attendue.");
+        }
     }
 
     internal static Dictionary<string, string?> Inspect(string destination, IEnumerable<string> names)

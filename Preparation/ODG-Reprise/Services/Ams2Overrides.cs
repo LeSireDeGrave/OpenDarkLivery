@@ -16,31 +16,113 @@ internal static class Ams2Overrides
     internal const string UserFile = Vehicle + ".xml";
     internal const string TemplateFile = Vehicle + "_dist.xml";
     internal sealed record Transfer(Dictionary<string, byte[]> Files, Dictionary<string, string?> Expected, string? PreviousBody);
+    internal sealed record BodySource(string RelativePath, byte[] Bytes);
 
-    internal static string[] InstallationNames(int slot) =>
-        [BodyName(slot), UserFile];
-
-    internal static string[][] RestorationSets(int slot) =>
-        [InstallationNames(slot), [PreviewName(slot), UserFile], [BodyName(slot), PreviewName(slot), UserFile]];
-
-    internal static Transfer Prepare(string directory, int slot, byte[] dds, byte[]? preview = null) =>
-        PrepareFiles(directory, slot, dds, preview);
-
-    internal static Transfer PreparePreview(string directory, int slot, byte[] preview) =>
-        PrepareFiles(directory, slot, null, preview);
-
-    private static Transfer PrepareFiles(string directory, int slot, byte[]? dds, byte[]? preview)
+    internal static BodySource ReadBodySource(string directory, int slot, Ams2Vehicle car)
     {
-        if (!Ams2SlotCatalog.IsKnown(slot))
-            throw new IOException("Cet identifiant n’existe pas dans la liste vérifiée de la Mercedes-AMG GT3 Evo.");
+        var document = Read(Path.Combine(directory, car.UserFile));
+        var matches = document.Root?.Elements("LIVERY_OVERRIDE")
+            .Where(entry => (string?)entry.Attribute("LIVERY") == slot.ToString(CultureInfo.InvariantCulture))
+            .Where(HasBody).ToArray();
+        if (document.Root?.Name != "USER_OVERRIDES" || matches?.Length != 1)
+            throw new InvalidDataException($"Référence BODY indéterminée pour la {car.Name}, slot {slot}.");
+        var entry = matches[0];
+        var relative = ((string)entry.Elements("TEXTURE").Single(element =>
+            string.Equals((string?)element.Attribute("NAME"), "BODY", StringComparison.OrdinalIgnoreCase)).Attribute("PATH")!);
+        var parts = relative.Split(['/', '\\']);
+        if (!string.Equals(Path.GetExtension(relative), ".dds", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Le lien BODY du slot doit désigner un DDS local au dossier de la voiture.");
+        if (parts[^1].StartsWith("odl-body-", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Restaurez le BODY d’origine du slot avant de préparer un nouveau DDS BC3.");
+        var full = LocalBodyPath(directory, parts);
+        using var input = File.OpenRead(full);
+        if (input.Length > 64L * 1024 * 1024) throw new InvalidDataException("Le BODY du slot est trop volumineux.");
+        var bytes = new byte[(int)input.Length];
+        input.ReadExactly(bytes);
+        var first = LiveryDds.ReadBc3(bytes)[0];
+        if ((first.Width, first.Height) != (4096, 6144))
+            throw new InvalidDataException($"Dimensions du BODY d’origine incompatibles avec la {car.Name}.");
+        return new(Path.Combine(parts), bytes);
+    }
+
+    internal static void RefuseBc1OverBc3(string directory, int slot, Ams2Vehicle car)
+    {
+        var xml = Path.Combine(directory, car.UserFile);
+        if (!File.Exists(xml)) return;
+        var entry = Read(xml).Root?.Elements("LIVERY_OVERRIDE").SingleOrDefault(node =>
+            (string?)node.Attribute("LIVERY") == slot.ToString(CultureInfo.InvariantCulture));
+        var relative = (string?)entry?.Elements("TEXTURE").SingleOrDefault(node =>
+            string.Equals((string?)node.Attribute("NAME"), "BODY", StringComparison.OrdinalIgnoreCase))?.Attribute("PATH");
+        if (string.IsNullOrWhiteSpace(relative)) return;
+        var parts = relative.Split(['/', '\\']);
+        string path;
+        try { path = LocalBodyPath(directory, parts); }
+        catch (FileNotFoundException) { return; }
+        catch (DirectoryNotFoundException) { return; }
+        using var input = File.OpenRead(path);
+        Span<byte> header = stackalloc byte[148];
+        var length = input.ReadAtLeast(header, 132, throwOnEndOfStream: false);
+        if (length < 128 || !header[..4].SequenceEqual("DDS "u8)) return;
+        if (header[84..88].SequenceEqual("DXT5"u8) || (header[84..88].SequenceEqual("DX10"u8)
+                && length >= 132 && System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(header[128..]) is >= 76 and <= 78))
+            throw new InvalidDataException($"Le slot {slot} de la {car.Name} utilise un BODY BC3. L’export BC1 vers ce slot est refusé.");
+    }
+
+    private static string LocalBodyPath(string directory, string[] parts)
+    {
+        if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException("Le dossier des overrides ne doit pas être redirigé.");
+        if (parts.Any(part => part.Length == 0 || part is "." or ".." || part.EndsWith('.') || part.EndsWith(' ')
+                || part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
+            throw new InvalidDataException("Le lien BODY du slot doit désigner un DDS local au dossier de la voiture.");
+        var full = directory;
+        foreach (var part in parts)
+        {
+            full = Path.Combine(full, part);
+            if ((File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("Le lien BODY du slot ne doit pas traverser de redirection.");
+        }
+        return full;
+    }
+
+    internal static string[] InstallationNames(int slot, Ams2Vehicle? car = null) =>
+        [BodyName(slot), (car ?? Ams2Vehicle.Mercedes).UserFile];
+
+    internal static string[][] RestorationSets(int slot, Ams2Vehicle? car = null)
+    {
+        var userFile = (car ?? Ams2Vehicle.Mercedes).UserFile;
+        return [InstallationNames(slot, car), [PreviewName(slot), userFile], [BodyName(slot), PreviewName(slot), userFile]];
+    }
+
+    internal static Transfer Prepare(string directory, int slot, byte[] dds, byte[]? preview = null, Ams2Vehicle? car = null) =>
+        PrepareFiles(directory, slot, dds, preview, car ?? Ams2Vehicle.Mercedes);
+
+    internal static byte[] PrepareBc3Configuration(string directory, int slot, byte[] body, byte[]? preview, Ams2Vehicle car) =>
+        PrepareFiles(directory, slot, body, preview, car, export: true).Files[car.UserFile];
+
+    internal static Transfer PreparePreview(string directory, int slot, byte[] preview, Ams2Vehicle? car = null) =>
+        PrepareFiles(directory, slot, null, preview, car ?? Ams2Vehicle.Mercedes);
+
+    private static Transfer PrepareFiles(string directory, int slot, byte[]? dds, byte[]? preview, Ams2Vehicle car, bool export = false)
+    {
+        if (!Ams2SlotCatalog.IsKnown(slot, car))
+            throw new IOException($"Cet identifiant n’existe pas dans la liste vérifiée de la {car.Name}.");
+        var userFile = car.UserFile;
         if (preview != null) Ams2Preview.Validate(preview);
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        if (dds != null) files.Add(BodyName(slot), dds);
-        if (preview != null) files.Add(PreviewName(slot), preview);
-        var names = files.Keys.Append(UserFile).ToArray();
+        var bodyName = export ? "body.dds" : BodyName(slot);
+        var previewName = export ? Ams2Preview.ExportName : PreviewName(slot);
+        if (dds != null)
+        {
+            if (car == Ams2Vehicle.McLaren) LiveryDds.VerifyBc3Reference(ReadBodySource(directory, slot, car).Bytes, dds);
+            else RefuseBc1OverBc3(directory, slot, car);
+            files.Add(bodyName, dds);
+        }
+        if (preview != null) files.Add(previewName, preview);
+        var names = files.Keys.Append(userFile).ToArray();
         var expected = LiveryDelivery.Inspect(directory, names);
-        var current = Path.Combine(directory, UserFile);
-        var source = expected[UserFile] == null ? Path.Combine(directory, TemplateFile) : current;
+        var current = Path.Combine(directory, userFile);
+        var source = expected[userFile] == null ? Path.Combine(directory, car.DistributionFile) : current;
         var document = Read(source);
         var root = document.Root;
         if (root?.Name != "USER_OVERRIDES")
@@ -50,6 +132,8 @@ internal static class Ams2Overrides
                 CultureInfo.InvariantCulture, out var id) && id == slot).ToArray();
         if (matching.Length > 1) throw new IOException("Plusieurs entrées XML utilisent le même identifiant AMS2.");
         var entry = matching.SingleOrDefault();
+        if (car == Ams2Vehicle.McLaren && (entry == null || expected[userFile] == null || !HasBody(entry)))
+            throw new IOException($"Aucune entrée BODY active pour le slot {slot} de la {car.Name}.");
         if (entry == null)
         {
             if (dds == null) throw new IOException("Installez la carrosserie ODL avant de joindre sa miniature.");
@@ -64,10 +148,10 @@ internal static class Ams2Overrides
 
         var previous = dds == null ? null : SetPath(entry.Elements("TEXTURE").Where(texture =>
             string.Equals((string?)texture.Attribute("NAME"), "BODY", StringComparison.OrdinalIgnoreCase)),
-            new XElement("TEXTURE", new XAttribute("NAME", "BODY")), BodyName(slot));
+            new XElement("TEXTURE", new XAttribute("NAME", "BODY")), bodyName);
         if (preview != null)
         {
-            SetPath(entry.Elements("PREVIEWIMAGE"), new XElement("PREVIEWIMAGE"), PreviewName(slot));
+            SetPath(entry.Elements("PREVIEWIMAGE"), new XElement("PREVIEWIMAGE"), previewName);
         }
         using var output = new MemoryStream();
         using (var writer = XmlWriter.Create(output, new XmlWriterSettings
@@ -77,7 +161,7 @@ internal static class Ams2Overrides
             document.Save(writer);
         if (LiveryDelivery.Inspect(directory, names).Any(pair => pair.Value != expected[pair.Key]))
             throw new IOException("Le XML ou la texture a changé pendant la préparation.");
-        files.Add(UserFile, output.ToArray());
+        files.Add(userFile, output.ToArray());
         return new(files, expected, previous);
 
         string? SetPath(IEnumerable<XElement> candidates, XElement created, string name)
@@ -97,9 +181,10 @@ internal static class Ams2Overrides
         }
     }
 
-    internal static IReadOnlyDictionary<int, string> ReadSlotNames(string directory)
+    internal static IReadOnlyDictionary<int, string> ReadSlotNames(string directory, Ams2Vehicle? car = null)
     {
-        var file = Path.Combine(directory, UserFile);
+        car ??= Ams2Vehicle.Mercedes;
+        var file = Path.Combine(directory, car.UserFile);
         var names = new Dictionary<int, string>();
         if (!File.Exists(file)) return names;
         var root = Read(file).Root;
@@ -107,13 +192,20 @@ internal static class Ams2Overrides
         foreach (var entry in root.Elements("LIVERY_OVERRIDE"))
         {
             if (!int.TryParse((string?)entry.Attribute("LIVERY"), NumberStyles.None, CultureInfo.InvariantCulture, out var id)
-                || !Ams2SlotCatalog.IsKnown(id)) continue;
+                || !Ams2SlotCatalog.IsKnown(id, car)) continue;
             var name = (string?)entry.Attribute("NAME");
             if (!names.TryAdd(id, string.IsNullOrWhiteSpace(name) ? "Livrée personnalisée" : name))
                 throw new IOException($"Plusieurs entrées XML utilisent le slot {id}.");
         }
+        if (car == Ams2Vehicle.McLaren)
+            foreach (var entry in root.Elements("LIVERY_OVERRIDE").Where(entry => !HasBody(entry)))
+                if (int.TryParse((string?)entry.Attribute("LIVERY"), out var id)) names.Remove(id);
         return names;
     }
+
+    private static bool HasBody(XElement entry) => entry.Elements("TEXTURE").Count(texture =>
+        string.Equals((string?)texture.Attribute("NAME"), "BODY", StringComparison.OrdinalIgnoreCase)
+        && !string.IsNullOrWhiteSpace((string?)texture.Attribute("PATH"))) == 1;
 
     private static string BodyName(int slot) => "odl-body-" + slot.ToString(CultureInfo.InvariantCulture) + ".dds";
     private static string PreviewName(int slot) => "odl-preview-" + slot.ToString(CultureInfo.InvariantCulture) + ".dds";

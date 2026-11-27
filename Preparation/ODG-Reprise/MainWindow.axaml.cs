@@ -4136,6 +4136,7 @@ public partial class MainWindow : Window
         {
             RefreshLiveryPaintBackground(workshopDocument);
             RefreshWorkshopFooter(workshopDocument);
+            RefreshBasePaintPanel(workshopDocument);
         }
         CanvasViewport.ClearImportFeedback();
         ImageDocumentChanged();

@@ -91,12 +91,12 @@ public partial class MainWindow
         FitWorkshopNavigation(WorkspaceGrid.Bounds.Width);
         WorkshopEditorNavigation.IsVisible = true;
         WorkshopDeliveryStrip.IsVisible = true;
-        var profile = LiveryGames.Get(project.Game);
-        var exportSupported = profile.CanExport
-            && (project.Game != "ams2" || string.Equals(project.Vehicle, Automobilista2Profile.Vehicle, StringComparison.OrdinalIgnoreCase));
+        var profile = LiveryGames.Get(project);
+        var exportSupported = profile.CanExport;
         _workshopFooterContext = WorkshopSecondary("");
         _workshopFooterContext.VerticalAlignment = VerticalAlignment.Center;
         var actions = LiveryRow(
+            WorkshopButton(GuideCaption, ShowWorkshopLiveryGuide),
             WorkshopButton("Enregistrer", () => RunOdlSave(false)),
             WorkshopButton("Exporter…", () => OpenLiveryDelivery(LiveryDeliveryIntent.Export)),
             WorkshopButton("Préflight", () => OpenLiveryDelivery(LiveryDeliveryIntent.Preflight)),
@@ -152,7 +152,7 @@ public partial class MainWindow
     private void RefreshWorkshopFooter(Document document)
     {
         if (_workshopFooterContext == null || document.Livery is not { } project) return;
-        var (width, height) = LiveryGames.Get(project.Game).OutputSize(project);
+        var (width, height) = LiveryGames.Get(project).OutputSize(project);
         var artwork = document.Layers.Where(layer => ArtworkLayerRoles.ForLayer(document, layer) == ArtworkLayerRole.Decoration).ToArray();
         var compatible = project.Model is { UvConfirmed: true } model && _liveryMesh?.Sha256 == model.Sha256;
         _workshopFooterContext.Text = $"{document.Title} · {(compatible ? "UV + 3D compatible" : "UV seulement")} · "

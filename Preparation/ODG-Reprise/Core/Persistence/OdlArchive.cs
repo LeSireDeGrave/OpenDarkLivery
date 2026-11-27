@@ -36,7 +36,8 @@ internal static class OdlArchive
         var expected = JsonSerializer.SerializeToElement(snapshot.Scene, Json);
         var actual = JsonSerializer.SerializeToElement(rebuilt.Scene, Json);
         Require(Equivalent(expected, actual), "Propriété graphique non conservée : " + FirstDifference(expected, actual) + ". Sauvegarde refusée.");
-        var version = snapshot.Scene.LayeredSource != null ? 4 : snapshot.Scene.Livery == null ? 2 : 3;
+        var version = snapshot.Scene.LayeredSource != null || snapshot.Scene.Livery?.Paint != null
+            ? 4 : snapshot.Scene.Livery == null ? 2 : 3;
         ValidateBlobs(snapshot.Blobs, version);
         var document = JsonSerializer.SerializeToUtf8Bytes(snapshot.Scene, Json);
         Require(document.Length <= MaxDocumentBytes, "Description graphique supérieure à 4 Mio.");
@@ -86,7 +87,7 @@ internal static class OdlArchive
                 return new(OdlV1Reader.Read(bytes, manifest.DocumentId, blobs), 1);
             }
             var scene = Parse<OdlScene>(bytes);
-            Require((scene.LayeredSource != null) == (manifest.SchemaVersion == 4)
+            Require((scene.LayeredSource != null || scene.Livery?.Paint != null) == (manifest.SchemaVersion == 4)
                 && (manifest.SchemaVersion == 4 || (scene.Livery != null) == (manifest.SchemaVersion == 3)), "Schéma des données de projet incohérent.");
             scene.Livery?.Validate();
             Require(scene.Id == manifest.DocumentId, "Identité documentaire incohérente.");

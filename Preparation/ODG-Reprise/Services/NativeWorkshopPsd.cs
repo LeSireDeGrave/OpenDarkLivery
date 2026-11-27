@@ -35,6 +35,7 @@ internal static class NativeWorkshopPsd
 
     internal static PsdTemplateResult Prepare(WorkshopVehicle vehicle, string path, int? guideScene = null)
     {
+        if (WorkshopCatalog.Ams2TemplateConflict(vehicle, path) is { } conflict) throw new InvalidDataException(conflict);
         using var sourceGuard = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         var index = PsdTemplateIndex.Read(path);
         var expected = vehicle.IsMercedes ? (4096, 6144) : (vehicle.Width, vehicle.Height);

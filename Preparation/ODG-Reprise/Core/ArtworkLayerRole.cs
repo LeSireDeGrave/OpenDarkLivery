@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace OpenDarkLivery.Candidate.Core;
 
-public enum ArtworkLayerRole { Decoration, UvReference, Protection, Material, ExportMask, Reference }
+public enum ArtworkLayerRole { Decoration, UvReference, Protection, Material, ExportMask, Reference, BasePaint }
 
 internal static class ArtworkLayerRoles
 {
@@ -28,6 +28,7 @@ internal static class ArtworkLayerRoles
     {
         if (document.Livery is { } project)
         {
+            if (project.Paint?.Layer == layer.Id) return ArtworkLayerRole.BasePaint;
             if (project.GuideLayer == layer.Id) return ArtworkLayerRole.UvReference;
             if (project.RegionLayer == layer.Id) return ArtworkLayerRole.Material;
             if (project.ProtectedLayer == layer.Id) return ArtworkLayerRole.Protection;
@@ -60,6 +61,9 @@ internal static class ArtworkLayerRoles
     internal static bool IncludesPaintLayer(Document document, LiveryProject project, ILayer layer, LiveryVariant? variant) =>
         project.IncludesPaintLayer(layer, variant) && ForLayer(document, layer) == ArtworkLayerRole.Decoration;
 
+    internal static bool IsCreationLayer(Document document, ILayer layer) =>
+        ForLayer(document, layer) is ArtworkLayerRole.Decoration or ArtworkLayerRole.BasePaint;
+
     internal static string Label(ArtworkLayerRole role) => role switch
     {
         ArtworkLayerRole.UvReference => "Référence UV · hors export",
@@ -67,6 +71,7 @@ internal static class ArtworkLayerRoles
         ArtworkLayerRole.Material => "Matériau · hors peinture",
         ArtworkLayerRole.ExportMask => "Masque · hors export",
         ArtworkLayerRole.Reference => "Référence · hors export",
+        ArtworkLayerRole.BasePaint => "Peinture de base · couleur modifiable dans l’atelier",
         _ => "Décoration"
     };
 }

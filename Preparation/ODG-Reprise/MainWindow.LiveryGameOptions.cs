@@ -21,7 +21,8 @@ public partial class MainWindow
             return;
         }
         var dialog = LiveryDialog(title, out var body);
-        body.Children.Add(LiveryLabel(LiveryGames.Get(project.Game).Status));
+        var profile = LiveryGames.Get(project);
+        body.Children.Add(LiveryLabel(profile.Status));
         Func<LiveryProject> update;
         switch (project.Game)
         {
@@ -56,10 +57,16 @@ public partial class MainWindow
                     IRacing = new(team.IsChecked == true, number.IsChecked == true, alpha.IsChecked == true) };
                 break;
             case "ams2":
+                if (profile is not Automobilista2Profile { Car: { } ams2Car } ams2) goto default;
+                var errors = CheckLivery(document, project, ams2, out _, out _);
+                if (errors.Count > 0)
+                {
+                    body.Children.Add(LiveryLabel(string.Join("\n", errors)));
+                    goto default;
+                }
                 const string textureOnly = "Exporter le DDS seul";
                 var slot = new ComboBox { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
                 var slotStatus = LiveryLabel("");
-                var ams2 = new Automobilista2Profile();
                 body.Children.Add(LiveryLabel("Identifiants vérifiés dans le jeu avec -showLiveryIDs. Le nom provient du XML actif."));
                 body.Children.Add(slot);
                 body.Children.Add(slotStatus);
@@ -74,7 +81,7 @@ public partial class MainWindow
                     }
                     try
                     {
-                        var slots = Ams2SlotCatalog.Read(root);
+                        var slots = Ams2SlotCatalog.Read(root, ams2Car);
                         _ams2Root = root;
                         slot.ItemsSource = new object[] { textureOnly }.Concat(slots).ToArray();
                         slot.SelectedItem = slots.FirstOrDefault(item => item.Id == project.Ams2Slot) is { } selected
@@ -118,6 +125,9 @@ public partial class MainWindow
         }
         body.Children.Add(LiveryButton("Appliquer", () => dialog.Close(true)));
         if (await dialog.ShowDialog<bool>(this) && ReferenceEquals(document.Livery, project))
+        {
             UpdateLiveryMetadata(document, update(), title);
+            _refreshLiveryGuide?.Invoke();
+        }
     }
 }

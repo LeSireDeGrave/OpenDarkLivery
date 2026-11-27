@@ -13,6 +13,8 @@ internal static class Ams2SlotCatalog
     // IDs observed with -showLiveryIDs on the Mercedes-AMG GT3 Evo.
     private const string VerifiedBuild = "25391793";
     private static readonly int[] VerifiedIds = [51, 52, 53, 54, 55, 56];
+    // BODY entries observed in the McLaren's active XML on this build.
+    private static readonly int[] McLarenIds = [53, 54, 55, 56];
     private static readonly Regex BuildLine = new(@"(?m)^\s*""buildid""\s+""([0-9]+)""\s*$", RegexOptions.CultureInvariant);
 
     internal sealed record Slot(int Id, string Name)
@@ -20,9 +22,27 @@ internal static class Ams2SlotCatalog
         public override string ToString() => $"{Id} · {Name}";
     }
 
-    internal static bool IsKnown(int? id) => id is { } value && Array.IndexOf(VerifiedIds, value) >= 0;
+    private static int[] Ids(Ams2Vehicle car) => car == Ams2Vehicle.McLaren ? McLarenIds : VerifiedIds;
 
-    internal static IReadOnlyList<Slot> Read(string root)
+    internal static bool IsKnown(int? id, Ams2Vehicle? car = null) =>
+        id is { } value && Array.IndexOf(Ids(car ?? Ams2Vehicle.Mercedes), value) >= 0;
+
+    internal static IReadOnlyList<Slot> Read(string root, Ams2Vehicle? car = null)
+    {
+        car ??= Ams2Vehicle.Mercedes;
+        var build = ReadBuild(root);
+        if (build != VerifiedBuild)
+            throw new IOException($"Slots de la {car.Name} non vérifiés pour le build Steam {(build.Length == 0 ? "inconnu" : build)}. "
+                + "L’export du DDS reste disponible.");
+        var directory = Automobilista2Profile.OverrideDirectory(root, car);
+        if (!File.Exists(Path.Combine(directory, car.DistributionFile)))
+            throw new IOException($"Le fichier de distribution AMS2 de la {car.Name} est absent.");
+        var names = Ams2Overrides.ReadSlotNames(directory, car);
+        return Ids(car).Where(id => car != Ams2Vehicle.McLaren || names.ContainsKey(id))
+            .Select(id => new Slot(id, names.GetValueOrDefault(id) ?? "Livrée d’origine")).ToArray();
+    }
+
+    internal static string ReadBuild(string root)
     {
         var game = new DirectoryInfo(root);
         var steamApps = game.Parent?.Parent;
@@ -31,12 +51,7 @@ internal static class Ams2SlotCatalog
         var manifest = Path.Combine(steamApps.FullName, "appmanifest_1066890.acf");
         if (!File.Exists(manifest) || new FileInfo(manifest).Length > 128 * 1024)
             throw new IOException("Le manifeste Steam d’Automobilista 2 est indisponible.");
-        var build = BuildLine.Match(File.ReadAllText(manifest)).Groups[1].Value;
-        if (build != VerifiedBuild)
-            throw new IOException($"Slots Mercedes non vérifiés pour le build Steam {(build.Length == 0 ? "inconnu" : build)}. "
-                + "L’export du DDS reste disponible.");
-        var names = Ams2Overrides.ReadSlotNames(Automobilista2Profile.OverrideDirectory(root));
-        return VerifiedIds.Select(id => new Slot(id, names.GetValueOrDefault(id) ?? "Livrée d’origine")).ToArray();
+        return BuildLine.Match(File.ReadAllText(manifest)).Groups[1].Value;
     }
 
     internal static void EnsureGameClosed()

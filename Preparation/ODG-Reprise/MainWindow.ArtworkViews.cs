@@ -31,6 +31,7 @@ public partial class MainWindow
         CanvasViewport.PreferDirectObjectMove = document?.Livery != null;
         ClearCreationReference();
         _referenceOptions = null;
+        _basePaintPanel = null;
         ClearFinalExport();
         SetArtworkEditingAvailability();
         if (_workshopLayout != 1) CanvasViewport.IsVisible = true;
@@ -59,6 +60,7 @@ public partial class MainWindow
             row.Children.Add(_referenceOptions);
         }
         bar.Children.Add(row);
+        if (document?.Livery != null) bar.Children.Add(CreateBasePaintPanel(document));
         bar.Children.Add(_artworkInteractionHint);
         _artworkVariant = document!.Livery is { } project ? LiveryVariantChoice(project) : null;
         if (_artworkVariant != null)
@@ -78,6 +80,7 @@ public partial class MainWindow
         EndImagePreview(false);
         if (view == ArtworkView.FinalExport) SelectCreationTool();
         _artworkView = view;
+        if (_basePaintPanel != null) _basePaintPanel.IsVisible = view == ArtworkView.Creation;
         if (_referenceOptions != null) _referenceOptions.IsVisible = view != ArtworkView.FinalExport;
         SetArtworkEditingAvailability();
         SetWorkshopLayout(_workshopLayout == 1 || view == ArtworkView.FinalExport ? 0 : _workshopLayout);
@@ -135,22 +138,37 @@ public partial class MainWindow
         {
             byte[] png;
             string label;
+            string? blockingReason = null;
             if (document.Livery is { } project)
             {
-                var profile = LiveryGames.Get(project.Game);
+                var profile = LiveryGames.Get(project);
+                var vehicle = WorkshopCatalog.Resolve(project.Game, project.VehicleClass, project.Vehicle);
                 var chosen = _artworkVariant == null ? null : SelectedLiveryVariant(project, _artworkVariant);
-                var errors = PrepareLiveryPaint(document, project, profile, chosen, out var paint, out var regions);
-                if (errors.Count != 0) throw new InvalidDataException(string.Join("\n", errors));
-                var (width, height) = profile.OutputSize(project);
-                if (profile is Automobilista2Profile or AssettoCorsaRallyProfile)
+                var errors = PrepareLiveryOutput(document, project, profile, chosen, out var paint, out var regions, out var bc3);
+                var (width, height) = errors.Count == 0 ? profile.OutputSize(project) : (project.Width, project.Height);
+                if (errors.Count != 0)
                 {
-                    var filename = profile.TextureNames(project)[0];
-                    var dds = EncodeLivery(profile, project, paint!, regions, null)[filename];
-                    using var decoded = new ImageMagick.MagickImage(dds, ImageMagick.MagickFormat.Dds);
-                    png = decoded.ToByteArray(ImageMagick.MagickFormat.Png32);
+                    blockingReason = string.Join("\n", errors);
+                    var overlay = LiveryTextures.TechnicalImage(document, project.ProtectedLayer, project.ProtectedHash);
+                    paint = CaptureLiveryPaint(document, project, overlay, width, height, chosen, profile.PreserveAlpha(project));
+                }
+                if (blockingReason == null && profile is (Automobilista2Profile or AssettoCorsaRallyProfile))
+                {
+                    try
+                    {
+                        var filename = profile.TextureNames(project)[0];
+                        var dds = bc3?.Patch.Bytes ?? EncodeLivery(profile, project, paint!, regions, null)[filename];
+                        using var decoded = new ImageMagick.MagickImage(dds, ImageMagick.MagickFormat.Dds);
+                        png = decoded.ToByteArray(ImageMagick.MagickFormat.Png32);
+                    }
+                    catch (Exception error)
+                    {
+                        blockingReason = error.Message;
+                        png = LiveryTextures.EncodePng(width, height, paint!);
+                    }
                 }
                 else png = LiveryTextures.EncodePng(width, height, paint!);
-                label = $"{profile.Name} · Peinture {width} × {height} px";
+                label = $"{profile.Name} · {vehicle.Label} ({vehicle.DisplayCategory}) · {width} × {height} px";
             }
             else if (document.LayeredSource is { } source)
             {
@@ -165,10 +183,16 @@ public partial class MainWindow
             using var stream = new MemoryStream(png, writable: false);
             _finalExportBitmap = new Bitmap(stream);
             var caption = WorkshopSecondary(label);
-            var grid = new Grid { RowDefinitions = new("Auto,*"), Margin = new Thickness(12) };
+            var grid = new Grid { RowDefinitions = new("Auto,Auto,*"), Margin = new Thickness(12) };
             var image = new Image { Source = _finalExportBitmap, Stretch = Stretch.Uniform };
-            Grid.SetRow(image, 1);
+            Grid.SetRow(image, 2);
             grid.Children.Add(caption);
+            if (blockingReason != null)
+            {
+                var status = LiveryLabel("Aperçu de la composition · Export bloqué\n" + blockingReason);
+                Grid.SetRow(status, 1);
+                grid.Children.Add(status);
+            }
             grid.Children.Add(image);
             host.Child = grid;
         }
@@ -183,7 +207,10 @@ public partial class MainWindow
         if (_viewModel?.Document is not Document document ||
             document.Livery == null && _artworkView != ArtworkView.TemplateUv)
             return _viewModel!.GetTopLevelShapes();
-        var layers = document.Layers.Where(layer => layer.IsVisible).SelectMany(layer => layer.Shapes);
+        var visibleLayers = document.Layers.Where(layer => layer.IsVisible);
+        if (document.Livery?.Paint is { } paint)
+            visibleLayers = visibleLayers.OrderBy(layer => layer.Id != paint.Layer);
+        var layers = visibleLayers.SelectMany(layer => layer.Shapes);
         if (_artworkView != ArtworkView.TemplateUv) return layers;
         var guides = document.Layers.Where(layer => document.Livery == null && IsUvOverlay(document, layer)).SelectMany(layer => layer.Shapes);
         return layers.Where(shape => ArtworkRole(document, shape) != ArtworkLayerRole.UvReference).Concat(guides);
@@ -196,8 +223,9 @@ public partial class MainWindow
         var location = DocumentHierarchyLocator.Find(document, shape);
         if (location == null) return true;
         if (document.Livery == null && _artworkView == ArtworkView.TemplateUv && IsUvOverlay(document, location.Layer)) return true;
-        return ArtworkLayerRoles.ForShape(document, location.Layer, shape)
-            is ArtworkLayerRole.Decoration or ArtworkLayerRole.Protection;
+        var role = ArtworkLayerRoles.ForShape(document, location.Layer, shape);
+        return role is ArtworkLayerRole.Decoration or ArtworkLayerRole.Protection
+            || role == ArtworkLayerRole.BasePaint && document.Livery is { } project && BasePaint.Pixels(document, project) != null;
     }
 
     private bool IsArtworkNodeInteractive(IShape shape)

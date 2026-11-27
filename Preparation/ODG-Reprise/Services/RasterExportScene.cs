@@ -27,7 +27,8 @@ internal sealed class RasterExportScene
         Guid? layerId, Func<IShape, Control?> createVisual, bool localSelectionOpacity = false,
         IReadOnlyDictionary<IShape, ImageShape?>? substitutions = null, bool keepOriginals = false, ShapeBounds? frameBounds = null,
         Func<ILayer, bool>? includeLayer = null, bool respectLayerVisibility = true,
-        Func<ILayer, IEnumerable<IShape>>? rootShapes = null, Func<ILayer, IShape, bool>? includeShape = null)
+        Func<ILayer, IEnumerable<IShape>>? rootShapes = null, Func<ILayer, IShape, bool>? includeShape = null,
+        Guid? firstLayer = null)
     {
         Dispatcher.UIThread.VerifyAccess();
         if (!Enum.IsDefined(scope)) throw new ArgumentException("Zone d'export invalide.");
@@ -48,7 +49,8 @@ internal sealed class RasterExportScene
             { foreach (var child in group.Children) foreach (var item in Visit(layer, child)) yield return item; }
             else yield return (node, node);
         }
-        var leaves = document.Layers.Where(l => (!respectLayerVisibility || l.IsVisible) && (includeLayer == null || includeLayer(l))
+        var layers = firstLayer.HasValue ? document.Layers.OrderBy(layer => layer.Id != firstLayer.Value) : document.Layers.AsEnumerable();
+        var leaves = layers.Where(l => (!respectLayerVisibility || l.IsVisible) && (includeLayer == null || includeLayer(l))
                 && (scope != RasterExportScope.Layer || l.Id == layerId))
             .SelectMany(l => (rootShapes?.Invoke(l) ?? l.Shapes).SelectMany(s => Visit(l, s)))
             .Where(p => scope != RasterExportScope.Selection || selected.Contains(p.Context)).ToArray();

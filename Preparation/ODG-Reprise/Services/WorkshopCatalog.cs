@@ -17,6 +17,7 @@ internal sealed record WorkshopVehicle(string Game, string Category, string Id, 
 {
     internal bool IsCorvette => Game == "lmu" && Id == WorkshopCatalog.Corvette.Id;
     internal bool IsMercedes => Game == "ams2" && Id == WorkshopCatalog.Mercedes.Id;
+    internal bool HasAms2Export => Game == "ams2" && Ams2Vehicle.Find(Id) != null;
     internal bool IsPeugeot => Game == "acr" && Id == "Peugeot306IIMaxi";
     internal bool IsPorscheRsr => InstalledId == WorkshopCatalog.PorscheRsr.InstalledId;
     internal string DisplayCategory => Reference?.Class.Name ?? Category;
@@ -24,11 +25,12 @@ internal sealed record WorkshopVehicle(string Game, string Category, string Id, 
     internal string ExportStatus => HasQualifiedExport ? "Export natif qualifié" : Game switch
     {
         "acevo" => "Livrée externe · gabarit UV et voiture du garage requis",
-        "ams2" => "Export natif non disponible pour ce véhicule",
+        "ams2" => HasAms2Export ? "Export BODY DDS disponible" : Automobilista2Profile.NoExport,
         "iracing" => "Profil TGA conditionnel · dossier et template requis",
         _ => "Profil natif disponible · véhicule non qualifié en jeu"
     };
-    internal string Key => Game + "/" + (IsMercedes ? WorkshopCatalog.Mercedes.Category : Game == "acr" ? "Rallye" : Category) + "/" + Id;
+    internal string Key => Game + "/" + (IsMercedes ? WorkshopCatalog.Mercedes.Category : Game == "acr" ? "Rallye" : Category)
+        + "/" + (Game == "ams2" && Id == Ams2Vehicle.McLaren.Id ? Ams2Vehicle.McLaren.CatalogId : Id);
     public override string ToString() => Label;
 }
 
@@ -79,8 +81,8 @@ internal sealed class WorkshopCatalog
         _ => null
     };
 
-    internal static Uri? Download(WorkshopVehicle vehicle) => vehicle.IsMercedes
-        ? new("https://downloads.game-automobilista2.com/AMS2/templates/AMS2_merc_amg_gt3_evo_template.rar") : null;
+    internal static Uri? Download(WorkshopVehicle vehicle) => vehicle.HasAms2Export
+        ? new($"https://downloads.game-automobilista2.com/AMS2/templates/{Ams2Vehicle.Find(vehicle.Id)!.Template}.rar") : null;
 
     internal WorkshopResources? Find(WorkshopVehicle vehicle) => Read().Vehicles.GetValueOrDefault(vehicle.Key);
     internal string? SearchDirectory => Read().SearchDirectory;
@@ -128,6 +130,7 @@ internal sealed class WorkshopCatalog
 
     internal static WorkshopVehicle Resolve(string game, string category, string id)
     {
+        if (game == "ams2" && Ams2Vehicle.Find(id) is { } ams2) id = ams2.CatalogId;
         if (game == "lmu")
         {
             if (id.Equals(PorscheRsr.InstalledId, StringComparison.OrdinalIgnoreCase)) id = PorscheRsr.Id;
@@ -147,7 +150,8 @@ internal sealed class WorkshopCatalog
     private static WorkshopVehicle TechnicalVehicle(string game, string category, string id, string label)
     {
         if (game == Corvette.Game && id == Corvette.Id) return Corvette;
-        if (game == Mercedes.Game && id == Mercedes.Id) return Mercedes;
+        if (game == "ams2" && Ams2Vehicle.Find(id) is { } ams2)
+            return ams2 == Ams2Vehicle.Mercedes ? Mercedes : new(game, category, ams2.Id, ams2.Name, ams2.Template, 4096, 6144);
         if (game == "lmu" && (id == PorscheRsr.Id || id == PorscheRsr.Label))
             return PorscheRsr with { Id = id };
         if (game == "lmu" && (id == PorscheGt3.Id || id == PorscheGt3.Label || id == "Porsche 911 GT3 R LMGT3"))
@@ -175,6 +179,14 @@ internal sealed class WorkshopCatalog
             ? TemplateConflict(vehicle, owner, template)
             : null;
     }
+
+    internal static string? Ams2TemplateConflict(WorkshopVehicle vehicle, string template) =>
+        vehicle.Game == "ams2" && Ams2Vehicle.TemplateOwner(template) is { } owner && !owner.MatchesId(vehicle.Id)
+            ? $"Le template « {Path.GetFileName(template)} » appartient à la {owner.Name}. Véhicule sélectionné : {vehicle.Label}."
+            : null;
+
+    internal static string? KnownTemplateConflict(WorkshopVehicle vehicle, string template) =>
+        LmuTemplateConflict(vehicle, template) ?? Ams2TemplateConflict(vehicle, template);
 
     internal static void ValidateLmuPsd(WorkshopVehicle vehicle, string path, string? installedRoot = null)
     {
