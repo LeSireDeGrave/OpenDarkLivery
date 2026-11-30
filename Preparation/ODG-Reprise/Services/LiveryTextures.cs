@@ -124,12 +124,21 @@ internal static class LiveryTextures
         return ImagePixels.FromRgba(width, height, bitmap.GetPixelSpan());
     }
 
-    internal static ImagePixels? TechnicalImage(Document document, Guid? id, string? hash)
+    internal static ImagePixels? TechnicalImage(Document document, Guid? id, string? hash) =>
+        VerifiedAtlasImage(document, id, hash, technical: true);
+
+    internal static ImagePixels? ArtworkGuide(Document document, LiveryProject project) =>
+        VerifiedAtlasImage(document, project.GuideLayer, project.GuideHash, technical: true, requireLayerLock: false);
+
+    internal static ImagePixels? PaintImage(Document document, Guid id, string hash) =>
+        VerifiedAtlasImage(document, id, hash, technical: false);
+
+    private static ImagePixels? VerifiedAtlasImage(Document document, Guid? id, string? hash, bool technical, bool requireLayerLock = true)
     {
         var layer = document.Layers.FirstOrDefault(l => l.Id == id);
-        if (layer is not { IsLocked: true } || layer.Shapes.Count != 1
+        if (layer == null || technical && requireLayerLock && !layer.IsLocked || layer.Shapes.Count != 1
             || layer.Shapes[0] is not ImageShape { AvailablePixels: { } pixels, Link: null, IsLocked: true, Clip: null } image
-            || pixels.ContentKey != hash || image.Adjustments != ImageAdjustments.Neutral || image.VisualStyle.Opacity != 1)
+            || pixels.ContentKey != hash || image.Adjustments != ImageAdjustments.Neutral || technical && image.VisualStyle.Opacity != 1)
             return null;
         var transform = AffineGeometry.EffectiveTransform(image) * image.PixelPlacement;
         var page = document.PageBounds;

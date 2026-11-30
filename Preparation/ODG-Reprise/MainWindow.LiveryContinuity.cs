@@ -134,7 +134,7 @@ public partial class MainWindow
         var w = Math.Max(1, (int)(project.Width * scale));
         var h = Math.Max(1, (int)(project.Height * scale));
         var overlay = LiveryTextures.TechnicalImage(document, project.ProtectedLayer, project.ProtectedHash);
-        var originalTexture = CaptureLiveryPaint(document, project, overlay, w, h, variant);
+        var originalTexture = CaptureLiveryPaint(document, project, overlay, w, h, variant, applyUvPadding: false);
         preview.SetTexture(originalTexture, w, h);
         if (existing != null)
             preview.LockRouteView(new((float)existing.Yaw, (float)existing.Pitch, (float)existing.Distance,
@@ -221,7 +221,7 @@ public partial class MainWindow
                 if (closed || revision != current) return;
                 var staged = BuildLiveryContinuityGroup(document.PageBounds, result, paint, Guid.NewGuid(), "Aperçu du raccord");
                 preview.SetTexture(CaptureLiveryPaint(document, project, overlay, w, h, variant,
-                    rootShapes: currentLayer => PreviewRoots(currentLayer, staged)), w, h);
+                    rootShapes: currentLayer => PreviewRoots(currentLayer, staged), applyUvPadding: false), w, h);
                 preview.SetRoute([], 0, false, brush);
                 calculated = result;
                 var surfaces = string.Join(" → ", result.Surfaces.Take(8).Select(x => x.Length == 0 ? "Carrosserie" : x));

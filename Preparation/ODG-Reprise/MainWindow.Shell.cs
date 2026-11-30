@@ -49,6 +49,11 @@ public partial class MainWindow
 
     private void ResetStartupLayout()
     {
+        if (_freeWorkshopLayout != null)
+        {
+            DockShell.Restore(CreateStudioLayout(CreateStartupLayout()));
+            return;
+        }
         DockShell.Restore(CreateStartupLayout());
         DockShell.ShowPanel("properties");
     }
@@ -56,6 +61,7 @@ public partial class MainWindow
     private void InitializeShell()
     {
         InitializeEditingGuideVisibility();
+        InitializeRasterPainting();
         var document=new ToolbarDockHost();
         foreach(var control in ShellControlStorage.Children.ToArray())ShellControlStorage.Children.Remove(control);
         document.SetContent(CreateWorkshopWorkspace());OuterToolbarHost.SetContent(DockShell);
@@ -68,6 +74,7 @@ public partial class MainWindow
         _stainedGlassPanel=new StainedGlassPanelControl();
         InitializeStainedGlass();
         CanvasViewport.PaintOverlayRequested+=DrawGradientHandles;
+        CanvasViewport.PaintOverlayRequested+=DrawPaintMaskOverlay;
         _colorsPanel.EyedropperRequested+=()=>StartColorTool(ColorTool.Eyedropper);
         _colorsPanel.GradientToolRequested+=()=>StartColorTool(ColorTool.Gradient);
         _recentSaveTimer.Tick+=(_,_)=>FlushRecentColor();
@@ -77,12 +84,11 @@ public partial class MainWindow
         _colorsPanel.TargetChanged+=()=> { synchronizingPaletteTarget=true;try {var index=_colorsPanel.Target==PaletteTarget.Stroke?1:_colorsPanel.Target==PaletteTarget.Stop?-1:0;QuickPaletteTarget.PlaceholderText=index<0?"Stop actif":"";QuickPaletteTarget.SelectedIndex=index;ToolTip.SetTip(QuickPaletteTarget,index<0?"Cible des palettes : stop actif":"Cible des palettes : remplissage ou contour");}finally {synchronizingPaletteTarget=false;}RefreshRecentPalette(); };
         _workspaceLayoutStore=new WorkspaceLayoutStore(Path.Combine(CandidatePaths.DataDirectory,"OpenDarkLivery.Candidate","workspace-layout.json"));
         static Control Scroll(Control content)=>new ScrollViewer { Content=content,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
-        DockShell.Initialize(document,new (string,string,Control)[]
+        DockShell.Initialize(CreateStudioFrame(document),new (string,string,Control)[]
         {
             ("objects","Objets & calques",ObjectBrowserView),("properties","Propriétés",ShapePropertiesView),("vitrail","Vitrail",_stainedGlassPanel),
             ("shapes","Formes",Scroll(CreationToolPalette)),("creations",WindowUx.Text("Creations.Title"),new CreationsPanelControl(_creationCatalog)),
             ("library","Bibliothèque",LibraryPanel),("agent","Agent IA",AgentDockHost),("colors","Couleurs",_colorsPanel),
-            ("workshop-tools","Outils de création",CreateWorkshopTools()),
             ("workshop-resources","Ressources de la livrée",CreateWorkshopResourcesPanel())
         },CreateStartupLayout());
         // A former session must not hide Properties, including at compact widths.
@@ -91,11 +97,17 @@ public partial class MainWindow
         _stainedGlassPanel.SuggestionsExpandedChanged+=expanded=>{DockShell.Layout.StainedGlassSuggestionsExpanded=expanded;_layoutSaveTimer.Stop();_layoutSaveTimer.Start();};
         ShapePropertiesView.OpenStainedGlassRequested+=OpenStainedGlassPanel;
         _contextFrame=new ToolbarFrame("Contextuelle",ContextToolBar,ContextExtras);
+        _contextFrame.ExtrasOrientationChanged += ArrangeRasterContext;
         _toolbarDock=new ToolbarDockController(OuterToolbarHost,document,new Dictionary<string,ToolbarFrame> { ["main"]=new("Outils",MainToolBar),["context"]=_contextFrame },()=>DockShell.Layout);
-        _toolbarDock.Changed+=()=> { _layoutSaveTimer.Stop();_layoutSaveTimer.Start();UpdateToolbarMenu();UpdateShellContext(); };
-        _layoutSaveTimer.Tick+=(_,_)=> { _layoutSaveTimer.Stop();_workspaceLayoutStore.Save(DockShell.Layout); };
+        _toolbarDock.Changed+=()=>
+        {
+            if (_freeWorkshopLayout != null)
+                _freeWorkshopLayout.StudioContext = DockShell.Layout.Toolbars.Single(toolbar => toolbar.Id == "context");
+            _layoutSaveTimer.Stop();_layoutSaveTimer.Start();UpdateToolbarMenu();UpdateShellContext();
+        };
+        _layoutSaveTimer.Tick+=(_,_)=> { _layoutSaveTimer.Stop();_workspaceLayoutStore.Save(_freeWorkshopLayout ?? DockShell.Layout); };
         DockShell.LayoutChanged+=()=> { _stainedGlassPanel.SuggestionsExpanded=DockShell.Layout.StainedGlassSuggestionsExpanded;_layoutSaveTimer.Stop();_layoutSaveTimer.Start();UpdatePanelMenu();_toolbarDock.Refresh();UpdateToolbarMenu();UpdateShellContext(); };
-        Closed+=(_,_)=> { _layoutSaveTimer.Stop();_workspaceLayoutStore.Save(DockShell.Layout);FlushRecentColor();_colorsPanel.Dispose();CompactColorPickerControl.RecentColors.Changed-=RefreshRecentPalette;if(_boundShellProperties!=null){_boundShellProperties.PropertyChanged-=OnShellPropertiesChanged;_boundShellProperties.ColorApplied-=OnShellColorApplied;} };
+        Closed+=(_,_)=> { _layoutSaveTimer.Stop();_workspaceLayoutStore.Save(_freeWorkshopLayout ?? DockShell.Layout);FlushRecentColor();_colorsPanel.Dispose();CompactColorPickerControl.RecentColors.Changed-=RefreshRecentPalette;if(_boundShellProperties!=null){_boundShellProperties.PropertyChanged-=OnShellPropertiesChanged;_boundShellProperties.ColorApplied-=OnShellColorApplied;} };
         TextContextEditors.DataContext=_shapeProperties;QuickColorAccess.DataContext=_shapeProperties;
         ShellAction Add(string id,string label,string icon,string group,Action run,Func<bool>? enabled=null,Func<bool>? selected=null,List<ShellAction>? list=null)
         {
@@ -224,6 +236,8 @@ public partial class MainWindow
     private void UpdateToolbarMenu()
     {
         if(_toolbarDock==null)return;WorkspaceToolbarsMenu.Items.Clear();
+        WorkspaceToolbarsMenu.IsEnabled = _freeWorkshopLayout == null;
+        if (_freeWorkshopLayout != null) return;
         foreach(var (id,title) in new[]{("main","Outils"),("context","Contextuelle")})
         {
             var menu=new MenuItem { Header=title,Classes={"od-navigation"} };foreach(var item in _toolbarDock.MenuItems(id))menu.Items.Add(item);WorkspaceToolbarsMenu.Items.Add(menu);
@@ -288,15 +302,22 @@ public partial class MainWindow
             QuickColorAccess.DataContext=_shapeProperties;TextContextEditors.DataContext=_shapeProperties;_colorsPanel?.SetProperties(_shapeProperties!);
         }
         var selection=_selectionService.GetSelectedShapes();var kind=selection.Count>1?"Sélection multiple":selection.FirstOrDefault() switch { ITextShape=>"Texte",ITypedPathShape=>"Chemin",IGroupShape=>"Groupe",null=>_shellLayerContext?"Calque":"Document",_=>"Forme" };
+        if (_rasterContext != null)
+        {
+            _rasterContext.IsVisible = RasterActive;
+            _contextFrame?.WrapExtras(RasterActive);
+            ContextExtras.Orientation = RasterActive ? Avalonia.Layout.Orientation.Vertical : Avalonia.Layout.Orientation.Horizontal;
+        }
+        ContextToolBar.IsVisible = !RasterActive;
         CanvasViewport.FindControl<MenuItem>("EditPathNodesDirectContextMenuItem")!.IsVisible = selection is [ITypedPathShape] && _pathNodeEditing == null;
         RefreshTextPathCommands();
-        ShellContextLabel.Text=selection is [CompoundPathShape]?"Chemin composé":kind;ShellContextLabel.IsVisible=Bounds.Width>=900;
-        TextContextEditors.IsVisible=kind=="Texte" && Bounds.Width>=1100 && _contextFrame?.IsVertical!=true;
+        ShellContextLabel.Text=selection is [CompoundPathShape]?"Chemin composé":kind;ShellContextLabel.IsVisible=!RasterActive && Bounds.Width>=900;
+        TextContextEditors.IsVisible=!RasterActive && kind=="Texte" && Bounds.Width>=1100 && _contextFrame?.IsVertical!=true;
         var actions=kind switch
         {
             "Texte"=>_textActions.Concat(_shellActions.Where(a=>a.Id is "path.convert" or "path.offset")),
             "Chemin"=>_nodeActions.Concat(_shellActions.Where(a=>a.Group is "path" or "transform")),
-            "Calque"=>_layerActions.AsEnumerable(),
+            "Calque"=>_freeWorkshopLayout == null ? _layerActions.AsEnumerable() : Enumerable.Empty<ShellAction>(),
             "Document"=>_shellActions.Where(a=>a.Group == "view"),
             "Groupe"=>_shellActions.Where(a=>a.Group is "transform" or "align"),
             _=>_shellActions.Where(a=>a.Group is "transform" or "boolean" or "path" or "align")

@@ -47,6 +47,12 @@
                             <Slider x:Name="ValueSlider" Grid.Column="1" Minimum="0" Maximum="1"
                                     Background="Transparent" ValueChanged="OnHsvChanged" />
                         </Grid>
+                        <Grid x:Name="NumericHsv" IsVisible="False" ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="4">
+                            <TextBlock Text="H (°)" /><TextBlock Grid.Column="1" Text="S (%)" /><TextBlock Grid.Column="2" Text="V (%)" />
+                            <NumericUpDown x:Name="HueInput" Grid.Row="1" Minimum="0" Maximum="360" FormatString="0.#" ValueChanged="OnNumericHsvChanged" />
+                            <NumericUpDown x:Name="SaturationInput" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="100" FormatString="0.#" ValueChanged="OnNumericHsvChanged" />
+                            <NumericUpDown x:Name="ValueInput" Grid.Row="1" Grid.Column="2" Minimum="0" Maximum="100" FormatString="0.#" ValueChanged="OnNumericHsvChanged" />
+                        </Grid>
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                             <TextBlock Text="{DynamicResource Color.Code}" TextWrapping="Wrap" MaxWidth="125" VerticalAlignment="Center" />
                             <TextBox x:Name="HexTextBox" Grid.Column="1" HorizontalContentAlignment="Center"
@@ -58,7 +64,7 @@
                             <NumericUpDown x:Name="GreenInput" Grid.Column="1" Grid.Row="1" Minimum="0" Maximum="255" FormatString="0" ValueChanged="OnRgbChanged" ToolTip.Tip="Vert (0–255)" />
                             <NumericUpDown x:Name="BlueInput" Grid.Column="2" Grid.Row="1" Minimum="0" Maximum="255" FormatString="0" ValueChanged="OnRgbChanged" ToolTip.Tip="Bleu (0–255)" />
                         </Grid>
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <Grid x:Name="AlphaControls" ColumnDefinitions="Auto,*" ColumnSpacing="8">
                             <TextBlock Text="{DynamicResource Color.Opacity}" TextWrapping="Wrap" MaxWidth="125" VerticalAlignment="Center" />
                             <NumericUpDown x:Name="AlphaInput" Grid.Column="1" Minimum="0" Maximum="100" Increment="1" FormatString="0.##" ValueChanged="OnRgbChanged" ToolTip.Tip="Opacité de cette couleur (0–100 %)" />
                         </Grid>

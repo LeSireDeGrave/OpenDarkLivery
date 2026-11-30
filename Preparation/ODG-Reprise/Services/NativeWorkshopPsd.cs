@@ -14,6 +14,8 @@ internal sealed record PsdTemplateResult(string Guide, string? Protection, PsdTe
 
 internal static class NativeWorkshopPsd
 {
+    internal const string BodyPaintMaskName = "Body Paint Mask";
+
     internal static (PsdTemplateIndex Index, byte[] Preview) Inspect(string path)
     {
         var index = PsdTemplateIndex.Read(path);
@@ -108,6 +110,18 @@ internal static class NativeWorkshopPsd
                 SavePng(rendered, reference);
                 parts.Add(new("Region · référence", reference, bounds.Left, bounds.Top));
             }
+        }
+
+        // Only an explicitly named, aligned mask is eligible. The Porsche's
+        // "Mask(Disable for export)" and the UV guide serve different purposes.
+        var bodyMasks = index.Layers.Where(layer => layer.Name == BodyPaintMaskName && PsdArtworkReader.HasPixels(layer)
+            && layer.Blend == "norm" && !layer.Clipped && layer.Opacity == 255).Take(2).ToArray();
+        if (!vehicle.IsMercedes && bodyMasks.Length == 1 && parts.Count < 20)
+        {
+            using var rendered = Render(path, index, bodyMasks, new(0, 0, index.Width, index.Height));
+            var filename = Path.Combine(folder, "body-paint-mask.png");
+            SavePng(rendered, filename);
+            parts.Add(new(BodyPaintMaskName, filename, 0, 0));
         }
 
         var levels = index.Layers.FirstOrDefault(layer => layer.Visible && layer.Levels != null)?.Levels;
@@ -220,6 +234,6 @@ internal static class NativeWorkshopPsd
         var root = Environment.GetEnvironmentVariable("OdlArtifactsRoot")
             ?? (OperatingSystem.IsWindows() && Directory.Exists(@"E:\OpenDarkLivery\Development")
                 ? @"E:\OpenDarkLivery\Development" : CandidatePaths.DataDirectory);
-        return Path.Combine(root, "workshop-resources", $"native-psd-v6-{(vehicle.IsPorscheRsr ? "rsr" : vehicle.IsMercedes ? "ams2" : "uv")}-{hash}-{scene}");
+        return Path.Combine(root, "workshop-resources", $"native-psd-v7-{(vehicle.IsPorscheRsr ? "rsr" : vehicle.IsMercedes ? "ams2" : "uv")}-{hash}-{scene}");
     }
 }

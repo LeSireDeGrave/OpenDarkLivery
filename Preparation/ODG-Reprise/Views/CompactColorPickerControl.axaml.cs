@@ -73,6 +73,12 @@ public partial class CompactColorPickerControl : UserControl
     }
 
     private void OnSwatchClick(object? sender, RoutedEventArgs e) => RefreshRecentColors();
+    internal void UseBodyPaintFields()
+    {
+        NumericHsv.IsVisible = true;
+        AlphaControls.IsVisible = false;
+        HexTextBox.PlaceholderText = "#RRGGBB";
+    }
     private void OnPickerOpened(object? sender, EventArgs e) => SetPickerOpen(true);
     private void OnPickerClosed(object? sender, EventArgs e) => SetPickerOpen(false);
 
@@ -104,6 +110,7 @@ public partial class CompactColorPickerControl : UserControl
         MixedIndicator.IsVisible = false;
         var (h, s, v) = ToHsv(color);
         HueSlider.Value = h; SaturationSlider.Value = s; ValueSlider.Value = v;
+        SynchronizeNumericHsv(h, s, v);
         HexTextBox.Text = color.ToHex(); SetPreview(color); UpdateVisualTracks(h, s);
         SynchronizeRgb(color);
         _synchronizing = false;
@@ -117,6 +124,19 @@ public partial class CompactColorPickerControl : UserControl
     }
 
     private void OnHexLostFocus(object? sender, RoutedEventArgs e) => ApplyHexText();
+    private void SynchronizeNumericHsv(double hue, double saturation, double value)
+    {
+        HueInput.Value = (decimal)hue;
+        SaturationInput.Value = (decimal)(saturation * 100);
+        ValueInput.Value = (decimal)(value * 100);
+    }
+
+    private void OnNumericHsvChanged(object? sender, NumericUpDownValueChangedEventArgs e)
+    {
+        if (_synchronizing || HueInput?.Value is not { } hue || SaturationInput?.Value is not { } saturation
+            || ValueInput?.Value is not { } value) return;
+        ApplyColor(FromHsv((double)hue, (double)saturation / 100, (double)value / 100, _alpha));
+    }
     private void OnHexTextChanged(object? sender,TextChangedEventArgs e)
     {
         if(_synchronizing || HexTextBox.Text?.Length is not (7 or 9))return;
@@ -159,6 +179,7 @@ public partial class CompactColorPickerControl : UserControl
         SetCurrentValue(ColorHexProperty, color.ToHex()); HexTextBox.Text = ColorHex; SetPreview(color);
         MixedIndicator.IsVisible = false;
         var (h, s, v) = ToHsv(color); HueSlider.Value = h; SaturationSlider.Value = s; ValueSlider.Value = v;
+        SynchronizeNumericHsv(h, s, v);
         UpdateVisualTracks(h, s); _changedWhileOpen |= IsPickerOpen;
         SynchronizeRgb(color);
         _synchronizing = false;

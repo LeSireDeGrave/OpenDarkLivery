@@ -33,6 +33,7 @@ public partial class MainWindow
 
     private void SelectCreationTool()
     {
+        StopRasterTool();
         EndInlineTextEditing();
         CancelImagePlacement();
         CancelDragCreation();
@@ -51,8 +52,13 @@ public partial class MainWindow
         CanvasViewport.InteractionSurface.Cursor = new Cursor(StandardCursorType.Cross);
         CanvasViewport.InteractionSurface.Focus();
         RefreshTransformationSelection();
-        CreationHint(type == ShapeType.Rectangle ? "Glissez sur le dessin pour tracer un rectangle."
-            : "Glissez sur le dessin pour tracer une ellipse.");
+        CreationHint(type switch
+        {
+            ShapeType.Rectangle => "Glissez pour tracer un rectangle.",
+            ShapeType.Ellipse => "Glissez pour tracer une ellipse.",
+            ShapeType.Line => "Glissez du début à la fin du segment.",
+            _ => "Glissez pour tracer un polygone régulier."
+        });
     }
 
     private bool PressDragCreation(PointerPressedEventArgs e, Avalonia.Point screen, Avalonia.Point world)
@@ -61,10 +67,20 @@ public partial class MainWindow
         _creationPointer = e.Pointer;
         _creationScreenStart = screen;
         _creationStart = new(world.X, world.Y);
-        _creationPreview = type == ShapeType.Rectangle
-            ? new Avalonia.Controls.Shapes.Rectangle() : new Avalonia.Controls.Shapes.Ellipse();
+        _creationPreview = type switch
+        {
+            ShapeType.Line => new Avalonia.Controls.Shapes.Line(),
+            ShapeType.Ellipse => new Avalonia.Controls.Shapes.Ellipse(),
+            ShapeType.RegularPolygon => new Avalonia.Controls.Shapes.Polygon(),
+            _ => new Avalonia.Controls.Shapes.Rectangle()
+        };
         var ink = SemanticThemeResource.GetBrush(this, "CanvasSelectionBrush", "AccentBrush");
         _creationPreview.Fill = ink;
+        if (_creationPreview is Avalonia.Controls.Shapes.Line)
+        {
+            _creationPreview.Stroke = ink;
+            _creationPreview.StrokeThickness = 2 / CanvasViewport.ViewportState.EffectivePixelsPerMillimeter;
+        }
         _creationPreview.Opacity = 0.55;
         _creationPreview.IsHitTestVisible = false;
         DrawingCanvas.Children.Add(_creationPreview);
@@ -77,6 +93,25 @@ public partial class MainWindow
     private void UpdateDragCreation(Avalonia.Point world)
     {
         if (_creationPreview is not { } preview) return;
+        if (preview is Avalonia.Controls.Shapes.Line line)
+        {
+            line.StartPoint = new(_creationStart.X, _creationStart.Y);
+            line.EndPoint = world;
+            return;
+        }
+        if (preview is Avalonia.Controls.Shapes.Polygon polygon)
+        {
+            var centerX = (_creationStart.X + world.X) / 2;
+            var centerY = (_creationStart.Y + world.Y) / 2;
+            var radiusX = Math.Abs(_creationStart.X - world.X) / 2;
+            var radiusY = Math.Abs(_creationStart.Y - world.Y) / 2;
+            polygon.Points = Enumerable.Range(0, 6).Select(i =>
+            {
+                var angle = Math.PI * (i / 3d - .5);
+                return new Avalonia.Point(centerX + radiusX * Math.Cos(angle), centerY + radiusY * Math.Sin(angle));
+            }).ToList();
+            return;
+        }
         Canvas.SetLeft(preview, Math.Min(_creationStart.X, world.X));
         Canvas.SetTop(preview, Math.Min(_creationStart.Y, world.Y));
         preview.Width = Math.Abs(world.X - _creationStart.X);
@@ -88,14 +123,16 @@ public partial class MainWindow
         if (e.Pointer != _creationPointer || _dragCreationTool is not { } type) return false;
         var screen = e.GetPosition(CanvasViewport.InteractionSurface);
         var world = GetWorldPointerPosition(e);
-        bool dimensions = Math.Abs(screen.X - _creationScreenStart.X) >= 3
-            && Math.Abs(screen.Y - _creationScreenStart.Y) >= 3;
+        var dx = Math.Abs(screen.X - _creationScreenStart.X);
+        var dy = Math.Abs(screen.Y - _creationScreenStart.Y);
+        bool dimensions = type == ShapeType.Line ? dx >= 3 || dy >= 3 : dx >= 3 && dy >= 3;
         var start = _creationStart;
         CancelDragCreation();
         if (dimensions)
         {
-            var shape = ShapeCatalog.CreateDefault(type, new((start.X + world.X) / 2, (start.Y + world.Y) / 2));
-            shape.Resize(Math.Abs(world.X - start.X), Math.Abs(world.Y - start.Y));
+            var shape = type == ShapeType.Line ? new LineShape(start, new(world.X, world.Y))
+                : ShapeCatalog.CreateDefault(type, new((start.X + world.X) / 2, (start.Y + world.Y) / 2));
+            if (type != ShapeType.Line) shape.Resize(Math.Abs(world.X - start.X), Math.Abs(world.Y - start.Y));
             CommitDrawnShape(shape);
         }
         else

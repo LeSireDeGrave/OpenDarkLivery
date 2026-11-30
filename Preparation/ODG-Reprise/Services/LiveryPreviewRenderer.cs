@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Linq;
 using System.Numerics;
 using System.Threading;
 using OpenDarkLivery.Candidate.Core;
@@ -15,6 +16,11 @@ internal static class LiveryPreviewRenderer
     internal readonly record struct Projected(Vector2 Screen, float ReciprocalDepth);
     private static readonly Vector3 Key = Vector3.Normalize(new(-.45f, .75f, -.65f));
     private static readonly Vector3 Fill = Vector3.Normalize(new(.9f, .2f, .55f));
+    private static readonly float[] Linear = Enumerable.Range(0, 256).Select(channel =>
+    {
+        var value = channel / 255f;
+        return value <= .04045f ? value / 12.92f : MathF.Pow((value + .055f) / 1.055f, 2.4f);
+    }).ToArray();
 
     internal static LiveryFrame Render(LiveryObjMesh mesh, byte[]? texture, int textureWidth, int textureHeight,
         LiveryZone[] zones, LiveryCamera camera, LiveryPreviewMode mode, int width, int height, CancellationToken token,
@@ -32,7 +38,7 @@ internal static class LiveryPreviewRenderer
             pixels.AsSpan(y * width, width).Fill(Argb(shade, shade + 3, shade + 8));
         }
 
-        var rotation = Quaternion.CreateFromYawPitchRoll(camera.Yaw, camera.Pitch, 0);
+        var rotation = Rotation(mesh, camera);
         var positions = new Vector3[mesh.Positions.Length];
         var projected = new Projected[mesh.Positions.Length];
         for (var i = 0; i < positions.Length; i++)
@@ -43,7 +49,16 @@ internal static class LiveryPreviewRenderer
         }
 
         long samples = 0;
-        for (var index = 0; index < mesh.Faces.Length; index++)
+        var source = mesh.Source;
+        var order = Enumerable.Range(0, mesh.Faces.Length);
+        if (source != null && mode == LiveryPreviewMode.Paint && source.Materials.Any(material => material.Alpha == "BLEND"))
+        {
+            bool Blends(int i) => source.Material(mesh.Faces[i].Material).Alpha == "BLEND";
+            order = order.Where(i => !Blends(i)).Concat(order.Where(Blends)
+                .OrderByDescending(i => positions[mesh.Faces[i].A.Position].Z + positions[mesh.Faces[i].B.Position].Z
+                    + positions[mesh.Faces[i].C.Position].Z));
+        }
+        foreach (var index in order)
         {
             if ((index & 127) == 0) token.ThrowIfCancellationRequested();
             var face = mesh.Faces[index];
@@ -58,7 +73,8 @@ internal static class LiveryPreviewRenderer
             var bottom = Math.Min(height - 1, (int)MathF.Ceiling(Math.Max(a.Screen.Y, Math.Max(b.Screen.Y, c.Screen.Y))));
             if (left > right || top > bottom) continue;
             samples += (long)(right - left + 1) * (bottom - top + 1);
-            if (samples > 24_000_000) throw new InvalidOperationException("Trop de faces superposées. Réduisez le zoom ou simplifiez le modèle.");
+            if (samples > (source == null ? 24_000_000 : 48_000_000))
+                throw new InvalidOperationException("Trop de faces superposées. Réduisez le zoom ou simplifiez le modèle.");
 
             var normal = Vector3.Normalize(Vector3.Cross(positions[face.B.Position] - positions[face.A.Position],
                 positions[face.C.Position] - positions[face.A.Position]));
@@ -67,6 +83,20 @@ internal static class LiveryPreviewRenderer
             var uvA = mesh.Uvs[face.A.Uv] * a.ReciprocalDepth;
             var uvB = mesh.Uvs[face.B.Uv] * b.ReciprocalDepth;
             var uvC = mesh.Uvs[face.C.Uv] * c.ReciprocalDepth;
+            var material = source?.Material(face.Material);
+            var painted = face.ActiveUv && texture != null;
+            var importedTexture = !painted && mode == LiveryPreviewMode.Paint && material?.Image is { } image
+                ? source?.PreviewImage(image) : null;
+            var opacityTexture = mode == LiveryPreviewMode.Paint && material?.OpacityImage is { } opacityImage
+                ? source?.PreviewImage(opacityImage) : null;
+            var hasOriginalMap = importedTexture != null || opacityTexture != null;
+            var originalA = hasOriginalMap ? mesh.Uvs[face.A.MaterialUv] * a.ReciprocalDepth : Vector2.Zero;
+            var originalB = hasOriginalMap ? mesh.Uvs[face.B.MaterialUv] * b.ReciprocalDepth : Vector2.Zero;
+            var originalC = hasOriginalMap ? mesh.Uvs[face.C.MaterialUv] * c.ReciprocalDepth : Vector2.Zero;
+            var smooth = source != null && face.A.Normal >= 0 && face.B.Normal >= 0 && face.C.Normal >= 0;
+            var nA = smooth ? Vector3.Transform(source!.Normal(face.A.Normal), rotation) * a.ReciprocalDepth : Vector3.Zero;
+            var nB = smooth ? Vector3.Transform(source!.Normal(face.B.Normal), rotation) * b.ReciprocalDepth : Vector3.Zero;
+            var nC = smooth ? Vector3.Transform(source!.Normal(face.C.Normal), rotation) * c.ReciprocalDepth : Vector3.Zero;
             var edgeA = 1.2f * Vector2.Distance(b.Screen, c.Screen) / Math.Abs(area);
             var edgeB = 1.2f * Vector2.Distance(c.Screen, a.Screen) / Math.Abs(area);
             var edgeC = 1.2f * Vector2.Distance(a.Screen, b.Screen) / Math.Abs(area);
@@ -82,6 +112,49 @@ internal static class LiveryPreviewRenderer
                 var at = y * width + x;
                 if (z <= depth[at]) continue;
                 var uv = (wa * uvA + wb * uvB + wc * uvC) / z;
+                var luminance = light;
+                if (smooth && mode == LiveryPreviewMode.Paint)
+                {
+                    var n = wa * nA + wb * nB + wc * nC;
+                    if (n.LengthSquared() > 0) n = Vector3.Normalize(n.Z > 0 ? -n : n);
+                    luminance = .45f + .43f * Math.Max(0, Vector3.Dot(n, Key)) + .12f * Math.Max(0, Vector3.Dot(n, Fill));
+                }
+                if (material != null && mode == LiveryPreviewMode.Paint)
+                {
+                    var color = material.Color;
+                    var original = hasOriginalMap ? (material.Placement ?? ModelTexturePlacement.Default).
+                        Map((wa * originalA + wb * originalB + wc * originalC) / z) : Vector2.Zero;
+                    if (painted)
+                    {
+                        var offset = Offset(textureWidth, textureHeight, uv);
+                        color = new(Linear[texture![offset]], Linear[texture[offset + 1]], Linear[texture[offset + 2]],
+                            color.W * texture[offset + 3] / 255f);
+                    }
+                    else if (importedTexture != null)
+                    {
+                        var offset = Offset(importedTexture.Width, importedTexture.Height, original);
+                        var rgba = importedTexture.Rgba;
+                        color *= new Vector4(Linear[rgba[offset]], Linear[rgba[offset + 1]], Linear[rgba[offset + 2]], rgba[offset + 3] / 255f);
+                    }
+                    if (opacityTexture != null)
+                        color.W *= opacityTexture.Rgba[Offset(opacityTexture.Width, opacityTexture.Height, original)] / 255f;
+                    if (material.Alpha == "MASK" && color.W < material.Cutoff || material.Alpha == "BLEND" && color.W <= 0) continue;
+                    faceIndices[at] = index;
+                    sampledUvs[at] = uv;
+                    var highlight = material.Metallic * (1 - material.Roughness) * MathF.Pow(Math.Max(0, MathF.Abs(normal.Z)), 6) * .17f;
+                    var shaded = Vector3.Clamp(new Vector3(color.X, color.Y, color.Z) * luminance + new Vector3(highlight), Vector3.Zero, Vector3.One);
+                    if (material.Alpha == "BLEND")
+                    {
+                        var behind = pixels[at];
+                        shaded = Vector3.Lerp(new(Linear[(behind >> 16) & 255], Linear[(behind >> 8) & 255],
+                            Linear[behind & 255]), shaded, Math.Clamp(color.W, 0, 1));
+                    }
+                    else depth[at] = z;
+                    pixels[at] = Argb(DisplayChannel(shaded.X), DisplayChannel(shaded.Y), DisplayChannel(shaded.Z));
+                    if (face.ActiveUv && selection is { } selected && uv.X >= selected.X && uv.X <= selected.Z
+                        && uv.Y >= selected.Y && uv.Y <= selected.W) pixels[at] = TintSelection(pixels[at]);
+                    continue;
+                }
                 depth[at] = z;
                 faceIndices[at] = index;
                 sampledUvs[at] = uv;
@@ -89,9 +162,9 @@ internal static class LiveryPreviewRenderer
                 {
                     LiveryPreviewMode.Wireframe => wa < edgeA || wb < edgeB || wc < edgeC
                         ? Argb(140, 215, 255) : Argb(32, 40, 51),
-                    LiveryPreviewMode.Uv => Checker(uv, light),
+                    LiveryPreviewMode.Uv when face.ActiveUv => Checker(uv, light),
                     LiveryPreviewMode.Zones => ShadeZone(zones, uv, face.Surface, light),
-                    LiveryPreviewMode.Islands => ShadeIsland(mesh.Islands[index], light),
+                    LiveryPreviewMode.Islands when face.ActiveUv => ShadeIsland(mesh.Islands[index], light),
                     _ => Sample(texture, textureWidth, textureHeight, uv, light)
                 };
                 if (selection is { } box && uv.X >= box.X && uv.X <= box.Z && uv.Y >= box.Y && uv.Y <= box.W)
@@ -100,6 +173,10 @@ internal static class LiveryPreviewRenderer
         }
         return new(width, height, pixels, faceIndices, sampledUvs, camera);
     }
+
+    internal static Quaternion Rotation(LiveryObjMesh mesh, LiveryCamera camera) => mesh.Source == null
+        ? Quaternion.CreateFromYawPitchRoll(camera.Yaw, camera.Pitch, 0)
+        : Quaternion.CreateFromAxisAngle(Vector3.UnitX, camera.Pitch) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, camera.Yaw);
 
     internal static Projected Project(Vector3 rotated, LiveryCamera camera, int width, int height)
     {
@@ -144,9 +221,13 @@ internal static class LiveryPreviewRenderer
     private static int Sample(byte[]? texture, int width, int height, Vector2 uv, float light)
     {
         if (texture == null) return Shade(170, 183, 201, light);
-        var x = Math.Clamp((int)(uv.X * width), 0, width - 1);
-        var y = Math.Clamp((int)(uv.Y * height), 0, height - 1);
-        var at = (y * width + x) * 4;
+        var at = Offset(width, height, uv);
         return Shade(texture[at], texture[at + 1], texture[at + 2], light);
     }
+
+    private static int Offset(int width, int height, Vector2 uv) =>
+        (Math.Clamp((int)(uv.Y * height), 0, height - 1) * width + Math.Clamp((int)(uv.X * width), 0, width - 1)) * 4;
+
+    private static int DisplayChannel(float linear) =>
+        (int)(255 * (linear <= .0031308f ? 12.92f * linear : 1.055f * MathF.Pow(linear, 1 / 2.4f) - .055f));
 }

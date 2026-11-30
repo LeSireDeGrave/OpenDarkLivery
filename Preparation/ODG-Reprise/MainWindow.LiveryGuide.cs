@@ -92,7 +92,7 @@ public partial class MainWindow
                     Text(project?.Paint == null
                         ? "Masque complet de carrosserie non vérifié. Chargez un masque adapté à cet atlas ou délimitez les seules zones que vous pouvez confirmer. Vous pouvez continuer à décorer."
                         : "La peinture utilise les zones confirmées de ce projet. La couverture complète de la carrosserie reste non vérifiée.");
-                    if (project != null) Action("Peindre ma voiture", () => { SetArtworkView(ArtworkView.Creation); _ = EditBasePaintAsync(); });
+                    if (project != null) Action("Peindre ma voiture", () => { SetArtworkView(ArtworkView.Creation); OpenPaintProperties(); });
                     break;
                 case 2:
                     Text("Passez en Création pour ajouter des bandes, un numéro ou un logo. Template UV superpose les repères de placement. Export final affiche la composition sans repères.");

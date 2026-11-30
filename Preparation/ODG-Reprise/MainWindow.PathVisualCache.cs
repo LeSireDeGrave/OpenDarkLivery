@@ -5,6 +5,7 @@ using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Media;
 using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Views;
 
 namespace OpenDarkLivery.Candidate;
 
@@ -224,22 +225,60 @@ public partial class MainWindow
                 DrawingCanvas.Clip = new RectangleGeometry(clip);
         }
         else DrawingCanvas.Clip = null;
-        AddCreationReference(desired, overlay: false);
-        foreach (var root in ArtworkViewRoots()) Add(root);
-        AddCreationReference(desired, overlay: true);
-        void Add(IShape shape)
+        var project = (_viewModel?.Document as Document)?.Livery;
+        if (project != null && _viewModel?.Document is Document artwork
+            && (_rasterGesture != null || project.LayerSettings?.Any(settings => settings.Opacity != 1 || settings.Raster != null) == true))
+        {
+            var rootsByLayer = ArtworkViewRoots().ToLookup(root => DocumentHierarchyLocator.Find(artwork, root)?.Layer);
+            var layers = artwork.Layers.OrderBy(layer => layer.Id != project.Paint?.Layer)
+                .Where(layer => rootsByLayer.Contains(layer) || _rasterGesture?.Layer == layer);
+            foreach (var layer in layers)
+            {
+                var roots = rootsByLayer[layer];
+                if (_rasterGesture is { } gesture && gesture.Layer == layer)
+                {
+                    desired.Add(gesture.Visual);
+                    continue;
+                }
+                var settings = project.Settings(layer);
+                if (settings.Raster != null)
+                {
+                    desired.Add(new RasterPaintLayerControl(artwork, layer, settings, roots.Where(IsArtworkNodeVisible)));
+                    continue;
+                }
+                var opacity = settings.Opacity;
+                if (opacity == 1)
+                {
+                    foreach (var root in roots) Add(root, desired, true);
+                    continue;
+                }
+                var visuals = new List<Control>();
+                foreach (var root in roots) Add(root, visuals, false);
+                if (visuals.Count == 0) continue;
+                var canvas = new Canvas { Opacity = opacity, UseLayoutRounding = false };
+                RenderOptions.SetRequiresFullOpacityHandling(canvas, true);
+                foreach (var visual in visuals) canvas.Children.Add(visual);
+                OpenDarkLivery.Candidate.Views.DocumentImageControl.Compose(visuals);
+                desired.Add(canvas);
+            }
+            if (_rasterGesture is { IsNew: true } draft) desired.Add(draft.Visual);
+        }
+        else foreach (var root in ArtworkViewRoots()) Add(root, desired, true);
+        AddCreationReference(desired);
+        void Add(IShape shape, List<Control> target, bool retain)
         {
             if (!shape.IsVisible || !IsArtworkNodeVisible(shape) || _symmetryActive && shape == _symmetrySession?.Source) return;
             if (shape is IGroupShape group && shape is not DynamicArrayShape && group.VisualStyle.Opacity == 1)
             {
-                foreach (var child in group.Children) Add(child);
+                foreach (var child in group.Children) Add(child, target, retain);
                 return;
             }
-            if (shape is PathShape or CompoundPathShape) paths.Add((ITypedPathShape)shape);
-            if (RetainedShapeControl(shape) is { } control)
+            if (retain && shape is ITypedPathShape path) paths.Add(path);
+            if ((retain ? RetainedShapeControl(shape) : CreateShapeControl(shape, null, shape is IGroupShape ? IsArtworkNodeVisible : null))
+                is { } control)
             {
                 ApplyPreviewVisualState(control, shape);
-                desired.Add(control);
+                target.Add(control);
             }
         }
         OpenDarkLivery.Candidate.Views.DocumentImageControl.Compose(desired);

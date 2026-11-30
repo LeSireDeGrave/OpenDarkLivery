@@ -1,0 +1,365 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
+using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Services;
+
+namespace OpenDarkLivery.Candidate;
+
+public partial class MainWindow
+{
+    private static readonly FilePickerFileType StudioModelFiles = new("Modèles OBJ, GLB et glTF") { Patterns = ["*.obj", "*.glb", "*.gltf"] };
+    private static readonly FilePickerFileType[] StudioExportFiles =
+    [
+        new("GLB autonome") { Patterns = ["*.glb"] },
+        new("glTF et ressources") { Patterns = ["*.gltf"] },
+        new("Wavefront OBJ, MTL et textures") { Patterns = ["*.obj"] }
+    ];
+    private sealed record StudioMaterialChoice(int? Index, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private async Task ChooseStudioModel(Document? document = null, LiveryProject? existing = null)
+    {
+        if (await PickWorkshopFile("Choisir un modèle 3D", StudioModelFiles) is not { } path) return;
+        await ShowStudioModel(path, document, existing);
+    }
+
+    private async Task ShowStudioModel(string path, Document? document, LiveryProject? existing)
+    {
+        var page = WorkshopPage();
+        var title = existing == null ? "Créer depuis un modèle 3D" : "Associer un modèle 3D";
+        var message = WorkshopSecondary("Analyse du modèle…");
+        page.Children.Add(WorkshopHeading(title, 30));
+        page.Children.Add(WorkshopSecondary(Path.GetFileName(path)));
+        page.Children.Add(message);
+        page.Children.Add(WorkshopButton("Retour", Back));
+        var screen = WorkshopScreen(title, page);
+        SetWorkshopScreen(screen);
+        try
+        {
+            var source = await Task.Run(() => StudioModel.Read(path));
+            if (!Current()) return;
+            var maps = source.UvSets;
+            var map = new ComboBox { ItemsSource = maps.Length == 0 ? ["Aucune carte UV"] : maps.Select(i => $"TEXCOORD_{i}").ToArray(), SelectedIndex = 0 };
+            var widthInput = new NumericUpDown { Minimum = 64, Maximum = 4096, Value = 1024, Increment = 128, Width = 76, ShowButtonSpinner = false };
+            var heightInput = new NumericUpDown { Minimum = 64, Maximum = 4096, Value = 1024, Increment = 128, Width = 76, ShowButtonSpinner = false };
+            var choices = source.Materials.Select((material, i) => new StudioMaterialChoice(i,
+                string.IsNullOrWhiteSpace(material.Name) ? $"Matériau {i + 1}" : material.Name)).ToList();
+            if (source.HasUnassignedMaterial) choices.Add(new(-1, "Faces sans matériau"));
+            choices.Insert(0, new(null, "Tous les matériaux"));
+            var material = new ComboBox { ItemsSource = choices, SelectedIndex = source.Materials.Count > 0 ? 1 : 0 };
+            var texture = new CheckBox { Content = "Reprendre la texture couleur d’origine" };
+            var generateSelections = new CheckBox { Content = "Créer les sélections dans le profil UV local", IsChecked = true };
+            var match = new CheckBox { Content = "J’ai vérifié le calage, l’orientation et les surfaces sur le guide de la livrée" };
+            var authorize = new CheckBox { Content = "Je suis autorisé à utiliser ce modèle et ses ressources" };
+            var comparison = new WrapPanel { ItemSpacing = 16, LineSpacing = 8 };
+            var modelGuide = new Image { Width = 260, Height = 210, Stretch = Avalonia.Media.Stretch.Uniform };
+            var currentGuide = new Image { Width = 260, Height = 210, Stretch = Avalonia.Media.Stretch.Uniform };
+            screen.DetachedFromVisualTree += (_, _) =>
+            {
+                (modelGuide.Source as Bitmap)?.Dispose();
+                (currentGuide.Source as Bitmap)?.Dispose();
+            };
+            var diagnostics = WorkshopSecondary("");
+            int revision = 0;
+            LiveryObjMesh? ready = null;
+            var create = WorkshopButton(existing == null ? "Générer le template et ouvrir le Studio" : "Associer et ouvrir en 3D",
+                async () => await Commit(), true);
+            var associations = new StackPanel { Spacing = 6, Children = { match } };
+            var verifiedGuide = existing != null && document != null ? LiveryTextures.ArtworkGuide(document, existing) : null;
+            if (verifiedGuide is { } original)
+            {
+                var scale = Math.Min(1, 320.0 / Math.Max(original.Width, original.Height));
+                var reduced = scale < 1 ? LiveryTextures.Reduce(original, Math.Max(1, (int)(original.Width * scale)),
+                    Math.Max(1, (int)(original.Height * scale))) : original;
+                currentGuide.Source = ImageFor(reduced);
+                comparison.Children.Add(new StackPanel { Children = { WorkshopSecondary("Guide de la livrée"), currentGuide } });
+            }
+            comparison.Children.Add(new StackPanel { Children = { WorkshopSecondary("Atlas du modèle"), modelGuide } });
+            page.Children.Add(WorkshopPanel(new StackPanel { Spacing = 9, Children =
+            {
+                LiveryRow(LiveryLabel("Matériau à peindre"), material, LiveryLabel("Carte UV"), map),
+                existing == null ? LiveryRow(LiveryLabel("Largeur × hauteur (px)"), widthInput, heightInput, texture) : associations,
+                existing == null ? generateSelections : new Panel { IsVisible = false },
+                diagnostics, comparison, authorize, create
+            } }, 14));
+            message.Text = string.Join("\n", source.Warnings);
+            material.SelectionChanged += (_, _) =>
+            {
+                var index = (material.SelectedItem as StudioMaterialChoice)?.Index;
+                if (index is >= 0 && Array.IndexOf(maps, source.Material(index.Value).TextureUv) is var slot && slot >= 0)
+                    map.SelectedIndex = slot;
+                _ = Analyze();
+            };
+            map.SelectionChanged += (_, _) => _ = Analyze();
+            authorize.IsCheckedChanged += (_, _) => create.IsEnabled = authorize.IsChecked == true && ready != null;
+            await Analyze();
+
+            async Task Analyze()
+            {
+                var token = ++revision;
+                ready = null;
+                create.IsEnabled = false;
+                match.IsChecked = false;
+                var selected = (material.SelectedItem as StudioMaterialChoice)?.Index;
+                var set = maps.ElementAtOrDefault(Math.Max(0, map.SelectedIndex));
+                try
+                {
+                    var width = existing?.Width ?? 1024;
+                    var height = existing?.Height ?? 1024;
+                    var scale = 320d / Math.Max(width, height);
+                    var result = await Task.Run(() =>
+                    {
+                        var mesh = source.Mesh(set, selected);
+                        return (mesh, StudioModelAtlas.Analyze(mesh),
+                            StudioModelAtlas.Guide(mesh, Math.Max(1, (int)(width * scale)), Math.Max(1, (int)(height * scale))));
+                    });
+                    if (!Current() || token != revision) return;
+                    var analysis = result.Item2;
+                    var image = selected is >= 0 ? source.Material(selected.Value).Image : null;
+                    var changedMap = image != null && source.Material(selected!.Value).TextureUv != set;
+                    var dimensions = image.HasValue ? await Task.Run(() => source.Images[image.Value].Dimensions()) : null;
+                    if (!Current() || token != revision) return;
+                    (modelGuide.Source as Bitmap)?.Dispose();
+                    modelGuide.Source = ImageFor(result.Item3);
+                    ready = result.mesh;
+                    texture.IsEnabled = dimensions is { Width: <= 4096, Height: <= 4096 } && !changedMap;
+                    if (!texture.IsEnabled) texture.IsChecked = false;
+                    generateSelections.IsEnabled = analysis.Triangles > 0;
+                    match.IsEnabled = analysis.Triangles > 0 && verifiedGuide != null;
+                    var declaredSurfaces = existing?.Zones.Select(zone => zone.Surface)
+                        .Where(name => !string.IsNullOrWhiteSpace(name)).Distinct().ToHashSet(StringComparer.Ordinal);
+                    var recognizedSurfaces = declaredSurfaces is { Count: > 0 }
+                        ? result.mesh.Faces.Where(face => face.ActiveUv && declaredSurfaces.Contains(face.Surface))
+                            .Select(face => face.Surface).Distinct().Count() : 0;
+                    diagnostics.Text = $"{analysis.Triangles} triangles UV sur {ready.Faces.Length} · {analysis.Islands} îlots · {analysis.Surfaces} surfaces nommées · {source.Materials.Count} matériaux · {source.Images.Count} textures"
+                        + (analysis.Overlapping == true ? "\nUV superposés"
+                            + (string.IsNullOrEmpty(analysis.FirstOverlap) ? "" : $" · {analysis.FirstOverlap}")
+                            + ". Peindre cette partie de l’atlas affecte les surfaces qui la partagent."
+                            : analysis.Overlapping == null ? "\nAnalyse de superposition interrompue au budget prévu." : "")
+                        + (analysis.Triangles == 0 ? "\nVisualisation disponible. Un dépliage UV dans Blender est nécessaire pour peindre ce matériau." : "")
+                        + (changedMap ? "\nLa carte choisie diffère de celle de la texture couleur d’origine." : "")
+                        + (dimensions is { } size ? $"\nTexture couleur source {size.Width} × {size.Height}" : "")
+                        + (dimensions is { } atlas && existing != null
+                            && (atlas.Width, atlas.Height) != (existing.Width, existing.Height)
+                            ? "\nDimensions différentes. Vérifiez le cadrage normalisé et le rapport largeur/hauteur." : "")
+                        + (image != null && !texture.IsEnabled && !changedMap ? "\nTexture couleur indisponible pour le modèle de travail." : "")
+                        + (declaredSurfaces is { Count: > 0 } ? $"\nCorrespondances de noms avec la livrée · {recognizedSurfaces}/{declaredSurfaces.Count}." : "")
+                        + (existing != null && verifiedGuide == null ? "\nGuide de référence absent ou non aligné. Association possible en aperçu seul." : "")
+                        + (existing == null ? "" : $"\nAtlas de la livrée {existing.Width} × {existing.Height}. Vérifiez les deux guides et choisissez le matériau qui reçoit la livrée. Une association sans validation garde l’aperçu 3D avec les matériaux d’origine.");
+                    create.Content = existing == null
+                        ? analysis.Triangles == 0 ? "Ouvrir le modèle dans le Studio" : "Générer le template et ouvrir le Studio"
+                        : "Associer et ouvrir en 3D";
+                    create.IsEnabled = authorize.IsChecked == true;
+                }
+                catch (Exception error) { if (Current() && token == revision) diagnostics.Text = error.Message; }
+            }
+
+            async Task Commit()
+            {
+                if (ready == null || authorize.IsChecked != true || _odlIoBusy) return;
+                try
+                {
+                    page.IsEnabled = false;
+                    var set = maps.ElementAtOrDefault(Math.Max(0, map.SelectedIndex));
+                    var selected = (material.SelectedItem as StudioMaterialChoice)?.Index;
+                    var uvConfirmed = ready.HasActiveUvs && (existing == null || match.IsChecked == true);
+                    var mesh = uvConfirmed ? ready : await Task.Run(() => source.Mesh(set, selected, false));
+                    var metadata = new LiveryModel(Path.GetFileName(path), mesh.Sha256, uvConfirmed, set, selected,
+                        texture.IsChecked == true);
+                    var asset = await Task.Run(() => WorkshopAsset.Read(path, "Modèle autorisé importé par l’utilisateur"));
+                    if (asset.Sha256 != source.FileSha256) throw new IOException("Le modèle a changé pendant l’analyse. Importez-le à nouveau.");
+                    if (!Current()) return;
+                    if (document != null && existing != null)
+                    {
+                        if (document.Livery != existing) return;
+                        var updated = existing with { Model = metadata };
+                        _workshopCatalog.SaveModel(updated, asset);
+                        _liveryMesh = mesh;
+                        _liveryMeshDocument = document.OdlId;
+                        UpdateLiveryMetadata(document, updated, "Associer un modèle 3D");
+                        ResumeWorkshopEditor();
+                        OpenWorkshopPreview(document, updated, mesh, 2);
+                        return;
+                    }
+                    var width = (int)(widthInput.Value ?? 1024);
+                    var height = (int)(heightInput.Value ?? 1024);
+                    var built = await Task.Run(() => BuildStudioModelDocument(mesh, metadata, width, height));
+                    if (!Current() || !await ConfirmDiscardChangesAsync() || !Current()) return;
+                    if (mesh.HasActiveUvs && generateSelections.IsChecked == true)
+                    {
+                        var key = UvProfileKey.For(built.Livery!, (width, height));
+                        await Task.Run(() => StudioModelAtlas.SaveSelections(mesh, key,
+                            WorkshopUvProfile.LibraryPath(CandidatePaths.DataDirectory, key)));
+                    }
+                    if (!Current()) return;
+                    var current = (Document)_viewModel!.Document;
+                    _workshopCatalog.SaveModel(built.Livery!, asset);
+                    OdlSession.Reset();
+                    current.AdoptOdl(built, null);
+                    _liveryMesh = mesh;
+                    _liveryMeshDocument = current.OdlId;
+                    current.History.InvalidateSavePoint();
+                    current.NotifyModified();
+                    RefreshOpenedDocument();
+                    SetWorkshopLayout(mesh.HasActiveUvs ? 2 : 1);
+                }
+                catch (Exception error) { diagnostics.Text = error.Message; }
+                finally { page.IsEnabled = true; }
+            }
+        }
+        catch (Exception error) { message.Text = error.Message; }
+
+        bool Current() => ReferenceEquals(WorkshopStartContent.Content, screen);
+        void Back()
+        {
+            if (existing == null) ShowWorkshopHome();
+            else ResumeWorkshopEditor();
+        }
+    }
+
+    private static Bitmap ImageFor(ImagePixels pixels)
+    {
+        using var stream = new MemoryStream(LiveryTextures.EncodePng(pixels.Width, pixels.Height, pixels.Rgba));
+        return new Bitmap(stream);
+    }
+
+    internal static Document BuildStudioModelDocument(LiveryObjMesh mesh, LiveryModel model, int width, int height)
+    {
+        var source = mesh.Source ?? throw new InvalidDataException("Modèle source absent.");
+        var guide = StudioModelAtlas.Guide(mesh, width, height).Compact();
+        var coverage = mesh.HasActiveUvs ? StudioModelAtlas.Coverage(mesh, width, height) : null;
+        var title = source.Name.Length > 240 ? source.Name[..240] : source.Name;
+        if (string.IsNullOrWhiteSpace(title)) title = "Projet 3D";
+        var document = new Document { Title = title, PageBounds = new(0, 0, guide.WidthMm, guide.HeightMm) };
+        document.ActiveLayer.Name = "Décoration";
+        var guideLayer = AddTechnicalImage(document, guide, "Guide UV du modèle", mesh.HasActiveUvs);
+        document.Layers.Move(document.Layers.IndexOf(guideLayer), 0);
+        var coverageLayer = coverage == null ? null : AddTechnicalImage(document, coverage, "Couverture des triangles UV", false);
+        if (model.UseSourceTexture && model.Material is >= 0 && source.Material(model.Material.Value).Image is { } index)
+        {
+            var image = LiveryTextures.Reduce(source.Images[index].Decode(), width, height).Compact();
+            var layer = new Layer("Texture d’origine");
+            layer.AddShape(new ImageShape(image, new Core.Point(document.PageBounds.CenterX, document.PageBounds.CenterY)));
+            document.AddLayer(layer);
+            document.Layers.Move(document.Layers.IndexOf(layer), 0);
+        }
+        var coverageMetadata = coverageLayer == null ? null : new LiveryUvCoverage(coverageLayer.Id, guide.ContentKey, coverage!.ContentKey);
+        document.Livery = new("studio3d", $"{source.Sha256}-{model.UvSet}-{model.Material}", "Modèle local", title, width, height,
+            guideLayer.Id, null, null, true, [], model, [], guide.ContentKey, null, null, UvCoverage: coverageMetadata);
+        document.Livery.Validate();
+        return document;
+    }
+
+    private async Task ExportStudioModel(Document document, LiveryProject project, LiveryObjMesh mesh,
+        LiveryVariant? variant, bool blender, TextBlock message)
+    {
+        try
+        {
+            var executable = blender ? FindBlender() : null;
+            if (blender && executable == null) throw new IOException("Blender introuvable. Ouvrez le GLB exporté depuis Blender.");
+            var chosen = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = blender ? "Enregistrer le GLB à ouvrir dans Blender" : "Exporter un modèle 3D",
+                SuggestedFileName = new string(document.Title.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).ToArray()) + ".glb",
+                DefaultExtension = "glb", ShowOverwritePrompt = true,
+                FileTypeChoices = blender ? [StudioExportFiles[0]] : StudioExportFiles
+            });
+            if (chosen?.TryGetLocalPath() is not { } path || document.Livery != project) return;
+            await ExportStudioModelToPath(document, project, mesh, variant, path);
+            message.Text = Path.GetFileName(path) + " enregistré.";
+            if (executable != null)
+            {
+                var start = new ProcessStartInfo(executable) { UseShellExecute = false };
+                start.ArgumentList.Add("--python-expr");
+                start.ArgumentList.Add("import bpy, sys; bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=sys.argv[-1])");
+                start.ArgumentList.Add("--");
+                start.ArgumentList.Add(path);
+                Process.Start(start);
+            }
+        }
+        catch (Exception error) { message.Text = error.Message; }
+    }
+
+    internal Task ExportStudioModelToPath(Document document, LiveryProject project, LiveryObjMesh mesh,
+        LiveryVariant? variant, string path)
+    {
+        var source = mesh.Source ?? throw new InvalidDataException("Réassociez le modèle dans le nouveau parcours pour exporter ses matériaux.");
+        var model = project.Model;
+        if (model == null || model.Sha256 != mesh.Sha256)
+            throw new InvalidDataException("Le modèle chargé a changé.");
+        var paint = mesh.HasActiveUvs ? CaptureLiveryPaint(document, project,
+            LiveryTextures.TechnicalImage(document, project.ProtectedLayer, project.ProtectedHash), project.Width,
+            project.Height, variant, preserveAlpha: StudioModelPreservesAlpha(mesh, project)) : null;
+        return Task.Run(() =>
+        {
+            var png = paint == null ? null : LiveryTextures.EncodePng(project.Width, project.Height, paint);
+            var name = Path.GetFileName(path);
+            var files = source.Export(name, model.UvSet ?? 0, model.Material, png);
+            var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+            if (files.Keys.Any(resource => resource != name && File.Exists(Path.Combine(directory, resource))))
+                throw new IOException("Des ressources compagnons existent déjà. Choisissez un autre nom ou un dossier vide.");
+            WriteStudioModelFiles(path, files);
+        });
+    }
+
+    private static bool StudioModelPreservesAlpha(LiveryObjMesh mesh, LiveryProject project) =>
+        project.Game == "studio3d" && mesh.PaintMaterial is >= 0 and var material
+        && mesh.Source?.Material(material).Alpha is "BLEND" or "MASK";
+
+    internal static void WriteStudioModelFiles(string path, IReadOnlyDictionary<string, byte[]> files)
+    {
+        var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        var main = Path.GetFileName(path);
+        var written = new List<string>();
+        try
+        {
+            foreach (var (name, bytes) in files.Where(pair => pair.Key != main))
+            {
+                var output = Path.Combine(directory, name);
+                using var stream = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                written.Add(output);
+                stream.Write(bytes);
+            }
+            var temporary = Path.Combine(directory, $".odl-model-{Guid.NewGuid():N}.tmp");
+            written.Add(temporary);
+            File.WriteAllBytes(temporary, files[main]);
+            File.Move(temporary, path, overwrite: true);
+        }
+        catch
+        {
+            foreach (var file in written)
+            {
+                try { File.Delete(file); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            throw;
+        }
+    }
+
+    private static string? FindBlender()
+    {
+        var name = OperatingSystem.IsWindows() ? "blender.exe" : "blender";
+        var candidates = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Select(path => Path.Combine(path.Trim('"'), name)).ToList();
+        if (OperatingSystem.IsWindows())
+        {
+            var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Blender Foundation");
+            if (Directory.Exists(root)) candidates.AddRange(Directory.GetDirectories(root, "Blender *")
+                .OrderDescending(StringComparer.OrdinalIgnoreCase).Select(path => Path.Combine(path, name)));
+        }
+        if (OperatingSystem.IsMacOS()) candidates.Add("/Applications/Blender.app/Contents/MacOS/Blender");
+        return candidates.FirstOrDefault(File.Exists);
+    }
+}

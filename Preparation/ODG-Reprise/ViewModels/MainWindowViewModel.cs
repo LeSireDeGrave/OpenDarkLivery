@@ -143,7 +143,7 @@ public class MainWindowViewModel
     {
         ArgumentNullException.ThrowIfNull(importedDocument);
         var target = GetActiveLayer();
-        if (target == null || !ActiveLayerNavigation.IsValidCreationDestination(target))
+        if (target == null || !ActiveLayerNavigation.IsValidCreationDestination(_document, target))
             throw new InvalidOperationException("Choisissez un calque visible et déverrouillé pour importer le PDF.");
         var shapes = importedDocument.Layers.SelectMany(l => l.Shapes).ToArray();
         ((Document)_document).ValidatePdfImport(shapes);
@@ -165,7 +165,7 @@ public class MainWindowViewModel
             importedDocument.Layers[0].Shapes[0] is ImageShape image)
         {
             var target = GetActiveLayer();
-            if (target == null || !ActiveLayerNavigation.IsValidCreationDestination(target))
+            if (target == null || !ActiveLayerNavigation.IsValidCreationDestination(_document, target))
                 throw new InvalidOperationException("Choisissez un calque visible et déverrouillé pour importer l'image.");
             // The file workflow has already placed the detached drawing. Native
             // coordinates and DPI stay intact; do not center this image a second time.
@@ -254,7 +254,7 @@ public class MainWindowViewModel
     {
         ArgumentNullException.ThrowIfNull(shape);
         var layer = GetActiveLayer();
-        if (layer == null || !ActiveLayerNavigation.IsValidCreationDestination(layer)) return;
+        if (layer == null || !ActiveLayerNavigation.IsValidCreationDestination(_document, layer)) return;
         layer.AddShape(shape);
         var index = layer.Shapes.IndexOf(shape);
         _document.History.Record(new UndoableAction("Créer",
@@ -269,7 +269,7 @@ public class MainWindowViewModel
     {
         var previousLayer = GetActiveLayer();
         var vehicleArtwork = _document is Document { Livery: not null } or Document { LayeredSource: not null };
-        bool Editable(ILayer layer) => ActiveLayerNavigation.IsValidCreationDestination(layer)
+        bool Editable(ILayer layer) => ActiveLayerNavigation.IsValidCreationDestination(_document, layer)
             && (!vehicleArtwork || ArtworkLayerRoles.ForLayer((Document)_document, layer) == ArtworkLayerRole.Decoration);
         var layer = previousLayer is not null && Editable(previousLayer)
             ? previousLayer : vehicleArtwork ? _document.Layers.LastOrDefault(Editable) : null;
@@ -409,7 +409,7 @@ public class MainWindowViewModel
     public IShape? CreateDefaultShapeAt(ShapeType type, Point center)
     {
         var layer = GetActiveLayer();
-        if (layer == null || !ActiveLayerNavigation.IsValidCreationDestination(layer))
+        if (layer == null || !ActiveLayerNavigation.IsValidCreationDestination(_document, layer))
             return null;
         var descriptor = ShapeCatalog.Get(type);
         var shape = ShapeCatalog.CreateDefault(type, center);

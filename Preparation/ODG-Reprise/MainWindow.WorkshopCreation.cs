@@ -77,10 +77,11 @@ public partial class MainWindow
         Classes = { "workshop-card" }, Padding = new Thickness(padding), CornerRadius = new CornerRadius(8), Child = child
     };
 
-    private void SetWorkshopScreen(Control content)
+    private void SetWorkshopScreen(Control content, bool isHome = false)
     {
         _cancelWorkshopOperation?.Invoke();
         WorkshopStartContent.Content = content;
+        MainMenu.IsVisible = !isHome;
         WorkspaceGrid.IsVisible = false;
         WorkshopStart.IsVisible = true;
     }
@@ -678,7 +679,7 @@ public partial class MainWindow
             }
             else derived.ActiveLayer.Name = "Décoration";
             var guideLayer = AddTechnicalImage(derived, guide, vehicle.IsPorscheRsr && options.PsdParts?.Length > 0
-                ? "Guide UV · Wireframe" : "Guide UV", false);
+                ? "Guide UV · Wireframe" : "Guide UV", true);
             derived.Layers.Move(derived.Layers.IndexOf(guideLayer), 0);
             if (paint != null)
             {
@@ -718,6 +719,16 @@ public partial class MainWindow
                 BaseColor: options.BaseColor, Levels: vehicle.Game == "acevo" ? null : options.PsdLevels,
                 TemplateLayers: templateLayers.Count > 0 ? templateLayers.ToArray() : null, AceEvo: evo);
             derived.Livery.Validate();
+            if (design == null && paint == null)
+            {
+                var project = derived.Livery;
+                var coverage = derived.Layers.FirstOrDefault(layer => project.IsTechnical(layer.Id)
+                    && layer.Name == NativeWorkshopPsd.BodyPaintMaskName)?.Shapes.SingleOrDefault() as ImageShape;
+                var mask = coverage?.AvailablePixels is { } maskPixels ? PaintMask.FromTemplate(maskPixels, project) : null;
+                if (mask != null) mask = BasePaint.ExcludeProtection(mask, protection);
+                ApplyPaintEdit(derived, project, mask != null && BasePaint.IsLimited(mask) ? mask : PaintMask.Free(project),
+                    VectorColor.Parse(options.BaseColor), null, recordHistory: false);
+            }
             if (_workshopDraft != draft || draft.Step != step) return;
             await Task.Run(() => _workshopCatalog.Save(vehicle, entry));
             if (_workshopDraft != draft || draft.Step != step) return;

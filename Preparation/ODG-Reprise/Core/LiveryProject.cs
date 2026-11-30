@@ -3,12 +3,19 @@ using System;
 using System.IO;
 using System.Linq;
 using OpenDarkLivery.Candidate.Core.Persistence;
+using OpenDarkLivery.Candidate.Services;
 
 namespace OpenDarkLivery.Candidate.Core;
 
 internal sealed record LiveryZone(string Name, double U, double V, double Width, double Height,
     bool Protected, string? Surface = null);
-internal sealed record LiveryModel(string Path, string Sha256, bool UvConfirmed);
+internal sealed record LiveryModel(string Path, string Sha256, bool UvConfirmed,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? UvSet = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? Material = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool UseSourceTexture = false);
 internal sealed record LiveryVariant(string Name, string Driver, string Number, string Country, string Sponsor, string Category,
     Guid? CustomLayer = null);
 internal sealed record IRacingPaint(bool Team, bool CustomNumber, bool Alpha);
@@ -23,7 +30,8 @@ internal sealed record LiveryRoutePoint(double X, double Y)
 
 internal sealed record LiverySurfaceAnchor(int Triangle, double B, double C)
 {
-    internal bool IsValid => Triangle is >= 0 and < 200_000 && B is >= 0 and <= 1 && C is >= 0 and <= 1 && B + C <= 1.000001;
+    internal const int MaximumTriangles = 350_000;
+    internal bool IsValid => Triangle is >= 0 and < MaximumTriangles && B is >= 0 and <= 1 && C is >= 0 and <= 1 && B + C <= 1.000001;
 }
 
 internal sealed record LiveryContinuity(Guid Group, string MeshHash, double Yaw, double Pitch, double Distance,
@@ -70,7 +78,21 @@ internal sealed record AceEvoTarget(string NativeModel, string GuideHash, Guid? 
 }
 
 internal sealed record LiveryBasePaint(Guid Layer, string Game, string Vehicle, string TextureRole, string GuideHash,
-    string Origin, string Source, string SourceHash, string? ProtectionHash, string Color, string PixelsHash);
+    string Origin, string Source, string SourceHash, string? ProtectionHash, string Color, string PixelsHash,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? OriginalSourceHash = null);
+
+internal sealed record LiveryRasterLayer(int Width, int Height, RasterBlend Blend = RasterBlend.Normal)
+{
+    internal bool IsValid => Width is > 0 and <= 6144 && Height is > 0 and <= 6144
+        && (long)Width * Height <= 4096L * 6144 && Enum.IsDefined(Blend);
+}
+
+internal sealed record LiveryUvCoverage(Guid Layer, string GuideHash, string PixelsHash);
+
+internal sealed record LiveryLayerSettings(Guid Layer, double Opacity = 1, bool? Export = null, string? Group = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    LiveryRasterLayer? Raster = null);
 
 internal sealed record LiveryProject(string Game, string Vehicle, string VehicleClass, string Template, int Width, int Height,
     Guid GuideLayer, Guid? RegionLayer, Guid? ProtectedLayer, bool LevelsPrepared,
@@ -82,19 +104,46 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     AceEvoTarget? AceEvo = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    LiveryBasePaint? Paint = null)
+    LiveryBasePaint? Paint = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    LiveryBasePaint[]? PaintCopies = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    LiveryLayerSettings[]? LayerSettings = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    LiveryUvCoverage? UvCoverage = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    int UvPadding = 0)
 {
     internal bool IsTechnical(Guid id) => id == GuideLayer || id == RegionLayer || id == ProtectedLayer
-        || TemplateLayers?.Contains(id) == true;
+        || UvCoverage?.Layer == id || TemplateLayers?.Contains(id) == true;
     internal bool IsVariantLayer(Guid id) => Variants.Any(variant => variant.CustomLayer == id);
+    internal bool IsPaintLayer(Guid id) => Paint?.Layer == id || PaintCopies?.Any(copy => copy.Layer == id) == true;
+    internal bool IsRasterLayer(Guid id) => LayerSettings?.Any(settings => settings.Layer == id && settings.Raster != null) == true;
+
+    internal LiveryLayerSettings Settings(ILayer layer) =>
+        LayerSettings?.FirstOrDefault(settings => settings.Layer == layer.Id) ?? new(layer.Id);
+
+    internal double LayerOpacity(ILayer layer) => LayerSettings?.FirstOrDefault(settings => settings.Layer == layer.Id)?.Opacity ?? 1;
+
+    internal bool IsExportVisible(ILayer layer) =>
+        LayerSettings?.FirstOrDefault(settings => settings.Layer == layer.Id)?.Export ?? layer.IsVisible;
 
     internal bool IncludesPaintLayer(ILayer layer, LiveryVariant? variant) =>
-        !IsTechnical(layer.Id) && (variant?.CustomLayer == layer.Id || (layer.IsVisible && !IsVariantLayer(layer.Id)));
+        !IsTechnical(layer.Id) && (variant?.CustomLayer == layer.Id || (IsExportVisible(layer) && !IsVariantLayer(layer.Id)));
 
     internal void Validate()
     {
         static bool Text(string? value) => value is { Length: <= 256 };
         static bool Hash(string? value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);
+        bool ValidPaint(LiveryBasePaint? paint) => paint != null && paint.Layer != Guid.Empty && !IsTechnical(paint.Layer)
+            && Variants?.Any(variant => variant?.CustomLayer == paint.Layer) != true
+            && Text(paint.Game) && Text(paint.Vehicle) && Text(paint.TextureRole)
+            && Hash(paint.GuideHash) && Hash(paint.PixelsHash) && Hash(paint.SourceHash)
+            && (paint.ProtectionHash == null || Hash(paint.ProtectionHash))
+            && (paint.OriginalSourceHash == null || Hash(paint.OriginalSourceHash))
+            && paint.Origin is "PNG" or "Zones" or "Free" or "TemplateMask" && Text(paint.Source) && !string.IsNullOrWhiteSpace(paint.Source)
+            && !paint.Source.Contains('/') && !paint.Source.Contains('\\')
+            && paint.Color is { Length: 7 } && paint.Color[0] == '#' && paint.Color.Skip(1).All(Uri.IsHexDigit);
         if (!Text(Game) || !Text(Vehicle) || !Text(VehicleClass) || !Text(Template) || !Text(Category)
             || string.IsNullOrWhiteSpace(Game) || string.IsNullOrWhiteSpace(Vehicle) || string.IsNullOrWhiteSpace(Template)
             || Width is < 1 or > 4096 || Height is < 1 or > 4096 || GuideLayer == Guid.Empty
@@ -108,13 +157,19 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
             || Levels is { IsValid: false }
             || Rally is { IsValid: false } || (Ams2Slot is < 0)
             || (AceEvo != null && (Game != "acevo" || !AceEvo.IsValid(GuideHash)))
-            || (Paint is { } paint && (paint.Layer == Guid.Empty || IsTechnical(paint.Layer) || Variants?.Any(v => v?.CustomLayer == paint.Layer) == true
-                || !Text(paint.Game) || !Text(paint.Vehicle) || !Text(paint.TextureRole)
-                || !Hash(paint.GuideHash) || !Hash(paint.PixelsHash) || !Hash(paint.SourceHash)
-                || (paint.ProtectionHash != null && !Hash(paint.ProtectionHash))
-                || paint.Origin is not ("PNG" or "Zones") || !Text(paint.Source) || string.IsNullOrWhiteSpace(paint.Source)
-                || paint.Source.Contains('/') || paint.Source.Contains('\\')
-                || paint.Color is not { Length: 7 } || paint.Color[0] != '#' || !paint.Color.Skip(1).All(Uri.IsHexDigit)))
+            || (Paint != null && !ValidPaint(Paint))
+            || UvPadding is < 0 or > 32
+            || (UvCoverage is { } coverage && (coverage.Layer == Guid.Empty || coverage.Layer == GuideLayer
+                || coverage.Layer == RegionLayer || coverage.Layer == ProtectedLayer || TemplateLayers?.Contains(coverage.Layer) == true
+                || !Hash(coverage.GuideHash) || !Hash(coverage.PixelsHash)))
+            || (LayerSettings is { } settings && (settings.Length > 4096
+                || settings.Any(item => item == null || item.Layer == Guid.Empty || IsTechnical(item.Layer)
+                    || !double.IsFinite(item.Opacity) || item.Opacity is < 0 or > 1 || item.Raster is { IsValid: false }
+                    || item.Raster != null && IsPaintLayer(item.Layer)
+                    || item.Group is { } group && (group.Length > 80 || string.IsNullOrWhiteSpace(group)))
+                || settings.Select(item => item.Layer).Distinct().Count() != settings.Length))
+            || (PaintCopies is { } copies && (Paint == null || copies.Length > 8 || copies.Any(copy => !ValidPaint(copy))
+                || copies.Any(copy => copy.Layer == Paint.Layer) || copies.Select(copy => copy.Layer).Distinct().Count() != copies.Length))
             || (Continuities is { } routes && (routes.Length > 128 || routes.Any(r => r is not { IsValid: true })
                 || routes.Select(r => r.Group).Distinct().Count() != routes.Length))
             || CustomerId < 0 || Zones is not { Length: <= 256 } || Variants is not { Length: <= 128 }
@@ -129,7 +184,7 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
                 || !Text(pair.Source) || !Text(pair.Target) || pair.Source == pair.Target
                 || Zones.Count(z => z.Name == pair.Source) != 1 || Zones.Count(z => z.Name == pair.Target) != 1)))
             || (Model is { } m && (m.Path is not { Length: > 0 and <= 4096 }
-                || !Hash(m.Sha256))))
+                || !Hash(m.Sha256) || m.UvSet is < 0 or > 15 || m.Material is < -1)))
             throw new InvalidDataException("Métadonnées de livrée invalides.");
     }
 

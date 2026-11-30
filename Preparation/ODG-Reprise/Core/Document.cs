@@ -252,7 +252,7 @@ public sealed partial class Document : IDocument
         UnsubscribeLayer(layer);
         Layers.Remove(layer);
         if (_activeLayerId == layer.Id)
-            _activeLayerId = Layers.FirstOrDefault(ActiveLayerNavigation.IsValidCreationDestination)?.Id ?? Layers[0].Id;
+            _activeLayerId = Layers.FirstOrDefault(candidate => ActiveLayerNavigation.IsValidCreationDestination(this, candidate))?.Id ?? Layers[0].Id;
         MarkModified();
     }
 

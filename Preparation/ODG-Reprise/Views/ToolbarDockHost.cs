@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using OpenDarkLivery.Candidate.Services;
 
@@ -36,21 +37,66 @@ public sealed class ToolbarFrame : Grid
     public Button DockButton { get; }
     public Control? Extras { get; }
     public bool IsVertical { get; private set; }
+    private bool _wrapExtras;
+    private bool _configured, _configuredWrap;
+    private readonly ScrollViewer? _extrasScroller;
+    internal event Action<bool>? ExtrasOrientationChanged;
     public ToolbarFrame(string title,ResponsiveToolBar toolbar,Control? extras=null)
     {
         Toolbar=toolbar;Extras=extras;ClipToBounds=true;Margin=new Thickness(2);
+        ColumnDefinitions = new("Auto,*,Auto");
+        RowDefinitions = new("*,0,0");
         DockButton=OpenDarkIcons.Button("dock-top","Disposition de la barre "+title);
         DockButton.Classes.Add("od-navigation");
-        Children.Add(DockButton);Children.Add(toolbar);if(extras!=null)Children.Add(extras);
+        Children.Add(DockButton);Children.Add(toolbar);
+        if (extras != null)
+        {
+            _extrasScroller = new ScrollViewer
+            {
+                Content = extras,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch
+            };
+            Children.Add(_extrasScroller);
+        }
         SetOrientation(false);
     }
     public void SetOrientation(bool vertical)
     {
-        IsVertical=vertical;Width=vertical?36:double.NaN;Height=vertical?double.NaN:36;
-        ColumnDefinitions=new(vertical?"*":"Auto,*,Auto");RowDefinitions=new(vertical?"Auto,*":"*");
+        if (_configured && IsVertical == vertical && _configuredWrap == _wrapExtras) return;
+        _configured = true;
+        _configuredWrap = _wrapExtras;
+        IsVertical = vertical;
+        Width = vertical ? _wrapExtras ? 244 : 36 : double.NaN;
+        Height = vertical || _wrapExtras ? double.NaN : 36;
+        // Keep the cells stable when a tool or orientation changes during a layout pass.
+        var collapsed = new GridLength(0);
+        ColumnDefinitions[0].Width = vertical ? GridLength.Star : GridLength.Auto;
+        ColumnDefinitions[1].Width = vertical ? collapsed : GridLength.Star;
+        ColumnDefinitions[2].Width = vertical || _wrapExtras ? collapsed : GridLength.Auto;
+        RowDefinitions[0].Height = vertical ? GridLength.Auto : GridLength.Star;
+        RowDefinitions[1].Height = vertical && !_wrapExtras ? GridLength.Star : collapsed;
+        RowDefinitions[2].Height = vertical && _wrapExtras ? GridLength.Star : collapsed;
         SetColumn(Toolbar,vertical?0:1);SetRow(Toolbar,vertical?1:0);
-        if(Extras!=null){SetColumn(Extras,vertical?0:2);Extras.IsVisible=!vertical;}
+        if (_extrasScroller != null)
+        {
+            SetColumn(_extrasScroller, vertical ? 0 : _wrapExtras ? 1 : 2);
+            SetRow(_extrasScroller, vertical ? 2 : 0);
+            _extrasScroller.IsVisible = !vertical || _wrapExtras;
+            _extrasScroller.MaxHeight = _wrapExtras && !vertical ? 132 : double.PositiveInfinity;
+            _extrasScroller.VerticalScrollBarVisibility = _wrapExtras ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        }
+        DockButton.HorizontalAlignment = vertical && _wrapExtras ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        DockButton.VerticalAlignment = _wrapExtras ? VerticalAlignment.Top : VerticalAlignment.Center;
         Toolbar.SetOrientation(vertical?Orientation.Vertical:Orientation.Horizontal);
+        ExtrasOrientationChanged?.Invoke(vertical && _wrapExtras);
+    }
+
+    internal void WrapExtras(bool wrap)
+    {
+        if (_wrapExtras == wrap) return;
+        _wrapExtras = wrap;
+        SetOrientation(IsVertical);
     }
 }
 

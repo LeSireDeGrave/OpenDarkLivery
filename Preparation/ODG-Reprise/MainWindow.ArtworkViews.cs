@@ -16,22 +16,45 @@ namespace OpenDarkLivery.Candidate;
 public partial class MainWindow
 {
     private enum ArtworkView { Creation, TemplateUv, FinalExport }
+    private enum WorkshopDisplay { Composition, Regions, Materials }
     private ArtworkView _artworkView;
+    private WorkshopDisplay _workshopDisplay;
     private StackPanel? _artworkViewBar;
     private Border? _finalExportHost;
     private ComboBox? _artworkVariant;
+    private Button? _artworkIsolation;
+    private Guid? _isolatedArtworkLayer;
     private Bitmap? _finalExportBitmap;
     private Button[] _artworkViewButtons = [];
+    private Button? _studio3dView;
     private DispatcherTimer? _finalExportRefresh;
 
     private void ConfigureArtworkViews(Document? document)
     {
         _finalExportRefresh?.Stop();
+        StopRasterTool(resetSelection: true);
         _artworkView = ArtworkView.Creation;
+        _workshopDisplay = WorkshopDisplay.Composition;
+        _artworkIsolation = null;
+        _isolatedArtworkLayer = null;
+        var workshop = document?.Livery != null;
+        CanvasViewport.BoundsOverlay.NeutralSurface = workshop;
+        CanvasViewport.BoundsOverlay.InvalidateVisual();
+        if (CanvasViewport.FindControl<Views.AdaptiveGridControl>("AdaptiveGrid") is { } grid)
+        {
+            grid.NeutralSurface = workshop;
+            grid.InvalidateVisual();
+        }
         CanvasViewport.PreferDirectObjectMove = document?.Livery != null;
         ClearCreationReference();
+        ClosePaintProperties();
+        ShowStudioLayerProperties(null, null);
+        _createBasePaint = null;
+        _artworkTechnicalViews = null;
+        _studio3dView = null;
+        _groupStudioLayers = _ungroupStudioLayers = null;
         _referenceOptions = null;
-        _basePaintPanel = null;
+        _studioLayerActions?.Children.Clear();
         ClearFinalExport();
         SetArtworkEditingAvailability();
         if (_workshopLayout != 1) CanvasViewport.IsVisible = true;
@@ -48,19 +71,51 @@ public partial class MainWindow
         }
         _artworkViewButtons =
         [
-            WorkshopButton("Création", () => SetArtworkView(ArtworkView.Creation)),
-            WorkshopButton("Template UV", () => SetArtworkView(ArtworkView.TemplateUv)),
-            WorkshopButton("Export final", () => SetArtworkView(ArtworkView.FinalExport))
+            WorkshopButton("Création", ShowStudioCreation),
+            WorkshopButton(document?.Livery != null ? "UV seuls" : "Template UV", () => SetArtworkView(ArtworkView.TemplateUv)),
+            WorkshopButton("Texture finale", () => SetArtworkView(ArtworkView.FinalExport))
         ];
         _artworkViewButtons[0].Classes.Add("accent");
         var row = LiveryRow(_artworkViewButtons);
         if (document?.Livery is { } livery)
         {
-            _referenceOptions = CreateReferenceOptions(LiveryTextures.TechnicalImage(document, livery.GuideLayer, livery.GuideHash) != null);
+            _studio3dView = WorkshopButton("Aperçu 3D", () => { ShowStudioCreation(); SetWorkshopLayout(1); });
+            _studio3dView.IsVisible = false;
+            row.Children.Add(_studio3dView);
+            _referenceOptions = CreateReferenceOptions(document, livery);
             row.Children.Add(_referenceOptions);
+            var maps = new MenuFlyout();
+            AddMap("Carte de régions", WorkshopDisplay.Regions, livery.RegionLayer != null);
+            AddMap("Carte de matériaux", WorkshopDisplay.Materials, document.Layers.Any(layer =>
+                layer.Id != livery.RegionLayer && ArtworkLayerRoles.ForLayer(document, layer) == ArtworkLayerRole.Material));
+            _artworkTechnicalViews = new Button { Content = "Cartes techniques", Flyout = maps };
+            row.Children.Add(_artworkTechnicalViews);
+            void AddMap(string title, WorkshopDisplay display, bool available)
+            {
+                var item = new MenuItem { Header = title, IsEnabled = available };
+                item.Click += (_, _) =>
+                {
+                    ShowStudioCreation();
+                    _workshopDisplay = display;
+                    CreationHint(title);
+                    RedrawShapes();
+                };
+                maps.Items.Add(item);
+            }
+            _artworkIsolation = WorkshopButton("Isoler", ToggleArtworkIsolation);
+            _artworkIsolation.IsVisible = false;
+            _studioLayerActions!.Children.Add(_artworkIsolation);
+            _studioLayerActions.Children.Add(WorkshopButton("+ Raster", AddRasterLayer));
+            _groupStudioLayers = WorkshopButton("Grouper", () => GroupStudioLayers(false));
+            _ungroupStudioLayers = WorkshopButton("Dégrouper", () => GroupStudioLayers(true));
+            _groupStudioLayers.IsVisible = _ungroupStudioLayers.IsVisible = false;
+            _studioLayerActions.Children.Add(_groupStudioLayers);
+            _studioLayerActions.Children.Add(_ungroupStudioLayers);
+            _createBasePaint = WorkshopButton("Ajouter une peinture de base", CreateStudioBasePaint);
+            _createBasePaint.IsVisible = livery.Paint == null;
+            _studioLayerActions.Children.Add(_createBasePaint);
         }
         bar.Children.Add(row);
-        if (document?.Livery != null) bar.Children.Add(CreateBasePaintPanel(document));
         bar.Children.Add(_artworkInteractionHint);
         _artworkVariant = document!.Livery is { } project ? LiveryVariantChoice(project) : null;
         if (_artworkVariant != null)
@@ -72,25 +127,41 @@ public partial class MainWindow
         }
     }
 
+    private Button? _artworkTechnicalViews;
+
+    private void ShowStudioCreation()
+    {
+        if (_artworkView != ArtworkView.Creation) SetArtworkView(ArtworkView.Creation);
+        _workshopDisplay = WorkshopDisplay.Composition;
+        ClearArtworkIsolation();
+        SetWorkshopLayout(0);
+        CreationHint("");
+        RedrawShapes();
+    }
+
     private void SetArtworkView(ArtworkView view)
     {
         if (_viewModel?.Document is not Document document) return;
         if (_artworkView == view) return;
         EndInlineTextEditing();
         EndImagePreview(false);
-        if (view == ArtworkView.FinalExport) SelectCreationTool();
+        if (view != ArtworkView.Creation) SelectCreationTool();
         _artworkView = view;
-        if (_basePaintPanel != null) _basePaintPanel.IsVisible = view == ArtworkView.Creation;
+        _workshopDisplay = WorkshopDisplay.Composition;
+        ClearArtworkIsolation();
+        if (view == ArtworkView.FinalExport) ResetPaintMaskEdit();
         if (_referenceOptions != null) _referenceOptions.IsVisible = view != ArtworkView.FinalExport;
+        if (_artworkTechnicalViews != null) _artworkTechnicalViews.IsVisible = view != ArtworkView.FinalExport;
+        if (_studioLayerActions != null) _studioLayerActions.IsEnabled = view != ArtworkView.FinalExport;
         SetArtworkEditingAvailability();
-        SetWorkshopLayout(_workshopLayout == 1 || view == ArtworkView.FinalExport ? 0 : _workshopLayout);
+        SetWorkshopLayout(view != ArtworkView.Creation || _workshopLayout == 1 ? 0 : _workshopLayout);
         for (var i = 0; i < _artworkViewButtons.Length; i++)
             _artworkViewButtons[i].Classes.Set("accent", i == (int)view);
         if (_artworkVariant != null)
             _artworkVariant.IsVisible = view == ArtworkView.FinalExport && document.Livery?.Variants.Length > 0;
         if (view == ArtworkView.FinalExport)
         {
-            CreationHint("Aperçu en lecture seule. Revenez en Création ou Template UV pour modifier la livrée.");
+            CreationHint("Aperçu en lecture seule. Revenez en Création pour modifier la livrée.");
             RefreshFinalExport();
         }
         else
@@ -101,6 +172,38 @@ public partial class MainWindow
             RedrawShapes();
             CanvasViewport.Focus();
         }
+    }
+
+    private void ToggleArtworkIsolation()
+    {
+        if (_viewModel?.Document is not Document document || _artworkIsolation == null || IsFinalArtworkPreview) return;
+        if (_isolatedArtworkLayer.HasValue)
+        {
+            ClearArtworkIsolation();
+            CreationHint("");
+        }
+        else
+        {
+            var selected = (ObjectBrowserView.SelectedItems ?? Array.Empty<object>())
+                .OfType<ViewModels.ObjectBrowserLayerRowViewModel>().LastOrDefault()?.Layer;
+            var shape = _selectionService.GetSelectedShapes().FirstOrDefault();
+            var layer = selected ?? (shape == null ? null : DocumentHierarchyLocator.Find(document, shape)?.Layer);
+            if (layer == null)
+            {
+                CreationHint("Sélectionnez un calque ou un objet à isoler.");
+                return;
+            }
+            _isolatedArtworkLayer = layer.Id;
+            _artworkIsolation.Content = "Réafficher les calques";
+            CreationHint("Calque isolé · " + layer.Name);
+        }
+        RedrawShapes();
+    }
+
+    private void ClearArtworkIsolation()
+    {
+        _isolatedArtworkLayer = null;
+        if (_artworkIsolation != null) _artworkIsolation.Content = "Isoler";
     }
 
     private void ClearFinalExport()
@@ -209,6 +312,17 @@ public partial class MainWindow
         if (_viewModel?.Document is not Document document ||
             document.Livery == null && _artworkView != ArtworkView.TemplateUv)
             return _viewModel!.GetTopLevelShapes();
+        if (document.Livery is { } project)
+        {
+            if (_isolatedArtworkLayer is { } layerId)
+                return document.Layers.Where(layer => layer.Id == layerId && layer.Id != project.GuideLayer).SelectMany(layer => layer.Shapes);
+            if (_artworkView == ArtworkView.TemplateUv) return [];
+            if (_workshopDisplay == WorkshopDisplay.Regions)
+                return document.Layers.Where(layer => layer.Id == project.RegionLayer).SelectMany(layer => layer.Shapes);
+            if (_workshopDisplay == WorkshopDisplay.Materials)
+                return document.Layers.Where(layer => layer.Id != project.RegionLayer
+                    && ArtworkLayerRoles.ForLayer(document, layer) == ArtworkLayerRole.Material).SelectMany(layer => layer.Shapes);
+        }
         var visibleLayers = document.Layers.Where(layer => layer.IsVisible);
         if (document.Livery?.Paint is { } paint)
             visibleLayers = visibleLayers.OrderBy(layer => layer.Id != paint.Layer);
@@ -224,16 +338,27 @@ public partial class MainWindow
             document.Livery == null && _artworkView != ArtworkView.TemplateUv) return true;
         var location = DocumentHierarchyLocator.Find(document, shape);
         if (location == null) return true;
+        if (_isolatedArtworkLayer is { } isolatedLayer) return location.Layer.Id == isolatedLayer;
         if (document.Livery == null && _artworkView == ArtworkView.TemplateUv && IsUvOverlay(document, location.Layer)) return true;
         var role = ArtworkLayerRoles.ForShape(document, location.Layer, shape);
+        if (_workshopDisplay == WorkshopDisplay.Regions) return location.Layer.Id == document.Livery?.RegionLayer;
+        if (_workshopDisplay == WorkshopDisplay.Materials) return role == ArtworkLayerRole.Material;
         return role is ArtworkLayerRole.Decoration or ArtworkLayerRole.Protection
-            || role == ArtworkLayerRole.BasePaint && document.Livery is { } project && BasePaint.Pixels(document, project) != null;
+            || role == ArtworkLayerRole.BasePaint && document.Livery is { } project && project.Paint?.Layer == location.Layer.Id
+                && BasePaint.Pixels(document, project) != null;
     }
 
     private bool IsArtworkNodeInteractive(IShape shape)
     {
         if (_viewModel?.Document is not Document document ||
             document.Livery == null && _artworkView != ArtworkView.TemplateUv) return true;
+        if (_isolatedArtworkLayer is { } isolatedLayer)
+            return DocumentHierarchyLocator.Find(document, shape)?.Layer.Id == isolatedLayer &&
+                ArtworkRole(document, shape) == ArtworkLayerRole.Decoration && !ShapeEditPolicy.IsGloballyLocked(document, shape);
+        if (document.Livery != null && (_artworkView == ArtworkView.TemplateUv || _workshopDisplay != WorkshopDisplay.Composition))
+            return false;
+        if (document.Livery is { } project && DocumentHierarchyLocator.Find(document, shape) is { } rasterLocation
+            && project.IsRasterLayer(rasterLocation.Layer.Id)) return false;
         return ArtworkRole(document, shape) == ArtworkLayerRole.Decoration &&
             (document.Livery == null || !ShapeEditPolicy.IsGloballyLocked(document, shape));
     }

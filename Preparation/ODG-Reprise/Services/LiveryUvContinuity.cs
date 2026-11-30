@@ -28,7 +28,7 @@ internal static class LiveryUvContinuity
             throw new InvalidOperationException("Aucune surface visible ou trop de triangles. Rapprochez la vue ou raccourcissez le parcours.");
 
         var camera = frame.Camera;
-        var rotation = Quaternion.CreateFromYawPitchRoll(camera.Yaw, camera.Pitch, 0);
+        var rotation = LiveryPreviewRenderer.Rotation(mesh, camera);
         var vertices = mesh.Positions.Select(position =>
             LiveryPreviewRenderer.Project(Vector3.Transform(position, rotation), camera, frame.Width, frame.Height)).ToArray();
         var projected = new Dictionary<int, PathsD>();
@@ -48,6 +48,7 @@ internal static class LiveryUvContinuity
             if (Clipper.Area(triangle) < 0) triangle.Reverse();
             var pieces = Clipper.Intersect(band, new PathsD { triangle }, FillRule.NonZero, Precision);
             if (pieces.Count == 0) continue;
+            if (!face.ActiveUv) { invalidUv = true; continue; }
             var ua = mesh.Uvs[face.A.Uv];
             var ub = mesh.Uvs[face.B.Uv];
             var uc = mesh.Uvs[face.C.Uv];
@@ -146,6 +147,7 @@ internal static class LiveryUvContinuity
                 var (min, max) = faceBounds[i];
                 if (max.X < left || min.X > right || max.Y < top || min.Y > bottom) continue;
                 var face = mesh.Faces[i];
+                if (!face.ActiveUv) continue;
                 var triangle = new PathD { P(mesh.Uvs[face.A.Uv]), P(mesh.Uvs[face.B.Uv]), P(mesh.Uvs[face.C.Uv]) };
                 if (Clipper.Area(triangle) < 0) triangle.Reverse();
                 occupied.Add(triangle);

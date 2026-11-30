@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -16,73 +17,87 @@ public partial class MainWindow
 {
     private ImagePixels? _referenceSource;
     private bool _referenceLightInk;
-    private Bitmap? _bodyReference;
     private Bitmap? _uvReference;
-    private Image? _referenceVisual;
     private Image? _uvOverlayVisual;
-    private bool _showBodyReference = true;
-    private double _bodyReferenceOpacity = .35;
+    private double _uvReferenceOpacity = .78;
     private Control? _referenceOptions;
 
-    private Control CreateReferenceOptions(bool available)
+    private Control CreateReferenceOptions(Document document, LiveryProject project)
     {
-        var toggle = new CheckBox { Content = "Fond de référence", IsChecked = _showBodyReference };
-        ToolTip.SetTip(toggle, "Carrosserie atténuée et non sélectionnable");
-        var opacity = new Slider { Minimum = 0, Maximum = 100, Value = _bodyReferenceOpacity * 100,
-            TickFrequency = 5, IsSnapToTickEnabled = true, Width = 132, VerticalAlignment = VerticalAlignment.Center };
-        Avalonia.Automation.AutomationProperties.SetName(opacity, "Opacité du fond de référence");
-        var percentage = new TextBlock { Text = $"{opacity.Value:0} %", VerticalAlignment = VerticalAlignment.Center, MinWidth = 42 };
-        toggle.IsCheckedChanged += (_, _) =>
+        var guide = document.Layers.FirstOrDefault(layer => layer.Id == project.GuideLayer);
+        var toggle = new Button { Content = "UV" };
+        var opacity = new Slider { Minimum = 0, Maximum = 100, Value = _uvReferenceOpacity * 100,
+            Width = 78, VerticalAlignment = VerticalAlignment.Center };
+        Avalonia.Automation.AutomationProperties.SetName(opacity, "Opacité UV");
+        ToolTip.SetTip(opacity, "Opacité UV");
+        toggle.Click += (_, _) =>
         {
-            _showBodyReference = toggle.IsChecked == true;
-            if (_referenceVisual != null) _referenceVisual.IsVisible = _showBodyReference;
+            if (guide == null) return;
+            _objectBrowser?.ToggleLayerVisibility(guide);
+            if (!guide.IsVisible && _artworkView == ArtworkView.TemplateUv) ShowStudioCreation();
         };
         opacity.ValueChanged += (_, _) =>
         {
-            _bodyReferenceOpacity = opacity.Value / 100;
-            percentage.Text = $"{opacity.Value:0} %";
-            if (_referenceVisual != null) _referenceVisual.Opacity = _bodyReferenceOpacity;
+            _uvReferenceOpacity = opacity.Value / 100;
+            if (_uvOverlayVisual != null) _uvOverlayVisual.Opacity = _uvReferenceOpacity;
         };
-        var options = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { toggle, opacity, percentage } };
-        options.IsEnabled = available;
-        if (!available) ToolTip.SetTip(options, "Le projet ne contient pas de guide UV compatible.");
+        void Refresh()
+        {
+            var visible = guide?.IsVisible == true;
+            toggle.Classes.Set("accent", visible);
+            var caption = visible ? "Masquer les UV" : "Afficher les UV";
+            Avalonia.Automation.AutomationProperties.SetName(toggle, caption);
+            ToolTip.SetTip(toggle, caption);
+        }
+        if (guide != null)
+        {
+            System.ComponentModel.PropertyChangedEventHandler changed = (_, e) =>
+            {
+                if (e.PropertyName == nameof(ILayer.IsVisible)) Refresh();
+            };
+            toggle.AttachedToVisualTree += (_, _) => { guide.PropertyChanged += changed; Refresh(); };
+            toggle.DetachedFromVisualTree += (_, _) => guide.PropertyChanged -= changed;
+        }
+        Refresh();
+        var options = LiveryRow(toggle, opacity);
+        options.IsEnabled = LiveryTextures.ArtworkGuide(document, project) != null;
+        if (!options.IsEnabled) ToolTip.SetTip(options, "Guide UV indisponible.");
         return options;
     }
 
     private void ClearCreationReference()
     {
-        if (_referenceVisual != null) _referenceVisual.Source = null;
         if (_uvOverlayVisual != null) _uvOverlayVisual.Source = null;
-        _referenceVisual = null;
         _uvOverlayVisual = null;
         _referenceSource = null;
-        _bodyReference?.Dispose();
         _uvReference?.Dispose();
-        _bodyReference = _uvReference = null;
+        _uvReference = null;
     }
 
-    private void AddCreationReference(List<Control> visuals, bool overlay)
+    private void AddCreationReference(List<Control> visuals)
     {
-        if (_viewModel?.Document is not Document { Livery: { } project } document || IsFinalArtworkPreview ||
-            overlay && _artworkView != ArtworkView.TemplateUv) return;
-        var pixels = LiveryTextures.TechnicalImage(document, project.GuideLayer, project.GuideHash);
+        if (_viewModel?.Document is not Document { Livery: { } project } document || IsFinalArtworkPreview
+            || (_isolatedArtworkLayer.HasValue && _isolatedArtworkLayer != project.GuideLayer)
+            || (_artworkView == ArtworkView.Creation && _workshopDisplay != WorkshopDisplay.Composition)
+            || (_artworkView == ArtworkView.Creation && !_isolatedArtworkLayer.HasValue
+                && document.Layers.FirstOrDefault(layer => layer.Id == project.GuideLayer)?.IsVisible != true)) return;
+        var pixels = LiveryTextures.ArtworkGuide(document, project);
+        if (pixels == null) return;
         var lightInk = CanvasViewport.BoundsOverlay.DocumentBackgroundBrush is ISolidColorBrush background &&
             WorkspaceBoundsOverlay.IsDarkPaint(background.Color);
+        if (_artworkView == ArtworkView.Creation && project.Paint is { Origin: "Free" } paint
+            && document.Layers.FirstOrDefault(layer => layer.Id == paint.Layer) is { IsVisible: true } paintLayer
+            && paintLayer.Shapes.FirstOrDefault()?.VisualStyle.Opacity >= .65)
+            lightInk = WorkspaceBoundsOverlay.IsDarkPaint(Color.Parse(paint.Color));
         if (!ReferenceEquals(pixels, _referenceSource) || lightInk != _referenceLightInk)
         {
             ClearCreationReference();
             _referenceSource = pixels;
             _referenceLightInk = lightInk;
         }
-        if (pixels == null) return;
-        var bitmap = overlay ? _uvReference ??= BuildReference(pixels, true, lightInk)
-            : _bodyReference ??= BuildReference(pixels, false, lightInk);
-        ref var slot = ref (overlay ? ref _uvOverlayVisual : ref _referenceVisual);
-        var view = slot ??= new Image { Name = overlay ? "UvContours" : "CreationReference",
-            IsHitTestVisible = false, Stretch = Stretch.Fill };
-        view.Source = bitmap;
-        view.Opacity = overlay ? .78 : _bodyReferenceOpacity;
-        view.IsVisible = overlay || _showBodyReference;
+        var view = _uvOverlayVisual ??= new Image { Name = "UvContours", IsHitTestVisible = false, Stretch = Stretch.Fill };
+        view.Source = _uvReference ??= BuildUvReference(pixels, lightInk);
+        view.Opacity = _uvReferenceOpacity;
         var page = document.PageBounds;
         view.Width = page.Width;
         view.Height = page.Height;
@@ -91,58 +106,30 @@ public partial class MainWindow
         visuals.Add(view);
     }
 
-    private static Bitmap BuildReference(ImagePixels pixels, bool contours, bool lightInk)
+    private static Bitmap BuildUvReference(ImagePixels pixels, bool lightInk)
     {
-        var factor = Math.Min(1, (contours ? 2048d : 1024d) / Math.Max(pixels.Width, pixels.Height));
-        var width = Math.Max(1, (int)Math.Round(pixels.Width * factor));
-        var height = Math.Max(1, (int)Math.Round(pixels.Height * factor));
         var rgba = pixels.Rgba;
-        var ink = new byte[width * height];
-        var matte = rgba[3] >= 240;
-        for (var y = 0; y < height; y++)
-        for (var x = 0; x < width; x++)
+        var output = new byte[rgba.Length];
+        var matte = GuideHasOpaqueMatte(rgba, pixels.Width, pixels.Height);
+        var (red, green, blue) = lightInk ? (233, 233, 233) : (30, 82, 110);
+        for (var i = 0; i < rgba.Length; i += 4)
         {
-            var source = ((y * pixels.Height / height) * pixels.Width + x * pixels.Width / width) * 4;
-            var contrast = matte ? Math.Max(Math.Abs(rgba[source] - rgba[0]),
-                Math.Max(Math.Abs(rgba[source + 1] - rgba[1]), Math.Abs(rgba[source + 2] - rgba[2]))) : 255;
-            ink[y * width + x] = (byte)(rgba[source + 3] * contrast / 255);
+            output[i] = (byte)red;
+            output[i + 1] = (byte)green;
+            output[i + 2] = (byte)blue;
+            output[i + 3] = GuideInk(rgba, i, matte);
         }
-        var output = new byte[ink.Length * 4];
-        var (red, green, blue) = lightInk ? (233, 233, 233) : contours ? (30, 82, 110) : (48, 48, 48);
-        // The working backdrop uses local UV density to show the main islands.
-        // The UV mode uses the actual lines with their matte removed.
-        var sums = contours ? Array.Empty<int>() : new int[(width + 1) * (height + 1)];
-        if (!contours)
-            for (var y = 0; y < height; y++)
-            {
-                var row = 0;
-                for (var x = 0; x < width; x++)
-                {
-                    row += ink[y * width + x];
-                    sums[(y + 1) * (width + 1) + x + 1] = sums[y * (width + 1) + x + 1] + row;
-                }
-            }
-        for (var y = 0; y < height; y++)
-        for (var x = 0; x < width; x++)
-        {
-            var index = y * width + x;
-            var alpha = ink[index];
-            if (!contours)
-            {
-                var left = Math.Max(0, x - 7);
-                var right = Math.Min(width, x + 8);
-                var top = Math.Max(0, y - 7);
-                var bottom = Math.Min(height, y + 8);
-                var density = sums[bottom * (width + 1) + right] - sums[bottom * (width + 1) + left]
-                    - sums[top * (width + 1) + right] + sums[top * (width + 1) + left];
-                alpha = (byte)Math.Min(240, density * 12 / ((bottom - top) * (right - left)));
-            }
-            output[index * 4] = (byte)red;
-            output[index * 4 + 1] = (byte)green;
-            output[index * 4 + 2] = (byte)blue;
-            output[index * 4 + 3] = alpha;
-        }
-        using var stream = new MemoryStream(LiveryTextures.EncodePng(width, height, output));
+        using var stream = new MemoryStream(LiveryTextures.EncodePng(pixels.Width, pixels.Height, output));
         return new Bitmap(stream);
+    }
+
+    private static bool GuideHasOpaqueMatte(ReadOnlySpan<byte> rgba, int width, int height) =>
+        rgba[3] >= 240 && rgba[(width - 1) * 4 + 3] >= 240 && rgba[^1] >= 240 && rgba[(height - 1) * width * 4 + 3] >= 240;
+
+    private static byte GuideInk(ReadOnlySpan<byte> rgba, int offset, bool matte)
+    {
+        var contrast = matte ? Math.Max(Math.Abs(rgba[offset] - rgba[0]),
+            Math.Max(Math.Abs(rgba[offset + 1] - rgba[1]), Math.Abs(rgba[offset + 2] - rgba[2]))) : 255;
+        return (byte)(rgba[offset + 3] * contrast / 255);
     }
 }

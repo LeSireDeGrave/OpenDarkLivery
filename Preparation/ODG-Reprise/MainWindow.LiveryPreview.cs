@@ -67,6 +67,7 @@ public partial class MainWindow
     {
         WorkshopStart.IsVisible = false;
         WorkshopStartContent.Content = null;
+        MainMenu.IsVisible = true;
         WorkspaceGrid.IsVisible = true;
         _workshopDraft = null;
         CanvasViewport.Focus();
@@ -93,8 +94,9 @@ public partial class MainWindow
         if (_liveryMeshDocument != document.OdlId || _liveryMesh?.Sha256 != project.Model?.Sha256)
             _liveryMesh = null;
         ShowWorkshopToolbar(project);
-        if (_liveryMesh != null) OpenWorkshopPreview(document, project, _liveryMesh, 2);
-        else if (project.Model is { UvConfirmed: true }) _ = RestoreWorkshopModel(document, project);
+        if (_liveryMesh != null) OpenWorkshopPreview(document, project, _liveryMesh,
+            project.Game == "studio3d" ? _liveryMesh.HasActiveUvs ? 2 : 1 : 0);
+        else if (project.Model is { UvConfirmed: true } or { UvSet: not null }) _ = RestoreWorkshopModel(document, project);
         FitWorkshopPage(document);
     }
 
@@ -117,13 +119,16 @@ public partial class MainWindow
         if (registered == null && !File.Exists(sibling)) return;
         try
         {
+            var model = project.Model!;
             var mesh = await Task.Run(() => new[] { registered?.Path, sibling }.OfType<string>().Distinct()
-                .Where(File.Exists).Select(LiveryObjMesh.Read).FirstOrDefault(item => item.Sha256 == project.Model?.Sha256));
+                .Where(File.Exists).Select(path => model.UvSet is { } set
+                    ? StudioModel.Read(path).Mesh(set, model.Material, model.UvConfirmed) : LiveryObjMesh.Read(path))
+                .FirstOrDefault(item => item.Sha256 == model.Sha256));
             if (document.OdlId != id || document.Livery != project || WorkshopStart.IsVisible) return;
             if (mesh == null) throw new InvalidDataException("L’empreinte du modèle connu a changé.");
             _liveryMesh = mesh;
             _liveryMeshDocument = id;
-            OpenWorkshopPreview(document, project, mesh, 2);
+            OpenWorkshopPreview(document, project, mesh, project.Game == "studio3d" ? mesh.HasActiveUvs ? 2 : 1 : 0);
             FitWorkshopPage(document);
         }
         catch (Exception error)
@@ -140,10 +145,11 @@ public partial class MainWindow
         toolbar.Children.Clear();
         _workshopToolbarFrame!.IsVisible = true;
         var vehicle = WorkshopCatalog.Resolve(project.Game, project.VehicleClass, project.Vehicle);
-        var context = WorkshopHeading(vehicle.Label, 20);
+        var context = WorkshopHeading(project.Game == "studio3d" ? project.Template : vehicle.Label, 14);
         context.FontWeight = Avalonia.Media.FontWeight.SemiBold;
         context.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
         var model = _liveryMesh?.Sha256 == project.Model?.Sha256 && _liveryMesh != null;
+        if (_studio3dView != null) _studio3dView.IsVisible = model;
         var uv = WorkshopButton("UV 2D", () => SetWorkshopLayout(0));
         var only3d = WorkshopButton("3D", () => SetWorkshopLayout(1));
         var shared = WorkshopButton("3D + UV", () => SetWorkshopLayout(2));
@@ -156,7 +162,7 @@ public partial class MainWindow
         toolbar.Children.Add(LiveryRow(context, WorkshopSecondary(vehicle.DisplayCategory + " · " + LiveryGames.Get(project.Game).Name),
             toggle));
         toolbar.Children.Add(resources);
-        resources.Children.Add(LiveryRow(only3d, uv, shared,
+        resources.Children.Add(LiveryRow(uv, shared,
             WorkshopButton("Cadrer l'UV", () => { if (_workshopLayout == 1) SetWorkshopLayout(2); FitWorkshopPage((Document)_viewModel!.Document); }),
             WorkshopButton("Ressources UV", () => DockShell.ShowPanel("workshop-resources"))));
         if (!model)
@@ -164,7 +170,9 @@ public partial class MainWindow
                 ? "Aperçu 3D ODL indisponible : aucun maillage compatible associé"
                 : "Aucun modèle 3D compatible associé.")
                 + (_workshopRecovery == null ? "" : " " + _workshopRecovery)),
-                LiveryButton("Associer un OBJ…", () => OnLiveryPreview(null, new RoutedEventArgs()))));
+                LiveryButton("Associer un modèle 3D…", () => OnLiveryPreview(null, new RoutedEventArgs()))));
+        else
+            resources.Children.Add(LiveryRow(LiveryButton("Remplacer le modèle 3D…", () => OnLiveryPreview(null, new RoutedEventArgs()))));
         if (vehicle.IsPorscheRsr && project.TemplateLayers is { Length: > 0 })
             resources.Children.Add(WorkshopSecondary("Template UV chargé — Porsche 911 RSR-19"));
         if (controls != null) resources.Children.Add(controls);
@@ -181,8 +189,12 @@ public partial class MainWindow
         if (_workshopViews == null) return;
         if (_artworkView == ArtworkView.FinalExport) mode = 0;
         if (_workshopPreviewHost!.Content == null) mode = 0;
+        if (mode == 1) StopRasterTool();
         var changed = _workshopLayout != mode;
         _workshopLayout = mode;
+        _studio3dView?.Classes.Set("accent", mode == 1);
+        if (_artworkViewButtons.Length > 0)
+            _artworkViewButtons[0].Classes.Set("accent", mode != 1 && _artworkView == ArtworkView.Creation);
         _workshopPreviewHost.IsVisible = mode != 0;
         CanvasViewport.IsVisible = mode != 1 && _artworkView != ArtworkView.FinalExport;
         _workshopSplitter!.IsVisible = mode == 2;
@@ -212,7 +224,7 @@ public partial class MainWindow
             else SetWorkshopLayout(2);
             return;
         }
-        await PickLiveryModel(document, project);
+        await ChooseStudioModel(document, project);
     }
 
     private async Task<LiveryObjMesh?> PickLiveryModel(Document document, LiveryProject project)
@@ -252,7 +264,7 @@ public partial class MainWindow
     private void OpenWorkshopPreview(Document document, LiveryProject project, LiveryObjMesh mesh, int layout)
     {
         DetachWorkshopPreview();
-        if (project.Model is not { UvConfirmed: true } model || model.Sha256 != mesh.Sha256)
+        if (project.Model is not { } model || !model.UvConfirmed && model.UvSet == null || model.Sha256 != mesh.Sha256)
         {
             ShowWorkshopToolbar(project);
             return;
@@ -260,21 +272,59 @@ public partial class MainWindow
         var id = document.OdlId;
         var preview = new LiveryPreviewControl(mesh, project.Zones);
         Avalonia.Media.Imaging.Bitmap? thumbnailBitmap = null;
-        var frame = new Grid { RowDefinitions = new("*,Auto") };
+        var frame = new Grid { RowDefinitions = new("*,Auto,Auto") };
         var message = LiveryLabel("Glisser pour tourner · Clic droit pour décaler · Molette pour zoomer");
-        Grid.SetRow(message, 1);
+        Grid.SetRow(message, 2);
         frame.Children.Add(preview);
         frame.Children.Add(message);
         _workshopPreviewHost!.Content = frame;
         _renderedWorkshopProject = project;
         var mode = new ComboBox { ItemsSource = new[] { "Livrée", "Repères UV", "Zones", "Îlots UV", "Maillage" }, SelectedIndex = 0 };
         var variant = LiveryVariantChoice(project);
+        var front = mesh.Source?.IsGltf == true ? MathF.PI : 0;
         mode.SelectionChanged += (_, _) => { if (mode.SelectedIndex >= 0) preview.SetMode((LiveryPreviewMode)mode.SelectedIndex); };
-        var actions = LiveryRow(mode, variant,
-            LiveryButton("Perspective", () => preview.SetView(.65f, -.21f)),
-            LiveryButton("Face", () => preview.SetView(0, 0)),
-            LiveryButton("Côté", () => preview.SetView(MathF.PI / 2, 0)),
-            LiveryButton("Dessus", () => preview.SetView(0, -MathF.PI / 2)));
+        var actions = new StackPanel { Spacing = 4, Children =
+        {
+            LiveryRow(mode, variant,
+                LiveryButton("Trois-quarts", () => preview.SetView(front + .65f, mesh.Source == null ? -.21f : -.32f)),
+                LiveryButton("Avant", () => preview.SetView(front, 0)),
+                LiveryButton("Arrière", () => preview.SetView(front + MathF.PI, 0)),
+                LiveryButton("Gauche", () => preview.SetView(MathF.PI / 2, 0)),
+                LiveryButton("Droite", () => preview.SetView(-MathF.PI / 2, 0)),
+                LiveryButton("Dessus", () => preview.SetView(front, -MathF.PI / 2)))
+        } };
+        if (mesh.Source != null)
+        {
+            var export = LiveryRow(LiveryButton("Exporter le modèle 3D…", async () => await Export(false)));
+            if (FindBlender() != null)
+                export.Children.Add(LiveryButton("Ouvrir dans Blender…", async () => await Export(true)));
+            if (mesh.HasActiveUvs)
+                export.Children.Add(LiveryButton("Générer les sélections UV", async () =>
+                {
+                    try
+                    {
+                        if (document.OdlId != id || document.Livery is not { } current || current.Model != model) return;
+                        var key = UvProfileKey.For(current, RasterSize(current));
+                        await Task.Run(() => StudioModelAtlas.SaveSelections(mesh, key,
+                            WorkshopUvProfile.LibraryPath(CandidatePaths.DataDirectory, key)));
+                        if (document.OdlId != id || document.Livery?.Model != model) return;
+                        SetLoadedUvProfile(null, null);
+                        message.Text = "Sélections disponibles dans Profil UV. La qualification des surfaces peinturables reste manuelle.";
+                    }
+                    catch (Exception error) { message.Text = error.Message; }
+                }));
+            actions.Children.Add(export);
+            if (!mesh.HasActiveUvs)
+                message.Text = project.Game == "studio3d"
+                    ? "Visualisation du modèle · Dépliez une carte UV dans Blender pour générer un atlas de peinture."
+                    : "Visualisation du modèle avec ses matériaux d’origine · Correspondance de l’atlas à confirmer.";
+
+            async Task Export(bool blender)
+            {
+                if (document.OdlId == id && document.Livery is { } current && current.Model == model)
+                    await ExportStudioModel(document, current, mesh, SelectedLiveryVariant(current, variant), blender, message);
+            }
+        }
         if (project.Game == "ams2")
         {
             var exposure = new Slider { Minimum = -2, Maximum = 2, Value = 0, Width = 100 };
@@ -306,7 +356,9 @@ public partial class MainWindow
             } };
             actions.Children.Add(new Expander { Header = "Miniature AMS2", Content = cameraActions });
         }
-        ShowWorkshopToolbar(project, actions);
+        Grid.SetRow(actions, 1);
+        frame.Children.Add(actions);
+        ShowWorkshopToolbar(project);
         SetWorkshopLayout(layout);
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(240) };
@@ -324,11 +376,13 @@ public partial class MainWindow
             }
             try
             {
+                if (!mesh.HasActiveUvs) { preview.ClearTexture(); return; }
                 var scale = Math.Min(1, 1024.0 / Math.Max(current.Width, current.Height));
                 var w = Math.Max(1, (int)(current.Width * scale));
                 var h = Math.Max(1, (int)(current.Height * scale));
                 var overlay = LiveryTextures.TechnicalImage(document, current.ProtectedLayer, current.ProtectedHash);
-                preview.SetTexture(CaptureLiveryPaint(document, current, overlay, w, h, SelectedLiveryVariant(current, variant)), w, h);
+                preview.SetTexture(CaptureLiveryPaint(document, current, overlay, w, h, SelectedLiveryVariant(current, variant),
+                    preserveAlpha: StudioModelPreservesAlpha(mesh, current), applyUvPadding: false), w, h);
             }
             catch (Exception error) { preview.ClearTexture(); message.Text = error.Message; }
         }
@@ -339,6 +393,11 @@ public partial class MainWindow
         preview.RenderError += error => message.Text = error;
         preview.Picked += (uv, surface, island) =>
         {
+            if (island < 0)
+            {
+                message.Text = string.IsNullOrWhiteSpace(surface) ? "Surface hors de l’atlas actif." : surface + " · Hors de l’atlas actif";
+                return;
+            }
             var zone = LiveryPreviewRenderer.FindZone(project.Zones, uv, surface);
             message.Text = $"{(zone?.Name ?? surface)} · Îlot {island + 1} · UV {uv.X:0.000}, {uv.Y:0.000}";
             var page = document.PageBounds;

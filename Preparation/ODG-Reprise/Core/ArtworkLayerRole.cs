@@ -14,7 +14,7 @@ internal static class ArtworkLayerRoles
         return key switch
         {
             "WIREFRAME" or "BODY_UV" or "UV" => ArtworkLayerRole.UvReference,
-            "MASK(DISABLE FOR EXPORT)" => ArtworkLayerRole.ExportMask,
+            "MASK(DISABLE FOR EXPORT)" or "BODY PAINT MASK" => ArtworkLayerRole.ExportMask,
             "REGION" or "PLASTIC" or "MATTE PLASTIC" => ArtworkLayerRole.Material,
             "CARBON" or "CLASS STICKERS" or "NUMBER PLATES(DON'T MOVE)"
                 or "NUMBER PLATES (DON'T MOVE)" => ArtworkLayerRole.Protection,
@@ -28,10 +28,11 @@ internal static class ArtworkLayerRoles
     {
         if (document.Livery is { } project)
         {
-            if (project.Paint?.Layer == layer.Id) return ArtworkLayerRole.BasePaint;
+            if (project.IsPaintLayer(layer.Id)) return ArtworkLayerRole.BasePaint;
             if (project.GuideLayer == layer.Id) return ArtworkLayerRole.UvReference;
             if (project.RegionLayer == layer.Id) return ArtworkLayerRole.Material;
             if (project.ProtectedLayer == layer.Id) return ArtworkLayerRole.Protection;
+            if (project.UvCoverage?.Layer == layer.Id) return ArtworkLayerRole.ExportMask;
             if (project.IsTechnical(layer.Id))
             {
                 var technicalRole = FromSourceName(layer.Name);

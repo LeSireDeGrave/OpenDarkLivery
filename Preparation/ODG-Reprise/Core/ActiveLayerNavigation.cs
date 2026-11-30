@@ -13,11 +13,16 @@ public static class ActiveLayerNavigation
 {
     public static bool IsValidCreationDestination(ILayer layer) => layer.IsVisible && !layer.IsLocked;
 
+    internal static bool IsValidCreationDestination(IDocument document, ILayer layer) =>
+        IsValidCreationDestination(layer) &&
+        (document is not Document { Livery: { } project } || !project.IsTechnical(layer.Id)
+            && !project.IsPaintLayer(layer.Id) && !project.IsRasterLayer(layer.Id));
+
     public static bool TryActivate(IDocument document, ILayer layer)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(layer);
-        if (!document.Layers.Contains(layer) || !IsValidCreationDestination(layer)) return false;
+        if (!document.Layers.Contains(layer) || !IsValidCreationDestination(document, layer)) return false;
         document.ActiveLayerId = layer.Id;
         return true;
     }
@@ -29,8 +34,7 @@ public static class ActiveLayerNavigation
         var currentIndex = document.Layers.IndexOf(document.ActiveLayer);
         for (var index = currentIndex + step; index >= 0 && index < document.Layers.Count; index += step)
         {
-            if (IsValidCreationDestination(document.Layers[index]))
-                return TryActivate(document, document.Layers[index]);
+            if (TryActivate(document, document.Layers[index])) return true;
         }
         return false;
     }
@@ -39,7 +43,7 @@ public static class ActiveLayerNavigation
     {
         ArgumentNullException.ThrowIfNull(document);
         foreach (var layer in document.Layers)
-            if (IsValidCreationDestination(layer)) return TryActivate(document, layer);
+            if (TryActivate(document, layer)) return true;
         return false;
     }
 }

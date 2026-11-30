@@ -161,7 +161,7 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
 
         <!-- ==================== MENU ==================== -->
-        <Menu Grid.Row="0" FontSize="14">
+        <Menu x:Name="MainMenu" Grid.Row="0" FontSize="14">
             <MenuItem Header="{DynamicResource Menu.File}">
                 <MenuItem x:Name="NewProjectMenu" Header="Nouveau" />
                 <MenuItem Header="Nouvelle livrée…" Click="OnNewLivery" />
@@ -201,7 +201,7 @@
                 <MenuItem Header="Bibliothèque de logos et numéros" Click="OnLiveryLogos" />
                 <MenuItem Header="Remplacer les occurrences du logo…" Click="OnReplaceLiveryLogo" />
                 <MenuItem Header="Variantes d’équipe…" Click="OnLiveryVariants" />
-                <MenuItem Header="Préflight, export et installation…" Click="OnLiveryExport" />
+                <MenuItem Header="Guide de création…" Click="OnStudioGuide" />
             </MenuItem>
             <MenuItem x:Name="EditMenu" Header="{DynamicResource Menu.Edit}">
                 <MenuItem x:Name="UndoMenuItem" Header="Annuler" />
@@ -294,7 +294,7 @@
                 <MenuItem Header="Grouper" Command="{Binding #RootWindow.UiCommands.GroupSelection}" InputGesture="Ctrl+G" />
                 <MenuItem Header="Dégrouper" Command="{Binding #RootWindow.UiCommands.UngroupSelection}" InputGesture="Ctrl+Shift+G" />
             </MenuItem>
-            <MenuItem Header="Affichage"><MenuItem x:Name="AgentMenu" Header="Agent IA…" Classes="od-navigation" /><MenuItem x:Name="WorkspacePanelsMenu" Header="Panneaux" Classes="od-navigation" /><MenuItem x:Name="WorkspaceToolbarsMenu" Header="Barres d’outils" Classes="od-navigation" /><MenuItem Header="Réinitialiser la disposition" Classes="od-navigation" Click="OnResetWorkspaceLayout" /><Separator />
+            <MenuItem Header="Affichage"><MenuItem Header="Afficher / masquer la navigation" Click="OnToggleStudioNavigation" /><MenuItem x:Name="AgentMenu" Header="Agent IA…" Classes="od-navigation" /><MenuItem x:Name="WorkspacePanelsMenu" Header="Panneaux" Classes="od-navigation" /><MenuItem x:Name="WorkspaceToolbarsMenu" Header="Barres d’outils" Classes="od-navigation" /><MenuItem Header="Réinitialiser la disposition" Classes="od-navigation" Click="OnResetWorkspaceLayout" /><Separator />
                 <MenuItem x:Name="EditingGuidesMenu" Header="Repères d’édition">
                     <MenuItem x:Name="ShowAnglesMenuItem" Header="Afficher les angles" ToggleType="CheckBox" IsChecked="True" Click="OnAngleOptionsClick" />
                     <MenuItem x:Name="SnapAnglesMenuItem" Header="Snap angulaire" ToggleType="CheckBox" IsChecked="True" Click="OnAngleOptionsClick" />
@@ -331,12 +331,15 @@
         </Menu>
 
         <Border Grid.Row="0" Height="1" VerticalAlignment="Bottom" IsHitTestVisible="False"
+                IsVisible="{Binding #MainMenu.IsVisible}"
                 Background="{DynamicResource ShellRacingEdgeBrush}" />
         <Border Grid.Row="0" Width="112" HorizontalAlignment="Right" Margin="0,0,124,1" IsHitTestVisible="False"
+                IsVisible="{Binding #MainMenu.IsVisible}"
                 Background="{DynamicResource ShellRacingStripes}" />
 
         <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right"
                     VerticalAlignment="Center" Margin="0,2,10,2" ZIndex="20"
+                    IsVisible="{Binding #MainMenu.IsVisible}"
                     Spacing="{StaticResource OdSectionGap}">
             <SplitButton x:Name="DocumentBackgroundButton"
                          HorizontalAlignment="Right" VerticalAlignment="Center"
@@ -400,6 +403,7 @@
                 <views:ObjectBrowserControl x:Name="ObjectBrowserView"
                                                 BrowserSelectionChanged="OnObjectBrowserSelectionChanged"
                                                 DeleteLayerRequested="OnDeleteLayerRequested"
+                                                DuplicateLayerRequested="OnDuplicateLayerRequested"
                                                 HideRequested="OnHideObjectBrowserClick" />
                 <views:ShapePropertiesControl x:Name="ShapePropertiesView"
                                                   HideRequested="OnHidePropertiesPanelClick"

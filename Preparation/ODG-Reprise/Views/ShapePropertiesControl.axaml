@@ -18,15 +18,18 @@
                        FontWeight="Bold"
                        VerticalAlignment="Center"
                        Foreground="{DynamicResource ShellRacingHeadingInkBrush}" />
-            <Button Grid.Column="1"
+            <Button x:Name="HidePropertiesButton" Grid.Column="1"
                     Content="Masquer" Classes="od-navigation"
                     Click="OnHideClick" />
         </Grid>
 
-        <Border Grid.Row="1" Background="{DynamicResource ShellRallyPropertiesBrush}"
-                IsVisible="{Binding HasNoSelection}" IsHitTestVisible="False" />
+        <Panel x:Name="PropertiesIllustration" Grid.Row="1" IsHitTestVisible="False">
+            <Border Background="{DynamicResource ShellRallyPropertiesBrush}" IsVisible="{Binding HasNoSelection}" />
+        </Panel>
         <ScrollViewer Grid.Row="1" Classes="od-panel-scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="8">
+                <ContentControl x:Name="StudioLayerPropertiesHost" />
+                <ContentControl x:Name="PaintPropertiesHost" />
                 <StackPanel IsVisible="{Binding ShowsLocks}" Spacing="5">
                     <WrapPanel><TextBlock Text="{Binding LockStateText}" FontWeight="Bold" VerticalAlignment="Center" /><views:ContextHelpButton HelpKey="Help.Transform" Margin="6,0" /></WrapPanel>
                     <Button Content="Verrouiller la sélection" Command="{Binding LockSelectionCommand}" />

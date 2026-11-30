@@ -161,6 +161,7 @@ public partial class MainWindow
         cards.Children.Add(ActionCard("Ouvrir un projet .odl", "Reprenez une livrée ou un design existant.",
             "import", async () => await OpenWorkshopPicker()));
         main.Children.Add(cards);
+        main.Children.Add(WorkshopButton("Créer depuis un modèle 3D", async () => await ChooseStudioModel()));
         main.Children.Add(WorkshopButton("Créer depuis un PSD ou XCF", async () =>
         {
             if (await PickWorkshopFile("Ouvrir un PSD ou XCF", LayeredFiles) is { } source)
@@ -222,7 +223,7 @@ public partial class MainWindow
             cards.Columns = mainWidth < 650 ? 1 : 3;
             collections.Columns = mainWidth < 620 ? 1 : 2;
         };
-        SetWorkshopScreen(WorkshopScreen("Accueil", page));
+        SetWorkshopScreen(WorkshopScreen("Accueil", page), isHome: true);
 
         void AddStatus(string title, string detail)
         {

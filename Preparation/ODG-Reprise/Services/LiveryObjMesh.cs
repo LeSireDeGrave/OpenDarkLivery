@@ -10,10 +10,14 @@ using System.Text;
 
 namespace OpenDarkLivery.Candidate.Services;
 
-internal readonly record struct MeshCorner(int Position, int Uv);
-internal readonly record struct MeshFace(MeshCorner A, MeshCorner B, MeshCorner C, string Surface);
+internal readonly record struct MeshCorner(int Position, int Uv, int Normal = -1, int MaterialUv = -1);
+internal readonly record struct MeshFace(MeshCorner A, MeshCorner B, MeshCorner C, string Surface,
+    int Material = -1, bool ActiveUv = true);
 internal sealed record LiveryObjMesh(Vector3[] Positions, Vector2[] Uvs, MeshFace[] Faces, int[] Islands, string Sha256)
 {
+    internal StudioModel? Source { get; init; }
+    internal int? PaintMaterial { get; init; }
+    internal bool HasActiveUvs => Faces.Any(face => face.ActiveUv);
     internal static LiveryObjMesh Read(string path)
     {
         using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -62,7 +66,21 @@ internal sealed record LiveryObjMesh(Vector3[] Positions, Vector2[] Uvs, MeshFac
         }
         if (positions.Count == 0 || uv.Count == 0 || faces.Count == 0)
             throw new InvalidDataException("Le modèle ne contient aucune surface triangulée avec UV.");
+        return Build(positions, uv.ToArray(), faces, hash);
+
+        MeshCorner Corner(string token)
+        {
+            var items = token.Split('/');
+            if (items.Length is < 2 or > 3) throw new InvalidDataException("Sommet sans indice UV.");
+            return new(Index(items[0], positions.Count), Index(items[1], uv.Count));
+        }
+    }
+
+    internal static LiveryObjMesh Build(IReadOnlyList<Vector3> positions, Vector2[] uv,
+        IReadOnlyList<MeshFace> faces, string hash)
+    {
         var used = faces.SelectMany(f => new[] { f.A.Position, f.B.Position, f.C.Position }).Distinct().ToArray();
+        if (used.Length == 0) throw new InvalidDataException("Aucune face dans le modèle.");
         var min = positions[used[0]];
         var max = min;
         foreach (var i in used)
@@ -77,14 +95,7 @@ internal sealed record LiveryObjMesh(Vector3[] Positions, Vector2[] Uvs, MeshFac
         var triangles = faces.Where(f => Vector3.Cross(normalized[f.B.Position] - normalized[f.A.Position],
             normalized[f.C.Position] - normalized[f.A.Position]).LengthSquared() > 1e-18f).ToArray();
         if (triangles.Length == 0) throw new InvalidDataException("Aucune face de surface non nulle.");
-        return new(normalized, uv.ToArray(), triangles, IdentifyIslands(triangles), hash);
-
-        MeshCorner Corner(string token)
-        {
-            var items = token.Split('/');
-            if (items.Length is < 2 or > 3) throw new InvalidDataException("Sommet sans indice UV.");
-            return new(Index(items[0], positions.Count), Index(items[1], uv.Count));
-        }
+        return new(normalized, uv, triangles, IdentifyIslands(triangles), hash);
     }
 
     private static int[] IdentifyIslands(MeshFace[] faces)
@@ -95,6 +106,7 @@ internal sealed record LiveryObjMesh(Vector3[] Positions, Vector2[] Uvs, MeshFac
         for (var i = 0; i < faces.Length; i++)
         {
             var face = faces[i];
+            if (!face.ActiveUv) continue;
             Join(face.A, face.B, i);
             Join(face.B, face.C, i);
             Join(face.C, face.A, i);
@@ -103,6 +115,7 @@ internal sealed record LiveryObjMesh(Vector3[] Positions, Vector2[] Uvs, MeshFac
         var islands = new int[faces.Length];
         for (var i = 0; i < faces.Length; i++)
         {
+            if (!faces[i].ActiveUv) { islands[i] = -1; continue; }
             var root = Find(i);
             if (!labels.TryGetValue(root, out var label)) labels.Add(root, label = labels.Count);
             islands[i] = label;
@@ -120,6 +133,8 @@ internal sealed record LiveryObjMesh(Vector3[] Positions, Vector2[] Uvs, MeshFac
         }
         void Join(MeshCorner a, MeshCorner b, int face)
         {
+            a = new(a.Position, a.Uv);
+            b = new(b.Position, b.Uv);
             var edge = a.Position < b.Position ? (a, b) : (b, a);
             if (edges.TryAdd(edge, face)) return;
             var x = Find(face);
@@ -131,7 +146,7 @@ internal sealed record LiveryObjMesh(Vector3[] Positions, Vector2[] Uvs, MeshFac
         }
     }
 
-    private static float Number(string value)
+    internal static float Number(string value)
     {
         if (!float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
             || !float.IsFinite(number) || Math.Abs(number) > 1e9)
@@ -139,7 +154,7 @@ internal sealed record LiveryObjMesh(Vector3[] Positions, Vector2[] Uvs, MeshFac
         return number;
     }
 
-    private static int Index(string token, int count)
+    internal static int Index(string token, int count)
     {
         if (!int.TryParse(token, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var index)
             || index == 0 || index > count || index < -count)

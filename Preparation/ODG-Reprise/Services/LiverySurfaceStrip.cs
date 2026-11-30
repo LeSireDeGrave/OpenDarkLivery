@@ -35,7 +35,7 @@ internal static class LiverySurfaceStrip
         // parameter is a fraction of that diagonal, not of any camera view.
         var halfWidth = width;
         if (points.Count < 2 || halfWidth is < .005 or > .2) throw new ArgumentException("Parcours ou largeur invalide.");
-        var rotation = Quaternion.CreateFromYawPitchRoll(frame.Camera.Yaw, frame.Camera.Pitch, 0);
+        var rotation = LiveryPreviewRenderer.Rotation(mesh, frame.Camera);
         var screenVertices = mesh.Positions.Select(position =>
             LiveryPreviewRenderer.Project(Vector3.Transform(position, rotation), frame.Camera, frame.Width, frame.Height)).ToArray();
         var controls = points.Select(p => Pick(p.X * frame.Width, p.Y * frame.Height)).ToArray();
@@ -165,6 +165,7 @@ internal static class LiverySurfaceStrip
                 if (index < 0 || seen[..count].Contains(index)) continue;
                 seen[count++] = index;
                 var face = mesh.Faces[index];
+                if (!face.ActiveUv) continue;
                 var a = screenVertices[face.A.Position];
                 var b = screenVertices[face.B.Position];
                 var c = screenVertices[face.C.Position];
@@ -251,6 +252,7 @@ internal static class LiverySurfaceStrip
         for (var index = 0; index < mesh.Faces.Length; index++)
         {
             var face = mesh.Faces[index];
+            if (!face.ActiveUv) continue;
             for (var side = 0; side < 3; side++)
             {
                 var a = vertices[Corner(face, side).Position];

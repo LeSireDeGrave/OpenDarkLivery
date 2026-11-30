@@ -11,6 +11,7 @@ namespace OpenDarkLivery.Candidate.Views;
 public sealed class AdaptiveGridControl : Control
 {
     public ViewportState? ViewportState { get; set; }
+    internal bool NeutralSurface { get; set; }
 
     public override void Render(DrawingContext context)
     {
@@ -21,7 +22,7 @@ public sealed class AdaptiveGridControl : Control
         var surface = new Rect(Bounds.Size);
         context.DrawRectangle(GetSemanticBrush("CanvasSurroundBackground"), null, surface);
         var racingMargins = SemanticThemeResource.GetBrush(this, "CanvasRacingMarginsBrush", fallbackBrush: Brushes.Transparent);
-        if (racingMargins != Brushes.Transparent)
+        if (!NeutralSurface && racingMargins != Brushes.Transparent)
             context.DrawRectangle(racingMargins, null, surface);
         DrawLines(context, Bounds.Size, ViewportState,
             SemanticThemeResource.GetBrush(this, "CanvasGridMajorBrush", "SeparatorBrush"),

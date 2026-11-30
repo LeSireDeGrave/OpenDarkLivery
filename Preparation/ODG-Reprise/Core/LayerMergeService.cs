@@ -14,6 +14,8 @@ public static class LayerMergeService
     {
         var layers = document.Layers.Where(layer => ids.Contains(layer.Id)).ToArray();
         if (layers.Length < 2) return "Sélectionnez au moins deux calques.";
+        if (document is Document { Livery: { } project } && layers.Any(layer => project.IsRasterLayer(layer.Id)))
+            return "Utilisez un groupe de calques pour conserver les réglages de peinture raster.";
         var roots = layers.SelectMany(layer => layer.Shapes).ToArray();
         // Both the Navigator and MainWindow render in Layers order, then Shapes order.
         // A single destination cannot straddle objects in an unselected intervening layer.

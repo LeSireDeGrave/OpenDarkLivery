@@ -9,8 +9,33 @@ using SkiaSharp;
 
 namespace OpenDarkLivery.Candidate.Services;
 
-internal sealed record PaintMask(string Origin, string Source, string SourceHash, byte[] Coverage)
+internal sealed record PaintMask(string Origin, string Source, string SourceHash, byte[] Coverage, string? OriginalSourceHash = null)
 {
+    internal bool IsFree => Origin == "Free";
+
+    internal static PaintMask Free(LiveryProject project)
+    {
+        var coverage = new byte[checked(project.Width * project.Height)];
+        Array.Fill(coverage, byte.MaxValue);
+        return new("Free", "Fond libre sur tout l’atlas", Convert.ToHexString(SHA256.HashData(coverage)), coverage);
+    }
+
+    internal static PaintMask? FromTemplate(ImagePixels pixels, LiveryProject project)
+    {
+        if ((pixels.Width, pixels.Height) != (project.Width, project.Height)) return null;
+        var rgba = pixels.Rgba;
+        var coverage = new byte[checked(pixels.Width * pixels.Height)];
+        for (var i = 0; i < coverage.Length; i++)
+        {
+            var offset = i * 4;
+            if (rgba[offset + 3] == 0) continue;
+            if (rgba[offset] != rgba[offset + 1] || rgba[offset] != rgba[offset + 2]) return null;
+            coverage[i] = (byte)(rgba[offset] * rgba[offset + 3] / 255);
+        }
+        var mask = new PaintMask("TemplateMask", NativeWorkshopPsd.BodyPaintMaskName, pixels.ContentKey, coverage);
+        return BasePaint.IsLimited(mask) ? mask : null;
+    }
+
     internal static PaintMask FromZones(LiveryProject project, IReadOnlyList<Point[]> zones)
     {
         using var surface = new SKBitmap(project.Width, project.Height, SKColorType.Alpha8, SKAlphaType.Premul);
@@ -66,7 +91,41 @@ internal sealed record PaintMask(string Origin, string Source, string SourceHash
         var rgba = pixels.Rgba;
         var coverage = new byte[rgba.Length / 4];
         for (var i = 0; i < coverage.Length; i++) coverage[i] = rgba[i * 4 + 3];
-        return new(paint.Origin, paint.Source, paint.SourceHash, coverage);
+        return new(paint.Origin, paint.Source, paint.SourceHash, coverage, paint.OriginalSourceHash);
+    }
+
+    internal static PaintMask Combine(PaintMask? previous, byte[] delta, bool subtract)
+    {
+        var coverage = previous == null ? new byte[delta.Length] : (byte[])previous.Coverage.Clone();
+        if (coverage.Length != delta.Length) throw new InvalidDataException("Les masques ne partagent pas les dimensions de l’atlas.");
+        for (var i = 0; i < coverage.Length; i++)
+            coverage[i] = subtract ? (byte)(coverage[i] * (255 - delta[i]) / 255) : Math.Max(coverage[i], delta[i]);
+        return new("Zones", "Zones corrigées et confirmées dans ODL", Convert.ToHexString(SHA256.HashData(coverage)), coverage,
+            previous?.OriginalSourceHash ?? previous?.SourceHash);
+    }
+
+    internal static byte[] Stroke(LiveryProject project, IReadOnlyList<Point> points)
+    {
+        using var bitmap = new SKBitmap(project.Width, project.Height, SKColorType.Alpha8, SKAlphaType.Premul);
+        bitmap.Erase(SKColors.Transparent);
+        using var canvas = new SKCanvas(bitmap);
+        using var brush = new SKPaint { Color = SKColors.White, StrokeWidth = Math.Max(4, Math.Min(project.Width, project.Height) / 70f),
+            StrokeCap = SKStrokeCap.Round, Style = SKPaintStyle.Stroke };
+        var start = Pixel(points[0]);
+        canvas.DrawPoint(start, brush);
+        foreach (var point in points.Skip(1))
+        {
+            var end = Pixel(point);
+            canvas.DrawLine(start, end, brush);
+            start = end;
+        }
+        canvas.Flush();
+        var alpha = new byte[checked(project.Width * project.Height)];
+        for (var y = 0; y < project.Height; y++)
+            bitmap.GetPixelSpan().Slice(y * bitmap.RowBytes, project.Width).CopyTo(alpha.AsSpan(y * project.Width));
+        return alpha;
+
+        SKPoint Pixel(Point point) => new((float)(point.X * project.Width), (float)(point.Y * project.Height));
     }
 }
 
@@ -89,7 +148,7 @@ internal static class BasePaint
         if (project.Paint is not { } paint || paint.Game != project.Game || paint.Vehicle != project.Vehicle
             || paint.GuideHash != project.GuideHash || paint.TextureRole != TextureRole(project.Game)
             || paint.ProtectionHash != project.ProtectedHash
-            || LiveryTextures.TechnicalImage(document, paint.Layer, paint.PixelsHash) is not { } pixels
+            || LiveryTextures.PaintImage(document, paint.Layer, paint.PixelsHash) is not { } pixels
             || (pixels.Width, pixels.Height) != (project.Width, project.Height))
             return null;
         return pixels;

@@ -38,7 +38,8 @@ internal static class LiveryGames
         new IRacingProfile()
     ];
     internal static LiveryGameProfile Get(string id) =>
-        System.Linq.Enumerable.FirstOrDefault(Profiles, profile => profile.Id == id)
+        id == "studio3d" ? new UnavailableGame(id, "Studio 3D", "Exportez le modèle en OBJ, GLB ou glTF depuis l’aperçu 3D.")
+        : System.Linq.Enumerable.FirstOrDefault(Profiles, profile => profile.Id == id)
         ?? new UnavailableGame(id, id, "Profil de jeu inconnu.");
     internal static LiveryGameProfile Get(LiveryProject project) => project.Game == "ams2"
         ? new Automobilista2Profile(Ams2Vehicle.Find(project.Vehicle)) : Get(project.Game);

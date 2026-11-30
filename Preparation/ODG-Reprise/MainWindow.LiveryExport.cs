@@ -662,10 +662,10 @@ public partial class MainWindow
                 throw new InvalidDataException($"Le slot {slot} n’est pas vérifié pour la {car.Name}.");
             var directory = ams2.Destination(root, project);
             var source = Ams2Overrides.ReadBodySource(directory, slot, car);
-            var mask = BasePaint.Pixels(document, project)
+            var mask = (project.Paint?.Origin != "Free" ? BasePaint.Pixels(document, project) : null)
                 ?? throw new InvalidDataException("Appliquez une peinture avec un masque confirmé avant l’export BC3 pour ce slot.");
             var (width, height) = ams2.OutputSize(project);
-            var artwork = CaptureLiveryPaint(document, project, null, width, height, variant, preserveAlpha: true);
+            var artwork = CaptureLiveryPaint(document, project, null, width, height, variant, preserveAlpha: true, applyUvPadding: false);
             bc3 = new(directory, slot, source, LiveryDds.PatchBc3(source.Bytes, mask, artwork));
             paint = [];
         }
@@ -708,7 +708,8 @@ public partial class MainWindow
         && Math.Abs(document.HeightMm - project.Height * 25.4 / ImagePixels.FallbackDpi) < 1e-8;
 
     internal byte[] CaptureLiveryPaint(Document document, LiveryProject project, ImagePixels? overlay, int width, int height,
-        LiveryVariant? variant = null, bool preserveAlpha = false, Func<ILayer, IEnumerable<IShape>>? rootShapes = null)
+        LiveryVariant? variant = null, bool preserveAlpha = false, Func<ILayer, IEnumerable<IShape>>? rootShapes = null,
+        bool applyUvPadding = true, bool matchWorkingVisibility = false)
     {
         ITextShape RenderText(ITextShape source)
         {
@@ -727,11 +728,20 @@ public partial class MainWindow
         }
         var paintLayer = BasePaint.Pixels(document, project) != null ? project.Paint?.Layer : null;
         var scene = RasterExportScene.Capture(document, RasterExportScope.Document, [], null, copy => CreateShapeControl(copy, RenderText),
-            includeLayer: layer => (layer.Id == paintLayer && layer.IsVisible) || ArtworkLayerRoles.IncludesPaintLayer(document, project, layer, variant),
+            includeLayer: layer => matchWorkingVisibility
+                ? layer.IsVisible && (layer.Id == paintLayer || ArtworkLayerRoles.ForLayer(document, layer) == ArtworkLayerRole.Decoration)
+                : (layer.Id == paintLayer && project.IsExportVisible(layer)) || ArtworkLayerRoles.IncludesPaintLayer(document, project, layer, variant),
             respectLayerVisibility: false, rootShapes: rootShapes,
             includeShape: (layer, shape) => layer.Id == paintLayer || ArtworkLayerRoles.ForShape(document, layer, shape) == ArtworkLayerRole.Decoration,
             firstLayer: paintLayer);
         var artwork = LiveryTextures.ReadRenderedPng(scene.EncodeTexture(width, height));
+        if (applyUvPadding && project.UvPadding > 0 && GetUvCoverage(document, project, (width, height)) is { } coverage)
+        {
+            var padded = artwork.CopyRgba();
+            coverage.Pad(padded, project.UvPadding, overlay);
+            if (preserveAlpha) return padded;
+            artwork = ImagePixels.TakeRgba(width, height, padded, 96, 96, ImageDpiOrigin.Fallback, ImageDpiOrigin.Fallback, ImageOrientation.Normal);
+        }
         if (preserveAlpha) return artwork.CopyRgba();
         if (overlay != null && (overlay.Width != width || overlay.Height != height))
             overlay = LiveryTextures.Reduce(overlay, width, height);

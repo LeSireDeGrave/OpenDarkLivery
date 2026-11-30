@@ -52,23 +52,43 @@ internal sealed class RasterExportScene
         var layers = firstLayer.HasValue ? document.Layers.OrderBy(layer => layer.Id != firstLayer.Value) : document.Layers.AsEnumerable();
         var leaves = layers.Where(l => (!respectLayerVisibility || l.IsVisible) && (includeLayer == null || includeLayer(l))
                 && (scope != RasterExportScope.Layer || l.Id == layerId))
-            .SelectMany(l => (rootShapes?.Invoke(l) ?? l.Shapes).SelectMany(s => Visit(l, s)))
+            .SelectMany(layer => (rootShapes?.Invoke(layer) ?? layer.Shapes).SelectMany(shape => Visit(layer, shape))
+                .Select(item => (Layer: layer, item.Shape, item.Context)))
             .Where(p => scope != RasterExportScope.Selection || selected.Contains(p.Context)).ToArray();
         var world = new Canvas { UseLayoutRounding = false, ClipToBounds = false };
         var groups = new Dictionary<IGroupShape, Canvas>();
+        var layerCanvases = new Dictionary<Guid, Canvas>();
+        var livery = (document as Document)?.Livery;
+        var rasterSettings = livery?.LayerSettings?.Where(settings => settings.Raster != null)
+            .ToDictionary(settings => settings.Layer);
+        var rasterLayers = new HashSet<Guid>();
         ShapeBounds? bounds = null;
         using var reads = new PathGeometryCache.ReadScope();
         using var hierarchyReads = new DocumentHierarchyReadScope();
-        foreach (var (source, context) in leaves)
+        foreach (var (layer, source, context) in leaves)
         {
-            if(source is ImageShape {AvailablePixels:null})throw new InvalidOperationException("Image liée indisponible. Retrouvez le fichier dans les propriétés avant l'export.");
+            if (rasterSettings?.TryGetValue(layer.Id, out var settings) == true && document is Document artwork)
+            {
+                if (rasterLayers.Add(layer.Id))
+                {
+                    world.Children.Add(new RasterPaintLayerControl(artwork, layer, settings,
+                        leaves.Where(item => item.Layer == layer).Select(item => item.Shape)));
+                    var page = document.PageBounds;
+                    bounds = bounds is { } oldBounds
+                        ? new(Math.Min(oldBounds.MinX, page.MinX), Math.Min(oldBounds.MinY, page.MinY),
+                            Math.Max(oldBounds.MaxX, page.MaxX), Math.Max(oldBounds.MaxY, page.MaxY)) : page;
+                }
+                continue;
+            }
+            var projected = source is LinkedCloneShape linked ? linked.Materialize() : source;
+            if(projected is ImageShape {AvailablePixels:null})throw new InvalidOperationException("Image liée indisponible. Retrouvez le fichier dans les propriétés avant l'export.");
             // Text layout may update render metrics; only detached copies are allowed to receive those updates.
-            var copy = source.Clone();
-            var transform = AffineGeometry.EffectiveTransform(source);
+            var copy = projected.Clone();
+            var transform = AffineGeometry.EffectiveTransform(projected);
             // Avalonia vector shapes use document coordinates inside their local geometry.
             // Normalize the detached copy's origin so negative-only paths have a valid layout box,
             // then compensate in its affine transform. The document and world geometry stay unchanged.
-            if (copy is not (ITextShape or ImageShape or DynamicArrayShape))
+            if (copy is not (ITextShape or ImageShape or IGroupShape))
             {
                 copy.DocumentTransform = DocumentAffine.Identity;
                 var native = AffineGeometry.NativeBounds(copy);
@@ -88,6 +108,18 @@ internal sealed class RasterExportScene
             // Preserve group isolation/opacity as in CreateShapeControl, including
             // overlapping translucent children. Geometry already carries world affine.
             var parent = world;
+            var layerOpacity = livery?.LayerOpacity(layer) ?? 1;
+            if (layerOpacity != 1)
+            {
+                if (!layerCanvases.TryGetValue(layer.Id, out var canvas))
+                {
+                    canvas = new Canvas { UseLayoutRounding = false, ClipToBounds = false, Opacity = layerOpacity };
+                    RenderOptions.SetRequiresFullOpacityHandling(canvas, true);
+                    layerCanvases.Add(layer.Id, canvas);
+                    world.Children.Add(canvas);
+                }
+                parent = canvas;
+            }
             var ancestors = DocumentHierarchyLocator.Find(document, context)?.Ancestors ?? Array.Empty<IGroupShape>();
             foreach (var group in localSelectionOpacity ? ancestors.SkipWhile(g => !selection.Contains(g)) : ancestors)
             {
@@ -104,6 +136,7 @@ internal sealed class RasterExportScene
             parent.Children.Add(visual);
         }
         foreach (var group in groups.Values.Reverse()) DocumentImageControl.Compose(group.Children.ToArray());
+        foreach (var layer in layerCanvases.Values) DocumentImageControl.Compose(layer.Children.ToArray());
         DocumentImageControl.Compose(world.Children.ToArray());
         var area = frameBounds ?? (scope == RasterExportScope.Document ? document.PageBounds : bounds ?? throw new ArgumentException("Cette zone ne contient aucun objet visible à exporter."));
         return new(world, area, leaves.Length);

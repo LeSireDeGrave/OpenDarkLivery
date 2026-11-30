@@ -18,6 +18,9 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
     private readonly Dictionary<IShape, ObjectBrowserShapeRowViewModel> _shapeRows = new();
     private readonly List<ILayer> _subscribedLayers = new();
     private readonly HashSet<Guid> _collapsedGroups = new();
+    private readonly HashSet<Guid> _expandedLayers = new();
+    private readonly HashSet<string> _collapsedLayerGroups = new(StringComparer.Ordinal);
+    private LiveryLayerSettings[]? _lastLayerSettings;
     private int _totalObjectCount;
     private int _selectedObjectCount;
     private int _refreshDepth;
@@ -60,6 +63,18 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
     {
         using var performance=OpenDarkLivery.Candidate.Core.InteractionPerformance.Measure("ObjectBrowser.DocumentStateChanged");
         if (_refreshDepth > 0) { _statePending = true; return; }
+        var settings = (_document as Document)?.Livery?.LayerSettings;
+        if (!ReferenceEquals(settings, _lastLayerSettings))
+        {
+            var previous = _lastLayerSettings;
+            _lastLayerSettings = settings;
+            if (!(previous ?? []).Where(item => item.Group != null).Select(item => (item.Layer, item.Group))
+                .SequenceEqual((settings ?? []).Where(item => item.Group != null).Select(item => (item.Layer, item.Group))))
+            {
+                RebuildRows();
+                return;
+            }
+        }
         foreach (var row in Rows.OfType<ObjectBrowserRowViewModel>().ToArray()) row.Refresh();
         foreach (var row in CreationLayers) row.Refresh();
     }
@@ -87,6 +102,25 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
     internal void ToggleTechnicalSection()
     {
         _technicalExpanded = !_technicalExpanded;
+        RebuildRows();
+    }
+
+    internal bool LayerIsExpandable(ILayer layer) => HasLiverySections && !FullLayerStructure && layer.Shapes.Count > 0
+        && _document is Document document && document.Livery?.IsRasterLayer(layer.Id) != true
+        && ArtworkLayerRoles.ForLayer(document, layer) == ArtworkLayerRole.Decoration;
+
+    internal bool LayerIsExpanded(ILayer layer) => _expandedLayers.Contains(layer.Id);
+
+    internal void ToggleLayerContents(ILayer layer)
+    {
+        if (!LayerIsExpandable(layer)) return;
+        if (!_expandedLayers.Add(layer.Id)) _expandedLayers.Remove(layer.Id);
+        RebuildRows();
+    }
+
+    internal void ToggleLayerGroup(string group)
+    {
+        if (!_collapsedLayerGroups.Add(group)) _collapsedLayerGroups.Remove(group);
         RebuildRows();
     }
 
@@ -213,6 +247,12 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
     public void RevealShape(IShape shape)
     {
         if (DocumentHierarchyLocator.Find(_document, shape) is not { } location) return;
+        if (LayerIsExpandable(location.Layer))
+        {
+            _expandedLayers.Add(location.Layer.Id);
+            if ((_document as Document)?.Livery?.Settings(location.Layer).Group is { } group)
+                _collapsedLayerGroups.Remove(group);
+        }
         foreach (var parent in location.Ancestors) _collapsedGroups.Remove(parent.Id);
         RebuildRows();
     }
@@ -311,17 +351,38 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
             else if (HasLiverySections && !FullLayerStructure && _document is Document project)
             {
                 Rows.Add(new ObjectBrowserSection("Ma livrée", false));
-                foreach (var layer in layers.Where(layer => ArtworkLayerRoles.IsCreationLayer(project, layer)))
+                var creation = layers.Where(layer => ArtworkLayerRoles.IsCreationLayer(project, layer)).ToArray();
+                var seenFolders = new HashSet<string>(StringComparer.Ordinal);
+                var livery = project.Livery!;
+                foreach (var layer in creation)
+                {
+                    var group = livery.Settings(layer).Group;
+                    if (group == null) AddLayerRows(layer, project);
+                    else if (seenFolders.Add(group))
+                    {
+                        var expanded = !_collapsedLayerGroups.Contains(group);
+                        Rows.Add(new ObjectBrowserLayerGroup(group, expanded));
+                        if (expanded)
+                            foreach (var member in creation.Where(item => livery.Settings(item).Group == group))
+                                AddLayerRows(member, project);
+                    }
+                }
+                foreach (var layer in layers.Where(layer => layer.Id == project.Livery?.GuideLayer))
                     AddLayerRows(layer, project);
                 Rows.Add(new ObjectBrowserSection(_technicalExpanded ? "▾  Références techniques" : "▸  Références techniques", true));
                 if (_technicalExpanded)
-                    foreach (var layer in layers.Where(layer => !ArtworkLayerRoles.IsCreationLayer(project, layer)))
+                    foreach (var layer in layers.Where(layer => layer.Id != project.Livery?.GuideLayer
+                        && !ArtworkLayerRoles.IsCreationLayer(project, layer)))
                         AddLayerRows(layer);
             }
             else
                 foreach (var layer in layers) AddLayerRows(layer);
 
-            TotalObjectCount = _shapeRows.Count;
+            TotalObjectCount = HasLiverySections && !FullLayerStructure && _document is Document liveryDoc
+                ? liveryDoc.Layers.Where(layer => liveryDoc.Livery?.IsRasterLayer(layer.Id) != true
+                        && ArtworkLayerRoles.ForLayer(liveryDoc, layer) == ArtworkLayerRole.Decoration)
+                    .Sum(layer => layer.Shapes.Count)
+                : _shapeRows.Count;
             SelectedObjectCount = _selectionService.GetSelectionCount();
         }
         finally { RowsRebuilt?.Invoke(); }
@@ -330,6 +391,8 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
     private void AddLayerRows(ILayer layer, Document? decorationOnly = null)
     {
         Rows.Add(new ObjectBrowserLayerRowViewModel(layer, _document, this));
+        if ((_document as Document)?.Livery?.IsRasterLayer(layer.Id) == true) return;
+        if (LayerIsExpandable(layer) && !LayerIsExpanded(layer)) return;
         foreach (var shape in FrontFirst(layer.Shapes)) AddShapeRow(layer, shape, 0, decorationOnly);
     }
 
@@ -417,6 +480,11 @@ public sealed record ObjectBrowserSection(string Title, bool IsTechnical)
     public bool IsDecoration => !IsTechnical;
 }
 
+public sealed record ObjectBrowserLayerGroup(string Name, bool IsExpanded)
+{
+    public string Caption => (IsExpanded ? "▾  " : "▸  ") + Name;
+}
+
 public abstract class ObjectBrowserRowViewModel : INotifyPropertyChanged
 {
     protected ObjectBrowserRowViewModel(ILayer layer) =>
@@ -461,10 +529,12 @@ public sealed class ObjectBrowserLayerRowViewModel : ObjectBrowserRowViewModel
     internal int UpDirection => _document is Document { LayeredSource: not null } ? 1 : -1;
     public bool CanMoveUp => CanMove(UpDirection);
     public bool CanMoveDown => CanMove(-UpDirection);
+    public bool CanExpand => _owner?.LayerIsExpandable(Layer) == true;
+    public string LayerExpansionIcon => _owner?.LayerIsExpanded(Layer) == true ? "down" : "right";
     private bool CanMove(int direction) => _document != null
         && _document.Layers.IndexOf(Layer) + direction is var index && index >= 0 && index < _document.Layers.Count;
     public string RoleText => _document is Document document && (document.LayeredSource != null || document.Livery != null)
-        ? ArtworkLayerRoles.Label(ArtworkLayerRoles.ForLayer(document, Layer)) : "";
+        ? document.Livery?.IsRasterLayer(Layer.Id) == true ? "Peinture raster" : ArtworkLayerRoles.Label(ArtworkLayerRoles.ForLayer(document, Layer)) : "";
     public bool HasRole => RoleText.Length != 0;
     public Avalonia.Media.IBrush DropTargetBackground => _isDropTarget
         ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(55, 78, 141, 214))

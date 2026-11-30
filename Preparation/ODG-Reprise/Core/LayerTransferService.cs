@@ -9,6 +9,8 @@ public sealed class LayerTransferService
     public bool CanMove(IDocument document, IShape shape, ILayer target)
     {
         var location = DocumentHierarchyLocator.Find(document, shape);
+        if (document is Document { Livery: { } project }
+            && (project.IsRasterLayer(target.Id) || location != null && project.IsRasterLayer(location.Layer.Id))) return false;
         return location is { ParentGroup: null } && document.Layers.Contains(target) &&
                !shape.IsLocked && !location.IsEffectivelyLocked && !target.IsLocked && !ReferenceEquals(location.Layer, target);
     }

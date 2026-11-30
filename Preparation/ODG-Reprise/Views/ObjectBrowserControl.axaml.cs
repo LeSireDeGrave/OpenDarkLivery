@@ -88,6 +88,11 @@ public partial class ObjectBrowserControl : UserControl
     }
 
     private void OnTechnicalSectionClick(object? sender, RoutedEventArgs e) => _browser?.ToggleTechnicalSection();
+    private void OnLayerGroupClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ObjectBrowserLayerGroup group }) _browser?.ToggleLayerGroup(group.Name);
+        e.Handled = true;
+    }
 
     internal void RestoreSelection(IEnumerable<object> rows)
     {
@@ -115,6 +120,7 @@ public partial class ObjectBrowserControl : UserControl
 
     public event EventHandler<RoutedEventArgs>? HideRequested;
     public event EventHandler<LayerRequestedEventArgs>? DeleteLayerRequested;
+    public event EventHandler<LayerRequestedEventArgs>? DuplicateLayerRequested;
     public event Action<IShape>? SelectCloneSourceRequested;
 
     private System.Windows.Input.ICommand? _mergeLayersCommand;
@@ -279,6 +285,11 @@ public partial class ObjectBrowserControl : UserControl
     private void OnActivateLayerClick(object? sender, RoutedEventArgs e) { if (Layer(sender) is { } layer) (DataContext as ObjectBrowserViewModel)?.SetActiveLayer(layer); e.Handled = true; }
     private void OnLayerVisibilityClick(object? sender, RoutedEventArgs e) { if (Layer(sender) is { } layer) (DataContext as ObjectBrowserViewModel)?.ToggleLayerVisibility(layer); e.Handled = true; }
     private void OnLayerLockClick(object? sender, RoutedEventArgs e) { if (Layer(sender) is { } layer) (DataContext as ObjectBrowserViewModel)?.ToggleLayerLocked(layer); e.Handled = true; }
+    private void OnLayerExpandClick(object? sender, RoutedEventArgs e)
+    {
+        if (Layer(sender) is { } layer) _browser?.ToggleLayerContents(layer);
+        e.Handled = true;
+    }
     private void OnLayerUpClick(object? sender, RoutedEventArgs e) => MoveBrowserLayer(sender, e, 1);
     private void OnLayerDownClick(object? sender, RoutedEventArgs e) => MoveBrowserLayer(sender, e, -1);
     private void MoveBrowserLayer(object? sender, RoutedEventArgs e, int direction)
@@ -287,7 +298,15 @@ public partial class ObjectBrowserControl : UserControl
             (DataContext as ObjectBrowserViewModel)?.MoveLayer(row.Layer, direction * row.UpDirection);
         e.Handled = true;
     }
-    private void OnDuplicateLayerClick(object? sender, RoutedEventArgs e) { if (Layer(sender) is { } layer) (DataContext as ObjectBrowserViewModel)?.DuplicateLayer(layer); e.Handled = true; }
+    private void OnDuplicateLayerClick(object? sender, RoutedEventArgs e)
+    {
+        if (Layer(sender) is { } layer)
+        {
+            if (DuplicateLayerRequested != null) DuplicateLayerRequested.Invoke(this, new LayerRequestedEventArgs(layer));
+            else _browser?.DuplicateLayer(layer);
+        }
+        e.Handled = true;
+    }
     private void OnDeleteLayerClick(object? sender, RoutedEventArgs e) { if (Layer(sender) is { } layer) DeleteLayerRequested?.Invoke(this, new LayerRequestedEventArgs(layer)); e.Handled = true; }
     private static ILayer? Layer(object? sender) => (sender as Control)?.DataContext is ObjectBrowserLayerRowViewModel row ? row.Layer : null;
 

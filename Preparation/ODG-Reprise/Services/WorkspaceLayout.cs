@@ -28,6 +28,8 @@ public sealed class WorkspaceLayout
     public List<DockPanelState> Panels { get; set; } = new();
     public Dictionary<DockSide,string> Active { get; set; } = new();
     public List<ToolbarState> Toolbars { get; set; } = new() { new("main",ToolbarDock.Top,0,true),new("context",ToolbarDock.Top,1,true) };
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ToolbarState? StudioContext { get; set; }
     public double LeftWidth { get; set; } = 280;
     public double RightWidth { get; set; } = 300;
     public double BottomHeight { get; set; } = 220;
@@ -74,6 +76,8 @@ public sealed class WorkspaceLayout
         foreach(var id in new[]{"Mode","Preparation","Geometry"})
             if(VectorizationSections?.TryGetValue(id,out var expanded)==true)result.VectorizationSections[id]=expanded;
         result.StainedGlassSuggestionsExpanded=StainedGlassSuggestionsExpanded;
+        if (StudioContext is { Id: "context" } context && Enum.IsDefined(context.Dock))
+            result.StudioContext = context with { Order = 0 };
         result.LeftWidth = Clamp(LeftWidth,180,420,280); result.RightWidth=Clamp(RightWidth,220,460,300);
         result.BottomHeight=Clamp(BottomHeight,120,360,220);
         foreach(var toolbar in result.Toolbars.ToArray())

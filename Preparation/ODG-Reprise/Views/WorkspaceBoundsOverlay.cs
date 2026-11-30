@@ -21,11 +21,11 @@ public sealed class WorkspaceBoundsOverlay : Control
     private double _documentHeightMm = Document.DefaultHeightMm;
     private double _documentOriginXmm, _documentOriginYmm;
     private GraphicsWorkspaceBounds _graphicsWorkspace = new();
-    private ISolidColorBrush? _liveryPaint;
+    internal bool NeutralSurface { get; set; }
 
     public DocumentBackgroundMode DocumentBackground { get; private set; } = DocumentBackgroundMode.Light;
-    public IBrush DocumentBackgroundBrush => _liveryPaint ?? (DocumentBackground == DocumentBackgroundMode.Dark
-        ? GetBrush("DocumentDarkFillBrush") : SemanticThemeResource.GetBrush(this, "CanvasLightPageBrush", fallbackBrush: LightDocumentBrush));
+    public IBrush DocumentBackgroundBrush => DocumentBackground == DocumentBackgroundMode.Dark
+        ? GetBrush("DocumentDarkFillBrush") : SemanticThemeResource.GetBrush(this, "CanvasLightPageBrush", fallbackBrush: LightDocumentBrush);
     private static readonly IBrush LightDocumentBrush = new SolidColorBrush(Color.FromRgb(224, 224, 224));
     private static readonly IBrush LightGridBrush = new SolidColorBrush(Color.FromRgb(160, 160, 160));
     private static readonly IBrush DarkGridBrush = new SolidColorBrush(Color.FromRgb(100, 100, 100));
@@ -35,13 +35,6 @@ public sealed class WorkspaceBoundsOverlay : Control
         if (mode is not (DocumentBackgroundMode.Light or DocumentBackgroundMode.Dark))
             throw new ArgumentOutOfRangeException(nameof(mode));
         DocumentBackground = mode;
-        InvalidateVisual();
-    }
-
-    internal void SetLiveryPaint(Color? color)
-    {
-        if (_liveryPaint?.Color == color) return;
-        _liveryPaint = color.HasValue ? new SolidColorBrush(color.Value) : null;
         InvalidateVisual();
     }
 
@@ -91,13 +84,13 @@ public sealed class WorkspaceBoundsOverlay : Control
         using (context.PushClip(page.Intersect(new Rect(Bounds.Size))))
         {
             var flag = SemanticThemeResource.GetBrush(this, "CanvasRacingPageFlagBrush", fallbackBrush: Brushes.Transparent);
-            if (_liveryPaint == null && flag != Brushes.Transparent)
+            if (!NeutralSurface && flag != Brushes.Transparent)
             {
                 var width = Math.Min(page.Width * .68, 520);
                 var height = Math.Min(page.Height * .35, 270);
                 context.DrawRectangle(flag, null, new Rect(page.Right - width, page.Bottom - height, width, height));
             }
-            var dark = _liveryPaint is { } paint ? IsDarkPaint(paint.Color) : DocumentBackground == DocumentBackgroundMode.Dark;
+            var dark = DocumentBackground == DocumentBackgroundMode.Dark;
             var gridBrush = dark ? DarkGridBrush : LightGridBrush;
             var surface = dark ? "CanvasDarkPage" : "CanvasLightPage";
             AdaptiveGridControl.DrawLines(context, Bounds.Size, _viewportState,

@@ -29,8 +29,32 @@ public sealed class DockWorkspace : Grid
     private readonly Dictionary<DockSide,GridSplitter> _splitters=new();
     private readonly HashSet<DockSide> _hiddenSides=new();
     private readonly HashSet<string> _unavailablePanels=new() { "work" };
+    private readonly HashSet<string> _fixedPanels = new();
+    private (ContentControl Objects, ContentControl Properties)? _studioPanels;
     private readonly List<(DockSide Side,DockSide Target,Button Button)> _dockButtons=new();
-    public bool IsPanelAvailable(string id)=>!_unavailablePanels.Contains(id);
+    public bool IsPanelAvailable(string id)=>!_unavailablePanels.Contains(id) && !_fixedPanels.Contains(id);
+    public void SetStudioPanels(ContentControl? objects, ContentControl? properties)
+    {
+        if (_studioPanels is { } previous)
+        {
+            previous.Objects.Content = null;
+            previous.Properties.Content = null;
+        }
+        _fixedPanels.Clear();
+        _studioPanels = null;
+        if (objects != null && properties != null)
+        {
+            _fixedPanels.UnionWith(["objects", "properties"]);
+            _studioPanels = (objects, properties);
+        }
+        Rebuild();
+        if (_studioPanels is { } hosts)
+        {
+            hosts.Objects.Content = _panels["objects"].View;
+            hosts.Properties.Content = _panels["properties"].View;
+        }
+        LayoutChanged?.Invoke();
+    }
     public void SetPanelAvailable(string id,bool available)
     { if(available)_unavailablePanels.Remove(id);else _unavailablePanels.Add(id);Rebuild();LayoutChanged?.Invoke(); }
     public IReadOnlyList<DockSide> HiddenSides=>_hiddenSides.Order().ToArray();
@@ -73,6 +97,7 @@ public sealed class DockWorkspace : Grid
     };
     public bool IsPanelPresented(string id)
     {
+        if (_fixedPanels.Contains(id)) return true;
         var panel=Layout.Panels.Single(p=>p.Id==id);
         return IsPanelAvailable(id) && panel.Visible && _zones[panel.Dock].IsVisible && ActiveId(panel.Dock)==id;
     }
@@ -177,7 +202,7 @@ public sealed class DockWorkspace : Grid
         _panelTitleResources[id]=(titleKey,hintKey);
         Rebuild();
     }
-    public void ShowPanel(string id,bool visible=true) { if(visible&&!IsPanelAvailable(id))return;Layout.Show(id,visible);_compactSide=visible?Layout.Panels.Single(p=>p.Id==id).Dock:null;if(visible)_hiddenSides.Remove(_compactSide!.Value);Rebuild();LayoutChanged?.Invoke(); }
+    public void ShowPanel(string id,bool visible=true) { if(_fixedPanels.Contains(id)||visible&&!IsPanelAvailable(id))return;Layout.Show(id,visible);_compactSide=visible?Layout.Panels.Single(p=>p.Id==id).Dock:null;if(visible)_hiddenSides.Remove(_compactSide!.Value);Rebuild();LayoutChanged?.Invoke(); }
     public void MovePanel(string id,DockSide side) { if(id=="work"&&side==DockSide.Bottom)return;PanelMoving?.Invoke(id,Layout.Panels.Single(p=>p.Id==id).Dock,side);Layout.Move(id,side);_hiddenSides.Remove(side);_compactSide=side;Rebuild();LayoutChanged?.Invoke(); }
     public void ReorderPanel(string id,int delta)
     {

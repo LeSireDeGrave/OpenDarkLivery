@@ -30,6 +30,7 @@ public partial class MainWindow
     }
     private void EndColorTool()
     {
+        _paintEyedropper = false;
         var wasGlass=_colorTool==ColorTool.StainedGlass;
         CancelGlassInteraction();
         _gradientDrag?.Cancel();_gradientDrag=null;var pointer=_gradientPointer;_gradientPointer=null;pointer?.Capture(null);
@@ -49,6 +50,20 @@ public partial class MainWindow
         if(_colorTool==ColorTool.StainedGlass){e.Handled=true;return PressGlass(e);}
         if(_colorTool==ColorTool.Eyedropper)
         {
+            if (_paintEyedropper)
+            {
+                var sample = ArtworkViewRoots().Reverse().SelectMany(root => GroupHierarchy.VisibleLeaves(root).Reverse())
+                    .Where(shape => IsArtworkNodeVisible(shape) && ShapeHitTester.HitTest(shape, point, 0))
+                    .Select(shape => SamplePaintColor(shape, point)).FirstOrDefault(value => value.HasValue);
+                if (sample is { } paintColor)
+                {
+                    _paintColor!.ColorHex = paintColor.ToHex();
+                    EndColorTool();
+                }
+                else _paintError!.Text = "Cliquez sur un pixel visible de la peinture ou de la décoration.";
+                e.Handled = true;
+                return true;
+            }
             var source=ColorEditing.VisibleLeaves(_viewModel.Document).Reverse().FirstOrDefault(s=>ShapeHitTester.HitTest(s,point,0));
             var stroke=_colorsPanel?.Target==PaletteTarget.Stroke;
             if(source!=null && VectorColorSampler.Sample(source,point,stroke) is { } color)
@@ -65,6 +80,20 @@ public partial class MainWindow
             if(hit.HasValue) { _gradientDrag=new(shape,hit.Value);_gradientPointer=e.Pointer;e.Pointer.Capture(CanvasViewport.InteractionSurface); }
         }
         e.Handled=true;return true;
+    }
+
+    private static VectorColor? SamplePaintColor(IShape shape, WorldPoint point)
+    {
+        if (shape.VisualStyle.Opacity == 0) return null;
+        if (shape is not ImageShape image)
+            return VectorColorSampler.Sample(shape, point, false) is { A: > 0 } color ? color with { A = 255 } : null;
+        if (image.AvailablePixels is not { } pixels
+            || !(AffineGeometry.EffectiveTransform(image) * image.PixelPlacement).TryInverse(out var inverse)) return null;
+        var uv = inverse.Apply(point);
+        if (uv.X < 0 || uv.X >= 1 || uv.Y < 0 || uv.Y >= 1) return null;
+        var offset = ((int)(uv.Y * pixels.Height) * pixels.Width + (int)(uv.X * pixels.Width)) * 4;
+        var rgba = pixels.Rgba;
+        return rgba[offset + 3] == 0 ? null : new VectorColor(rgba[offset], rgba[offset + 1], rgba[offset + 2]);
     }
     private bool MoveColorPointer(PointerEventArgs e)
     {

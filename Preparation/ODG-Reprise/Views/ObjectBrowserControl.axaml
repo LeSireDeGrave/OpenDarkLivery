@@ -113,6 +113,10 @@
                 </ItemsPanelTemplate>
             </ListBox.ItemsPanel>
             <ListBox.DataTemplates>
+                <DataTemplate DataType="{x:Type vm:ObjectBrowserLayerGroup}" x:DataType="vm:ObjectBrowserLayerGroup">
+                    <Button Content="{Binding Caption}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                            Click="OnLayerGroupClick" />
+                </DataTemplate>
                 <DataTemplate DataType="{x:Type vm:ObjectBrowserSection}" x:DataType="vm:ObjectBrowserSection">
                     <Grid>
                         <TextBlock Text="{Binding Title}" IsVisible="{Binding IsDecoration}"
@@ -143,6 +147,9 @@
                                                          ToolTip.Tip="Couleur d’identification du calque" />
                         <Button Grid.Column="3" Classes="od-icon od-small" ToolTip.Tip="Visible / Masqué" Click="OnLayerVisibilityClick" Padding="2,0" ><views:OpenDarkIcon Key="{Binding VisibilityIcon}" /></Button>
                         <Button Grid.Column="4" Classes="od-icon od-small" Classes.locked="{Binding LockedState}" ToolTip.Tip="Verrouillé / Déverrouillé" Click="OnLayerLockClick" Padding="2,0" ><views:OpenDarkIcon Key="{Binding LockIcon}" /></Button>
+                        <Button Grid.Column="5" Classes="od-icon od-small" IsVisible="{Binding CanExpand}"
+                                AutomationProperties.Name="Objets du calque" ToolTip.Tip="Développer ou replier les objets du calque"
+                                Click="OnLayerExpandClick" Padding="2,0"><views:OpenDarkIcon Key="{Binding LayerExpansionIcon}" /></Button>
                         <Button Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" Classes="od-icon od-small" ToolTip.Tip="Monter le calque" IsEnabled="{Binding CanMoveUp}" Click="OnLayerUpClick" Padding="3,0" ><views:OpenDarkIcon Key="up" /></Button>
                         <Button Grid.Row="1" Grid.Column="1" Margin="32,0,0,0" HorizontalAlignment="Left" Classes="od-icon od-small" ToolTip.Tip="Descendre le calque" IsEnabled="{Binding CanMoveDown}" Click="OnLayerDownClick" Padding="3,0" ><views:OpenDarkIcon Key="down" /></Button>
                         <Button Grid.Row="1" Grid.Column="1" Margin="64,0,0,0" HorizontalAlignment="Left" Classes="od-icon od-small" ToolTip.Tip="Dupliquer le calque" Click="OnDuplicateLayerClick" Padding="3,0" ><views:OpenDarkIcon Key="copy" /></Button>

@@ -660,6 +660,24 @@ public partial class MainWindow : Window
         var selectedLayer = (ObjectBrowserView.SelectedItems ?? Array.Empty<object>())
             .OfType<ObjectBrowserLayerRowViewModel>().LastOrDefault()?.Layer;
         _shellLayerContext = selectedLayer != null && selectedShapes.Count == 0;
+        SetRasterLayerSelection(_viewModel?.Document as Document, selectedLayer);
+        ShowStudioLayerProperties(_viewModel?.Document as Document, _shellLayerContext ? selectedLayer : null);
+        RefreshStudioGrouping();
+        if (_artworkIsolation != null)
+            _artworkIsolation.IsVisible = selectedLayer != null || selectedShapes.Count > 0 || _isolatedArtworkLayer.HasValue;
+        if (selectedLayer != null && (_viewModel?.Document as Document)?.Livery is { } paintProject
+            && paintProject.IsPaintLayer(selectedLayer.Id))
+        {
+            OpenPaintProperties();
+            if (_paintCopies != null && paintProject.PaintCopies is { } copies)
+                _paintCopies.SelectedIndex = Array.FindIndex(copies, paint => paint.Layer == selectedLayer.Id);
+        }
+        else if (_paintPropertiesDocument != null)
+        {
+            var editingMask = _paintDraft != null || _paintMaskTool != PaintMaskTool.None;
+            ClosePaintProperties();
+            if (editingMask) ShowStudioCreation();
+        }
         if (selectedLayer != null) { _objectBrowser.SetActiveLayer(selectedLayer); UpdateShellContext(); }
         if (selectedShapes.Count == 0)
             return;
@@ -701,15 +719,41 @@ public partial class MainWindow : Window
         {
             await ShowMessage("Sources liées dans ce calque", "Supprimez d’abord les sources avec la commande Supprimer : elle permet de supprimer ou de délier leurs clones. Supprimez ensuite le calque vide."); return;
         }
+        var raster = (_viewModel.Document as Document)?.Livery?.IsRasterLayer(e.Layer.Id) == true;
         if (e.Layer.Shapes.Count > 0 && !await ConfirmAsync("Supprimer le calque",
-            $"Supprimer « {e.Layer.Name} » et ses {e.Layer.Shapes.Count} objet(s) ?", "Supprimer")) return;
+            raster ? $"Supprimer la peinture de « {e.Layer.Name} » ?" : $"Supprimer « {e.Layer.Name} » et ses {e.Layer.Shapes.Count} objet(s) ?", "Supprimer")) return;
         if (_selectionService.GetSelectedShapes().Any(shape => DocumentHierarchyLocator.Find(_viewModel.Document, shape)?.Layer == e.Layer))
         {
             _selectionService.DeselectAll(); _selectedShapes.Clear();
         }
-        _objectBrowser.RemoveLayer(e.Layer);
+        if (_viewModel.Document is Document { Livery: { } project } document && raster)
+            DeleteRasterLayer(document, project, e.Layer);
+        else if (_viewModel.Document is Document { Livery: { } paintProject } paintDocument && paintProject.IsPaintLayer(e.Layer.Id))
+            DeletePaintLayer(paintDocument, paintProject, e.Layer);
+        else
+            _objectBrowser.RemoveLayer(e.Layer);
         TrimGroupEditPathToDocument();
         UpdateSelectionUI(); RedrawShapes();
+    }
+
+    private void OnDuplicateLayerRequested(object? sender, LayerRequestedEventArgs e)
+    {
+        if (_viewModel?.Document is Document { Livery: { } project } document)
+        {
+            if (project.IsTechnical(e.Layer.Id)) return;
+            if (project.IsRasterLayer(e.Layer.Id))
+            {
+                DuplicateRasterLayer(document, project, e.Layer);
+                return;
+            }
+            if (project.IsPaintLayer(e.Layer.Id))
+            {
+                OpenPaintProperties();
+                DuplicatePaintLayer(e.Layer.Id);
+                return;
+            }
+        }
+        _objectBrowser?.DuplicateLayer(e.Layer);
     }
 
     private void SynchronizeObjectBrowserSelection()
@@ -805,12 +849,13 @@ public partial class MainWindow : Window
     private void OnPointerMovedHandler(object? sender, PointerEventArgs e)
     {
         using var pointerTiming=InteractionPerformance.Measure("Pointer.Moved");
+        if (MoveRasterPointer(e)) return;
         if(_cropImage!=null){ImageCropMove(e);return;}
         if (_smartCutActive) { SmartCutMove(e); return; }
         using var overlayUpdate = CanvasViewport.DeferTransformationOverlay();
         if (TextPathPointerMove(e)) return;
         if (MeasurementMove(e)) return;
-        if (MoveColorPointer(e)) return;
+        if (MovePaintMaskPointer(e) || MoveColorPointer(e)) return;
         if (_symmetryActive) { MoveSymmetryPointer(e); return; }
         if (DrawingCanvas == null) return;
 
@@ -1224,6 +1269,12 @@ public partial class MainWindow : Window
 
     private void OnMouseLeave(object? sender, PointerEventArgs e)
     {
+        ClearUvHover();
+        if (_rasterPointer == null && _rasterPosition.HasValue)
+        {
+            _rasterPosition = null;
+            CanvasViewport.RefreshPaintOverlay();
+        }
         if (_smartCutActive) { _smartCutPointerInside = false; _smartCutTargetHover = null; }
         ClearPathInsertionPreview();
         _pathAlignmentPointerInside = false;
@@ -1264,6 +1315,7 @@ public partial class MainWindow : Window
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (IsFinalArtworkPreview) return;
+        if (PressRasterPointer(e)) return;
         CanvasViewport.ClearImportFeedback();
         if(_cropImage!=null){ImageCropPress(e);return;}
         if (_smartCutActive) { SmartCutPress(e); return; }
@@ -1272,7 +1324,7 @@ public partial class MainWindow : Window
         if (RepeatCentrePress(e)) return;
         if (TextPathPointerPress(e)) return;
         if (MeasurementPress(e)) return;
-        if (PressColorPointer(e)) return;
+        if (PressPaintMaskPointer(e) || PressColorPointer(e)) return;
         if (_symmetryActive) { PressSymmetryPointer(e); return; }
         if (DrawingCanvas == null) return;
         if (_booleanActive || _contourActive) { e.Handled = true; return; }
@@ -1635,6 +1687,7 @@ public partial class MainWindow : Window
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        if (ReleaseRasterPointer(e)) return;
         if(_cropImage!=null){ImageCropRelease(e);return;}
         if (_smartCutActive) { SmartCutRelease(e); return; }
         ClearPathInsertionPreview();
@@ -1655,7 +1708,7 @@ public partial class MainWindow : Window
         if (_nodeSelectionPointer != null) { UpdateNodeSelection(e); EndNodeSelection(false); e.Handled = true; return; }
         if (FinishTextPathPointer(e, false)) return;
         if (_measurement.IsActive) { e.Handled=true;return; }
-        if (ReleaseColorPointer(e)) return;
+        if (ReleasePaintMaskPointer(e) || ReleaseColorPointer(e)) return;
         if (_symmetryActive) { ReleaseSymmetryPointer(e); return; }
         if (_pathCreation?.IsGestureActive == true && e.Pointer == _pathCreationPointer)
         {
@@ -1887,6 +1940,14 @@ public partial class MainWindow : Window
 
     private void OnPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
+        if (_rasterPointer == e.Pointer) { CancelRasterGesture(); CanvasViewport.RefreshPaintOverlay(); return; }
+        if (_paintMaskPointer == e.Pointer)
+        {
+            _paintMaskPointer = null;
+            _paintPoints.Clear();
+            CanvasViewport.RefreshPaintOverlay();
+            return;
+        }
         if (_creationPointer == e.Pointer) { CancelDragCreation(); return; }
         if (_nodeSelectionPointer != null) { EndNodeSelection(true); return; }
         if(_cropImage!=null){_cropPointer=null;_cropHandle=-1;_cropStart=null;return;}
@@ -2462,6 +2523,7 @@ public partial class MainWindow : Window
             { OdlLastOperation = OpenProjectAsync(); e.Handled = true; }
             return;
         }
+        if (RasterKey(e)) return;
         if (HasWorkOperation && e.Key == Key.Escape && !OperationPaletteDecisionPending)
         { _workCancel?.Invoke(); e.Handled = true; return; }
         if(_vectorSession!=null && e.Key==Key.Escape && e.Source is not TextBox and not NumericUpDown)
@@ -2493,6 +2555,14 @@ public partial class MainWindow : Window
         if (_textPathDrag != null && e.Key == Key.Escape) { CancelTextPathPointer(); e.Handled = true; return; }
         if (MeasurementKey(e, true)) return;
         if(GlassKey(e))return;
+        if (e.Key == Key.Escape && (_paintMaskTool != PaintMaskTool.None || _paintDraft != null))
+        {
+            ResetPaintMaskEdit();
+            CreationHint("");
+            RedrawShapes();
+            e.Handled = true;
+            return;
+        }
         if (_colorTool != ColorTool.None && e.Key == Key.Escape) { EndColorTool(); _shapeProperties?.Refresh(); RedrawShapes(); e.Handled = true; return; }
         if (_symmetryActive)
         {
@@ -3146,7 +3216,7 @@ public partial class MainWindow : Window
                 groupTransformationState: _groupTransformationState, validateEdit: ValidateDynamicArraySourceEdit);
             ObjectBrowserView.DataContext = _objectBrowser;
             ShapePropertiesView.DataContext = _shapeProperties;
-            ObjectBrowserView.ConfigureCreationPanel(_objectBrowser.HasLiverySections, _shapeProperties);
+            ObjectBrowserView.ConfigureCreationPanel(false, _shapeProperties);
             ConfigureLockProperties();
             CanvasViewport.SetDocumentSize(_viewModel.Document.WidthMm, _viewModel.Document.HeightMm,
                 _viewModel.Document.PageBounds.MinX, _viewModel.Document.PageBounds.MinY);
@@ -4134,9 +4204,10 @@ public partial class MainWindow : Window
         QueueFinalExportRefresh();
         if (sender is Document workshopDocument)
         {
-            RefreshLiveryPaintBackground(workshopDocument);
             RefreshWorkshopFooter(workshopDocument);
             RefreshBasePaintPanel(workshopDocument);
+            RefreshStudioLayerProperties(workshopDocument);
+            RefreshStudioGrouping();
         }
         CanvasViewport.ClearImportFeedback();
         ImageDocumentChanged();
@@ -4283,6 +4354,11 @@ public partial class MainWindow : Window
     private void CreateShape(ShapeType type)
     {
         if (IsFinalArtworkPreview) return;
+        StopRasterTool();
+        if (_viewModel?.Document is Document { Livery: not null }
+            && (_artworkView == ArtworkView.TemplateUv || _workshopDisplay != WorkshopDisplay.Composition || _workshopLayout == 1))
+            ShowStudioCreation();
+        if (_paintDraft != null || _paintMaskTool != PaintMaskTool.None) ResetPaintMaskEdit();
         EndInlineTextEditing();
         CancelImagePlacement();
         CancelDragCreation();
@@ -4332,8 +4408,9 @@ public partial class MainWindow : Window
         _pathSegmentEditing = null;
         _pathExtension = null;
         CanvasViewport.SetPathNodeContextMode(false);
-        if (type is ShapeType.Rectangle or ShapeType.Ellipse &&
-            _viewModel.Document is Document { Livery: not null } or Document { LayeredSource: not null })
+        if ((type is ShapeType.Rectangle or ShapeType.Ellipse &&
+                _viewModel.Document is Document { Livery: not null } or Document { LayeredSource: not null })
+            || (type is ShapeType.Line or ShapeType.RegularPolygon && _viewModel.Document is Document { Livery: not null }))
         {
             BeginDragCreation(type);
             return;
@@ -4435,6 +4512,11 @@ public partial class MainWindow : Window
     {
         if (sender is not TextBox editor || !ReferenceEquals(editor, _inlineTextEditor) || _inlineEditedText is not { } text)
             return;
+        ApplyInlineTextContent(editor, text);
+    }
+
+    private void ApplyInlineTextContent(TextBox editor, ITextShape text)
+    {
         var content = editor.Text ?? "";
         var before = ShapeStateCapture.Capture((IShape)text);
         if (_textTool.ApplyContent(content))
@@ -4504,6 +4586,7 @@ public partial class MainWindow : Window
         {
             var editor = _inlineTextEditor;
             editor.TextChanged -= OnInlineTextChanged;
+            if (_inlineEditedText is { } text) ApplyInlineTextContent(editor, text);
             editor.PropertyChanged -= OnInlineTextEditorPropertyChanged;
             editor.LostFocus -= OnInlineTextLostFocus;
             DrawingCanvas.Children.Remove(editor);

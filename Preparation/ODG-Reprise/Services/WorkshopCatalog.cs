@@ -100,7 +100,7 @@ internal sealed class WorkshopCatalog
 
     internal WorkshopAsset? FindModel(LiveryProject project)
     {
-        if (project.Model is not { UvConfirmed: true } model) return null;
+        if (project.Model is not { } model || !model.UvConfirmed && model.UvSet == null) return null;
         var data = Read();
         if (data.Models?.GetValueOrDefault(ModelKey(project)) is { } registered) return registered;
         var resources = data.Vehicles.GetValueOrDefault(Resolve(project.Game, project.VehicleClass, project.Vehicle).Key);

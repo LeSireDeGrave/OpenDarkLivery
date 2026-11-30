@@ -20,7 +20,8 @@ namespace OpenDarkLivery.Candidate.Views;
 
 internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zones) : Control, IDisposable
 {
-    private LiveryCamera _camera = new(.65f, -.21f, 3.1f, Vector2.Zero);
+    private LiveryCamera _camera = new((mesh.Source?.IsGltf == true ? MathF.PI : 0) + .65f,
+        mesh.Source == null ? -.21f : -.32f, mesh.Source == null ? 3.1f : 2.05f, Vector2.Zero);
     private LiveryPreviewMode _mode;
     private byte[]? _texture;
     private int _textureWidth, _textureHeight;
@@ -98,7 +99,7 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
     }
     internal void SetView(float yaw, float pitch)
     {
-        _camera = new(yaw, pitch, 3.1f, Vector2.Zero);
+        _camera = new(yaw, pitch, mesh.Source == null ? 3.1f : 2.05f, Vector2.Zero);
         QueueRender();
     }
 
@@ -181,7 +182,7 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
             ? _camera with { Pan = Vector2.Clamp(_camera.Pan + new Vector2((float)(delta.X / Math.Max(1, Bounds.Width)),
                 (float)(delta.Y / Math.Max(1, Bounds.Height))), new(-2), new(2)) }
             : _camera with { Yaw = MathF.IEEERemainder(_camera.Yaw + (float)delta.X * .009f, MathF.Tau),
-                Pitch = Math.Clamp(_camera.Pitch + (float)delta.Y * .009f, -1.57f, 1.57f) };
+                Pitch = MathF.IEEERemainder(_camera.Pitch + (float)delta.Y * .009f, MathF.Tau) };
         QueueRender();
     }
 
@@ -240,7 +241,7 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
             {
                 _queued = false;
                 if (_disposed) break;
-                var scale = Math.Min(1, 800 / Math.Max(size.Width, size.Height));
+                var scale = Math.Min(1, (mesh.Source == null ? 800 : 1100) / Math.Max(size.Width, size.Height));
                 var width = _routeSize?.Width ?? Math.Max(2, (int)(size.Width * scale));
                 var height = _routeSize?.Height ?? Math.Max(2, (int)(size.Height * scale));
                 var camera = _camera;

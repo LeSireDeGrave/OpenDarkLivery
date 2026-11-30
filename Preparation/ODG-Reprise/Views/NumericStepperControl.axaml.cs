@@ -3,6 +3,7 @@
 using System;
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Interactivity;
@@ -123,6 +124,22 @@ public partial class NumericStepperControl : UserControl
     public string Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value); }
     public double Step { get => GetValue(StepProperty); set => SetValue(StepProperty, value); }
     public string Unit { get => GetValue(UnitProperty); set => SetValue(UnitProperty, value); }
+
+    internal void SetFieldAccessibility(string label)
+    {
+        var editor = this.FindControl<TextBox>("ValueEditor")!;
+        AutomationProperties.SetName(editor, label);
+        ToolTip.SetTip(editor, label + " · Flèches haut et bas pour régler");
+        this.FindControl<TextBlock>("UnitLabel")!.IsVisible = Unit.Length != 0;
+        foreach (var (id, prefix) in new[] { ("IncrementButton", "Augmenter"), ("DecrementButton", "Diminuer") })
+        {
+            var button = this.FindControl<Button>(id)!;
+            var name = prefix + " · " + label;
+            AutomationProperties.SetName(button, name);
+            ToolTip.SetTip(button, name);
+            button.Focusable = true;
+        }
+    }
 
     public bool Increment(bool shift=false) => ApplyStep(1,shift);
     public bool Decrement(bool shift=false) => ApplyStep(-1,shift);
