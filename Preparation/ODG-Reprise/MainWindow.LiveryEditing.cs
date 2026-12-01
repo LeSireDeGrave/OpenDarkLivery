@@ -2,9 +2,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Services;
+using OpenDarkLivery.Candidate.Views;
 
 namespace OpenDarkLivery.Candidate;
 
@@ -103,29 +106,88 @@ public partial class MainWindow
         mirrorU.IsCheckedChanged += (_, _) => { if (!refreshing) confirmed.IsChecked = false; };
         mirrorV.IsCheckedChanged += (_, _) => { if (!refreshing) confirmed.IsChecked = false; };
         Refresh();
-        body.Children.Add(LiveryRow(LiveryButton("Enregistrer la correspondance", () => Apply(move: false)),
-            LiveryButton("Placer la sélection", () => Apply(move: true))));
+        var actions = LiveryRow(LiveryButton("Enregistrer la correspondance", () => Apply(move: false)),
+            LiveryButton("Placer la sélection", () => Apply(move: true)));
+        body.Children.Add(actions);
+        LiveryPreviewControl? preview = null;
+        Grid? previewHost = null;
+        if (_liveryMesh is { HasActiveUvs: true } mesh && _liveryMeshDocument == document.OdlId
+            && mesh.Sha256 == project.Model?.Sha256)
+        {
+            void InvalidatePreview() { if (previewHost != null) previewHost.IsVisible = false; }
+            source.SelectionChanged += (_, _) => InvalidatePreview();
+            target.SelectionChanged += (_, _) => InvalidatePreview();
+            mirrorU.IsCheckedChanged += (_, _) => InvalidatePreview();
+            mirrorV.IsCheckedChanged += (_, _) => InvalidatePreview();
+            actions.Children.Add(LiveryButton("Prévisualiser en 3D", () =>
+            {
+                try
+                {
+                    if (document.Livery != project || !IsLiveryPageAligned(document, project) || !CanEditSelection(ShapeEditingLocks.Position))
+                        throw new InvalidOperationException("Sélectionnez un objet déplaçable sur le template UV.");
+                    var (pair, from, to) = ReadPair(requireConfirmed: false);
+                    var shapes = _selectionService.GetSelectedShapes().ToArray();
+                    var (dx, dy) = Displacement(shapes, pair, from, to);
+                    var moved = shapes.SelectMany(GroupHierarchy.RenderLeaves).ToHashSet();
+                    var delta = DocumentAffine.Translation(dx, dy);
+                    var (w, h) = (project.Width, project.Height);
+                    var layers = shapes.Select(shape => DocumentHierarchyLocator.Find(document, shape)?.Layer.Id).ToHashSet();
+                    var variant = project.Variants.FirstOrDefault(value => value.CustomLayer is { } id && layers.Contains(id));
+                    var overlay = LiveryTextures.TechnicalImage(document, project.ProtectedLayer, project.ProtectedHash);
+                    var pixels = CaptureLiveryPaint(document, project, overlay, w, h, variant,
+                        preserveAlpha: StudioModelPreservesAlpha(mesh, project), applyUvPadding: false,
+                        previewArea: new PixelRect(0, 0, w, h), previewTransform: shape => moved.Contains(shape) ? delta : null);
+                    if (preview == null)
+                    {
+                        var other = mesh.Source is { } model ? CaptureOtherStudioAtlases(document, model) : [];
+                        preview = new LiveryPreviewControl(mesh, project.Zones, showroom: true);
+                        preview.RenderError += reason => error.Text = reason;
+                        previewHost = CreateWorkshopOperationPreview(preview);
+                        previewHost.Height = 320;
+                        preview.SetOtherAtlases(other);
+                        body.Children.Add(previewHost);
+                    }
+                    error.Text = "";
+                    preview.SetTexture(pixels, w, h);
+                    previewHost!.IsVisible = true;
+                }
+                catch (Exception ex) { InvalidatePreview(); error.Text = ex.Message; }
+            }));
+        }
+
+        (LiverySymmetry Pair, LiveryZone From, LiveryZone To) ReadPair(bool requireConfirmed)
+        {
+            if (source.SelectedIndex < 0 || target.SelectedIndex < 0 || source.SelectedIndex == target.SelectedIndex
+                || requireConfirmed && confirmed.IsChecked != true)
+                throw new InvalidOperationException(requireConfirmed
+                    ? "Choisissez deux zones différentes et confirmez leur correspondance UV."
+                    : "Choisissez deux zones différentes pour l’aperçu.");
+            var from = project.Zones[source.SelectedIndex];
+            var to = project.Zones[target.SelectedIndex];
+            return (new(from.Name, to.Name, mirrorU.IsChecked == true, mirrorV.IsChecked == true), from, to);
+        }
+
+        (double Dx, double Dy) Displacement(IShape[] shapes, LiverySymmetry pair, LiveryZone from, LiveryZone to)
+        {
+            var bounds = shapes.Select(s => s.GetWorldBounds()).ToArray();
+            var page = document.PageBounds;
+            var (u, v) = project.CanvasToUv(page, (bounds.Min(b => b.MinX) + bounds.Max(b => b.MaxX)) / 2,
+                (bounds.Min(b => b.MinY) + bounds.Max(b => b.MaxY)) / 2);
+            var (x, y) = pair.Map(from, to, u, v);
+            return ((x - u) * page.Width, (y - v) * page.Height);
+        }
         void Apply(bool move)
         {
             try
             {
-                if (source.SelectedIndex < 0 || target.SelectedIndex < 0 || source.SelectedIndex == target.SelectedIndex
-                    || confirmed.IsChecked != true)
-                    throw new InvalidOperationException("Choisissez deux zones différentes et confirmez leur correspondance UV.");
-                var from = project.Zones[source.SelectedIndex];
-                var to = project.Zones[target.SelectedIndex];
-                var pair = new LiverySymmetry(from.Name, to.Name, mirrorU.IsChecked == true, mirrorV.IsChecked == true);
+                var (pair, from, to) = ReadPair(requireConfirmed: true);
                 if (move)
                 {
                     if (!IsLiveryPageAligned(document, project) || !CanEditSelection(ShapeEditingLocks.Position))
                         throw new InvalidOperationException("Sélectionnez un objet déplaçable sur le template UV.");
                     var shapes = _selectionService.GetSelectedShapes().ToArray();
-                    var bounds = shapes.Select(s => s.GetWorldBounds()).ToArray();
-                    var page = document.PageBounds;
-                    var (u, v) = project.CanvasToUv(page, (bounds.Min(b => b.MinX) + bounds.Max(b => b.MaxX)) / 2,
-                        (bounds.Min(b => b.MinY) + bounds.Max(b => b.MaxY)) / 2);
-                    var (x, y) = pair.Map(from, to, u, v);
-                    MoveLiverySelection(shapes, (x - u) * page.Width, (y - v) * page.Height, "Placement symétrique");
+                    var (dx, dy) = Displacement(shapes, pair, from, to);
+                    MoveLiverySelection(shapes, dx, dy, "Placement symétrique");
                 }
                 else
                 {
@@ -137,7 +199,8 @@ public partial class MainWindow
             }
             catch (Exception ex) { error.Text = ex.Message; }
         }
-        await dialog.ShowDialog(this);
+        try { await dialog.ShowDialog(this); }
+        finally { preview?.Dispose(); }
     }
 
     private async void OnLiveryZones(object? sender, RoutedEventArgs e)

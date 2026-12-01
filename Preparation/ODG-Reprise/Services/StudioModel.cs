@@ -281,8 +281,8 @@ internal sealed partial class StudioModel
 
     private void AddTriangle(ModelTriangle triangle)
     {
-        if (_triangles.Count >= LiverySurfaceAnchor.MaximumTriangles)
-            throw new InvalidDataException("L’aperçu accepte jusqu’à 350 000 triangles.");
+        if (_triangles.Count == _triangles.Capacity)
+            RasterMemoryBudget.Ensure(Math.Max(4L, 2L * _triangles.Count) * 512);
         _triangles.Add(triangle);
     }
 

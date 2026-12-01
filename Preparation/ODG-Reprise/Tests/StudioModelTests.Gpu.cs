@@ -45,6 +45,11 @@ public sealed partial class StudioModelTests
         var mesh = (LiveryObjMesh)Field("_liveryMesh")!;
         var document = (Core.Document)((MainWindowViewModel)Field("_viewModel")!).Document;
         Assert.NotEmpty(document.StudioAtlases!.Others);
+        if (Environment.GetEnvironmentVariable("ODL_3D_OPERATION_RECIPE") == "1")
+        {
+            await RunGpuOperations(window, document, mesh, output);
+            return;
+        }
         window.GetLogicalDescendants().OfType<Button>().First(b => Equals(b.Content, "Atelier mixte 2D/3D"))
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await Until(() => Field("_activeWorkshop3d") is LiveryPreviewControl);

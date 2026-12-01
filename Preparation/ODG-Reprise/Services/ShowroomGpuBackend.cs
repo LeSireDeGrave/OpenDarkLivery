@@ -109,7 +109,19 @@ internal sealed unsafe class ShowroomGpuBackend : IDisposable
         try
         {
             var target = RenderTile(frame, new(0, 0, frame.Size.Width, frame.Size.Height));
-            Blit(target, frame.Size, framebuffer, destination);
+            if (frame.PreserveAspect)
+            {
+                var scale = Math.Min((double)destination.Width / frame.Size.Width, (double)destination.Height / frame.Size.Height);
+                var width = Math.Max(1, (int)Math.Round(frame.Size.Width * scale));
+                var height = Math.Max(1, (int)Math.Round(frame.Size.Height * scale));
+                var x = (destination.Width - width) / 2;
+                var y = (destination.Height - height) / 2;
+                _gl.BindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+                _gl.ClearColor(.18f, .31f, .31f, 1);
+                _gl.Clear(GL_COLOR_BUFFER_BIT);
+                Blit(target, frame.Size, framebuffer, new PixelRect(x, y, width, height));
+            }
+            else Blit(target, frame.Size, framebuffer, destination);
             _gl.BindFramebuffer(GL_FRAMEBUFFER, framebuffer);
         }
         finally { _timer?.Stop(); }
@@ -387,12 +399,15 @@ internal sealed unsafe class ShowroomGpuBackend : IDisposable
         _meshUploads++;
     }
 
-    private void Blit(int from, PixelSize source, int to, PixelSize destination)
+    private void Blit(int from, PixelSize source, int to, PixelSize destination) =>
+        Blit(from, source, to, new PixelRect(0, 0, destination.Width, destination.Height));
+
+    private void Blit(int from, PixelSize source, int to, PixelRect destination)
     {
         _gl.BindFramebuffer(ReadFramebuffer, from);
         _gl.BindFramebuffer(DrawFramebuffer, to);
-        _gl.BlitFramebuffer(0, 0, source.Width, source.Height, 0, 0, destination.Width, destination.Height,
-            GL_COLOR_BUFFER_BIT, source == destination ? GL_NEAREST : GL_LINEAR);
+        _gl.BlitFramebuffer(0, 0, source.Width, source.Height, destination.X, destination.Y, destination.Right, destination.Bottom,
+            GL_COLOR_BUFFER_BIT, source.Width == destination.Width && source.Height == destination.Height ? GL_NEAREST : GL_LINEAR);
     }
     private int U(string name)
     {

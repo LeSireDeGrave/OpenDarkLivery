@@ -12,7 +12,7 @@ namespace OpenDarkLivery.Candidate.Services;
 internal sealed record GpuPaint(byte[] Pixels, int Width, int Height, byte[]? Previous = null, PixelRect? Dirty = null);
 internal sealed record GpuShowroomFrame(LiveryCamera Camera, ShowroomScene Scene, LiveryPreviewMode Mode,
     GpuPaint? Active, StudioAtlasTexture[] Other, PixelSelection? Selection, Vector4? VectorSelection,
-    WorkshopSurfaceHit? Hover, int[]? Islands, PixelSize Size, bool Antialias);
+    WorkshopSurfaceHit? Hover, int[]? Islands, PixelSize Size, bool Antialias, bool PreserveAspect = false);
 
 [StructLayout(LayoutKind.Sequential)]
 internal readonly record struct GpuShowroomVertex(Vector3 Position, Vector3 Normal, Vector2 Paint, Vector2 Base,

@@ -57,6 +57,15 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
     private double _routeWidth;
     private IBrush _routeBrush = Brushes.Orange;
     internal event Action<LiveryRoutePoint>? RoutePicked;
+    internal (LiveryCamera Camera, int Width, int Height)? RouteView
+    {
+        get
+        {
+            if (!_gpuActive) return RouteFrame is { } frame ? (frame.Camera, frame.Width, frame.Height) : null;
+            return _gpu is { PresentedCamera: { } camera, Metrics: { } stats } && camera == _camera
+                ? (camera, _routeSize?.Width ?? stats.FrameSize.Width, _routeSize?.Height ?? stats.FrameSize.Height) : null;
+        }
+    }
     internal LiveryFrame? RouteFrame => _frame is { } frame && frame.Camera == _camera
         && (_routeSize is not { } size || (frame.Width, frame.Height) == size) ? frame : null;
     internal event Action<Vector2, string, int>? Picked;
@@ -285,7 +294,21 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
     {
         _routeSize = (width, height);
         _camera = camera;
-        if (RouteFrame == null) QueueRender();
+        if (_gpuActive || RouteFrame == null) QueueRender();
+    }
+
+    internal Task<LiveryFrame> CaptureRouteVisibility(CancellationToken token)
+    {
+        if (RouteView is not { } view) throw new InvalidOperationException("Attendez l’affichage du modèle 3D.");
+        if (!_gpuActive && RouteFrame is { } existing) return Task.FromResult(existing);
+        var (camera, width, height) = view;
+        var (texture, tw, th, mode, scene, atlases) = (_texture, _textureWidth, _textureHeight, _mode, _scene, _otherAtlases);
+        return Task.Run(() =>
+        {
+            using var memory = RasterMemoryBudget.Reserve((long)width * height * 28 + (long)mesh.Positions.Length * 24, width, height);
+            return LiveryPreviewRenderer.Render(mesh, texture, tw, th, zones, camera, mode,
+                width, height, token, scene: scene, otherAtlases: atlases);
+        }, token);
     }
 
     internal void UnlockRouteView()
@@ -322,6 +345,7 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
         if (_gpuActive)
         {
             context.FillRectangle(Brushes.Transparent, destination);
+            if (RouteView is { } view) DrawRoute(context, ImageRect(view.Width, view.Height), view.Width, view.Height);
             return;
         }
         context.FillRectangle(Brushes.DarkSlateGray, destination);
@@ -330,8 +354,13 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
         var image = ImageRect(_frame);
         context.DrawImage(_bitmap, image);
         DrawSurfaceOverlay(context, image);
+        DrawRoute(context, image, _frame.Width, _frame.Height);
+    }
+
+    private void DrawRoute(DrawingContext context, Rect image, int width, int height)
+    {
         if (_route.Count == 0) return;
-        var path = LiveryUvContinuity.Sample(_route, _frame.Width, _frame.Height, _curve);
+        var path = LiveryUvContinuity.Sample(_route, width, height, _curve);
         var thickness = _routeWidth * Math.Min(image.Width, image.Height);
         var pen = new Pen(_routeBrush, Math.Max(1, thickness), lineCap: PenLineCap.Round);
         var outline = new Pen(Brushes.Black, Math.Max(1, thickness) + 2, lineCap: PenLineCap.Round);
@@ -339,11 +368,11 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
         using (context.PushClip(image))
         {
             for (var i = 1; i < path.Count; i++)
-                context.DrawLine(outline, Map(path[i - 1].x / _frame.Width, path[i - 1].y / _frame.Height),
-                    Map(path[i].x / _frame.Width, path[i].y / _frame.Height));
+                context.DrawLine(outline, Map(path[i - 1].x / width, path[i - 1].y / height),
+                    Map(path[i].x / width, path[i].y / height));
             for (var i = 1; i < path.Count; i++)
-                context.DrawLine(pen, Map(path[i - 1].x / _frame.Width, path[i - 1].y / _frame.Height),
-                    Map(path[i].x / _frame.Width, path[i].y / _frame.Height));
+                context.DrawLine(pen, Map(path[i - 1].x / width, path[i - 1].y / height),
+                    Map(path[i].x / width, path[i].y / height));
             foreach (var anchor in _route)
                 context.DrawEllipse(Brushes.White, new Pen(Brushes.Black), Map(anchor.X, anchor.Y), 4, 4);
         }
@@ -384,6 +413,13 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
         if (_pressed == null) return;
         if (!_pan && !_moved && _workshopPicking && (_gpuActive || RouteFrame != null))
             SurfacePicked?.Invoke(WorkshopHit(e.GetPosition(this)), e.KeyModifiers);
+        else if (!_pan && !_moved && _gpuActive && RoutePicked is { } route && RouteView is { } view)
+        {
+            var point = e.GetPosition(this);
+            var image = ImageRect(view.Width, view.Height);
+            if (GpuHit(point) != null)
+                route(new((point.X - image.X) / image.Width, (point.Y - image.Y) / image.Height));
+        }
         else if (!_pan && !_moved && RouteFrame is { } frame && Bounds.Width > 0 && Bounds.Height > 0)
         {
             var point = e.GetPosition(this);
@@ -533,13 +569,13 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
         InvalidateVisual();
     }
 
-    private Rect ImageRect(LiveryFrame frame)
+    private Rect ImageRect(LiveryFrame frame) => ImageRect(frame.Width, frame.Height);
+
+    private Rect ImageRect(int width, int height)
     {
         if (_routeSize == null) return new Rect(Bounds.Size);
-        var scale = Math.Min(Bounds.Width / frame.Width, Bounds.Height / frame.Height);
-        var width = frame.Width * scale;
-        var height = frame.Height * scale;
-        return new((Bounds.Width - width) / 2, (Bounds.Height - height) / 2, width, height);
+        var scale = Math.Min(Bounds.Width / width, Bounds.Height / height);
+        return new((Bounds.Width - width * scale) / 2, (Bounds.Height - height * scale) / 2, width * scale, height * scale);
     }
 
     public void Dispose()

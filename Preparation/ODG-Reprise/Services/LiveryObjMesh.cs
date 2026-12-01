@@ -7,6 +7,7 @@ using System.Linq;
 using System.Numerics;
 using System.Security.Cryptography;
 using System.Text;
+using OpenDarkLivery.Candidate.Core;
 
 namespace OpenDarkLivery.Candidate.Services;
 
@@ -21,7 +22,6 @@ internal sealed record LiveryObjMesh(Vector3[] Positions, Vector2[] Uvs, MeshFac
     internal static LiveryObjMesh Read(string path)
     {
         using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (input.Length > 24 * 1024 * 1024) throw new InvalidDataException("Modèle OBJ limité à 24 Mio.");
         var hash = Convert.ToHexString(SHA256.HashData(input));
         input.Position = 0;
         using var reader = new StreamReader(input, new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: true);
@@ -33,7 +33,6 @@ internal sealed record LiveryObjMesh(Vector3[] Positions, Vector2[] Uvs, MeshFac
         {
             try
             {
-                if (line.Length > 8192) throw new InvalidDataException("Ligne trop longue.");
                 var comment = line.IndexOf('#');
                 var parts = (comment < 0 ? line : line[..comment]).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
                 if (parts.Length == 0) continue;
@@ -59,14 +58,16 @@ internal sealed record LiveryObjMesh(Vector3[] Positions, Vector2[] Uvs, MeshFac
                     case "v" or "vt" or "f":
                         throw new InvalidDataException("Exportez en OBJ triangulé avec des UV pour chaque sommet.");
                 }
-                if (positions.Count > 200_000 || uv.Count > 300_000 || faces.Count > 200_000)
-                    throw new InvalidDataException("Maillage trop dense pour l’aperçu interactif.");
+                if ((lineNumber & 4095) == 0) CheckMeshMemory();
             }
             catch (InvalidDataException ex) { throw new InvalidDataException($"OBJ ligne {lineNumber} — {ex.Message}", ex); }
         }
         if (positions.Count == 0 || uv.Count == 0 || faces.Count == 0)
             throw new InvalidDataException("Le modèle ne contient aucune surface triangulée avec UV.");
+        CheckMeshMemory();
         return Build(positions, uv.ToArray(), faces, hash);
+
+        void CheckMeshMemory() => RasterMemoryBudget.Ensure(48L * positions.Count + 32L * uv.Count + 512L * faces.Count);
 
         MeshCorner Corner(string token)
         {

@@ -25,8 +25,7 @@ internal sealed partial class LiveryPreviewControl
     internal GpuShowroomMetrics? GpuMetrics => _gpuActive ? _gpu?.Metrics : null;
     internal string? GpuFailure => _gpuFailure;
     internal string? GraphicsDescription { get; private set; }
-    private bool GpuMode => _routeSize == null &&
-        _mode is LiveryPreviewMode.Paint or LiveryPreviewMode.Wireframe or LiveryPreviewMode.Neutral;
+    private bool GpuMode => _mode is LiveryPreviewMode.Paint or LiveryPreviewMode.Wireframe or LiveryPreviewMode.Neutral;
 
     internal LiveryGpuSurface AttachGpu()
     {
@@ -120,8 +119,10 @@ internal sealed partial class LiveryPreviewControl
             var budget = RasterMemoryBudget.CurrentBudget();
             var stats = _gpu.Metrics;
             if (stats?.FreeVideoBytes is > 0) budget = Math.Min(budget, stats.FreeVideoBytes.Value);
-            var dimensions = _quality.Frame(size, ScreenDensity, _cameraMoving || _rotationSpeed != 0,
-                stats?.GpuMilliseconds ?? 0, budget, 0, out var reduced);
+            var reduced = false;
+            var dimensions = _routeSize is { } route ? new PixelSize(route.Width, route.Height)
+                : _quality.Frame(size, ScreenDensity, _cameraMoving || _rotationSpeed != 0,
+                    stats?.GpuMilliseconds ?? 0, budget, 0, out reduced);
             if (stats is { MaxTarget: > 0 } && Math.Max(dimensions.Width, dimensions.Height) > stats.MaxTarget)
             {
                 var factor = stats.MaxTarget / (double)Math.Max(dimensions.Width, dimensions.Height);
@@ -144,7 +145,7 @@ internal sealed partial class LiveryPreviewControl
         StudioAtlasTexture[] atlases, bool overlays) => new(camera, scene, _mode, paint, atlases,
             overlays && _showSelectionOverlay ? _uvMask : null, overlays && _showSelectionOverlay ? _selection : null,
             overlays && _showSelectionOverlay ? _hoveredFace : null, overlays && _showSelectionOverlay ? _gpuIslands : null,
-            size, !overlays || !_cameraMoving && _rotationSpeed == 0);
+            size, !overlays || !_cameraMoving && _rotationSpeed == 0, overlays && _routeSize != null);
 
     private async void PrepareGpuPicking()
     {
@@ -159,10 +160,12 @@ internal sealed partial class LiveryPreviewControl
 
     private WorkshopSurfaceHit? GpuHit(Avalonia.Point point)
     {
-        if (_pickingTree == null || _gpu?.Metrics is not { } stats || !new Rect(Bounds.Size).Contains(point)) return null;
+        if (_pickingTree == null || _gpu is not { PresentedCamera: { } camera, Metrics: { } stats }) return null;
         var size = stats.FrameSize;
-        var ray = WorkshopSurfacePicking.Ray(mesh, _camera, size.Width, size.Height,
-            (float)(point.X / Bounds.Width * size.Width), (float)(point.Y / Bounds.Height * size.Height));
+        var image = ImageRect(size.Width, size.Height);
+        if (!image.Contains(point) || image.Width <= 0 || image.Height <= 0) return null;
+        var ray = WorkshopSurfacePicking.Ray(mesh, camera, size.Width, size.Height,
+            (float)((point.X - image.X) / image.Width * size.Width), (float)((point.Y - image.Y) / image.Height * size.Height));
         return _pickingTree.At(ray.Origin, ray.Direction, IsGpuFaceVisible);
     }
 

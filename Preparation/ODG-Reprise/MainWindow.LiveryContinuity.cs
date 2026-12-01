@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -46,7 +47,7 @@ public partial class MainWindow
                 || LiveryTextures.TechnicalImage(document, project.GuideLayer, project.GuideHash) is not { } guide
                 || guide.Width != project.Width || guide.Height != project.Height)
             {
-                await ShowMessage(title, "Le tracé exige le modèle OBJ et le guide UV correspondant, confirmés dans l’aperçu 3D.");
+                await ShowMessage(title, "Le tracé exige le modèle 3D et le guide UV correspondant, confirmés dans l’aperçu 3D.");
                 return;
             }
             var recipe = project.Continuities?.FirstOrDefault(r => r.Group == source.Id);
@@ -59,7 +60,7 @@ public partial class MainWindow
             }
             if (recipe != null && recipe.MeshHash != mesh.Sha256)
             {
-                await ShowMessage(title, "Retrouvez le modèle OBJ d’origine pour modifier ce raccord.");
+                await ShowMessage(title, "Retrouvez le modèle 3D d’origine pour modifier ce raccord.");
                 return;
             }
             if (recipe != null && LinkedCloneService.ExternalDependents(document, [source]).Count != 0)
@@ -130,11 +131,16 @@ public partial class MainWindow
         var completion = new TaskCompletionSource<(LiveryContinuity, LiveryUvContinuity.Projection)?>(
             TaskCreationOptions.RunContinuationsAsynchronously);
         using var preview = new LiveryPreviewControl(mesh, project.Zones);
-        var scale = Math.Min(1, 768.0 / Math.Max(project.Width, project.Height));
-        var w = Math.Max(1, (int)(project.Width * scale));
-        var h = Math.Max(1, (int)(project.Height * scale));
+        using var lifetime = new CancellationTokenSource();
+        var viewport = CreateWorkshopOperationPreview(preview);
+        var (w, h) = (project.Width, project.Height);
+        if (mesh.Source is { } model) preview.SetOtherAtlases(CaptureOtherStudioAtlases(document, model));
         var overlay = LiveryTextures.TechnicalImage(document, project.ProtectedLayer, project.ProtectedHash);
-        var originalTexture = CaptureLiveryPaint(document, project, overlay, w, h, variant, applyUvPadding: false);
+        var alpha = StudioModelPreservesAlpha(mesh, project);
+        byte[] Capture(Func<ILayer, IEnumerable<IShape>>? roots = null) =>
+            CaptureLiveryPaint(document, project, overlay, w, h, variant, preserveAlpha: alpha,
+                rootShapes: roots, applyUvPadding: false, previewArea: new PixelRect(0, 0, w, h));
+        var originalTexture = Capture();
         preview.SetTexture(originalTexture, w, h);
         if (existing != null)
             preview.LockRouteView(new((float)existing.Yaw, (float)existing.Pitch, (float)existing.Distance,
@@ -180,7 +186,7 @@ public partial class MainWindow
                     .Select(index => $"Déplacer le point {index}")).ToArray();
                 anchors.SelectedIndex = 0;
             }
-            widthLabel.Text = surface.IsChecked == true ? "Largeur (% diagonale OBJ)" : "Largeur (% vue)";
+            widthLabel.Text = surface.IsChecked == true ? "Largeur (% diagonale du modèle)" : "Largeur (% vue)";
             preview.SetRoute(points.ToArray(), surface.IsChecked == true ? 0 : (double)(width.Value ?? 3) / 100,
                 curve.IsChecked == true, brush);
             status.Text = points.Count < 2 ? "Cliquez sur au moins deux points de la carrosserie."
@@ -189,10 +195,10 @@ public partial class MainWindow
 
         preview.RoutePicked += point =>
         {
-            if (busy || preview.RouteFrame is not { } frame) return;
+            if (busy || preview.RouteView is not { } frame) return;
             if (points.Count == 0) preview.LockRouteView(frame.Camera, frame.Width, frame.Height);
             if (anchors.SelectedIndex > 0) points[anchors.SelectedIndex - 1] = point;
-            else if (points.Count < 64) points.Add(point);
+            else points.Add(point);
             Update(true);
         };
         width.ValueChanged += (_, _) => Update();
@@ -202,7 +208,7 @@ public partial class MainWindow
             calculated != null && (calculated.Warnings.Length == 0 || manual.IsChecked == true);
         var calculate = LiveryButton("Calculer le raccord", async () =>
         {
-            if (busy || points.Count < 2 || preview.RouteFrame is not { } frame) return;
+            if (busy || points.Count < 2 || preview.RouteView == null) return;
             busy = true;
             if (calculated != null) preview.SetTexture(originalTexture, w, h);
             calculated = null;
@@ -215,13 +221,14 @@ public partial class MainWindow
             try
             {
                 status.Text = "Projection sur les triangles visibles…";
+                var frame = await preview.CaptureRouteVisibility(lifetime.Token);
+                if (closed || revision != current) return;
                 var result = await Task.Run(() => intrinsic
                     ? LiverySurfaceStrip.Project(mesh, frame, route, thickness, smooth, project.Width, project.Height)
-                    : LiveryUvContinuity.Project(mesh, frame, route, thickness, smooth, project.Width, project.Height));
+                    : LiveryUvContinuity.Project(mesh, frame, route, thickness, smooth, project.Width, project.Height), lifetime.Token);
                 if (closed || revision != current) return;
                 var staged = BuildLiveryContinuityGroup(document.PageBounds, result, paint, Guid.NewGuid(), "Aperçu du raccord");
-                preview.SetTexture(CaptureLiveryPaint(document, project, overlay, w, h, variant,
-                    rootShapes: currentLayer => PreviewRoots(currentLayer, staged), applyUvPadding: false), w, h);
+                preview.SetTexture(Capture(currentLayer => PreviewRoots(currentLayer, staged)), w, h);
                 preview.SetRoute([], 0, false, brush);
                 calculated = result;
                 var surfaces = string.Join(" → ", result.Surfaces.Take(8).Select(x => x.Length == 0 ? "Carrosserie" : x));
@@ -236,7 +243,7 @@ public partial class MainWindow
         });
         accept.Click += (_, _) =>
         {
-            if (calculated is not { } result || preview.RouteFrame is not { } frame) return;
+            if (calculated is not { } result || preview.RouteView is not { } frame) return;
             var camera = frame.Camera;
             var settings = new LiveryContinuity(existing?.Group ?? Guid.NewGuid(), mesh.Sha256, camera.Yaw, camera.Pitch,
                 camera.Distance, camera.Pan.X, camera.Pan.Y, frame.Width, frame.Height, points.ToArray(),
@@ -266,7 +273,8 @@ public partial class MainWindow
         head.Children.Add(status);
         var header = new Border { Child = head, Classes = { "od-structure" } };
         DockPanel.SetDock(header, Dock.Top);
-        WorkshopOperation.Content = new DockPanel { Children = { header, preview } };
+        preview.RenderError += error => status.Text = error;
+        WorkshopOperation.Content = new DockPanel { Children = { header, viewport } };
         WorkshopOperation.IsVisible = true;
         _cancelWorkshopOperation = Cancel;
         Closing += CancelOnDocumentChange;
@@ -280,6 +288,7 @@ public partial class MainWindow
         finally
         {
             closed = true;
+            lifetime.Cancel();
             document.StateChanged -= CancelOnDocumentChange;
             Closing -= CancelOnDocumentChange;
             _cancelWorkshopOperation = null;
@@ -287,5 +296,13 @@ public partial class MainWindow
             WorkshopOperation.Content = null;
             CanvasViewport.Focus();
         }
+    }
+
+    private Grid CreateWorkshopOperationPreview(LiveryPreviewControl preview)
+    {
+        var gpu = preview.AttachGpu();
+        preview.SetForceSoftware(DockShell.Layout.ShowroomForceSoftware);
+        preview.SetNavigation(DockShell.Layout.Navigation3d);
+        return new Grid { Children = { gpu, preview } };
     }
 }

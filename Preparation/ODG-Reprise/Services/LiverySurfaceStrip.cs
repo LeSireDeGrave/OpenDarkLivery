@@ -12,7 +12,6 @@ namespace OpenDarkLivery.Candidate.Services;
 internal static class LiverySurfaceStrip
 {
     private const int Precision = 7;
-    private const int FaceLimit = 12_000;
     private readonly record struct Neighbour(int Face, int Side);
     private readonly record struct EdgeUse(int Face, int Side, int Count);
     private readonly record struct Triangle(Vector2 A, Vector2 B, Vector2 C)
@@ -35,6 +34,7 @@ internal static class LiverySurfaceStrip
         // parameter is a fraction of that diagonal, not of any camera view.
         var halfWidth = width;
         if (points.Count < 2 || halfWidth is < .005 or > .2) throw new ArgumentException("Parcours ou largeur invalide.");
+        using var memory = RasterMemoryBudget.Reserve(512L * mesh.Faces.Length + 32L * mesh.Positions.Length);
         var rotation = LiveryPreviewRenderer.Rotation(mesh, frame.Camera);
         var screenVertices = mesh.Positions.Select(position =>
             LiveryPreviewRenderer.Project(Vector3.Transform(position, rotation), frame.Camera, frame.Width, frame.Height)).ToArray();
@@ -46,8 +46,8 @@ internal static class LiverySurfaceStrip
             var previous = stroke[i - 1];
             var next = stroke[i];
             var steps = Math.Max(1, (int)Math.Ceiling(Math.Max(Math.Abs(next.x - previous.x), Math.Abs(next.y - previous.y)) * 2));
-            if (samples.Count + steps > FaceLimit)
-                throw new InvalidOperationException("Le parcours est trop long pour le calcul de largeur. Tracez des sections plus courtes.");
+            if ((long)samples.Count + steps > samples.Capacity)
+                RasterMemoryBudget.Ensure(512L * mesh.Faces.Length + 32L * mesh.Positions.Length + 64L * (samples.Count + (long)steps));
             for (var step = 1; step <= steps; step++)
             {
                 var t = (double)step / steps;
@@ -97,7 +97,6 @@ internal static class LiverySurfaceStrip
         while (pending.TryDequeue(out var index))
         {
             if (!visited.Add(index)) continue;
-            if (visited.Count > FaceLimit) throw new InvalidOperationException("Trop de triangles touchés par la bande. Réduisez sa largeur.");
             var triangle = chart[index];
             var pieces = Clipper.Intersect(band, new PathsD { triangle.Path() }, FillRule.NonZero, Precision);
             if (pieces.Count == 0) continue;

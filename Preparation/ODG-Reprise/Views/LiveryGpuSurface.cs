@@ -37,6 +37,7 @@ internal sealed class LiveryGpuSurface(LiveryObjMesh mesh) : OpenGlControlBase
     internal bool HasBackend => _backend != null && !_failed;
     internal GpuShowroomMetrics? Metrics { get; private set; }
     internal byte[]? PresentedPaint { get; private set; }
+    internal LiveryCamera? PresentedCamera { get; private set; }
 
     internal void Submit(GpuShowroomFrame frame)
     {
@@ -121,6 +122,7 @@ internal sealed class LiveryGpuSurface(LiveryObjMesh mesh) : OpenGlControlBase
             var started = Stopwatch.GetTimestamp();
             _backend.Present(_geometry, frame, fb, output);
             PresentedPaint = frame.Active?.Pixels;
+            PresentedCamera = frame.Camera;
             var now = Stopwatch.GetTimestamp();
             if (_lastFrame != 0)
             {
@@ -156,6 +158,7 @@ internal sealed class LiveryGpuSurface(LiveryObjMesh mesh) : OpenGlControlBase
         _backend?.Dispose();
         _backend = null;
         PresentedPaint = null;
+        PresentedCamera = null;
         Metrics = null;
     }
 
@@ -163,6 +166,7 @@ internal sealed class LiveryGpuSurface(LiveryObjMesh mesh) : OpenGlControlBase
     {
         _backend = null;
         PresentedPaint = null;
+        PresentedCamera = null;
         Metrics = null;
         Fail("Le contexte OpenGL a été perdu.");
     }

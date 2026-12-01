@@ -11,7 +11,6 @@ namespace OpenDarkLivery.Candidate.Services;
 internal static class LiveryUvContinuity
 {
     private const int Precision = 7;
-    private const int MaxFaces = 12_000;
 
     internal sealed record Projection(IReadOnlyList<PathsD> Islands, string[] Surfaces, int Seams, string[] Warnings,
         LiverySurfaceAnchor[]? SurfaceAnchors = null);
@@ -24,8 +23,8 @@ internal static class LiveryUvContinuity
             JoinType.Round, EndType.Round, 2, Precision, .2);
         if (band.Count == 0) throw new ArgumentException("Éloignez les points du parcours.");
         var faces = VisibleFaces(frame, band);
-        if (faces.Count is 0 or > MaxFaces)
-            throw new InvalidOperationException("Aucune surface visible ou trop de triangles. Rapprochez la vue ou raccourcissez le parcours.");
+        if (faces.Count == 0) throw new InvalidOperationException("Aucune surface visible sous la bande.");
+        using var memory = RasterMemoryBudget.Reserve(512L * faces.Count + 32L * mesh.Positions.Length + 32L * mesh.Faces.Length);
 
         var camera = frame.Camera;
         var rotation = LiveryPreviewRenderer.Rotation(mesh, camera);
@@ -116,7 +115,6 @@ internal static class LiveryUvContinuity
 
     private static PathsD[] PadTextureEdges(LiveryObjMesh mesh, (int Id, PathsD Paths)[] islands, int width, int height)
     {
-        if (islands.Length > 64) throw new InvalidOperationException("Raccourcissez le parcours. Trop d’îlots UV sont traversés.");
         var atlas = new PathsD { new PathD { new(0, 0), new(1, 0), new(1, 1), new(0, 1) } };
         var faceBounds = mesh.Faces.Select(face =>
         {

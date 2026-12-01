@@ -30,8 +30,7 @@ internal sealed record LiveryRoutePoint(double X, double Y)
 
 internal sealed record LiverySurfaceAnchor(int Triangle, double B, double C)
 {
-    internal const int MaximumTriangles = 350_000;
-    internal bool IsValid => Triangle is >= 0 and < MaximumTriangles && B is >= 0 and <= 1 && C is >= 0 and <= 1 && B + C <= 1.000001;
+    internal bool IsValid => Triangle >= 0 && B is >= 0 and <= 1 && C is >= 0 and <= 1 && B + C <= 1.000001;
 }
 
 internal sealed record LiveryContinuity(Guid Group, string MeshHash, double Yaw, double Pitch, double Distance,
@@ -39,10 +38,10 @@ internal sealed record LiveryContinuity(Guid Group, string MeshHash, double Yaw,
     string Color, bool ManualJoins, bool Curve = true, LiverySurfaceAnchor[]? SurfaceAnchors = null)
 {
     internal bool IsValid => Group != Guid.Empty && MeshHash is { Length: 64 } && MeshHash.All(Uri.IsHexDigit)
-        && Yaw is >= -7 and <= 7 && Pitch is >= -1.571 and <= 1.571 && Distance is >= 1.25 and <= 15
+        && Yaw is >= -7 and <= 7 && Pitch is >= -7 and <= 7 && Distance is >= 1.25 and <= 15
         && PanX is >= -2 and <= 2 && PanY is >= -2 and <= 2
-        && ViewWidth is >= 2 and <= 800 && ViewHeight is >= 2 and <= 800
-        && Points is { Length: >= 2 and <= 64 } && Points.All(p => p is { IsValid: true })
+        && ViewWidth >= 2 && ViewHeight >= 2 && (long)ViewWidth * ViewHeight <= Array.MaxLength
+        && Points is { Length: >= 2 } && Points.All(p => p is { IsValid: true })
         && (SurfaceAnchors == null || (SurfaceAnchors.Length == Points.Length
             && SurfaceAnchors.All(anchor => anchor is { IsValid: true })))
         && Width is >= .005 and <= .2 && Color is { Length: 7 or 9 } && Color[0] == '#'
@@ -168,7 +167,7 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
                 || settings.Select(item => item.Layer).Distinct().Count() != settings.Length))
             || (PaintCopies is { } copies && (Paint == null || copies.Length > 8 || copies.Any(copy => !ValidPaint(copy))
                 || copies.Any(copy => copy.Layer == Paint.Layer) || copies.Select(copy => copy.Layer).Distinct().Count() != copies.Length))
-            || (Continuities is { } routes && (routes.Length > 128 || routes.Any(r => r is not { IsValid: true })
+            || (Continuities is { } routes && (routes.Any(r => r is not { IsValid: true })
                 || routes.Select(r => r.Group).Distinct().Count() != routes.Length))
             || CustomerId < 0 || Zones is not { Length: <= 256 } || Variants is not { Length: <= 128 }
             || Zones.Any(z => z == null || !Text(z.Name) || (z.Surface != null && !Text(z.Surface))
@@ -178,9 +177,9 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
                 || !Text(v.Country) || !Text(v.Sponsor) || !Text(v.Category)
                 || (v.CustomLayer is { } layer && (layer == Guid.Empty || IsTechnical(layer))))
             || Variants.Where(v => v.CustomLayer.HasValue).GroupBy(v => v.CustomLayer).Any(variants => variants.Count() > 1)
-            || (Symmetries is { } pairs && (pairs.Length > 256 || pairs.Any(pair => pair == null
+            || (Symmetries is { } pairs && pairs.Any(pair => pair == null
                 || !Text(pair.Source) || !Text(pair.Target) || pair.Source == pair.Target
-                || Zones.Count(z => z.Name == pair.Source) != 1 || Zones.Count(z => z.Name == pair.Target) != 1)))
+                || Zones.Count(z => z.Name == pair.Source) != 1 || Zones.Count(z => z.Name == pair.Target) != 1))
             || (Model is { } m && (m.Path is not { Length: > 0 and <= 4096 }
                 || !Hash(m.Sha256) || m.UvSet is < 0 or > 15 || m.Material is < -1)))
             throw new InvalidDataException("Métadonnées de livrée invalides.");
