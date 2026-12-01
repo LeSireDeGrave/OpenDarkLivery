@@ -29,7 +29,7 @@ internal static class RasterMetadata
                     if (type.SequenceEqual("IHDR"u8))
                     {
                         if (length != 13 || BE(payload) == 0 || BE(payload[4..]) == 0) throw new InvalidDataException();
-                        if ((ulong)BE(payload) * BE(payload[4..]) > ImagePixels.MaxPixelBytes / 4)
+                        if ((ulong)BE(payload) * BE(payload[4..]) > (ulong)RasterMemoryBudget.MaxAssetBytes / 4)
                             throw new RasterImportException(RasterImporter.SizeError, kind: RasterImportFailure.Limit);
                     }
                     if (type.SequenceEqual("pHYs"u8))

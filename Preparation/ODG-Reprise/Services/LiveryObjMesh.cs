@@ -12,7 +12,7 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal readonly record struct MeshCorner(int Position, int Uv, int Normal = -1, int MaterialUv = -1);
 internal readonly record struct MeshFace(MeshCorner A, MeshCorner B, MeshCorner C, string Surface,
-    int Material = -1, bool ActiveUv = true);
+    int Material = -1, bool ActiveUv = true, int SourceTriangle = -1);
 internal sealed record LiveryObjMesh(Vector3[] Positions, Vector2[] Uvs, MeshFace[] Faces, int[] Islands, string Sha256)
 {
     internal StudioModel? Source { get; init; }

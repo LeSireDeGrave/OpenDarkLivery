@@ -78,9 +78,11 @@ internal static class RasterMemoryBudget
         }
         catch (Exception e) when (e is InvalidOperationException or NotSupportedException or Win32Exception) { used = -1; }
         var system = OperatingSystem.IsLinux() ? LinuxMemoryInfo.Read() : (LinuxMemoryInfo.Snapshot?)null;
-        if (system?.Capacity is { } capacity && capacity > 0) total = total > 0 ? Math.Min(total, capacity) : capacity;
+        var windows = OperatingSystem.IsWindows() ? WindowsMemoryInfo.Read() : null;
+        var capacity = windows?.Capacity ?? system?.Capacity ?? 0;
+        if (capacity > 0) total = total > 0 ? Math.Min(total, capacity) : capacity;
         return Math.Max(0, FromSnapshot(new(total, used, info.MemoryLoadBytes, info.HighMemoryLoadThresholdBytes,
-            system?.Available, system?.Uncertain ?? false)) - otherReservations);
+            windows?.Available ?? system?.Available, system?.Uncertain ?? false)) - otherReservations);
     }
     internal static long FromSnapshot(Snapshot info)
     {
@@ -106,7 +108,7 @@ internal static class RasterMemoryBudget
         if (peak <= budget) return;
         var dimensions = width.HasValue ? $" ({width} × {height} pixels)" : "";
         throw new RasterImportException($"Cette opération image{dimensions} nécessite environ {Memory(peak)} de mémoire. " +
-            $"ODG dispose actuellement d'un budget sûr d'environ {Memory(budget)}. " +
+            $"L’application dispose actuellement d'un budget sûr d'environ {Memory(budget)}. " +
             "L'opération a été annulée pour éviter une saturation mémoire.", kind: RasterImportFailure.Limit);
     }
     internal static IDisposable Reserve(long peak, int? width = null, int? height = null)

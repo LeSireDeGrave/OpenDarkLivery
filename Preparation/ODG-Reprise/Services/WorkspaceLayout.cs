@@ -34,6 +34,14 @@ public sealed class WorkspaceLayout
     public double RightWidth { get; set; } = 300;
     public double BottomHeight { get; set; } = 220;
     public bool StainedGlassSuggestionsExpanded { get; set; } = true;
+    public bool WorkshopViewsSideBySide { get; set; }
+    public bool WorkshopSplitManual { get; set; }
+    public bool WorkshopViewsReversed { get; set; }
+    public bool ShowroomQualityAutomatic { get; set; } = true;
+    public double ShowroomRenderPercent { get; set; } = 100;
+    public bool ShowroomNativeTextures { get; set; }
+    public double WorkshopSideBySideShare { get; set; } = .52;
+    public double WorkshopStackedShare { get; set; } = .56;
     // Reference proportions use logical units, never physical screen pixels.
     // Session moves and splitter sizes remain ordinary, mutable layout state.
     public static WorkspaceLayout Startup(double availableWidth)
@@ -76,6 +84,15 @@ public sealed class WorkspaceLayout
         foreach(var id in new[]{"Mode","Preparation","Geometry"})
             if(VectorizationSections?.TryGetValue(id,out var expanded)==true)result.VectorizationSections[id]=expanded;
         result.StainedGlassSuggestionsExpanded=StainedGlassSuggestionsExpanded;
+        result.WorkshopViewsSideBySide = WorkshopViewsSideBySide;
+        result.WorkshopSplitManual = WorkshopSplitManual;
+        result.WorkshopViewsReversed = WorkshopViewsReversed;
+        result.ShowroomQualityAutomatic = ShowroomQualityAutomatic;
+        result.ShowroomRenderPercent = double.IsFinite(ShowroomRenderPercent) && ShowroomRenderPercent >= 1
+            ? ShowroomRenderPercent : 100;
+        result.ShowroomNativeTextures = ShowroomNativeTextures;
+        result.WorkshopSideBySideShare = Clamp(WorkshopSideBySideShare, .08, .92, .52);
+        result.WorkshopStackedShare = Clamp(WorkshopStackedShare, .08, .92, .56);
         if (StudioContext is { Id: "context" } context && Enum.IsDefined(context.Dock))
             result.StudioContext = context with { Order = 0 };
         result.LeftWidth = Clamp(LeftWidth,180,420,280); result.RightWidth=Clamp(RightWidth,220,460,300);

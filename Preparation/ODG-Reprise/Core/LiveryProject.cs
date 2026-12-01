@@ -84,8 +84,7 @@ internal sealed record LiveryBasePaint(Guid Layer, string Game, string Vehicle, 
 
 internal sealed record LiveryRasterLayer(int Width, int Height, RasterBlend Blend = RasterBlend.Normal)
 {
-    internal bool IsValid => Width is > 0 and <= 6144 && Height is > 0 and <= 6144
-        && (long)Width * Height <= 4096L * 6144 && Enum.IsDefined(Blend);
+    internal bool IsValid => Width > 0 && Height > 0 && (long)Width * Height <= Array.MaxLength / 4 && Enum.IsDefined(Blend);
 }
 
 internal sealed record LiveryUvCoverage(Guid Layer, string GuideHash, string PixelsHash);
@@ -146,12 +145,12 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
             && paint.Color is { Length: 7 } && paint.Color[0] == '#' && paint.Color.Skip(1).All(Uri.IsHexDigit);
         if (!Text(Game) || !Text(Vehicle) || !Text(VehicleClass) || !Text(Template) || !Text(Category)
             || string.IsNullOrWhiteSpace(Game) || string.IsNullOrWhiteSpace(Vehicle) || string.IsNullOrWhiteSpace(Template)
-            || Width is < 1 or > 4096 || Height is < 1 or > 4096 || GuideLayer == Guid.Empty
+            || Width < 1 || Height < 1 || (long)Width * Height > Array.MaxLength / 4 || GuideLayer == Guid.Empty
             || RegionLayer == Guid.Empty || ProtectedLayer == Guid.Empty || RegionLayer == GuideLayer
             || ProtectedLayer == GuideLayer || (RegionLayer.HasValue && RegionLayer == ProtectedLayer)
             || !Hash(GuideHash) || (RegionLayer.HasValue ? !Hash(RegionHash) : RegionHash != null)
             || (ProtectedLayer.HasValue ? !Hash(ProtectedHash) : ProtectedHash != null)
-            || (TemplateLayers is { } technical && (technical.Length > 20 || technical.Distinct().Count() != technical.Length
+            || (TemplateLayers is { } technical && (technical.Distinct().Count() != technical.Length
                 || technical.Any(id => id == Guid.Empty || id == GuideLayer || id == RegionLayer || id == ProtectedLayer)))
             || BaseColor is not { Length: 7 } || BaseColor[0] != '#' || !BaseColor.Skip(1).All(Uri.IsHexDigit)
             || Levels is { IsValid: false }
@@ -162,8 +161,7 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
             || (UvCoverage is { } coverage && (coverage.Layer == Guid.Empty || coverage.Layer == GuideLayer
                 || coverage.Layer == RegionLayer || coverage.Layer == ProtectedLayer || TemplateLayers?.Contains(coverage.Layer) == true
                 || !Hash(coverage.GuideHash) || !Hash(coverage.PixelsHash)))
-            || (LayerSettings is { } settings && (settings.Length > 4096
-                || settings.Any(item => item == null || item.Layer == Guid.Empty || IsTechnical(item.Layer)
+            || (LayerSettings is { } settings && (settings.Any(item => item == null || item.Layer == Guid.Empty || IsTechnical(item.Layer)
                     || !double.IsFinite(item.Opacity) || item.Opacity is < 0 or > 1 || item.Raster is { IsValid: false }
                     || item.Raster != null && IsPaintLayer(item.Layer)
                     || item.Group is { } group && (group.Length > 80 || string.IsNullOrWhiteSpace(group)))

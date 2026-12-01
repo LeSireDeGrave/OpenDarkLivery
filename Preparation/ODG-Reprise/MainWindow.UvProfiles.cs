@@ -20,6 +20,7 @@ public partial class MainWindow
     private WorkshopUvProfile? _uvProfile;
     private UvProfileKey? _uvProfileKey;
     private string? _uvProfileProjectPath;
+    private Core.Persistence.OdlAttachment? _uvProfileEmbedded;
     private string? _uvProfileError;
     private readonly Dictionary<Guid, byte[]> _uvEntryPixels = new();
     private PixelSelection? _uvProfileIslands, _uvProfilePaintable;
@@ -28,6 +29,7 @@ public partial class MainWindow
     private (ImagePixels Source, int Width, int Height, RasterUvCoverage? Coverage)? _uvStandaloneMask;
     private (PixelSelection Source, ImagePixels Protection, PixelSelection Result)? _uvPaintableWithoutProtection;
     private (byte[]? Scope, byte[] Paintable, byte[] Result)? _uvCombinedLimit;
+    private (byte[] Scope, WorkshopUvProfile? Profile, ImagePixels? Protection, byte[] Result)? _uvProtectedScope;
     private Guid? _lastUvProfileEntry;
     private PixelSelection? _lastUvProfileSelection;
     private UvEntryOrigin _uvSelectionOrigin;
@@ -37,13 +39,21 @@ public partial class MainWindow
     {
         var key = UvProfileKey.For(project, RasterSize(project));
         if (LiveryTextures.ArtworkGuide(document, project) == null) return null;
-        if (_uvProfileKey == key && _uvProfileProjectPath == document.FilePath) return _uvProfile;
+        if (_uvProfileKey == key && _uvProfileProjectPath == document.FilePath && _uvProfileEmbedded == document.EmbeddedUvProfile) return _uvProfile;
         _uvProfileError = null;
         try
         {
-            var path = WorkshopUvProfile.LibraryPath(CandidatePaths.DataDirectory, key);
-            if (!File.Exists(path)) path = FindCompanionUvProfile(document.FilePath, key);
-            SetLoadedUvProfile(key, path != null ? WorkshopUvProfile.Read(path, key) : new(1, key, []));
+            if (document.EmbeddedUvProfile is { } embedded)
+            {
+                using var profile = new MemoryStream(embedded.Bytes, writable: false);
+                SetLoadedUvProfile(key, WorkshopUvProfile.Read(profile, key));
+            }
+            else
+            {
+                var path = WorkshopUvProfile.LibraryPath(CandidatePaths.DataDirectory, key);
+                if (!File.Exists(path)) path = FindCompanionUvProfile(document.FilePath, key);
+                SetLoadedUvProfile(key, path != null ? WorkshopUvProfile.Read(path, key) : new(1, key, []));
+            }
         }
         catch (Exception error) when (IsUvProfileError(error))
         {
@@ -51,6 +61,7 @@ public partial class MainWindow
             _uvProfileError = "Lecture du profil UV · " + error.Message;
         }
         _uvProfileProjectPath = document.FilePath;
+        _uvProfileEmbedded = document.EmbeddedUvProfile;
         return _uvProfile;
     }
 
@@ -86,6 +97,7 @@ public partial class MainWindow
         _uvStandaloneMask = null;
         _uvPaintableWithoutProtection = null;
         _uvCombinedLimit = null;
+        _uvProtectedScope = null;
         _lastUvProfileEntry = null;
         ClearUvHover();
     }
@@ -122,18 +134,76 @@ public partial class MainWindow
         if (string.IsNullOrWhiteSpace(name)) throw new InvalidDataException("Saisissez un nom pour cette zone.");
         var prior = profile.Entries.FirstOrDefault(entry => string.Equals(entry.Name, name, StringComparison.OrdinalIgnoreCase));
         var counterpart = role == UvEntryRole.Selection ? null : prior?.Counterpart;
+        if (!ActiveUvIslandsMatch(document, project))
+            throw new InvalidDataException("La carte UV ou le matériau a changé. Recréez la sélection.");
+        var binding = role == UvEntryRole.Selection && _chosenUvIslands.Length != 0
+            ? new UvIslandBinding(UvIslandAtlasBinding(document, project, profile), _chosenUvIslands.Select(item => item.Id).ToArray())
+            : null;
         var entry = new UvProfileEntry(prior?.Id ?? Guid.NewGuid(), name, role, _uvSelectionOrigin,
             role == UvEntryRole.Selection ? UvEntryReview.Draft : UvEntryReview.LocallyReviewed,
-            UvProfileMask.From(selection), counterpart);
+            UvProfileMask.From(selection), counterpart, binding);
         var kept = profile.Entries.Where(item => item.Id != entry.Id)
             .Select(item => counterpart == null && item.Counterpart == entry.Id ? item with { Counterpart = null } : item);
-        PersistUvProfile(profile with { Entries = [.. kept, entry] });
+        PersistUvProfile(profile with { Version = binding != null ? 2 : profile.Version, Entries = [.. kept, entry] });
+    }
+
+    private void RecallUvEntry(Document document, LiveryProject project, WorkshopUvProfile profile, UvProfileEntry entry)
+    {
+        var islands = entry.Islands == null ? [] : RestoreUvIslands(document, project, profile, entry.Islands);
+        var stored = ExpandUvEntry(profile, entry);
+        if (islands.Length != 0 && (UnionUvIslands(islands) is not { } rebuilt
+            || !rebuilt.Coverage.AsSpan().SequenceEqual(stored.Coverage)))
+            throw new InvalidDataException("Le masque enregistré ne correspond pas aux îlots identifiés.");
+        SetPixelSelection(stored);
+        _chosenUvIslands = islands;
+        _chosenUvAtlas = entry.Islands?.Atlas;
+        _uvSelectionOrigin = UvEntryOrigin.ProfileSelection;
+        UseUvSelectionScope();
+        _refreshWorkshopUvSelection?.Invoke();
+    }
+
+    private byte[] ProtectRasterScope(Document document, LiveryProject project, (int Width, int Height) size, byte[] scope)
+    {
+        var profile = CurrentUvProfile(document, project);
+        var protection = LiveryTextures.TechnicalImage(document, project.ProtectedLayer, project.ProtectedHash);
+        if (protection == null && profile?.Entries.Any(entry => entry.Role == UvEntryRole.Protected) != true) return scope;
+        if (_uvProtectedScope is { } known && ReferenceEquals(scope, known.Scope)
+            && ReferenceEquals(profile, known.Profile) && ReferenceEquals(protection, known.Protection))
+            return known.Result;
+        var pixels = (byte[])scope.Clone();
+        foreach (var entry in (profile?.Entries ?? []).Where(entry => entry.Role == UvEntryRole.Protected
+            && entry.Review == UvEntryReview.LocallyReviewed))
+        {
+            var mask = entry.Mask;
+            var decoded = EntryPixels(entry);
+            for (var y = 0; y < mask.Height; y++)
+            for (var x = 0; x < mask.Width; x++)
+                if (decoded[y * mask.Width + x] != 0) pixels[(mask.Y + y) * size.Width + mask.X + x] = 0;
+        }
+        if (protection != null)
+        {
+            var alpha = RasterUvCoverage.ResizeAlpha(protection, size.Width, size.Height);
+            for (var i = 0; i < pixels.Length; i++)
+                if (alpha[i] != 0) pixels[i] = 0;
+        }
+        _uvProtectedScope = (scope, profile, protection, pixels);
+        return pixels;
     }
 
     private void PersistUvProfile(WorkshopUvProfile profile)
     {
         profile.Write(WorkshopUvProfile.LibraryPath(CandidatePaths.DataDirectory, profile.Key));
+        if (_viewModel?.Document is Document { Livery: { } project } document
+            && (document.PortableModel != null || document.EmbeddedUvProfile != null)
+            && profile.Key.Matches(UvProfileKey.For(project, RasterSize(project))))
+        {
+            var previous = document.EmbeddedUvProfile;
+            var attachment = new Core.Persistence.OdlAttachment(profile.Encode());
+            document.History.Push(new LiveryEdit("Enregistrer le profil UV dans le projet",
+                () => document.EmbeddedUvProfile = attachment, () => document.EmbeddedUvProfile = previous));
+        }
         SetLoadedUvProfile(profile.Key, profile);
+        _uvProfileEmbedded = (_viewModel?.Document as Document)?.EmbeddedUvProfile;
         _uvProfileError = null;
     }
 
@@ -258,12 +328,10 @@ public partial class MainWindow
         var status = WorkshopSecondary("");
         var save = new Button { Content = "Mémoriser la sélection" };
         var details = WorkshopSecondary("");
-        var recall = WorkshopButton("Rappeler", () => Run((_, _, profile) =>
+        var recall = WorkshopButton("Rappeler", () => Run((document, project, profile) =>
         {
             if (entries.SelectedItem is not UvProfileEntry entry) return;
-            SetPixelSelection(ExpandUvEntry(profile, entry));
-            _uvSelectionOrigin = UvEntryOrigin.ProfileSelection;
-            UseUvSelectionScope();
+            RecallUvEntry(document, project, profile, entry);
             status.Text = "Sélection rappelée.";
         }));
         var pair = WorkshopButton("Associer les deux repères", () => Run((_, _, profile) =>

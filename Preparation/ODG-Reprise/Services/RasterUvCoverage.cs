@@ -7,6 +7,8 @@ using SkiaSharp;
 
 namespace OpenDarkLivery.Candidate.Services;
 
+internal sealed record UvIslandCandidate(string Id, string Label, UvEntryOrigin Origin, Func<PixelSelection> Mask);
+
 internal sealed class RasterUvCoverage(int width, int height, byte[] coverage, LiveryObjMesh? mesh)
 {
     internal byte[] Pixels { get; } = coverage;
@@ -14,6 +16,7 @@ internal sealed class RasterUvCoverage(int width, int height, byte[] coverage, L
     private PixelSelection? _recentIsland;
     private int? _recentIslandId;
     private MeshLookup? _meshLookup;
+    private int _recentComponent = -1;
 
     internal static RasterUvCoverage? Load(Document document, LiveryProject project, LiveryObjMesh? model, int width, int height)
     {
@@ -49,18 +52,22 @@ internal sealed class RasterUvCoverage(int width, int height, byte[] coverage, L
 
     internal (PixelSelection? Selection, string Message) At(int x, int y, LiveryProject project)
     {
+        var (candidates, selfOverlap) = CandidatesAt(x, y, project);
+        if (selfOverlap || candidates.Length > 1) return (null, "Îlots superposés · sélection ambiguë");
+        return candidates is [var candidate] ? (candidate.Mask(), candidate.Label) : (null, "Aucun îlot vérifié sous le pointeur.");
+    }
+
+    internal (UvIslandCandidate[] Candidates, bool SelfOverlap) CandidatesAt(int x, int y, LiveryProject project)
+    {
         if ((uint)x >= width || (uint)y >= height || Pixels[y * width + x] == 0)
-            return (null, "Aucun îlot vérifié sous le pointeur.");
+            return ([], false);
         if (mesh == null)
         {
-            if (_recentIsland?.Coverage[y * width + x] is not > 0)
-                _recentIsland = PixelSelection.Flood(width, height, x, y, (col, row) => Pixels[row * width + col] != 0);
-            return (_recentIsland, "Zone UV connectée · masque de couverture");
+            ComponentAt(x, y);
+            return ([Resolve("mask:" + _recentComponent)!], false);
         }
         var at = new SKPoint(x + .5f, y + .5f);
-        int? island = null;
-        var interiors = 0;
-        var surfaces = new HashSet<string>(StringComparer.Ordinal);
+        var hits = new Dictionary<int, (HashSet<string> Surfaces, int Interiors)>();
         _meshLookup ??= new MeshLookup(mesh, width, height);
         foreach (var i in _meshLookup.At(x, y))
         {
@@ -69,25 +76,68 @@ internal sealed class RasterUvCoverage(int width, int height, byte[] coverage, L
             if (!Inside(at, Uv(mesh, face.A, width, height), Uv(mesh, face.B, width, height),
                 Uv(mesh, face.C, width, height), out var interior))
                 continue;
-            if (island.HasValue && island != mesh.Islands[i] || interior && ++interiors > 1)
-                return (null, "Îlots superposés · sélection ambiguë");
-            island = mesh.Islands[i];
-            surfaces.Add(face.Surface);
+            var id = mesh.Islands[i];
+            if (!hits.TryGetValue(id, out var hit)) hit = (new(StringComparer.Ordinal), 0);
+            hit.Surfaces.Add(face.Surface);
+            if (interior) hit.Interiors++;
+            hits[id] = hit;
         }
-        if (!island.HasValue) return (null, "Aucun îlot vérifié sous le pointeur.");
-        var named = project.Zones.Where(zone => zone.Surface != null && surfaces.Contains(zone.Surface))
-            .Select(zone => zone.Name).Distinct().ToArray();
-        if (_recentIslandId != island)
+        return (hits.OrderBy(pair => pair.Key).Select(pair =>
         {
-            _recentIsland = new(width, height, Rasterize(mesh, width, height, island));
-            _recentIslandId = island;
-        }
-        var suppliedName = mesh.Source != null && surfaces.Count == 1 ? surfaces.Single() : "";
-        return (_recentIsland, named.Length == 1 ? named[0]
-            : suppliedName.Length > 0 ? $"{suppliedName} · Îlot UV {island.Value + 1}" : $"Îlot UV {island.Value + 1}");
+            var candidate = MeshIsland(pair.Key);
+            var surfaces = pair.Value.Surfaces;
+            var named = project.Zones.Where(zone => zone.Surface != null && surfaces.Contains(zone.Surface))
+                .Select(zone => zone.Name).Distinct().ToArray();
+            var supplied = mesh.Source != null && surfaces.Count == 1 ? surfaces.Single() : "";
+            return candidate with { Label = named.Length == 1 ? named[0]
+                : supplied.Length > 0 ? $"{supplied} · {candidate.Label}" : candidate.Label };
+        }).ToArray(), hits.Values.Any(hit => hit.Interiors > 1));
     }
 
+    internal UvIslandCandidate? Resolve(string id)
+    {
+        if (id.StartsWith("mesh:", StringComparison.Ordinal) && mesh != null
+            && int.TryParse(id.AsSpan(5), out var island) && island >= 0 && mesh.Islands.Contains(island))
+            return MeshIsland(island);
+        if (id.StartsWith("mask:", StringComparison.Ordinal) && mesh == null
+            && int.TryParse(id.AsSpan(5), out var seed) && (uint)seed < Pixels.Length && Pixels[seed] != 0)
+            return new(id, "Zone UV connectée · masque de couverture", UvEntryOrigin.CoverageMask,
+                () => ComponentAt(seed % width, seed / width));
+        return null;
+    }
+
+    private PixelSelection ComponentAt(int x, int y)
+    {
+        if (_recentIsland?.Coverage[y * width + x] is not > 0)
+        {
+            _recentIsland = PixelSelection.Flood(width, height, x, y, (col, row) => Pixels[row * width + col] != 0);
+            _recentComponent = _recentIsland.Coverage.AsSpan().IndexOfAnyExcept((byte)0);
+        }
+        return _recentIsland;
+    }
+
+    private UvIslandCandidate MeshIsland(int island) =>
+        new($"mesh:{island}", $"Îlot UV {island + 1}", UvEntryOrigin.ConfirmedMesh, () =>
+        {
+            if (_recentIslandId != island)
+            {
+                _recentIsland = new(width, height, Rasterize(mesh!, width, height, island));
+                _recentIslandId = island;
+            }
+            return _recentIsland!;
+        });
+
     internal bool UsesMesh => mesh != null;
+
+    internal string[] SurfaceNamesAt(int x, int y)
+    {
+        if (mesh == null || (uint)x >= width || (uint)y >= height) return [];
+        _meshLookup ??= new MeshLookup(mesh, width, height);
+        var at = new SKPoint(x + .5f, y + .5f);
+        return _meshLookup.At(x, y).Select(index => mesh.Faces[index]).Where(face => face.ActiveUv
+            && Inside(at, Uv(mesh, face.A, width, height), Uv(mesh, face.B, width, height), Uv(mesh, face.C, width, height), out _))
+            .Select(face => face.Surface).Where(name => !string.IsNullOrWhiteSpace(name)).Distinct().Order().ToArray();
+    }
 
     private sealed class MeshLookup
     {

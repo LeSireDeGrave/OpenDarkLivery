@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Core.Persistence;
+
+namespace OpenDarkLivery.Candidate.Services;
+
+internal sealed partial class StudioModel
+{
+    internal OdlAttachment Package()
+    {
+        var path = SourcePath ?? throw new InvalidOperationException("Ce modèle provient déjà d’un projet autonome.");
+        using var buffer = new MemoryStream();
+        using var output = new BinaryWriter(buffer, Encoding.UTF8, leaveOpen: true);
+        ReadCore(path, new StudioModel(path), source =>
+        {
+            if (source.Sha256 != Sha256) throw new InvalidDataException("Le modèle ou ses textures ont changé depuis l’association.");
+            var size = source._files.Sum(item => item.Value.LongLength + Encoding.UTF8.GetByteCount(item.Key) + 10) + 4096;
+            if (size > System.Array.MaxLength) throw new InvalidDataException("Le modèle autonome dépasse la capacité du tampon contigu.");
+            using var memory = RasterMemoryBudget.Reserve(size * 3);
+            buffer.Capacity = (int)size;
+            output.Write("ODL-MODEL-1");
+            output.Write(BundlePath(Path.GetFileName(path)));
+            output.Write(source._files.Count);
+            var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (asset, bytes) in source._files)
+            {
+                var name = BundlePath(Path.GetRelativePath(source._resourceRoot, asset).Replace('\\', '/'));
+                if (!known.Add(name)) throw new InvalidDataException("Deux chemins du modèle diffèrent uniquement par la casse.");
+                output.Write(name);
+                output.Write(bytes.Length);
+                output.Write(bytes);
+            }
+        });
+        return new(buffer.ToArray());
+    }
+
+    internal static StudioModel ReadBundle(OdlAttachment bundle)
+    {
+        using var input = new BinaryReader(new MemoryStream(bundle.Bytes, writable: false), Encoding.UTF8);
+        if (input.ReadString() != "ODL-MODEL-1") throw new InvalidDataException("Signature du modèle incorporé invalide.");
+        var root = BundlePath(input.ReadString());
+        if (root.Contains('/')) throw new InvalidDataException("Modèle racine incorporé invalide.");
+        var count = input.ReadInt32();
+        if (count < 1 || count > (input.BaseStream.Length - input.BaseStream.Position) / 6)
+            throw new InvalidDataException("Nombre de ressources incorporées incohérent.");
+        using var memory = RasterMemoryBudget.Reserve(bundle.Bytes.LongLength * 2);
+        var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < count; i++)
+        {
+            var name = BundlePath(input.ReadString());
+            var size = input.ReadInt32();
+            if (size < 0 || size > input.BaseStream.Length - input.BaseStream.Position
+                || !files.TryAdd(name, input.ReadBytes(size)))
+                throw new InvalidDataException("Ressource incorporée invalide ou dupliquée.");
+        }
+        if (!files.ContainsKey(root) || input.BaseStream.Position != input.BaseStream.Length)
+            throw new InvalidDataException("Modèle racine absent ou ressource inattendue.");
+        var path = Path.GetFullPath(root, AppContext.BaseDirectory);
+        return ReadCore(path, new StudioModel(path, files), result =>
+        {
+            if (result._files.Count != files.Count) throw new InvalidDataException("Ressource du modèle incorporé inutilisée.");
+        });
+    }
+
+    private static string BundlePath(string path)
+    {
+        if (path.Length is < 1 or > 1024 || path.Any(c => char.IsControl(c) || "<>:\"\\|?*".Contains(c))
+            || path.Split('/').Any(piece => piece is "" or "." or ".." || piece.EndsWith(' ') || piece.EndsWith('.')))
+            throw new InvalidDataException("Chemin de ressource 3D non portable · " + path);
+        return path;
+    }
+}

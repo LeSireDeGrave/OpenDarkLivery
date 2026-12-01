@@ -2,8 +2,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -19,6 +22,9 @@ public partial class MainWindow
     private PixelSelection? _uvHoverSelection;
     private StreamGeometry? _uvHoverOutline;
     private string? _uvHoverLabel;
+    private UvIslandCandidate[] _chosenUvIslands = [];
+    private string? _chosenUvAtlas;
+    private ContextMenu? _uvIslandMenu;
     private bool _snapUvWireframe = true;
     private (ImagePixels Guide, byte[] Ink)? _uvAssistInk;
     private KeyModifiers _rasterPolygonModifiers;
@@ -41,43 +47,222 @@ public partial class MainWindow
         _uvHoverTimer.Stop();
         if (_rasterTool != RasterTool.Island || !RasterActive || _rasterPosition is not { } position
             || _viewModel?.Document is not Document { Livery: { } project } document) return;
-        var (selection, label, _) = FindUvSurface(document, project, RasterSize(project), (int)Math.Floor(position.X), (int)Math.Floor(position.Y));
+        var (candidates, label, blocked) = FindUvIslands(document, project, RasterSize(project), (int)Math.Floor(position.X), (int)Math.Floor(position.Y));
+        var selection = !blocked && candidates is [var candidate] ? candidate.Mask() : null;
         if (!ReferenceEquals(selection, _uvHoverSelection))
         {
             _uvHoverSelection = selection;
             _uvHoverOutline = selection == null ? null : SelectionOutline(selection);
         }
-        _uvHoverLabel = selection != null || label.Contains("superpos", StringComparison.OrdinalIgnoreCase) ? label : null;
+        _uvHoverLabel = selection != null || blocked || candidates.Length > 1 ? label : null;
         CanvasViewport.RefreshPaintOverlay();
     }
 
-    private (PixelSelection? Selection, string Label, UvEntryOrigin Origin) FindUvSurface(Document document,
+    private (UvIslandCandidate[] Candidates, string Label, bool Blocked) FindUvIslands(Document document,
         LiveryProject project, (int Width, int Height) size, int x, int y)
     {
-        if ((uint)x >= size.Width || (uint)y >= size.Height) return (null, "", UvEntryOrigin.UserSelection);
+        if ((uint)x >= size.Width || (uint)y >= size.Height) return ([], "", false);
+        var resource = GetUvCoverage(document, project, size);
+        if (resource?.UsesMesh == true)
+        {
+            var (candidates, selfOverlap) = resource.CandidatesAt(x, y, project);
+            if (selfOverlap && candidates.Length <= 1)
+                return (candidates, "Autochevauchement UV · une même carte recouvre plusieurs faces du même îlot.", true);
+            if (candidates.Length != 0) return Describe(candidates);
+        }
         if (CurrentUvProfile(document, project) is { } profile)
         {
-            UvProfileEntry? match = null;
+            var matches = new List<UvIslandCandidate>();
             foreach (var entry in profile.Entries)
             {
                 var area = entry.Mask;
                 if (entry.Role == UvEntryRole.Selection || x < area.X || y < area.Y
                     || x >= area.X + area.Width || y >= area.Y + area.Height
                     || !area.Contains(x, y, EntryPixels(entry))) continue;
-                if (match != null) return (null, "Repères superposés · choisissez la zone dans Profil UV.", UvEntryOrigin.ProfileSelection);
-                match = entry;
+                matches.Add(ProfileIsland(profile, entry));
             }
-            if (match != null)
-            {
-                var role = match.Role switch { UvEntryRole.Paintable => "peinturable", UvEntryRole.Protected => "protégée", _ => "revue locale" };
-                return (ExpandUvEntry(profile, match), $"{match.Name} · {role}", UvEntryOrigin.ProfileSelection);
-            }
+            if (matches.Count > 0) return Describe(matches.ToArray());
+            if (profile.Entries.Any(entry => entry.Role != UvEntryRole.Selection) && resource == null) return ([], "", false);
         }
-        var resource = GetUvCoverage(document, project, size);
         if (resource == null)
-            return (null, "Îlots non vérifiés · utilisez Contour assisté sur le filaire.", UvEntryOrigin.UserSelection);
-        var result = resource.At(x, y, project);
-        return (result.Selection, result.Message, resource.UsesMesh ? UvEntryOrigin.ConfirmedMesh : UvEntryOrigin.CoverageMask);
+            return ([], "Îlots non vérifiés · utilisez Contour assisté sur le filaire.", false);
+        return Describe(resource.CandidatesAt(x, y, project).Candidates);
+
+        static (UvIslandCandidate[], string, bool) Describe(UvIslandCandidate[] candidates)
+        {
+            if (candidates is [var only]) return (candidates, only.Label, false);
+            if (candidates.Length == 0) return (candidates, "", false);
+            var duplicateNames = candidates.GroupBy(item => item.Label).Where(group => group.Count() > 1)
+                .Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
+            if (duplicateNames.Count > 0)
+                candidates = candidates.Select((item, index) => duplicateNames.Contains(item.Label)
+                    ? item with { Label = $"{item.Label} ({index + 1})" } : item).ToArray();
+            return (candidates, "Îlots superposés · " + string.Join(" / ", candidates.Take(2).Select(item => item.Label))
+                + (candidates.Length > 2 ? $" (+{candidates.Length - 2})" : ""), false);
+        }
+    }
+
+    private UvIslandCandidate ProfileIsland(WorkshopUvProfile profile, UvProfileEntry entry)
+    {
+        var role = entry.Role switch { UvEntryRole.Paintable => "peinturable", UvEntryRole.Protected => "protégée", _ => "revue locale" };
+        return new($"profile:{entry.Id:D}", $"{entry.Name} · {role}", UvEntryOrigin.ProfileSelection, () => ExpandUvEntry(profile, entry));
+    }
+
+    private void PickUvIsland(Document document, LiveryProject project, (int Width, int Height) size, int x, int y, KeyModifiers modifiers)
+    {
+        var (candidates, label, blocked) = FindUvIslands(document, project, size, x, y);
+        ClearUvHover();
+        _uvIslandMenu?.Close();
+        _uvIslandMenu = null;
+        RasterStatus(label);
+        if (blocked) return;
+        if (candidates is [var candidate])
+            ApplyUvIsland(document, candidate, modifiers);
+        else if (candidates.Length == 0)
+        {
+            if (label.Length == 0) RecordUvSelection(document, null, [], UvEntryOrigin.UserSelection);
+        }
+        else
+        {
+            var id = document.OdlId;
+            var menu = new ContextMenu { Placement = PlacementMode.Pointer };
+            foreach (var choice in candidates)
+            {
+                var item = new MenuItem { Header = choice.Label };
+                item.Click += (_, _) =>
+                {
+                    if (document.OdlId != id || document.Livery != project || _rasterTool != RasterTool.Island) return;
+                    ApplyUvIsland(document, choice, modifiers);
+                    RasterStatus(choice.Label + " · Les pixels partagés restent communs à l’atlas.");
+                };
+                menu.Items.Add(item);
+            }
+            _uvIslandMenu = menu;
+            menu.Open(CanvasViewport.InteractionSurface);
+        }
+    }
+
+    private void ApplyUvIsland(Document document, UvIslandCandidate candidate, KeyModifiers modifiers)
+    {
+        if (document.Livery is { } project && !ActiveUvIslandsMatch(document, project))
+            SetPixelSelection(null);
+        var add = modifiers.HasFlag(KeyModifiers.Shift);
+        var remove = modifiers.HasFlag(KeyModifiers.Alt);
+        var existing = _chosenUvIslands;
+        if (!add && !remove && existing is [var current] && current.Id == candidate.Id) return;
+        if (add && !remove && existing.Any(item => item.Id == candidate.Id)) return;
+        if (remove && !add && existing.Length != 0)
+        {
+            var remaining = existing.Where(item => item.Id != candidate.Id).ToArray();
+            if (existing.Length == remaining.Length) return;
+            RecordUvSelection(document, UnionUvIslands(remaining), remaining, candidate.Origin);
+            return;
+        }
+        var picked = candidate.Mask();
+        if (!add && !remove) RecordUvSelection(document, picked, [candidate], candidate.Origin);
+        else if (_pixelSelection is { IsEmpty: false } previous)
+        {
+            var operation = add && remove ? PixelSelectionOperation.Intersect
+                : add ? PixelSelectionOperation.Add : PixelSelectionOperation.Subtract;
+            RecordUvSelection(document, previous.Combine(picked, operation),
+                add && !remove && existing.Length != 0 ? [.. existing, candidate] : [], candidate.Origin);
+        }
+        else if (add && !remove) RecordUvSelection(document, picked, [candidate], candidate.Origin);
+    }
+
+    private void RecordUvSelection(Document document, PixelSelection? selection, UvIslandCandidate[] ids, UvEntryOrigin origin)
+    {
+        if (selection?.IsEmpty == true) selection = null;
+        if (ReferenceEquals(selection, _pixelSelection) && ids.Select(item => item.Id)
+            .SequenceEqual(_chosenUvIslands.Select(item => item.Id))) return;
+        var oldIds = _chosenUvIslands;
+        var oldOrigin = _uvSelectionOrigin;
+        var oldScope = _rasterScope;
+        var oldAtlas = _chosenUvAtlas;
+        var restoreBefore = UvSelectionSnapshot(_pixelSelection, oldIds);
+        var restoreAfter = UvSelectionSnapshot(selection, ids);
+        var nextScope = selection == null ? oldScope : RasterPaintScope.Selection;
+        var atlas = ids.Length != 0 && document.Livery is { } project ? CurrentIslandAtlas(document, project) : null;
+        var firstApply = true;
+        document.History.Push(new LiveryEdit("Sélection par îlot UV",
+            () =>
+            {
+                var mask = firstApply ? selection : restoreAfter();
+                firstApply = false;
+                selection = null;
+                Apply(mask, ids, origin, nextScope, atlas);
+            },
+            () => Apply(restoreBefore(), oldIds, oldOrigin, oldScope, oldAtlas)));
+        void Apply(PixelSelection? mask, UvIslandCandidate[] islands, UvEntryOrigin source, RasterPaintScope scope, string? binding)
+        {
+            document.PresentationOnlyChange = true;
+            SetPixelSelection(mask);
+            _chosenUvIslands = mask == null ? [] : islands;
+            _chosenUvAtlas = mask == null ? null : binding;
+            _uvSelectionOrigin = mask == null ? UvEntryOrigin.UserSelection : source;
+            _rasterScope = scope;
+            if (!RasterSelectionTool && _rasterScopeChoice != null) _rasterScopeChoice.SelectedIndex = (int)scope;
+            _refreshWorkshopUvSelection?.Invoke();
+        }
+    }
+
+    private static Func<PixelSelection?> UvSelectionSnapshot(PixelSelection? selection, UvIslandCandidate[] ids)
+    {
+        if (selection == null || selection.IsEmpty) return () => null;
+        if (ids.Length != 0) return () => UnionUvIslands(ids);
+        var mask = UvProfileMask.From(selection);
+        var width = selection.Width;
+        var height = selection.Height;
+        return () =>
+        {
+            var pixels = new byte[checked(width * height)];
+            mask.Apply(pixels, width, mask.Decode());
+            return new(width, height, pixels);
+        };
+    }
+
+    private static PixelSelection? UnionUvIslands(UvIslandCandidate[] islands)
+    {
+        PixelSelection? union = null;
+        foreach (var island in islands)
+        {
+            var mask = island.Mask();
+            union = union == null ? mask : union.Combine(mask, PixelSelectionOperation.Add);
+        }
+        return union;
+    }
+
+    private bool ActiveUvIslandsMatch(Document document, LiveryProject project) =>
+        _chosenUvAtlas == null || _chosenUvAtlas == CurrentIslandAtlas(document, project);
+
+    private string CurrentIslandAtlas(Document document, LiveryProject project) =>
+        UvIslandAtlasBinding(document, project, CurrentUvProfile(document, project));
+
+    private static string UvIslandAtlasBinding(Document document, LiveryProject project, WorkshopUvProfile? profile)
+    {
+        var binding = new StringBuilder().AppendLine(project.GuideHash.ToUpperInvariant())
+            .AppendLine(project.Model is { } model ? $"{model.Sha256}/{model.UvSet}/{model.Material}/{model.UvConfirmed}" : "")
+            .AppendLine(RasterUvCoverage.CoverageResource(document, project).Resource?.ContentKey)
+            .AppendLine(project.ProtectedHash);
+        foreach (var entry in (profile?.Entries ?? []).Where(entry => entry.Role != UvEntryRole.Selection).OrderBy(entry => entry.Id))
+            binding.AppendLine($"{entry.Id:D}/{entry.Role}/{entry.Mask.X},{entry.Mask.Y},{entry.Mask.Width},{entry.Mask.Height}/"
+                + Convert.ToHexString(SHA256.HashData(entry.Mask.Data)));
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(binding.ToString().Replace("\r\n", "\n"))));
+    }
+
+    private UvIslandCandidate[] RestoreUvIslands(Document document, LiveryProject project, WorkshopUvProfile profile,
+        UvIslandBinding binding)
+    {
+        if (binding.Atlas != UvIslandAtlasBinding(document, project, profile))
+            throw new System.IO.InvalidDataException("La carte UV, le matériau ou les repères ont changé. Recréez la sélection.");
+        var resource = GetUvCoverage(document, project, RasterSize(project));
+        return binding.Ids.Select(id =>
+        {
+            if (id.StartsWith("profile:", StringComparison.Ordinal) && Guid.TryParse(id.AsSpan(8), out var key)
+                && profile.Entries.FirstOrDefault(entry => entry.Id == key && entry.Role != UvEntryRole.Selection) is { } entry)
+                return ProfileIsland(profile, entry);
+            return resource?.Resolve(id) ?? throw new System.IO.InvalidDataException("Un îlot sauvegardé ne correspond plus aux données disponibles.");
+        }).ToArray();
     }
 
     private SKPoint SnapUvVertex(SKPoint point, Document document, LiveryProject project, (int Width, int Height) size)

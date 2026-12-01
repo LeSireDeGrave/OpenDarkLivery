@@ -39,7 +39,8 @@ internal sealed partial class StudioModel
         _gltf = root;
         if (S(root["asset"]?["version"]) != "2.0") throw new InvalidDataException("Seul glTF 2.0 est pris en charge.");
         foreach (var extension in Array(root, "extensionsRequired"))
-            if (S(extension) is not ("KHR_materials_unlit" or "KHR_texture_transform"))
+            if (S(extension) is not ("KHR_materials_unlit" or "KHR_texture_transform"
+                or "KHR_materials_clearcoat" or "KHR_materials_emissive_strength"))
                 throw new InvalidDataException($"Extension glTF requise non prise en charge · {S(extension)}");
         var extensions = Array(root, "extensionsUsed").Select(extension => S(extension))
             .Where(extension => extension != "KHR_texture_transform").ToArray();
@@ -73,15 +74,32 @@ internal sealed partial class StudioModel
             var uvTransform = baseTexture?["extensions"]?["KHR_texture_transform"];
             if (baseTexture != null)
             {
-                var index = I(baseTexture["index"], -1);
-                image = TextureImage(index);
+                var binding = Binding(baseTexture)!;
+                image = binding?.Image;
+                placement = binding?.Placement;
+            }
+            ModelPbrMap? Binding(JsonNode? slot, float strength = 1)
+            {
+                if (slot == null) return null;
+                var index = I(slot["index"], -1);
+                var transform = slot["extensions"]?["KHR_texture_transform"];
                 var samplerIndex = I(At(Array(root, "textures"), index)["sampler"], -1);
                 var sampler = samplerIndex >= 0 ? At(Array(root, "samplers"), samplerIndex) : null;
-                var offset = Floats(uvTransform?["offset"], [0, 0]);
-                var scale = Floats(uvTransform?["scale"], [1, 1]);
-                placement = new(new(offset[0], offset[1]), new(scale[0], scale[1]), F(uvTransform?["rotation"]),
-                    I(sampler?["wrapS"], 10497), I(sampler?["wrapT"], 10497));
+                var offset = Floats(transform?["offset"], [0, 0]);
+                var scale = Floats(transform?["scale"], [1, 1]);
+                if (TextureImage(index) is not { } found) return null;
+                return new(found, I(transform?["texCoord"], I(slot["texCoord"])),
+                    new(new(offset[0], offset[1]), new(scale[0], scale[1]), F(transform?["rotation"]),
+                        I(sampler?["wrapS"], 10497), I(sampler?["wrapT"], 10497)), strength);
             }
+            var emission = Floats(material["emissiveFactor"], [0, 0, 0]);
+            var ext = material["extensions"];
+            var pbrPreview = new ModelPbr(Binding(pbr?["metallicRoughnessTexture"]),
+                Binding(material["normalTexture"], F(material["normalTexture"]?["scale"], 1)),
+                Binding(material["occlusionTexture"], F(material["occlusionTexture"]?["strength"], 1)),
+                Binding(material["emissiveTexture"]), new Vector3(emission[0], emission[1], emission[2])
+                    * F(ext?["KHR_materials_emissive_strength"]?["emissiveStrength"], 1),
+                F(ext?["KHR_materials_clearcoat"]?["clearcoatFactor"]), ext?["KHR_materials_unlit"] != null);
             var transmission = Math.Clamp(F(material["extensions"]?["KHR_materials_transmission"]?["transmissionFactor"]), 0, 1);
             var alphaMode = S(material["alphaMode"], "OPAQUE");
             if (transmission > 0 && alphaMode == "OPAQUE")
@@ -92,7 +110,7 @@ internal sealed partial class StudioModel
             _materials.Add(new(S(material["name"]), new(color[0], color[1], color[2], color[3]),
                 F(pbr?["metallicFactor"], 1), F(pbr?["roughnessFactor"], 1), alphaMode,
                 F(material["alphaCutoff"], .5f), image,
-                I(uvTransform?["texCoord"], I(baseTexture?["texCoord"])), placement));
+                I(uvTransform?["texCoord"], I(baseTexture?["texCoord"])), placement, Pbr: pbrPreview));
         }
 
         var nodes = Array(root, "nodes");

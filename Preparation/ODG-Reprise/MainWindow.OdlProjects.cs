@@ -39,7 +39,7 @@ public partial class MainWindow
             {
                 Title = OdlSession.SourceV1 != null ? "Conversion V1 → V2 : choisir un autre fichier (V2 illisible par l'application V1)"
                     : _viewModel?.Document is Document { LayeredSource: not null } ? "Enregistrer le projet ODL V4"
-                    : _viewModel?.Document is Document { Livery: not null } ? "Enregistrer la livrée ODL V3" : "Enregistrer le projet ODL V2",
+                    : _viewModel?.Document is Document { Livery: not null } ? "Enregistrer la livrée ODL" : "Enregistrer le projet ODL V2",
                 SuggestedFileName = current == null ? "projet.odl" : Path.GetFileNameWithoutExtension(current) + (OdlSession.SourceV1 == null ? "" : "-v2") + ".odl",
                 FileTypeChoices = new[] { OdlFiles }, DefaultExtension = "odl", ShowOverwritePrompt = false
             });
@@ -96,6 +96,7 @@ public partial class MainWindow
             }
             finally { SetOdlBusy(false); }
             OdlSession.AcceptOpen(path, prepared);
+            _preferBodyAtlasOnOpen = true;
             RefreshOpenedDocument();
             CanvasViewport.CancelPendingImportedFit();
             RefreshDocumentBackground();

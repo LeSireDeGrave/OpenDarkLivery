@@ -134,7 +134,12 @@ public partial class MainWindow
         if (_artworkView != ArtworkView.Creation) SetArtworkView(ArtworkView.Creation);
         _workshopDisplay = WorkshopDisplay.Composition;
         ClearArtworkIsolation();
-        SetWorkshopLayout(0);
+        if (_workshopLayout == 1) SetWorkshopLayout(0);
+        else if (_workshopMaximizedPane == 1)
+        {
+            _workshopMaximizedPane = null;
+            UpdateWorkshopLayout();
+        }
         CreationHint("");
         RedrawShapes();
     }

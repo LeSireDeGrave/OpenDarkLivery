@@ -12,20 +12,25 @@ using SkiaSharp;
 
 namespace OpenDarkLivery.Candidate.Services;
 
+internal sealed record ModelPaint(int Uv, int? Material, byte[] Png);
+
 internal sealed partial class StudioModel
 {
     internal Dictionary<string, byte[]> Export(string fileName, int uv, int? paintMaterial, byte[]? paintPng)
+        => Export(fileName, paintPng == null ? [] : [new(uv, paintMaterial, paintPng)]);
+
+    internal Dictionary<string, byte[]> Export(string fileName, ModelPaint[] paints)
     {
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
         return extension switch
         {
-            ".obj" => ExportObj(fileName, uv, paintMaterial, paintPng),
-            ".gltf" or ".glb" => ExportGltf(fileName, uv, paintMaterial, paintPng, extension == ".glb"),
+            ".obj" => ExportObj(fileName, paints),
+            ".gltf" or ".glb" => ExportGltf(fileName, paints, extension == ".glb"),
             _ => throw new InvalidDataException("Extension d’export attendue · OBJ, GLB ou glTF.")
         };
     }
 
-    private Dictionary<string, byte[]> ExportObj(string fileName, int uv, int? paintMaterial, byte[]? paint)
+    private Dictionary<string, byte[]> ExportObj(string fileName, ModelPaint[] paints)
     {
         var files = new Dictionary<string, byte[]>();
         var stem = Path.GetFileNameWithoutExtension(fileName);
@@ -38,11 +43,19 @@ internal sealed partial class StudioModel
         foreach (var n in _normals) obj.AppendLine(FormattableString.Invariant($"vn {n.X:R} {n.Y:R} {n.Z:R}"));
         var used = _triangles.Select(t => t.Material).Distinct().Order().ToArray();
         var names = used.ToDictionary(i => i, i => SafeName(GetMaterial(i).Name, "Material") + "_" + (i + 1));
-        if (paint != null) files.Add(safeStem + "-odl.png", paint);
+        var bound = used.ToDictionary(i => i, i => paints.FirstOrDefault(paint => paint.Material == null || paint.Material == i));
+        var paintNames = new Dictionary<ModelPaint, string>();
+        foreach (var paint in paints)
+        {
+            var name = paints.Length == 1 ? safeStem + "-odl.png" : $"{safeStem}-odl-{paint.Material}.png";
+            paintNames.Add(paint, name);
+            files.Add(name, paint.Png);
+        }
         foreach (var i in used)
         {
             var m = GetMaterial(i);
-            var painted = paint != null && (paintMaterial == null || paintMaterial == i);
+            var binding = bound[i];
+            var painted = binding != null;
             var color = painted ? Vector4.One with { W = m.Color.W } : m.Color;
             mtl.AppendLine($"newmtl {names[i]}")
                 .AppendLine(FormattableString.Invariant($"Kd {color.X:R} {color.Y:R} {color.Z:R}"))
@@ -51,7 +64,7 @@ internal sealed partial class StudioModel
                 .AppendLine(FormattableString.Invariant($"Ns {Math.Clamp(2 / Math.Max(.0001f, m.Roughness * m.Roughness) - 2, 0, 1000):R}"))
                 .AppendLine(FormattableString.Invariant($"Pr {m.Roughness:R}"))
                 .AppendLine("illum 2");
-            if (painted) mtl.AppendLine($"map_Kd {safeStem}-odl.png");
+            if (binding != null) mtl.AppendLine($"map_Kd {paintNames[binding]}");
             if (_objMaps.TryGetValue(i, out var maps))
             {
                 foreach (var (key, image) in maps.Where(pair => !painted || pair.Key != "map_Kd"))
@@ -61,7 +74,7 @@ internal sealed partial class StudioModel
             {
                 if (!painted && m.Image is { } image) AddMap("map_Kd", image);
                 if (_gltf != null && i >= 0)
-                    AppendGltfMaps(i, painted ? uv : m.TextureUv);
+                    AppendGltfMaps(i, binding?.Uv ?? m.TextureUv);
             }
             mtl.AppendLine();
         }
@@ -77,8 +90,7 @@ internal sealed partial class StudioModel
             }
             if (t.Group != lastGroup) { obj.AppendLine("g " + SafeName(t.Group)); lastGroup = t.Group; }
             if (t.Material != lastMaterial) { obj.AppendLine("usemtl " + names[t.Material]); lastMaterial = t.Material; }
-            var painted = paint != null && (paintMaterial == null || paintMaterial == t.Material);
-            var map = painted ? uv : GetMaterial(t.Material).TextureUv;
+            var map = bound[t.Material]?.Uv ?? GetMaterial(t.Material).TextureUv;
             obj.AppendLine("f " + string.Join(" ", t.Corners.Select(c => Corner(c, map))));
         }
         files.Add(lib, Encoding.UTF8.GetBytes(mtl.ToString()));
@@ -144,7 +156,7 @@ internal sealed partial class StudioModel
         }
     }
 
-    private Dictionary<string, byte[]> ExportGltf(string fileName, int uv, int? paintMaterial, byte[]? paint, bool binary)
+    private Dictionary<string, byte[]> ExportGltf(string fileName, ModelPaint[] paints, bool binary)
     {
         var buffers = _buffers;
         var root = _gltf?.DeepClone().AsObject();
@@ -157,9 +169,10 @@ internal sealed partial class StudioModel
         if (_gltf != null) data.AddRange(_gltfImages.Select(i => _images[i]));
         else AttachObjTextures(root, data);
 
-        if (paint != null)
+        foreach (var paint in paints)
         {
-            var texture = AddTexture(root, data, new("image/png", paint));
+            var uv = paint.Uv;
+            var texture = AddTexture(root, data, new("image/png", paint.Png));
             var materials = EnsureArray(root, "materials");
             var primitives = Array(root, "meshes").SelectMany(mesh => Array(mesh, "primitives")).OfType<JsonObject>();
             foreach (var group in primitives.Where(p => Paints(I(p["material"], -1)) && p["attributes"]?[$"TEXCOORD_{uv}"] != null)
@@ -174,7 +187,7 @@ internal sealed partial class StudioModel
                     primitive["material"] = index;
             }
 
-            bool Paints(int i) => paintMaterial == null || paintMaterial == i;
+            bool Paints(int i) => paint.Material == null || paint.Material == i;
             void Paint(JsonNode material)
             {
                 var pbr = material["pbrMetallicRoughness"] as JsonObject;

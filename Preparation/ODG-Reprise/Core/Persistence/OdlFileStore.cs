@@ -62,7 +62,6 @@ internal sealed class OdlFileStore(IOdlFileCommitter? committer = null)
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
             {
                 OdlArchive.Write(stream, snapshot);
-                if (stream.Length > OdlArchive.MaxArchiveBytes) throw new IOException("Archive ODL trop volumineuse.");
                 stream.Flush(flushToDisk: true);
                 stream.Position = 0; _ = OdlArchive.Read(stream);
                 stream.Position = 0;
@@ -105,13 +104,7 @@ internal sealed class OdlFileStore(IOdlFileCommitter? committer = null)
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
     }
-    private static FileStream OpenRead(string path)
-    {
-        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (stream.Length <= OdlArchive.MaxArchiveBytes) return stream;
-        stream.Dispose();
-        throw new InvalidDataException("Projet trop volumineux.");
-    }
+    private static FileStream OpenRead(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
 
     private static OdlFingerprint Fingerprint(Stream stream, CancellationToken token)
     {
@@ -123,7 +116,6 @@ internal sealed class OdlFileStore(IOdlFileCommitter? committer = null)
         {
             token.ThrowIfCancellationRequested();
             length += read;
-            if (length > OdlArchive.MaxArchiveBytes) throw new InvalidDataException("Projet trop volumineux.");
             hash.AppendData(buffer.AsSpan(0, read));
         }
         return new(Convert.ToHexStringLower(hash.GetHashAndReset()), length);

@@ -3,12 +3,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Buffers.Binary;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.Platform;
 using OpenDarkLivery.Candidate.Core;
 using OpenDarkLivery.Candidate.Views;
 using SkiaSharp;
@@ -179,6 +181,41 @@ internal sealed class RasterExportScene
         var bytes = (long)width * height * 4;
         using var reservation = RasterMemoryBudget.Reserve(bytes * 3, width, height);
         return EncodeCore(new RasterExportOptions(), new RasterExportSize(Bounds.Width, Bounds.Height, width, height, 96, bytes), density: false);
+    }
+
+    internal ImagePixels ReadTexturePixels(int width, int height, PixelRect area)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        if (area.Width <= 0 || area.Height <= 0 || area.X < 0 || area.Y < 0
+            || area.Right > width || area.Bottom > height || Bounds.Width <= 0 || Bounds.Height <= 0
+            || RasterMemoryBudget.PixelBytes(area.Width, area.Height) > Array.MaxLength)
+            throw new ArgumentOutOfRangeException(nameof(area));
+        using var budget = RasterMemoryBudget.Reserve((long)area.Width * area.Height * 12, area.Width, area.Height);
+        var sx = width / Bounds.Width;
+        var sy = height / Bounds.Height;
+        _world.RenderTransformOrigin = new RelativePoint(0, 0, RelativeUnit.Absolute);
+        _world.RenderTransform = new MatrixTransform(new Matrix(sx, 0, 0, sy,
+            -Bounds.MinX * sx - area.X, -Bounds.MinY * sy - area.Y));
+        var canvas = new Canvas { Width = area.Width, Height = area.Height, UseLayoutRounding = false,
+            ClipToBounds = true, Background = Brushes.Transparent, Children = { _world } };
+        try
+        {
+            canvas.Measure(Size.Infinity);
+            canvas.Arrange(new Rect(0, 0, area.Width, area.Height));
+            var size = new PixelSize(area.Width, area.Height);
+            var dpi = new Vector(96, 96);
+            using var render = new RenderTargetBitmap(size, dpi);
+            render.Render(canvas);
+            using var buffer = new WriteableBitmap(size, dpi, PixelFormat.Rgba8888, AlphaFormat.Unpremul);
+            using var pixels = buffer.Lock();
+            render.CopyPixels(pixels);
+            var rgba = new byte[area.Width * area.Height * 4];
+            for (var y = 0; y < area.Height; y++)
+                Marshal.Copy(pixels.Address + y * pixels.RowBytes, rgba, y * area.Width * 4, area.Width * 4);
+            return ImagePixels.TakeRgba(area.Width, area.Height, rgba, 96, 96, ImageDpiOrigin.Fallback,
+                ImageDpiOrigin.Fallback, ImageOrientation.Normal);
+        }
+        finally { canvas.Children.Clear(); }
     }
 
     // Documentary conversion shares precisely the export renderer, with documentary

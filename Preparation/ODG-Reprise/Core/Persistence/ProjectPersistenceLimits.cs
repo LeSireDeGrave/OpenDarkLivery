@@ -10,7 +10,6 @@ public static class ProjectPersistenceLimits
     // Une chaîne de 32 groupes utilise environ trois niveaux JSON par groupe
     // (Node/Group/Children), plus l'enveloppe du document.
     public const int MaxJsonDepth = 128;
-    public const int MaxLayers = 256;
     public const int MaxGuides = 10_000;
     public const int MaxShapesPerLayer = 10_000;
     public const int MaxTotalShapes = 50_000;

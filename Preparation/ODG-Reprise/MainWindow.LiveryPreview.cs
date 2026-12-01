@@ -23,6 +23,8 @@ public partial class MainWindow
     private ContentControl? _workshopPreviewHost;
     private GridSplitter? _workshopSplitter;
     private Action? _detachWorkshopPreview;
+    private LiveryPreviewControl? _activeWorkshop3d;
+    private bool _preferBodyAtlasOnOpen;
     private LiveryProject? _renderedWorkshopProject;
     private string? _workshopRecovery;
     private int _workshopLayout;
@@ -34,9 +36,12 @@ public partial class MainWindow
     {
         _workshopToolbar = new() { Spacing = 4, Margin = new Thickness(6, 4) };
         _workshopToolbarFrame = new() { Child = _workshopToolbar, Classes = { "od-structure" }, IsVisible = false };
-        _workshopViews = new() { RowDefinitions = new("0,0,*") };
+        _workshopViews = new() { RowDefinitions = new("0,0,*"), ColumnDefinitions = new("*,0,0") };
         _workshopPreviewHost = new() { IsVisible = false };
-        _workshopSplitter = new() { ResizeDirection = GridResizeDirection.Rows, IsVisible = false };
+        _workshopSplitter = new() { ResizeDirection = GridResizeDirection.Rows, IsVisible = false,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch };
+        _workshopSplitter.DragCompleted += (_, _) => Dispatcher.UIThread.Post(SaveWorkshopSplit, DispatcherPriority.Loaded);
+        ToolTip.SetTip(_workshopSplitter, "Glisser pour répartir l’espace entre les deux vues");
         Grid.SetRow(_workshopSplitter, 1);
         Grid.SetRow(CanvasViewport, 2);
         _workshopViews.Children.Add(CanvasViewport);
@@ -52,6 +57,12 @@ public partial class MainWindow
         Grid.SetRow(_workshopViews, 2);
         WorkspaceGrid.SizeChanged += (_, e) =>
         {
+            if (_workshopLayout == 2 && _workshopMaximizedPane == null
+                && _workshopAppliedSideBySide != WorkshopSideBySide(e.NewSize.Width))
+            {
+                UpdateWorkshopLayout();
+                FrameVisibleWorkshopUv();
+            }
             if (!WorkshopEditorNavigation.IsVisible) return;
             var compact = _workshopNavCompact;
             FitWorkshopNavigation(e.NewSize.Width);
@@ -75,6 +86,8 @@ public partial class MainWindow
 
     private void EnterWorkshopEditor()
     {
+        var preferBody = _preferBodyAtlasOnOpen;
+        _preferBodyAtlasOnOpen = false;
         _workshopEditorOpened = true;
         UpdateWindowTitle();
         _workshopDesignSourcePath = null;
@@ -94,9 +107,12 @@ public partial class MainWindow
         if (_liveryMeshDocument != document.OdlId || _liveryMesh?.Sha256 != project.Model?.Sha256)
             _liveryMesh = null;
         ShowWorkshopToolbar(project);
-        if (_liveryMesh != null) OpenWorkshopPreview(document, project, _liveryMesh,
-            project.Game == "studio3d" ? _liveryMesh.HasActiveUvs ? 2 : 1 : 0);
-        else if (project.Model is { UvConfirmed: true } or { UvSet: not null }) _ = RestoreWorkshopModel(document, project);
+        if (_liveryMesh != null)
+        {
+            OpenWorkshopPreview(document, project, _liveryMesh, project.Game == "studio3d" ? _liveryMesh.HasActiveUvs ? 2 : 1 : 0);
+            if (preferBody) _ = PreferBodyAtlasOnOpen(document, project, _liveryMesh);
+        }
+        else if (project.Model is { UvConfirmed: true } or { UvSet: not null }) _ = RestoreWorkshopModel(document, project, preferBody);
         FitWorkshopPage(document);
     }
 
@@ -110,26 +126,44 @@ public partial class MainWindow
         }, DispatcherPriority.Loaded);
     }
 
-    private async Task RestoreWorkshopModel(Document document, LiveryProject project)
+    private async Task RestoreWorkshopModel(Document document, LiveryProject project, bool preferBody)
     {
         var id = document.OdlId;
-        var registered = _workshopCatalog.FindModel(project);
-        var sibling = string.IsNullOrWhiteSpace(document.FilePath) ? null
-            : Path.Combine(Path.GetDirectoryName(document.FilePath)!, Path.GetFileName(project.Model!.Path));
-        if (registered == null && !File.Exists(sibling)) return;
+        var embedded = document.PortableModel;
         try
         {
             var model = project.Model!;
-            var mesh = await Task.Run(() => new[] { registered?.Path, sibling }.OfType<string>().Distinct()
-                .Where(File.Exists).Select(path => model.UvSet is { } set
-                    ? StudioModel.Read(path).Mesh(set, model.Material, model.UvConfirmed) : LiveryObjMesh.Read(path))
-                .FirstOrDefault(item => item.Sha256 == model.Sha256));
-            if (document.OdlId != id || document.Livery != project || WorkshopStart.IsVisible) return;
-            if (mesh == null) throw new InvalidDataException("L’empreinte du modèle connu a changé.");
+            var registered = embedded == null ? _workshopCatalog.FindModel(project)?.Path : null;
+            var sibling = embedded == null ? LinkedStudioModelPath(document.FilePath, model.Path) : null;
+            var mesh = await Task.Run(() =>
+            {
+                if (embedded != null)
+                {
+                    var packaged = StudioModel.ReadBundle(embedded).Mesh(model.UvSet!.Value, model.Material, model.UvConfirmed);
+                    return packaged.Sha256 == model.Sha256 ? packaged
+                        : throw new InvalidDataException("Empreinte du modèle incorporé incorrecte.");
+                }
+                Exception? failure = null;
+                foreach (var path in new[] { sibling, registered }.OfType<string>().Distinct().Where(File.Exists))
+                {
+                    try
+                    {
+                        var candidate = model.UvSet is { } set
+                            ? StudioModel.Read(path).Mesh(set, model.Material, model.UvConfirmed) : LiveryObjMesh.Read(path);
+                        if (candidate.Sha256 == model.Sha256) return candidate;
+                        failure = new InvalidDataException("L’empreinte du modèle ou de ses ressources a changé.");
+                    }
+                    catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
+                        or FormatException or ArgumentException or System.Text.Json.JsonException) { failure = error; }
+                }
+                throw failure ?? new FileNotFoundException("Modèle lié introuvable. Utilisez Retrouver le modèle pour le réassocier.");
+            });
+            if (document.OdlId != id || document.Livery != project || document.PortableModel != embedded || WorkshopStart.IsVisible) return;
             _liveryMesh = mesh;
             _liveryMeshDocument = id;
             OpenWorkshopPreview(document, project, mesh, project.Game == "studio3d" ? mesh.HasActiveUvs ? 2 : 1 : 0);
             FitWorkshopPage(document);
+            if (preferBody) await PreferBodyAtlasOnOpen(document, project, mesh);
         }
         catch (Exception error)
         {
@@ -142,6 +176,7 @@ public partial class MainWindow
     private void ShowWorkshopToolbar(LiveryProject project, Control? controls = null)
     {
         var toolbar = _workshopToolbar!;
+        _refreshWorkshopViewButtons = null;
         toolbar.Children.Clear();
         _workshopToolbarFrame!.IsVisible = true;
         var vehicle = WorkshopCatalog.Resolve(project.Game, project.VehicleClass, project.Vehicle);
@@ -150,9 +185,9 @@ public partial class MainWindow
         context.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
         var model = _liveryMesh?.Sha256 == project.Model?.Sha256 && _liveryMesh != null;
         if (_studio3dView != null) _studio3dView.IsVisible = model;
-        var uv = WorkshopButton("UV 2D", () => SetWorkshopLayout(0));
-        var only3d = WorkshopButton("3D", () => SetWorkshopLayout(1));
-        var shared = WorkshopButton("3D + UV", () => SetWorkshopLayout(2));
+        var uv = WorkshopButton("Atelier UV", () => SetWorkshopLayout(0));
+        var only3d = WorkshopButton("Showroom 3D", () => SetWorkshopLayout(1));
+        var shared = WorkshopButton("Atelier mixte 2D/3D", () => SetWorkshopLayout(2));
         only3d.IsEnabled = shared.IsEnabled = model;
         _workshopModeButtons = [uv, only3d, shared];
         var resources = new StackPanel { Spacing = 4, IsVisible = _workshopResourceControlsExpanded };
@@ -161,18 +196,35 @@ public partial class MainWindow
             resources.IsVisible = _workshopResourceControlsExpanded = toggle.IsChecked == true;
         toolbar.Children.Add(LiveryRow(context, WorkshopSecondary(vehicle.DisplayCategory + " · " + LiveryGames.Get(project.Game).Name),
             toggle));
+        if (model) toolbar.Children.Add(CreateWorkshopViewControls(uv, shared, only3d));
+        if (model && project.Game == "studio3d" && _liveryMesh?.Source is { } studioSource && _viewModel?.Document is Document studioDocument)
+            toolbar.Children.Add(StudioAtlasControls(studioDocument, project, studioSource));
         toolbar.Children.Add(resources);
-        resources.Children.Add(LiveryRow(uv, shared,
+        resources.Children.Add(LiveryRow(
             WorkshopButton("Cadrer l'UV", () => { if (_workshopLayout == 1) SetWorkshopLayout(2); FitWorkshopPage((Document)_viewModel!.Document); }),
             WorkshopButton("Ressources UV", () => DockShell.ShowPanel("workshop-resources"))));
         if (!model)
-            resources.Children.Add(LiveryRow(WorkshopSecondary((vehicle.IsPorscheRsr
+        {
+            var recovery = LiveryRow(WorkshopSecondary((vehicle.IsPorscheRsr
                 ? "Aperçu 3D ODL indisponible : aucun maillage compatible associé"
                 : "Aucun modèle 3D compatible associé.")
-                + (_workshopRecovery == null ? "" : " " + _workshopRecovery)),
-                LiveryButton("Associer un modèle 3D…", () => OnLiveryPreview(null, new RoutedEventArgs()))));
-        else
+                + (_workshopRecovery == null ? "" : " " + _workshopRecovery)));
+            if (_viewModel?.Document is not Document { StudioAtlases: not null })
+                recovery.Children.Add(LiveryButton("Associer un modèle 3D…", () => OnLiveryPreview(null, new RoutedEventArgs())));
+            resources.Children.Add(recovery);
+        }
+        else if (_viewModel?.Document is not Document { StudioAtlases: not null })
             resources.Children.Add(LiveryRow(LiveryButton("Remplacer le modèle 3D…", () => OnLiveryPreview(null, new RoutedEventArgs()))));
+        if (project.Model is { UvSet: not null } && _viewModel?.Document is Document modelDocument)
+        {
+            var portable = modelDocument.PortableModel != null;
+            var link = LiveryRow(WorkshopSecondary(portable ? "Modèle incorporé" : "Modèle lié"),
+                LiveryButton(portable ? "Lier un fichier externe…" : "Retrouver le modèle…",
+                    async () => await RelinkStudioProject(modelDocument, project)));
+            if (model && !portable && _liveryMesh?.Source?.SourcePath != null)
+                link.Children.Add(LiveryButton("Rendre le projet autonome…", async () => await MakeStudioProjectPortable(modelDocument, project)));
+            resources.Children.Add(link);
+        }
         if (vehicle.IsPorscheRsr && project.TemplateLayers is { Length: > 0 })
             resources.Children.Add(WorkshopSecondary("Template UV chargé — Porsche 911 RSR-19"));
         if (controls != null) resources.Children.Add(controls);
@@ -189,24 +241,31 @@ public partial class MainWindow
         if (_workshopViews == null) return;
         if (_artworkView == ArtworkView.FinalExport) mode = 0;
         if (_workshopPreviewHost!.Content == null) mode = 0;
-        if (mode == 1) StopRasterTool();
         var changed = _workshopLayout != mode;
+        if (changed) _workshopMaximizedPane = null;
         _workshopLayout = mode;
-        _studio3dView?.Classes.Set("accent", mode == 1);
+        UpdateWorkshopLayout();
+        if (changed) FrameVisibleWorkshopUv();
+    }
+
+    private void UpdateWorkshopLayout()
+    {
+        var mode = _workshopLayout;
+        var presented = mode == 2 && _workshopMaximizedPane is { } view ? view : mode;
+        _studio3dView?.Classes.Set("accent", presented == 1);
         if (_artworkViewButtons.Length > 0)
-            _artworkViewButtons[0].Classes.Set("accent", mode != 1 && _artworkView == ArtworkView.Creation);
-        _workshopPreviewHost.IsVisible = mode != 0;
-        CanvasViewport.IsVisible = mode != 1 && _artworkView != ArtworkView.FinalExport;
-        _workshopSplitter!.IsVisible = mode == 2;
-        _workshopViews.RowDefinitions[0].Height = mode == 0 ? new GridLength(0) : new GridLength(1.45, GridUnitType.Star);
-        _workshopViews.RowDefinitions[1].Height = new GridLength(mode == 2 ? 5 : 0);
-        _workshopViews.RowDefinitions[2].Height = mode == 1 ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+            _artworkViewButtons[0].Classes.Set("accent", presented != 1 && _artworkView == ArtworkView.Creation);
+        _workshopPreviewHost!.IsVisible = presented != 0;
+        _activeWorkshop3d?.PresentSelectionOverlay(mode == 2);
+        CanvasViewport.IsVisible = presented != 1 && _artworkView != ArtworkView.FinalExport;
+        ApplyWorkshopSplit(presented);
         for (var index = 0; index < _workshopModeButtons.Length; index++)
         {
             if (index == mode) _workshopModeButtons[index].Classes.Add("accent");
             else _workshopModeButtons[index].Classes.Remove("accent");
         }
-        if (changed && mode != 1 && _viewModel?.Document is Document document) FitWorkshopPage(document);
+        _refreshWorkshopViewButtons?.Invoke();
+        _refreshWorkshopTexture?.Invoke();
     }
 
     private async void OnLiveryPreview(object? sender, RoutedEventArgs e)
@@ -270,32 +329,44 @@ public partial class MainWindow
             return;
         }
         var id = document.OdlId;
-        var preview = new LiveryPreviewControl(mesh, project.Zones);
+        var preview = new LiveryPreviewControl(mesh, project.Zones, showroom: true);
+        Avalonia.Media.RenderOptions.SetBitmapInterpolationMode(preview, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
+        _activeWorkshop3d = preview;
         Avalonia.Media.Imaging.Bitmap? thumbnailBitmap = null;
-        var frame = new Grid { RowDefinitions = new("*,Auto,Auto") };
-        var message = LiveryLabel("Glisser pour tourner · Clic droit pour décaler · Molette pour zoomer");
+        var frame = new Grid { RowDefinitions = new("Auto,*,Auto") };
+        var message = LiveryLabel("");
+        message.MaxLines = 2;
+        message.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
+        ToolTip.SetTip(preview, "Clic : sélection · Glisser : rotation · Glisser droit : déplacement · Molette : zoom");
         Grid.SetRow(message, 2);
+        Grid.SetRow(preview, 1);
         frame.Children.Add(preview);
         frame.Children.Add(message);
         _workshopPreviewHost!.Content = frame;
         _renderedWorkshopProject = project;
-        var mode = new ComboBox { ItemsSource = new[] { "Livrée", "Repères UV", "Zones", "Îlots UV", "Maillage" }, SelectedIndex = 0 };
+        var mode = new ComboBox { ItemsSource = new[] { "Livrée", "Repères UV", "Zones", "Îlots UV", "Maillage", "Neutre" }, SelectedIndex = 0 };
         var variant = LiveryVariantChoice(project);
         var front = mesh.Source?.IsGltf == true ? MathF.PI : 0;
         mode.SelectionChanged += (_, _) => { if (mode.SelectedIndex >= 0) preview.SetMode((LiveryPreviewMode)mode.SelectedIndex); };
-        var actions = new StackPanel { Spacing = 4, Children =
+        Button? views = null;
+        var presets = new StackPanel { Spacing = 5, Children =
         {
-            LiveryRow(mode, variant,
-                LiveryButton("Trois-quarts", () => preview.SetView(front + .65f, mesh.Source == null ? -.21f : -.32f)),
-                LiveryButton("Avant", () => preview.SetView(front, 0)),
-                LiveryButton("Arrière", () => preview.SetView(front + MathF.PI, 0)),
-                LiveryButton("Gauche", () => preview.SetView(MathF.PI / 2, 0)),
-                LiveryButton("Droite", () => preview.SetView(-MathF.PI / 2, 0)),
-                LiveryButton("Dessus", () => preview.SetView(front, -MathF.PI / 2)))
+            LiveryRow(View("Trois-quarts", front + .65f, mesh.Source == null ? -.21f : -.32f), View("Avant", front, 0),
+                View("Arrière", front + MathF.PI, 0), View("Gauche", MathF.PI / 2, 0),
+                View("Droite", -MathF.PI / 2, 0), View("Dessus", front, -MathF.PI / 2))
         } };
+        views = ShowroomMenu("Vues", presets);
+        variant.IsVisible = project.Variants.Length > 0;
+        var actions = new WrapPanel { Margin = new Thickness(4), ItemSpacing = 5, LineSpacing = 3,
+            Children = { mode, variant, views, LiveryButton("Cadrer la 3D", preview.FitModel) } };
+        Button View(string text, float yaw, float pitch) => LiveryButton(text, () =>
+        {
+            preview.SetView(yaw, pitch);
+            views?.Flyout?.Hide();
+        });
         if (mesh.Source != null)
         {
-            var export = LiveryRow(LiveryButton("Exporter le modèle 3D…", async () => await Export(false)));
+            var export = new StackPanel { Spacing = 6, Children = { LiveryButton("Exporter le modèle 3D…", async () => await Export(false)) } };
             if (FindBlender() != null)
                 export.Children.Add(LiveryButton("Ouvrir dans Blender…", async () => await Export(true)));
             if (mesh.HasActiveUvs)
@@ -305,15 +376,17 @@ public partial class MainWindow
                     {
                         if (document.OdlId != id || document.Livery is not { } current || current.Model != model) return;
                         var key = UvProfileKey.For(current, RasterSize(current));
-                        await Task.Run(() => StudioModelAtlas.SaveSelections(mesh, key,
-                            WorkshopUvProfile.LibraryPath(CandidatePaths.DataDirectory, key)));
+                        var profile = CurrentUvProfile(document, current);
+                        if (profile == null && _uvProfileError != null) throw new InvalidDataException(_uvProfileError);
+                        var incoming = profile ?? new WorkshopUvProfile(1, key, []);
+                        var generated = await Task.Run(() => StudioModelAtlas.GenerateSelections(mesh, incoming));
                         if (document.OdlId != id || document.Livery?.Model != model) return;
-                        SetLoadedUvProfile(null, null);
+                        if (generated != incoming) PersistUvProfile(generated);
                         message.Text = "Sélections disponibles dans Profil UV. La qualification des surfaces peinturables reste manuelle.";
                     }
                     catch (Exception error) { message.Text = error.Message; }
                 }));
-            actions.Children.Add(export);
+            actions.Children.Add(ShowroomMenu("Fichiers", export));
             if (!mesh.HasActiveUvs)
                 message.Text = project.Game == "studio3d"
                     ? "Visualisation du modèle · Dépliez une carte UV dans Blender pour générer un atlas de peinture."
@@ -354,17 +427,26 @@ public partial class MainWindow
                     })),
                 thumbnail
             } };
-            actions.Children.Add(new Expander { Header = "Miniature AMS2", Content = cameraActions });
+            actions.Children.Add(ShowroomMenu("Miniature AMS2", cameraActions));
         }
-        Grid.SetRow(actions, 1);
+        var closeShowroom = CreateShowroomControls(preview, frame, actions, message, (width, height, jpeg, transparent) =>
+            CaptureWorkshopPhoto(document, mesh, preview, SelectedLiveryVariant(document.Livery ?? project, variant),
+                width, height, jpeg, transparent));
+        var disconnectSelection = ConnectWorkshopSelection(document, project, mesh, preview, actions, message);
         frame.Children.Add(actions);
         ShowWorkshopToolbar(project);
         SetWorkshopLayout(layout);
 
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(240) };
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(75) };
+        var invalidateAll = true;
+        var textureReady = false;
+        var textureSize = (Width: 0, Height: 0);
+        (ShowroomQuality Quality, Size Area, double Density)? inactiveQuality = null;
+        ShapeBounds? dirty = null;
         void Refresh()
         {
             timer.Stop();
+            if (!_workshopPreviewHost!.IsVisible && frame.Parent == _workshopPreviewHost) return;
             if (document.OdlId != id || document.Livery is not { } current || current.Model != project.Model
                 || !ReferenceEquals(current.Zones, project.Zones) || !ReferenceEquals(current.Variants, project.Variants))
             {
@@ -377,37 +459,58 @@ public partial class MainWindow
             try
             {
                 if (!mesh.HasActiveUvs) { preview.ClearTexture(); return; }
-                var scale = Math.Min(1, 1024.0 / Math.Max(current.Width, current.Height));
-                var w = Math.Max(1, (int)(current.Width * scale));
-                var h = Math.Max(1, (int)(current.Height * scale));
+                if (preview.RenderArea.Width < 2 || preview.RenderArea.Height < 2) return;
+                var requested = (preview.Quality, preview.RenderArea, preview.ScreenDensity);
+                if (inactiveQuality != requested && document.StudioAtlases != null && mesh.Source is { } source)
+                {
+                    preview.SetOtherAtlases(CaptureOtherStudioAtlases(document, source, preview, notice => message.Text = notice));
+                    inactiveQuality = requested;
+                }
+                var dimensions = preview.Quality.Texture(current.Width, current.Height, preview.RenderArea,
+                    preview.ScreenDensity, RasterMemoryBudget.CurrentBudget(), out var reduced);
+                var (w, h) = (dimensions.Width, dimensions.Height);
+                if (reduced) message.Text = $"Mémoire disponible limitée · texture d’aperçu {w} × {h}. L’export conserve la résolution native.";
+                if (textureSize != (w, h)) invalidateAll = true;
+                if (!invalidateAll && dirty == null && textureReady) return;
+                var area = new PixelRect(0, 0, w, h);
+                if (!invalidateAll && textureReady && dirty is { } changes)
+                {
+                    var page = document.PageBounds;
+                    var left = Math.Clamp((int)Math.Floor((changes.MinX - page.MinX) / page.Width * w) - 2, 0, w - 1);
+                    var top = Math.Clamp((int)Math.Floor((changes.MinY - page.MinY) / page.Height * h) - 2, 0, h - 1);
+                    var right = Math.Clamp((int)Math.Ceiling((changes.MaxX - page.MinX) / page.Width * w) + 2, left + 1, w);
+                    var bottom = Math.Clamp((int)Math.Ceiling((changes.MaxY - page.MinY) / page.Height * h) + 2, top + 1, h);
+                    area = new(left, top, right - left, bottom - top);
+                }
                 var overlay = LiveryTextures.TechnicalImage(document, current.ProtectedLayer, current.ProtectedHash);
-                preview.SetTexture(CaptureLiveryPaint(document, current, overlay, w, h, SelectedLiveryVariant(current, variant),
-                    preserveAlpha: StudioModelPreservesAlpha(mesh, current), applyUvPadding: false), w, h);
+                var started = System.Diagnostics.Stopwatch.GetTimestamp();
+                var pixels = CaptureLiveryPaint(document, current, overlay, w, h, SelectedLiveryVariant(current, variant),
+                    preserveAlpha: StudioModelPreservesAlpha(mesh, current), applyUvPadding: false, previewArea: area);
+                if (area.Width == w && area.Height == h) preview.SetTexture(pixels, w, h);
+                else preview.UpdateTextureRegion(area, pixels);
+                preview.LastTextureUpdate = (area, System.Diagnostics.Stopwatch.GetElapsedTime(started), started);
+                invalidateAll = false;
+                dirty = null;
+                textureReady = true;
+                textureSize = (w, h);
             }
-            catch (Exception error) { preview.ClearTexture(); message.Text = error.Message; }
+            catch (Exception error) { textureReady = false; preview.ClearTexture(); message.Text = error.Message; }
         }
-        void QueueUpdate(object? sender, EventArgs e) { timer.Stop(); timer.Start(); }
+        void QueueUpdate(object? sender, EventArgs e)
+        {
+            if (document.PresentationOnlyChange) return;
+            if (document.RasterChangeBounds is not { } region) invalidateAll = true;
+            else dirty = dirty is { } old ? new(Math.Min(old.MinX, region.MinX), Math.Min(old.MinY, region.MinY),
+                Math.Max(old.MaxX, region.MaxX), Math.Max(old.MaxY, region.MaxY)) : region;
+            if (!timer.IsEnabled) timer.Start();
+        }
         timer.Tick += (_, _) => Refresh();
-        variant.SelectionChanged += (_, _) => Refresh();
+        variant.SelectionChanged += (_, _) => { invalidateAll = true; Refresh(); };
+        _refreshWorkshopTexture = Refresh;
+        void TextureQualityChanged() { if (!timer.IsEnabled) timer.Start(); }
+        preview.TextureQualityChanged += TextureQualityChanged;
         document.StateChanged += QueueUpdate;
         preview.RenderError += error => message.Text = error;
-        preview.Picked += (uv, surface, island) =>
-        {
-            if (island < 0)
-            {
-                message.Text = string.IsNullOrWhiteSpace(surface) ? "Surface hors de l’atlas actif." : surface + " · Hors de l’atlas actif";
-                return;
-            }
-            var zone = LiveryPreviewRenderer.FindZone(project.Zones, uv, surface);
-            message.Text = $"{(zone?.Name ?? surface)} · Îlot {island + 1} · UV {uv.X:0.000}, {uv.Y:0.000}";
-            var page = document.PageBounds;
-            var world = new Core.Point(page.MinX + uv.X * page.Width, page.MinY + uv.Y * page.Height);
-            var hit = document.Layers.Reverse().Where(layer => layer.IsVisible && !layer.IsLocked && !project.IsTechnical(layer.Id))
-                .SelectMany(layer => layer.Shapes.Reverse()).FirstOrDefault(shape => shape.IsVisible && !shape.IsLocked
-                    && ShapeHitTester.HitTest(shape, world, 0));
-            _selectionService.ReplaceSelection(hit == null ? [] : [hit]);
-            if (zone != null) FitLiveryZone(document, zone);
-        };
         void HighlightSelection()
         {
             var selected = _selectionService.GetSelectedShapes().Where(shape => !IsEffectivelyLocked(shape)).ToArray();
@@ -424,6 +527,11 @@ public partial class MainWindow
             document.StateChanged -= QueueUpdate;
             _selectionService.SelectionChanged -= SelectionChanged;
             timer.Stop();
+            preview.TextureQualityChanged -= TextureQualityChanged;
+            _activeWorkshop3d = null;
+            _refreshWorkshopTexture = null;
+            closeShowroom();
+            disconnectSelection();
             thumbnailBitmap?.Dispose();
             preview.Dispose();
         };
@@ -436,6 +544,17 @@ public partial class MainWindow
         var previous = document.Livery;
         if (previous == updated) return;
         updated.Validate();
-        document.History.Push(new LiveryEdit(name, () => document.Livery = updated, () => document.Livery = previous));
+        var bundle = document.PortableModel;
+        var profile = document.EmbeddedUvProfile;
+        var sameBinding = previous?.Model?.Sha256 == updated.Model?.Sha256 && previous?.GuideHash == updated.GuideHash;
+        document.History.Push(new LiveryEdit(name, () =>
+        {
+            document.Livery = updated;
+            if (!sameBinding) { document.PortableModel = null; document.EmbeddedUvProfile = null; }
+        }, () =>
+        {
+            document.Livery = previous;
+            if (!sameBinding) { document.PortableModel = bundle; document.EmbeddedUvProfile = profile; }
+        }));
     }
 }

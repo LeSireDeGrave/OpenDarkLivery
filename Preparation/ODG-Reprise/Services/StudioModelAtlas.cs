@@ -105,6 +105,13 @@ internal static class StudioModelAtlas
     internal static void SaveSelections(LiveryObjMesh mesh, UvProfileKey key, string path)
     {
         var profile = File.Exists(path) ? WorkshopUvProfile.Read(path, key) : new(1, key, []);
+        var populated = GenerateSelections(mesh, profile);
+        if (populated != profile) populated.Write(path);
+    }
+
+    internal static WorkshopUvProfile GenerateSelections(LiveryObjMesh mesh, WorkshopUvProfile profile)
+    {
+        var key = profile.Key;
         var entries = profile.Entries.ToList();
         var subsets = mesh.Faces.Where(f => f.ActiveUv).GroupBy(f => (f.Surface, f.Material))
             .OrderByDescending(group => group.Count());
@@ -116,8 +123,7 @@ internal static class StudioModelAtlas
         }
         foreach (var island in mesh.Islands.Where(i => i >= 0).Distinct())
             Add($"Îlot UV {island + 1}", island, null);
-        if (entries.Count > profile.Entries.Length) (profile with { Entries = entries.ToArray() }).Write(path);
-        return;
+        return entries.Count > profile.Entries.Length ? profile with { Entries = entries.ToArray() } : profile;
 
         void Add(string name, int? island, Func<MeshFace, bool>? exact)
         {

@@ -12,6 +12,12 @@ internal sealed class OdlScene
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LiveryProject? Livery { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? PortableModel { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? UvProfile { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public OdlStoredAtlases? Atlases { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LayeredSource? LayeredSource { get; init; }
     public required Guid Id { get; init; }
     public required string Title { get; init; }

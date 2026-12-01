@@ -35,8 +35,12 @@ internal sealed record ModelTexturePlacement(Vector2 Offset, Vector2 Scale, floa
         return uv - MathF.Floor(uv);
     }
 }
+internal sealed record ModelPbrMap(int Image, int Uv, ModelTexturePlacement Placement, float Strength = 1);
+internal sealed record ModelPbr(ModelPbrMap? MetalRoughness, ModelPbrMap? Normal, ModelPbrMap? Occlusion,
+    ModelPbrMap? Emissive, Vector3 Emission, float Clearcoat, bool Unlit);
 internal sealed record ModelMaterial(string Name, Vector4 Color, float Metallic, float Roughness,
-    string Alpha, float Cutoff, int? Image, int TextureUv = 0, ModelTexturePlacement? Placement = null, int? OpacityImage = null);
+    string Alpha, float Cutoff, int? Image, int TextureUv = 0, ModelTexturePlacement? Placement = null,
+    int? OpacityImage = null, ModelPbr? Pbr = null);
 internal sealed record ModelImage(string Mime, byte[] Bytes)
 {
     internal (int Width, int Height)? Dimensions()
@@ -50,13 +54,16 @@ internal sealed record ModelImage(string Mime, byte[] Bytes)
     {
         using var data = SKData.CreateCopy(Bytes);
         using var codec = SKCodec.Create(data) ?? throw new InvalidDataException("Texture 3D illisible.");
-        if (codec.Info.Width is < 1 or > 4096 || codec.Info.Height is < 1 or > 4096)
-            throw new InvalidDataException("Texture 3D limitée à 4096 pixels par côté dans le Studio.");
-        using var bitmap = new SKBitmap(new SKImageInfo(codec.Info.Width, codec.Info.Height,
-            SKColorType.Rgba8888, SKAlphaType.Unpremul));
-        if (codec.GetPixels(bitmap.Info, bitmap.GetPixels()) != SKCodecResult.Success)
+        var (width, height) = (codec.Info.Width, codec.Info.Height);
+        var bytes = RasterMemoryBudget.PixelBytes(width, height);
+        if (bytes > Array.MaxLength) throw new InvalidDataException("Cette texture dépasse la capacité du tampon RGBA contigu.");
+        using var memory = RasterMemoryBudget.Reserve(checked(bytes * 2 + Bytes.LongLength), width, height);
+        var rgba = new byte[(int)bytes];
+        using var colors = SKColorSpace.CreateSrgb();
+        if (codec.GetPixels(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul, colors), rgba) != SKCodecResult.Success)
             throw new InvalidDataException("Décodage de la texture 3D impossible.");
-        return ImagePixels.FromRgba(bitmap.Width, bitmap.Height, bitmap.GetPixelSpan());
+        return ImagePixels.TakeRgba(width, height, rgba, 96, 96, ImageDpiOrigin.Fallback,
+            ImageDpiOrigin.Fallback, ImageOrientation.Normal);
     }
 }
 internal readonly record struct ModelCorner(int Position, int Normal, int[] Maps);
@@ -67,9 +74,9 @@ internal sealed record ModelTriangle(ModelCorner A, ModelCorner B, ModelCorner C
 }
 internal sealed partial class StudioModel
 {
-    private const int MaxResource = 128 * 1024 * 1024;
     private readonly string _resourceRoot;
     private readonly Dictionary<string, byte[]> _files;
+    private Dictionary<string, byte[]>? _embeddedFiles;
     private readonly List<Vector3> _positions = [];
     private readonly List<Vector3> _normals = [];
     private readonly List<Vector2> _uvs = [Vector2.Zero];
@@ -85,20 +92,27 @@ internal sealed partial class StudioModel
     internal IReadOnlyCollection<string> Warnings => _warnings;
     internal int[] UvSets { get; private set; } = [];
     internal string Name { get; }
+    internal string? SourcePath { get; }
     internal string Sha256 { get; private set; } = "";
     internal string FileSha256 { get; private set; } = "";
 
-    private StudioModel(string path)
+    private StudioModel(string path, Dictionary<string, byte[]>? embeddedFiles = null)
     {
         Name = Path.GetFileNameWithoutExtension(path);
         _resourceRoot = Path.GetDirectoryName(path)!;
-        _files = new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        _files = new(OperatingSystem.IsWindows() || embeddedFiles != null ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        _embeddedFiles = embeddedFiles;
+        SourcePath = embeddedFiles == null ? path : null;
     }
 
     internal static StudioModel Read(string path)
     {
         path = Path.GetFullPath(path);
-        var result = new StudioModel(path);
+        return ReadCore(path, new StudioModel(path));
+    }
+
+    private static StudioModel ReadCore(string path, StudioModel result, Action<StudioModel>? retain = null)
+    {
         var root = result.ReadFile(path);
         switch (Path.GetExtension(path).ToLowerInvariant())
         {
@@ -129,7 +143,9 @@ internal sealed partial class StudioModel
             hash.AppendData(SHA256.HashData(bytes));
         }
         result.Sha256 = Convert.ToHexString(hash.GetHashAndReset());
+        retain?.Invoke(result);
         result._files.Clear();
+        result._embeddedFiles = null;
         return result;
 
         void Register(ModelCorner corner)
@@ -159,7 +175,7 @@ internal sealed partial class StudioModel
             var c = Corner(triangle.C);
             var active = enablePainting && (material == null || material == triangle.Material)
                 && UsableUvTriangle(triangle, uvSet);
-            faces.Add(new(a, b, c, triangle.Surface, triangle.Material, active));
+            faces.Add(new(a, b, c, triangle.Surface, triangle.Material, active, faces.Count));
 
             MeshCorner Corner(ModelCorner corner)
             {
@@ -173,11 +189,18 @@ internal sealed partial class StudioModel
                 return new(index, uvMapping[Map(corner, uvSet)], corner.Normal, uvMapping[Map(corner, map)]);
             }
         }
-        var binding = FormattableString.Invariant($"{Sha256}/{uvSet}/{material}/{enablePainting}");
-        return LiveryObjMesh.Build(positions, uvIndices.Keys.ToArray(), faces,
-            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(binding))))
+        return LiveryObjMesh.Build(positions, uvIndices.Keys.ToArray(), faces, BindingHash(uvSet, material, enablePainting))
             with { Source = this, PaintMaterial = material };
     }
+
+    internal string BindingHash(int uvSet, int? material, bool enabled)
+    {
+        var binding = FormattableString.Invariant($"{Sha256}/{uvSet}/{material}/{enabled}");
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(binding)));
+    }
+
+    internal bool HasUsableAtlas(int set, int material) =>
+        _triangles.Any(triangle => triangle.Material == material && UsableUvTriangle(triangle, set));
 
     private bool UsableUvTriangle(ModelTriangle triangle, int uvSet)
     {
@@ -191,14 +214,23 @@ internal sealed partial class StudioModel
     }
 
     internal Vector3 Normal(int index) => _normals[index];
+    internal string TriangleObject(int index) => _triangles[index].Object;
+    internal (Vector2 A, Vector2 B, Vector2 C)? TriangleUvs(int index, int set)
+    {
+        var face = _triangles[index];
+        var a = Map(face.A, set);
+        var b = Map(face.B, set);
+        var c = Map(face.C, set);
+        return a == 0 || b == 0 || c == 0 ? null : (_uvs[a], _uvs[b], _uvs[c]);
+    }
+
+    internal (Vector2 A, Vector2 B, Vector2 C)? PaintTriangleUvs(int index, int set) =>
+        UsableUvTriangle(_triangles[index], set) ? TriangleUvs(index, set) : null;
     internal ImagePixels? PreviewImage(int index) => _previewImages.GetOrAdd(index, id => new(() =>
     {
         try
         {
-            var image = _images[id].Decode();
-            var factor = Math.Min(1, 768d / Math.Max(image.Width, image.Height));
-            return factor == 1 ? image : LiveryTextures.Reduce(image, Math.Max(1, (int)(factor * image.Width)),
-                Math.Max(1, (int)(factor * image.Height)));
+            return _images[id].Decode();
         }
         catch (InvalidDataException) { return null; }
     })).Value;
@@ -209,9 +241,18 @@ internal sealed partial class StudioModel
     private byte[] ReadFile(string path)
     {
         if (_files.TryGetValue(path, out var known)) return known;
+        if (_embeddedFiles != null)
+        {
+            var relative = BundlePath(Path.GetRelativePath(_resourceRoot, path).Replace('\\', '/'));
+            if (!_embeddedFiles.TryGetValue(relative, out var content))
+                throw new InvalidDataException("Ressource incorporée introuvable · " + relative);
+            _files.Add(path, content);
+            return content;
+        }
         using var file = File.OpenRead(path);
-        if (file.Length > MaxResource - _files.Values.Sum(bytes => bytes.LongLength))
-            throw new InvalidDataException("Modèle et ressources limités à 128 Mio.");
+        if (file.Length > System.Array.MaxLength)
+            throw new InvalidDataException("Ce fichier de modèle dépasse la capacité du tampon contigu du lecteur.");
+        using var memory = RasterMemoryBudget.Reserve(file.Length);
         var bytes = new byte[checked((int)file.Length)];
         file.ReadExactly(bytes);
         _files.Add(path, bytes);
@@ -228,6 +269,7 @@ internal sealed partial class StudioModel
             return Convert.FromBase64String(reference[(comma + 1)..]);
         }
         var relative = Uri.UnescapeDataString(reference);
+        if (_embeddedFiles != null) relative = relative.Replace('\\', '/');
         if (Path.IsPathRooted(relative) || relative.Contains(':') || relative.Contains('?') || relative.Contains('#'))
             throw new InvalidDataException("Les ressources du modèle doivent être des fichiers locaux relatifs.");
         var file = Path.GetFullPath(relative, Path.GetDirectoryName(owner)!);

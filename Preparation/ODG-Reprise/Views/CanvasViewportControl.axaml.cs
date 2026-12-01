@@ -595,8 +595,20 @@ public partial class CanvasViewportControl : UserControl
             RefreshViewportDecorations();
     }
 
+    internal bool PreserveCenterOnResize { get; set; }
+
     private void OnViewportSizeChanged(object? sender, SizeChangedEventArgs e)
-    { RefreshNavigation();RefreshViewportDecorations(); }
+    {
+        if (PreserveCenterOnResize && e.PreviousSize.Width > 0 && e.PreviousSize.Height > 0
+            && e.NewSize.Width > 0 && e.NewSize.Height > 0)
+        {
+            ViewportState.PanBy(new((e.NewSize.Width - e.PreviousSize.Width) / 2,
+                (e.NewSize.Height - e.PreviousSize.Height) / 2));
+            ApplyViewportTransform();
+        }
+        RefreshNavigation();
+        RefreshViewportDecorations();
+    }
 
     private void RedrawRulers()
     {

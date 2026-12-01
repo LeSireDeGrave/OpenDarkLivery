@@ -264,6 +264,7 @@ public partial class MainWindow
 
     private void ShowWorkshopEditorChrome(Document? document)
     {
+        CanvasViewport.PreserveCenterOnResize = document?.Livery != null;
         if (document?.Livery is not { } project)
         {
             WorkshopEditorNavigation.IsVisible = false;

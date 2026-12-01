@@ -53,7 +53,8 @@ public partial class MainWindow
     private bool RasterSelectionTool => _rasterTool >= RasterTool.Rectangle;
     private bool RasterDabTool => _rasterTool is RasterTool.Brush or RasterTool.Spray or RasterTool.Smudge or RasterTool.Eraser;
     private bool RasterActive => _rasterTool != RasterTool.None && !IsFinalArtworkPreview && _artworkView == ArtworkView.Creation
-        && _workshopDisplay == WorkshopDisplay.Composition && _workshopLayout != 1 && !WorkshopStart.IsVisible && !WorkshopOperation.IsVisible;
+        && _workshopDisplay == WorkshopDisplay.Composition && _workshopLayout != 1 && _workshopMaximizedPane != 1
+        && !WorkshopStart.IsVisible && !WorkshopOperation.IsVisible;
 
     private static (int Width, int Height) RasterSize(LiveryProject project)
     {
@@ -90,7 +91,7 @@ public partial class MainWindow
         RasterTool.Polygon => "Lasso polygonal",
         RasterTool.Wand => "Baguette magique",
         RasterTool.Color => "Sélection par couleur",
-        RasterTool.Island => "Sélection d’un îlot UV",
+        RasterTool.Island => "Sélection par îlot UV",
         RasterTool.UvAssist => "Contour assisté",
         _ => ""
     };
@@ -139,10 +140,14 @@ public partial class MainWindow
         _rasterTool = RasterTool.None;
         _rasterPosition = null;
         ClearUvHover();
+        _uvIslandMenu?.Close();
+        _uvIslandMenu = null;
         if (resetSelection)
         {
             _rasterScope = RasterPaintScope.Free;
             _pixelSelection = null;
+            _chosenUvIslands = [];
+            _chosenUvAtlas = null;
             _pixelOutline = null;
             _rasterTarget = null;
             _uvPaintCache = null;
@@ -186,7 +191,9 @@ public partial class MainWindow
         var edit = new MenuFlyout();
         panel.Children.Add(new Button { Content = "Sélection raster", Flyout = edit, Margin = new Thickness(0, 0, 6, 4) });
         panel.Children.Add(CreateUvProfileButton());
-        if (RasterSelectionTool)
+        if (_rasterTool == RasterTool.Island)
+            ToolTip.SetTip(title, "Clic pour sélectionner · Maj pour ajouter · Alt pour retirer.");
+        else if (RasterSelectionTool)
         {
             var combine = new ComboBox { ItemsSource = new[] { "Remplacer", "Ajouter", "Soustraire", "Intersection" },
                 SelectedIndex = (int)_pixelSelectionOperation };

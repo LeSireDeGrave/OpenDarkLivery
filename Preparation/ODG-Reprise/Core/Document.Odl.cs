@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using OpenDarkLivery.Candidate.Core.Persistence;
 
 namespace OpenDarkLivery.Candidate.Core;
@@ -9,22 +10,33 @@ public sealed partial class Document
 {
     internal Guid OdlId { get; private set; } = Guid.NewGuid();
     internal LiveryProject? Livery { get; set; }
+    internal OdlAttachment? PortableModel { get; set; }
+    internal OdlAttachment? EmbeddedUvProfile { get; set; }
+    internal StudioAtlases? StudioAtlases { get; set; }
+    internal ShapeBounds? RasterChangeBounds { get; set; }
+    internal bool PresentationOnlyChange { get; set; }
     internal LayeredSource? LayeredSource { get; set; }
     internal Dictionary<string, byte[]> OdlOriginalImages { get; private set; } = new();
     internal Dictionary<Guid, OdlOriginalImage> OdlOriginalImageObjects { get; private set; } = new();
 
     // Called only after the detached graph and every resource have been validated.
-    internal void AdoptOdl(Document prepared, string? path)
+    internal void AdoptOdl(Document prepared, string? path, bool keepGuides = false)
     {
         using var batch = DeferStateChanges();
         NewFromImport(prepared);
         foreach (var guide in prepared.Guides)
-            Guides.Add(new WorkspaceGuide(guide.Orientation, guide.PositionMm, guide.Id)
+        {
+            if (keepGuides) guide.Changed -= prepared.OnGuideChanged;
+            Guides.Add(keepGuides ? guide : new WorkspaceGuide(guide.Orientation, guide.PositionMm, guide.Id)
                 { IsLocked = guide.IsLocked, IsVisible = guide.IsVisible });
+        }
         Created = prepared.Created;
         _modified = prepared.Modified;
         OdlId = prepared.OdlId;
         Livery = prepared.Livery;
+        PortableModel = prepared.PortableModel;
+        EmbeddedUvProfile = prepared.EmbeddedUvProfile;
+        StudioAtlases = prepared.StudioAtlases;
         LayeredSource = prepared.LayeredSource;
         OdlOriginalImages = prepared.OdlOriginalImages;
         OdlOriginalImageObjects = prepared.OdlOriginalImageObjects;
@@ -47,6 +59,21 @@ public sealed partial class Document
 
 public sealed partial class History
 {
+    internal sealed record AtlasState(Entry[] Undo, Entry[] Redo, long Current);
+
+    internal AtlasState CaptureAtlasState() => new(_undoStack.ToArray(), _redoStack.ToArray(), _currentStateId);
+
+    internal void RestoreAtlasState(AtlasState state)
+    {
+        _undoStack.Clear();
+        _undoStack.AddRange(state.Undo);
+        _redoStack.Clear();
+        _redoStack.AddRange(state.Redo);
+        _currentStateId = state.Current;
+        _saveStateId = -1;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     internal long? OdlPendingSave { get; set; }
     internal long OdlState => _currentStateId;
     internal void MarkSavePoint(long state)

@@ -113,8 +113,6 @@ public class MainWindowViewModel
     {
         ArgumentNullException.ThrowIfNull(importedDocument);
         var layers = importedDocument.Layers.ToArray();
-        if (_document.Layers.Count + layers.Length > Core.Persistence.ProjectPersistenceLimits.MaxLayers)
-            throw new DxfImportException("L'import dépasserait la limite de calques ODG.");
         // Validate the combined native shapes before changing the live document.
         // A detached document keeps original layer boundaries during validation.
         var validation = new Document();

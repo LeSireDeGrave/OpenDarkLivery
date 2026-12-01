@@ -709,7 +709,7 @@ public partial class MainWindow
 
     internal byte[] CaptureLiveryPaint(Document document, LiveryProject project, ImagePixels? overlay, int width, int height,
         LiveryVariant? variant = null, bool preserveAlpha = false, Func<ILayer, IEnumerable<IShape>>? rootShapes = null,
-        bool applyUvPadding = true, bool matchWorkingVisibility = false)
+        bool applyUvPadding = true, bool matchWorkingVisibility = false, Avalonia.PixelRect? previewArea = null)
     {
         ITextShape RenderText(ITextShape source)
         {
@@ -734,7 +734,15 @@ public partial class MainWindow
             respectLayerVisibility: false, rootShapes: rootShapes,
             includeShape: (layer, shape) => layer.Id == paintLayer || ArtworkLayerRoles.ForShape(document, layer, shape) == ArtworkLayerRole.Decoration,
             firstLayer: paintLayer);
-        var artwork = LiveryTextures.ReadRenderedPng(scene.EncodeTexture(width, height));
+        var artwork = previewArea is { } area ? scene.ReadTexturePixels(width, height, area)
+            : project.Game == "studio3d" ? scene.ReadTexturePixels(width, height, new Avalonia.PixelRect(0, 0, width, height))
+            : LiveryTextures.ReadRenderedPng(scene.EncodeTexture(width, height));
+        if (previewArea is { } patch)
+        {
+            if (preserveAlpha) return artwork.CopyRgba();
+            if (overlay != null) overlay = LiveryTextures.TextureRegion(overlay, width, height, patch);
+            return LiveryTextures.Composite(artwork, overlay, project.BaseColor, project.Levels);
+        }
         if (applyUvPadding && project.UvPadding > 0 && GetUvCoverage(document, project, (width, height)) is { } coverage)
         {
             var padded = artwork.CopyRgba();

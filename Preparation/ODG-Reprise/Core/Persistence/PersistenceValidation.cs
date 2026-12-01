@@ -43,8 +43,6 @@ public static class PersistenceValidation
 
         if (data.Layers == null)
             throw new InvalidDataException("La collection de calques est manquante.");
-        if (data.Layers.Count > ProjectPersistenceLimits.MaxLayers)
-            throw ImportDiagnostics.WithKind(new InvalidDataException($"Le projet dépasse la limite de {ProjectPersistenceLimits.MaxLayers} calques."), ImportDiagnosticKind.Limit);
 
         if (data.Guides == null)
             throw new InvalidDataException("La collection de guides est invalide.");

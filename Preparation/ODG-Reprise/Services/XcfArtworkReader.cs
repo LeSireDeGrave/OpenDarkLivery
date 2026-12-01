@@ -489,7 +489,6 @@ internal sealed class XcfArtworkReader(Stream input)
         var items = new List<long>();
         while (Pointer() is var pointer && pointer != 0)
         {
-            if (items.Count == 254) throw new InvalidDataException("Le XCF contient trop de calques ou canaux.");
             items.Add(pointer);
         }
         return items;

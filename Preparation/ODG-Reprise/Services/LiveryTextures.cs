@@ -12,8 +12,9 @@ internal static class LiveryTextures
 {
     internal static byte[] EncodePng(int width, int height, ReadOnlySpan<byte> rgba)
     {
-        if (width is < 1 or > 4096 || height is < 1 or > 4096 || rgba.Length != width * height * 4)
+        if (width < 1 || height < 1 || (long)width * height != rgba.Length / 4L || rgba.Length % 4 != 0)
             throw new ArgumentException("Dimensions PNG incohérentes.");
+        using var memory = RasterMemoryBudget.Reserve(rgba.Length * 3L, width, height);
         using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
         rgba.CopyTo(bitmap.GetPixelSpan());
         using var image = SKImage.FromBitmap(bitmap);
@@ -184,10 +185,25 @@ internal static class LiveryTextures
         for (var y = 0; y < height; y++)
         for (var x = 0; x < width; x++)
         {
-            var at = (y * source.Height / height * source.Width + x * source.Width / width) * 4;
+            var at = (int)(((long)y * source.Height / height * source.Width + (long)x * source.Width / width) * 4);
             rgba.Slice(at, 4).CopyTo(output.AsSpan((y * width + x) * 4, 4));
         }
         return ImagePixels.FromRgba(width, height, output);
+    }
+
+    internal static ImagePixels TextureRegion(ImagePixels source, int width, int height, Avalonia.PixelRect area)
+    {
+        var rgba = source.Rgba;
+        var result = new byte[area.Width * area.Height * 4];
+        for (var y = 0; y < area.Height; y++)
+        for (var x = 0; x < area.Width; x++)
+        {
+            var input = (int)((((long)(y + area.Y) * source.Height / height) * source.Width
+                + (long)(x + area.X) * source.Width / width) * 4);
+            rgba.Slice(input, 4).CopyTo(result.AsSpan((y * area.Width + x) * 4, 4));
+        }
+        return ImagePixels.TakeRgba(area.Width, area.Height, result, 96, 96, ImageDpiOrigin.Fallback,
+            ImageDpiOrigin.Fallback, ImageOrientation.Normal);
     }
 
     internal static byte[] Tga(int width, int height, ReadOnlySpan<byte> rgba, bool rle, bool alpha = false, bool topOrigin = true)

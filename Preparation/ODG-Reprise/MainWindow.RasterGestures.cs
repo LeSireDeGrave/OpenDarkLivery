@@ -48,7 +48,12 @@ public partial class MainWindow
         var at = RasterPoint(pointer.Position, document, size);
         var x = (int)Math.Floor(at.X);
         var y = (int)Math.Floor(at.Y);
-        if ((uint)x >= size.Width || (uint)y >= size.Height) return true;
+        if ((uint)x >= size.Width || (uint)y >= size.Height)
+        {
+            if (_rasterTool == RasterTool.Island)
+                PickUvIsland(document, project, size, x, y, e.KeyModifiers);
+            return true;
+        }
         _rasterPosition = at;
         _rasterPressure = RasterPressure(pointer);
         if (RasterSelectionTool)
@@ -60,13 +65,7 @@ public partial class MainWindow
                     ColorPixelSelection(document, project, size, x, y, e.KeyModifiers);
                     break;
                 case RasterTool.Island:
-                    var target = FindUvSurface(document, project, size, x, y);
-                    if (target.Selection != null)
-                    {
-                        MergePixelSelection(target.Selection, e.KeyModifiers, target.Origin);
-                        _rasterScope = RasterPaintScope.Selection;
-                    }
-                    RasterStatus(target.Label);
+                    PickUvIsland(document, project, size, x, y, e.KeyModifiers);
                     break;
                 case RasterTool.Polygon:
                 case RasterTool.UvAssist:
@@ -169,6 +168,12 @@ public partial class MainWindow
         byte[]? coverage = null;
         if (_rasterScope == RasterPaintScope.Selection)
         {
+            if (!ActiveUvIslandsMatch(document, project))
+            {
+                SetPixelSelection(null);
+                RasterStatus("La carte UV ou le matériau a changé. Recréez la sélection.");
+                return false;
+            }
             if (_pixelSelection is not { } selected || selected.IsEmpty)
             {
                 RasterStatus("Créez une sélection raster, ou choisissez Libre.");
@@ -194,6 +199,7 @@ public partial class MainWindow
             }
             coverage = PaintableIntersection(coverage, paintable);
         }
+        if (coverage != null) coverage = ProtectRasterScope(document, project, size, coverage);
         var originalLayer = _rasterTarget is { } target && document.Layers.Contains(target) && project.IsRasterLayer(target.Id)
             ? target : null;
         if (originalLayer is { IsLocked: true } or { IsVisible: false })
@@ -242,6 +248,9 @@ public partial class MainWindow
             changes.Add((before, after));
         }
         if (changes.Count == 0) { RedrawShapes(); return; }
+        var regions = changes.Select(change => (change.After ?? change.Before)!.GetWorldBounds()).ToArray();
+        var changed = new ShapeBounds(regions.Min(region => region.MinX), regions.Min(region => region.MinY),
+            regions.Max(region => region.MaxX), regions.Max(region => region.MaxY));
         var updated = isNew ? WithRasterSettings(project, settings) : project;
         document.History.Push(new LiveryEdit(RasterToolName(_rasterTool), () => Apply(true), () => Apply(false)));
         if (isNew) SelectRasterLayer(layer);
@@ -249,6 +258,7 @@ public partial class MainWindow
 
         void Apply(bool forward)
         {
+            document.RasterChangeBounds = changed;
             using var rows = _objectBrowser?.DeferRefresh();
             using var batch = document.DeferStateChanges();
             if (forward && isNew) { document.AddLayer(layer); document.Livery = updated; }
@@ -374,11 +384,14 @@ public partial class MainWindow
 
     private void SetPixelSelection(PixelSelection? selection)
     {
+        _chosenUvIslands = [];
+        _chosenUvAtlas = null;
         _pixelSelection = selection;
         _pixelOutline = selection == null || selection.IsEmpty ? null
             : ReferenceEquals(selection, _uvHoverSelection) ? _uvHoverOutline : SelectionOutline(selection);
         if (selection == null) _uvSelectionOrigin = UvEntryOrigin.UserSelection;
         CanvasViewport.RefreshPaintOverlay();
+        _refreshWorkshopUvSelection?.Invoke();
     }
 
     private static StreamGeometry SelectionOutline(PixelSelection selection)
@@ -417,7 +430,7 @@ public partial class MainWindow
 
     private void DrawRasterPaintingOverlay()
     {
-        if (!RasterActive || _viewModel?.Document is not Document { Livery: { } project } document) return;
+        if ((!RasterActive && _pixelOutline == null) || _viewModel?.Document is not Document { Livery: { } project } document) return;
         var size = RasterSize(project);
         var origin = RasterScreen(new(0, 0), document, size);
         var far = RasterScreen(new(size.Width, size.Height), document, size);
@@ -440,13 +453,14 @@ public partial class MainWindow
             overlay.Children.Add(new Avalonia.Controls.Shapes.Path { Data = outline, Stroke = Brushes.White,
                 StrokeThickness = 1, StrokeDashArray = [4, 3], Stretch = Stretch.None, IsHitTestVisible = false });
         }
-        if (_rasterPosition is not { } at) return;
+        if (!RasterActive || _rasterPosition is not { } at) return;
         var screen = RasterScreen(at, document, size);
         if (_rasterTool == RasterTool.Island && _uvHoverLabel is { } label)
         {
             var caption = WorkshopPanel(WorkshopSecondary(label), 4);
+            caption.MaxWidth = Math.Min(380, overlay.Bounds.Width);
             caption.IsHitTestVisible = false;
-            Canvas.SetLeft(caption, Math.Max(0, Math.Min(screen.X + 12, overlay.Bounds.Width - 200)));
+            Canvas.SetLeft(caption, Math.Max(0, Math.Min(screen.X + 12, overlay.Bounds.Width - caption.MaxWidth)));
             Canvas.SetTop(caption, Math.Max(0, screen.Y - 25));
             overlay.Children.Add(caption);
         }

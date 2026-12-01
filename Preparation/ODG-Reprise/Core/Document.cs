@@ -438,6 +438,9 @@ public sealed partial class Document : IDocument
         var activeId = preparedLayers.Any(layer => layer.Id == imported.ActiveLayerId)
             ? imported.ActiveLayerId : preparedLayers[0].Id;
         Livery = null;
+        PortableModel = null;
+        EmbeddedUvProfile = null;
+        StudioAtlases = null;
         LayeredSource = null;
 
         // The importer has completed. Transfer its native layers, keeping the document's
@@ -482,6 +485,9 @@ public sealed partial class Document : IDocument
             _filePath = null;
             OdlId = Guid.NewGuid();
             Livery = null;
+            PortableModel = null;
+            EmbeddedUvProfile = null;
+            StudioAtlases = null;
             LayeredSource = null;
             OdlOriginalImages = new();
             OdlOriginalImageObjects = new();
@@ -569,7 +575,8 @@ public sealed partial class Document : IDocument
             IsModified = !History.IsAtSavePoint;
             if (IsModified) _modified = DateTime.Now;
         }
-        PublishStateChanged();
+        try { PublishStateChanged(); }
+        finally { RasterChangeBounds = null; PresentationOnlyChange = false; }
     }
 
     private void SubscribeLayer(ILayer layer)
@@ -747,5 +754,5 @@ public sealed partial class History : IHistory
 
     public void MarkSavePoint() { EnsureNoContractMutation(); _saveStateId = _currentStateId; Changed?.Invoke(this, EventArgs.Empty); }
     public void InvalidateSavePoint() { EnsureNoContractMutation(); _saveStateId = -1; Changed?.Invoke(this, EventArgs.Empty); }
-    private sealed record Entry(ICommand Command, long BeforeStateId, long AfterStateId);
+    internal sealed record Entry(ICommand Command, long BeforeStateId, long AfterStateId);
 }

@@ -49,7 +49,6 @@ public sealed class DxfImporter : IImporter
             var doc = new Document { Title = Path.GetFileNameWithoutExtension(path), Author = "Import DXF" };
             var defaultLayer = doc.ActiveLayer;
             var layers = new Dictionary<string, ILayer>(StringComparer.OrdinalIgnoreCase);
-            if (cad.Layers.Count > ProjectPersistenceLimits.MaxLayers) throw new DxfImportException("Trop de calques DXF.", kind: ImportDiagnosticKind.Limit);
             foreach (var source in cad.Layers)
             {
                 var rgb = ResolveColor(source.Color);

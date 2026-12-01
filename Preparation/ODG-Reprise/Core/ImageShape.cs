@@ -15,7 +15,7 @@ public enum ImageOrientation { Normal=1, MirrorHorizontal, Rotate180, MirrorVert
 public sealed class ImagePixels
 {
     public const double FallbackDpi = 96;
-    public const int MaxPixelBytes = RasterMemoryBudget.MaxAssetBytes;
+    public static int MaxPixelBytes => Array.MaxLength;
     internal const int LegacyPixelBytes = (int)(Persistence.ProjectPersistenceLimits.MaxFileSizeBytes / 4 * 3);
     private readonly byte[]? _rgba;
     internal CompressedRgba? Compressed { get; }

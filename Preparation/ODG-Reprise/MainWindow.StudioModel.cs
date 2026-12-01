@@ -30,6 +30,11 @@ public partial class MainWindow
 
     private async Task ChooseStudioModel(Document? document = null, LiveryProject? existing = null)
     {
+        if (document?.StudioAtlases != null)
+        {
+            await OdlMessage("Association des atlas", "Pour conserver les atlas et leurs calques, utilisez Retrouver le modèle avec un fichier de même empreinte.");
+            return;
+        }
         if (await PickWorkshopFile("Choisir un modèle 3D", StudioModelFiles) is not { } path) return;
         await ShowStudioModel(path, document, existing);
     }
@@ -51,13 +56,16 @@ public partial class MainWindow
             if (!Current()) return;
             var maps = source.UvSets;
             var map = new ComboBox { ItemsSource = maps.Length == 0 ? ["Aucune carte UV"] : maps.Select(i => $"TEXCOORD_{i}").ToArray(), SelectedIndex = 0 };
-            var widthInput = new NumericUpDown { Minimum = 64, Maximum = 4096, Value = 1024, Increment = 128, Width = 76, ShowButtonSpinner = false };
-            var heightInput = new NumericUpDown { Minimum = 64, Maximum = 4096, Value = 1024, Increment = 128, Width = 76, ShowButtonSpinner = false };
-            var choices = source.Materials.Select((material, i) => new StudioMaterialChoice(i,
-                string.IsNullOrWhiteSpace(material.Name) ? $"Matériau {i + 1}" : material.Name)).ToList();
+            var widthInput = new NumericUpDown { Minimum = 1, Maximum = int.MaxValue, Value = 1024, Increment = 128, Width = 100, ShowButtonSpinner = false };
+            var heightInput = new NumericUpDown { Minimum = 1, Maximum = int.MaxValue, Value = 1024, Increment = 128, Width = 100, ShowButtonSpinner = false };
+            var choices = source.Materials.Select((_, i) => new StudioMaterialChoice(i, source.AtlasMaterialLabel(i))).ToList();
             if (source.HasUnassignedMaterial) choices.Add(new(-1, "Faces sans matériau"));
             choices.Insert(0, new(null, "Tous les matériaux"));
-            var material = new ComboBox { ItemsSource = choices, SelectedIndex = source.Materials.Count > 0 ? 1 : 0 };
+            var preferred = existing == null ? source.PreferredBodyMaterial() : null;
+            var material = new ComboBox { ItemsSource = choices, SelectedIndex = preferred is { } body ? body + 1 : source.Materials.Count > 0 ? 1 : 0 };
+            if (preferred is { } selected && Array.IndexOf(maps, source.Material(selected).TextureUv) is var slot && slot >= 0
+                && source.HasUsableAtlas(maps[slot], selected))
+                map.SelectedIndex = slot;
             var texture = new CheckBox { Content = "Reprendre la texture couleur d’origine" };
             var generateSelections = new CheckBox { Content = "Créer les sélections dans le profil UV local", IsChecked = true };
             var match = new CheckBox { Content = "J’ai vérifié le calage, l’orientation et les surfaces sur le guide de la livrée" };
@@ -236,6 +244,9 @@ public partial class MainWindow
 
     internal static Document BuildStudioModelDocument(LiveryObjMesh mesh, LiveryModel model, int width, int height)
     {
+        var bytes = RasterMemoryBudget.PixelBytes(width, height);
+        if (bytes > Array.MaxLength) throw new InvalidDataException("Cet atlas dépasse la capacité du tampon RGBA contigu.");
+        using var memory = RasterMemoryBudget.Reserve(checked(bytes * 6), width, height);
         var source = mesh.Source ?? throw new InvalidDataException("Modèle source absent.");
         var guide = StudioModelAtlas.Guide(mesh, width, height).Compact();
         var coverage = mesh.HasActiveUvs ? StudioModelAtlas.Coverage(mesh, width, height) : null;
@@ -301,11 +312,15 @@ public partial class MainWindow
         var paint = mesh.HasActiveUvs ? CaptureLiveryPaint(document, project,
             LiveryTextures.TechnicalImage(document, project.ProtectedLayer, project.ProtectedHash), project.Width,
             project.Height, variant, preserveAlpha: StudioModelPreservesAlpha(mesh, project)) : null;
+        var otherAtlases = CaptureOtherStudioAtlases(document, source);
         return Task.Run(() =>
         {
-            var png = paint == null ? null : LiveryTextures.EncodePng(project.Width, project.Height, paint);
+            var paints = otherAtlases.Select(atlas => new ModelPaint(atlas.Uv, atlas.Material,
+                LiveryTextures.EncodePng(atlas.Width, atlas.Height, atlas.Pixels))).ToList();
+            if (paint != null) paints.Add(new(model.UvSet ?? 0, model.Material,
+                LiveryTextures.EncodePng(project.Width, project.Height, paint)));
             var name = Path.GetFileName(path);
-            var files = source.Export(name, model.UvSet ?? 0, model.Material, png);
+            var files = source.Export(name, paints.ToArray());
             var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
             if (files.Keys.Any(resource => resource != name && File.Exists(Path.Combine(directory, resource))))
                 throw new IOException("Des ressources compagnons existent déjà. Choisissez un autre nom ou un dossier vide.");

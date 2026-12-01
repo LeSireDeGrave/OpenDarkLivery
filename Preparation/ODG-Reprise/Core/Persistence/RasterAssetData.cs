@@ -28,7 +28,7 @@ public sealed class RasterAssetData
         foreach(var (key,value) in document.RasterAssets)
         {
             if(value is null || value.Rgba is null || key.Length!=64)throw new InvalidDataException("Invalid raster resource.");
-            if(value.Rgba.Length>ImagePixels.MaxPixelBytes)throw new InvalidDataException("Raster resource exceeds the Base64 writer capacity.");
+            if(value.Rgba.Length>RasterMemoryBudget.MaxAssetBytes)throw new InvalidDataException("Raster resource exceeds the Base64 writer capacity.");
             total=checked(total+value.Rgba.LongLength);
             if(total>RasterMemoryBudget.MaxProjectBytes/4*3)throw new InvalidDataException("Raster resources exceed the serializer's technical capacity.");
             ImagePixels pixels;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -11,6 +12,8 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Avalonia.Threading;
+using SkiaSharp;
 using OpenDarkLivery.Candidate.Core;
 using OpenDarkLivery.Candidate.Services;
 using Point = Avalonia.Point;
@@ -18,11 +21,22 @@ using Vector = Avalonia.Vector;
 
 namespace OpenDarkLivery.Candidate.Views;
 
-internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zones) : Control, IDisposable
+internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zones, bool showroom = false) : Control, IDisposable
 {
     private LiveryCamera _camera = new((mesh.Source?.IsGltf == true ? MathF.PI : 0) + .65f,
         mesh.Source == null ? -.21f : -.32f, mesh.Source == null ? 3.1f : 2.05f, Vector2.Zero);
     private LiveryPreviewMode _mode;
+    private ShowroomScene? _scene;
+    private StudioAtlasTexture[]? _otherAtlases;
+    private DispatcherTimer? _turntable;
+    private DispatcherTimer? _settle;
+    private bool _cameraMoving;
+    private bool _manualFrame;
+    private Size _arrangedSize;
+    private double _frameMilliseconds;
+    private double _motionMilliseconds;
+    private ShowroomQuality _quality = new();
+    private float _rotationSpeed;
     private byte[]? _texture;
     private int _textureWidth, _textureHeight;
     private Vector4? _selection;
@@ -44,6 +58,76 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
         && (_routeSize is not { } size || (frame.Width, frame.Height) == size) ? frame : null;
     internal event Action<Vector2, string, int>? Picked;
     internal event Action<string>? RenderError;
+    internal event Action? TextureQualityChanged;
+    internal ShowroomQuality Quality => _quality;
+    internal Size RenderArea => _arrangedSize;
+    internal double ScreenDensity => TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+
+    internal void SetQuality(ShowroomQuality value)
+    {
+        _quality = value;
+        TextureQualityChanged?.Invoke();
+        QueueRender();
+    }
+
+    internal void SetScene(ShowroomScene scene) { _scene = scene; QueueRender(); }
+    internal void SetOtherAtlases(StudioAtlasTexture[] atlases) { _otherAtlases = atlases; QueueRender(); }
+    internal void SetProjection(bool orthographic)
+    {
+        _camera = _camera with { Orthographic = orthographic };
+        if (showroom && !_manualFrame) FitCamera(Bounds.Size);
+        QueueRender();
+    }
+
+    internal void SetRotation(float degreesPerSecond)
+    {
+        _rotationSpeed = degreesPerSecond * MathF.PI / 180;
+        if (_turntable == null)
+        {
+            _turntable = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(55) };
+            var last = System.Diagnostics.Stopwatch.GetTimestamp();
+            _turntable.Tick += (_, _) =>
+            {
+                var now = System.Diagnostics.Stopwatch.GetTimestamp();
+                var elapsed = (float)System.Diagnostics.Stopwatch.GetElapsedTime(last, now).TotalSeconds;
+                last = now;
+                if (_running || !IsEffectivelyVisible || _pressed != null) return;
+                _camera = _camera with
+                {
+                    Yaw = MathF.IEEERemainder(_camera.Yaw + _rotationSpeed * Math.Min(.15f, elapsed), 2 * MathF.PI)
+                };
+                QueueRender();
+            };
+        }
+        if (degreesPerSecond == 0) { _turntable.Stop(); QueueRender(); }
+        else _turntable.Start();
+    }
+
+    internal Task<byte[]> CaptureShowroom(int width, int height, bool jpeg, bool transparent,
+        StudioAtlasTexture? active = null, StudioAtlasTexture[]? nativeAtlases = null)
+    {
+        var cost = ShowroomQuality.PhotoCost(width, height, jpeg);
+        var (camera, mode, texture, tw, th, scene) = (_camera, _mode, _texture, _textureWidth, _textureHeight,
+            _scene ?? new ShowroomScene());
+        if (active != null) (texture, tw, th) = (active.Pixels, active.Width, active.Height);
+        if (transparent && !jpeg) scene = scene with { Environment = ShowroomEnvironment.Transparent };
+        var atlases = nativeAtlases ?? _otherAtlases;
+        if (showroom && !_manualFrame) camera = LiveryPreviewRenderer.FrameModel(mesh, camera, width, height);
+        return Task.Run(() =>
+        {
+            using var memory = RasterMemoryBudget.Reserve(cost + (long)mesh.Positions.Length * 24, width, height);
+            var frame = LiveryPreviewRenderer.Render(mesh, texture, tw, th, zones, camera, mode,
+                width, height, CancellationToken.None, scene: scene, capture: true, opaque: jpeg, otherAtlases: atlases,
+                filteredTextures: showroom);
+            using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul));
+            for (var y = 0; y < height; y++)
+                Marshal.Copy(frame.Pixels, y * width, bitmap.GetPixels() + y * bitmap.RowBytes, width);
+            using var image = SKImage.FromBitmap(bitmap);
+            using var encoded = image.Encode(jpeg ? SKEncodedImageFormat.Jpeg : SKEncodedImageFormat.Png, jpeg ? 94 : 100)
+                ?? throw new InvalidOperationException("Encodage de la capture impossible.");
+            return encoded.ToArray();
+        });
+    }
 
     internal void SetTexture(byte[] texture, int width, int height)
     {
@@ -51,6 +135,16 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
         _textureWidth = width;
         _textureHeight = height;
         QueueRender();
+    }
+
+    internal void UpdateTextureRegion(PixelRect area, byte[] rgba)
+    {
+        if (_texture == null || area.Right > _textureWidth || area.Bottom > _textureHeight)
+            throw new InvalidOperationException("La texture active a changé.");
+        var buffer = (byte[])_texture.Clone();
+        for (var y = 0; y < area.Height; y++)
+            rgba.AsSpan(y * area.Width * 4, area.Width * 4).CopyTo(buffer.AsSpan(((area.Y + y) * _textureWidth + area.X) * 4));
+        SetTexture(buffer, _textureWidth, _textureHeight);
     }
 
     internal void ClearTexture()
@@ -99,8 +193,23 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
     }
     internal void SetView(float yaw, float pitch)
     {
-        _camera = new(yaw, pitch, mesh.Source == null ? 3.1f : 2.05f, Vector2.Zero);
+        _camera = new(yaw, pitch, mesh.Source == null ? 3.1f : 2.05f, Vector2.Zero, _camera.Orthographic);
+        if (showroom) FitModel();
+        else QueueRender();
+    }
+
+    internal void FitModel()
+    {
+        _manualFrame = false;
+        _camera = _camera with { Distance = mesh.Source == null ? 3.1f : 2.05f };
+        FitCamera(Bounds.Size);
         QueueRender();
+    }
+
+    private void FitCamera(Size size)
+    {
+        if (size.Width >= 2 && size.Height >= 2)
+            _camera = LiveryPreviewRenderer.FrameModel(mesh, _camera, (int)size.Width, (int)size.Height);
     }
 
     internal void LockRouteView(LiveryCamera camera, int width, int height)
@@ -127,7 +236,13 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        QueueRender(finalSize);
+        if (finalSize != _arrangedSize)
+        {
+            _arrangedSize = finalSize;
+            if (showroom && !_manualFrame) FitCamera(finalSize);
+            QueueRender(finalSize);
+            if (showroom) TextureQualityChanged?.Invoke();
+        }
         return finalSize;
     }
 
@@ -136,9 +251,11 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
         base.Render(context);
         var destination = new Rect(Bounds.Size);
         context.FillRectangle(Brushes.DarkSlateGray, destination);
+        if (showroom) ProbeGraphics(context, destination);
         if (_bitmap == null || _frame == null) return;
         var image = ImageRect(_frame);
         context.DrawImage(_bitmap, image);
+        DrawSurfaceOverlay(context, image);
         if (_route.Count == 0) return;
         var path = LiveryUvContinuity.Sample(_route, _frame.Width, _frame.Height, _curve);
         var thickness = _routeWidth * Math.Min(image.Width, image.Height);
@@ -171,10 +288,16 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
-        if (_pressed is not { } start) return;
+        if (_pressed is not { } start)
+        {
+            if (_workshopPicking) SetHoveredFace(WorkshopHit(e.GetPosition(this)));
+            return;
+        }
         var at = e.GetPosition(this);
         if (!_moved && Math.Max(Math.Abs(at.X - start.X), Math.Abs(at.Y - start.Y)) < 3) return;
         _moved = true;
+        SetHoveredFace(null);
+        _manualFrame |= _pan;
         if (_routeSize != null) return;
         var delta = at - _last;
         _last = at;
@@ -183,13 +306,15 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
                 (float)(delta.Y / Math.Max(1, Bounds.Height))), new(-2), new(2)) }
             : _camera with { Yaw = MathF.IEEERemainder(_camera.Yaw + (float)delta.X * .009f, MathF.Tau),
                 Pitch = MathF.IEEERemainder(_camera.Pitch + (float)delta.Y * .009f, MathF.Tau) };
-        QueueRender();
+        RenderWhileMoving();
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         if (_pressed == null) return;
-        if (!_pan && !_moved && RouteFrame is { } frame && Bounds.Width > 0 && Bounds.Height > 0)
+        if (!_pan && !_moved && _workshopPicking && RouteFrame != null)
+            SurfacePicked?.Invoke(WorkshopHit(e.GetPosition(this)), e.KeyModifiers);
+        else if (!_pan && !_moved && RouteFrame is { } frame && Bounds.Width > 0 && Bounds.Height > 0)
         {
             var point = e.GetPosition(this);
             var image = ImageRect(frame);
@@ -214,13 +339,37 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
     }
 
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e) => _pressed = null;
+    protected override void OnPointerExited(PointerEventArgs e) => SetHoveredFace(null);
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         if (_routeSize != null) { e.Handled = true; return; }
+        _manualFrame = true;
         _camera = _camera with { Distance = Math.Clamp(_camera.Distance * MathF.Pow(.88f, (float)e.Delta.Y), 1.25f, 15f) };
-        QueueRender();
+        RenderWhileMoving();
         e.Handled = true;
+    }
+
+    private void RenderWhileMoving()
+    {
+        if (showroom)
+        {
+            if (_settle == null)
+            {
+                _settle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+                _settle.Tick += (_, _) =>
+                {
+                    _settle.Stop();
+                    _cameraMoving = false;
+                    if (!_manualFrame) FitCamera(Bounds.Size);
+                    QueueRender();
+                };
+            }
+            _cameraMoving = true;
+            _settle.Stop();
+            _settle.Start();
+        }
+        QueueRender();
     }
 
     private async void QueueRender(Size? newSize = null)
@@ -241,25 +390,48 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
             {
                 _queued = false;
                 if (_disposed) break;
-                var scale = Math.Min(1, (mesh.Source == null ? 800 : 1100) / Math.Max(size.Width, size.Height));
-                var width = _routeSize?.Width ?? Math.Max(2, (int)(size.Width * scale));
-                var height = _routeSize?.Height ?? Math.Max(2, (int)(size.Height * scale));
+                var active = _cameraMoving || _turntable?.IsEnabled == true;
                 var camera = _camera;
                 var mode = _mode;
                 var texture = _texture;
                 var tw = _textureWidth;
                 var th = _textureHeight;
-                var selection = _selection;
+                var selection = _showSelectionOverlay ? _selection : null;
+                var scene = _scene;
+                var atlases = _otherAtlases;
                 using var render = new CancellationTokenSource();
                 _render = render;
                 try
                 {
+                    var meshBytes = (long)mesh.Positions.Length * 24;
+                    var reduced = false;
+                    var dimensions = _routeSize is { } route ? new PixelSize(route.Width, route.Height)
+                        : _quality.Frame(size, ScreenDensity, active, active && _motionMilliseconds > 0 ? _motionMilliseconds : _frameMilliseconds,
+                            RasterMemoryBudget.CurrentBudget(), meshBytes, out reduced);
+                    if (showroom && Volatile.Read(ref _graphics) is { MaxTexture: > 0 } gpu
+                        && Math.Max(dimensions.Width, dimensions.Height) > gpu.MaxTexture)
+                    {
+                        var scale = gpu.MaxTexture / (double)Math.Max(dimensions.Width, dimensions.Height);
+                        dimensions = new(Math.Max(1, (int)(dimensions.Width * scale)), Math.Max(1, (int)(dimensions.Height * scale)));
+                        RenderError?.Invoke($"Limite de texture du pilote {gpu.Backend} · aperçu {dimensions.Width} × {dimensions.Height}. L’export conserve sa résolution.");
+                    }
+                    var (width, height) = (dimensions.Width, dimensions.Height);
+                    if (reduced) RenderError?.Invoke($"Mémoire disponible limitée · aperçu {width} × {height}. Ajustez la qualité dans Caméra. Les exports gardent leur résolution.");
+                    var started = Stopwatch.GetTimestamp();
+                    using var reservation = RasterMemoryBudget.Reserve((long)width * height * 28 + meshBytes, width, height);
                     var frame = await Task.Run(() => LiveryPreviewRenderer.Render(mesh, texture, tw, th, zones,
-                        camera, mode, width, height, render.Token, selection));
-                    if (!_disposed && !render.IsCancellationRequested) Present(frame);
+                        camera, mode, width, height, render.Token, selection, scene, otherAtlases: atlases,
+                        filteredTextures: showroom && !active));
+                    if (!_disposed && !render.IsCancellationRequested)
+                    {
+                        var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                        if (active) _motionMilliseconds = _motionMilliseconds == 0 ? elapsed : .7 * _motionMilliseconds + .3 * elapsed;
+                        else { _frameMilliseconds = elapsed; _motionMilliseconds = 0; }
+                        Present(frame);
+                    }
                 }
                 catch (OperationCanceledException) when (render.IsCancellationRequested) { }
-                catch (Exception ex) { if (!_disposed) RenderError?.Invoke(ex.Message); }
+                catch (Exception ex) { if (!_disposed) RenderError?.Invoke(ex.GetBaseException().Message); }
                 finally { _render = null; }
                 size = Bounds.Size;
             } while (_queued && size.Width >= 2 && size.Height >= 2);
@@ -273,12 +445,13 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
         if (_bitmap == null || _bitmap.PixelSize != size)
         {
             _bitmap?.Dispose();
-            _bitmap = new(size, new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
+            _bitmap = new(size, new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Unpremul);
         }
         using (var locked = _bitmap.Lock())
             for (var row = 0; row < frame.Height; row++)
                 Marshal.Copy(frame.Pixels, row * frame.Width, locked.Address + row * locked.RowBytes, frame.Width);
         _frame = frame;
+        _surfaceOverlayDirty = true;
         InvalidateVisual();
     }
 
@@ -294,8 +467,11 @@ internal sealed class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZone[] zone
     public void Dispose()
     {
         _disposed = true;
+        _turntable?.Stop();
+        _settle?.Stop();
         _render?.Cancel();
         _bitmap?.Dispose();
+        _surfaceOverlay?.Dispose();
         _bitmap = null;
     }
 }

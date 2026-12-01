@@ -47,7 +47,6 @@ internal sealed class OdlRecoveryCheckpoint(FileStream lease, string path) : IDi
             using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 OdlArchive.Write(output, snapshot);
-                if (output.Length > OdlArchive.MaxArchiveBytes) throw new InvalidDataException("Copie de récupération trop volumineuse.");
                 output.Flush(flushToDisk: true);
             }
             lock (_gate)
