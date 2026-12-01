@@ -439,6 +439,7 @@ public sealed partial class Document : IDocument
             ? imported.ActiveLayerId : preparedLayers[0].Id;
         Livery = null;
         Presentation = null;
+        BlenderLink = null;
         PortableModel = null;
         EmbeddedUvProfile = null;
         StudioAtlases = null;
@@ -487,6 +488,7 @@ public sealed partial class Document : IDocument
             OdlId = Guid.NewGuid();
             Livery = null;
             Presentation = null;
+            BlenderLink = null;
             PortableModel = null;
             EmbeddedUvProfile = null;
             StudioAtlases = null;

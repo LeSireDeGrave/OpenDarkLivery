@@ -141,7 +141,9 @@ public partial class App : Application
                 OpenDarkLivery.Candidate.Views.FilePreviewControl.ShutdownSharedService();
                 UserFontRegistry.Dispose();
             };
-            desktop.MainWindow = new MainWindow();
+            var window = new MainWindow();
+            desktop.MainWindow = window;
+            window.SetConnectStartupArguments(desktop.Args);
         }
 
         base.OnFrameworkInitializationCompleted();

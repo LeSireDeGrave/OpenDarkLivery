@@ -162,6 +162,7 @@ public partial class MainWindow
             "import", async () => await OpenWorkshopPicker()));
         main.Children.Add(cards);
         main.Children.Add(WorkshopButton("Créer depuis un modèle 3D", async () => await ChooseStudioModel()));
+        main.Children.Add(WorkshopButton("Importer depuis Blender · ODL Connect", async () => await ShowConnectAsync()));
         main.Children.Add(WorkshopButton("Créer depuis un PSD ou XCF", async () =>
         {
             if (await PickWorkshopFile("Ouvrir un PSD ou XCF", LayeredFiles) is { } source)

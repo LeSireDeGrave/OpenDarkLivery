@@ -167,6 +167,7 @@ public partial class MainWindow
             next.SetOdlMetadata(document.OdlId, document.Created, document.Modified);
             next.PortableModel = document.PortableModel;
             next.Presentation = document.Presentation;
+            next.BlenderLink = document.BlenderLink;
             next.StudioAtlases = new(id, (state?.Others ?? []).Where(atlas => atlas.Id != id).Append(saved).ToArray());
             if (asset != null) _workshopCatalog.SaveModel(next.Livery!, asset);
             var rememberedLayout = _workshopLayout;

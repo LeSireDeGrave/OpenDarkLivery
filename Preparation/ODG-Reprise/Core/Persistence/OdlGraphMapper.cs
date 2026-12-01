@@ -149,6 +149,7 @@ internal static class OdlGraphMapper
         {
             Livery = doc.Livery,
             PortableModel = standaloneAtlas ? null : doc.PortableModel?.Capture(captureBlobs ? blobs : null),
+            BlenderLink = standaloneAtlas ? null : doc.BlenderLink,
             UvProfile = (standaloneAtlas ? atlasProfile : doc.EmbeddedUvProfile)?.Capture(captureBlobs ? blobs : null),
             Atlases = standaloneAtlas ? null : doc.StudioAtlases?.Capture(captureBlobs ? blobs : null),
             Presentation = standaloneAtlas || doc.Presentation == null ? null : OdlStoredStudio.Capture(doc.Presentation, captureBlobs ? blobs : null),
@@ -254,6 +255,8 @@ internal static class OdlGraphMapper
         }
         OdlArchive.Require(s.PortableModel == null || s.Livery?.Model is { UvSet: not null }, "Modèle incorporé sans association.");
         var portableModel = OdlAttachment.Restore(s.PortableModel, snapshot.Blobs, used);
+        OdlArchive.Require(s.BlenderLink == null || s.BlenderLink.IsValid && portableModel != null
+            && s.Livery?.Model is { Material: not null, UvSet: not null }, "Liaison Blender sans modèle incorporé compatible.");
         var uvProfile = OdlAttachment.Restore(s.UvProfile, snapshot.Blobs, used);
         var atlases = StudioAtlases.Restore(s.Atlases, s.Livery, snapshot.Blobs, used);
         OdlArchive.Require(s.Presentation == null || s.Livery?.Model is not null, "Studio photo sans association de modèle.");
@@ -402,6 +405,7 @@ internal static class OdlGraphMapper
         s.Livery?.Validate();
         doc.Livery = s.Livery;
         doc.PortableModel = portableModel;
+        doc.BlenderLink = s.BlenderLink;
         doc.EmbeddedUvProfile = uvProfile;
         doc.StudioAtlases = atlases;
         doc.Presentation = presentation;

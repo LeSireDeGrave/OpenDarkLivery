@@ -83,7 +83,8 @@ internal static class OdlArchive
                 return new(OdlV1Reader.Read(bytes, manifest.DocumentId, blobs), 1);
             }
             var scene = Parse<OdlScene>(bytes);
-            Require(allowAtlases || scene.Atlases == null && scene.PortableModel == null && scene.Presentation == null, "Atlas imbriqué ou modèle dupliqué.");
+            Require(allowAtlases || scene.Atlases == null && scene.PortableModel == null && scene.Presentation == null
+                && scene.BlenderLink == null, "Atlas imbriqué ou modèle dupliqué.");
             Require(NeedsV5(scene) == (manifest.SchemaVersion == 5)
                 && (manifest.SchemaVersion == 5 || NeedsV4(scene) == (manifest.SchemaVersion == 4))
                 && (manifest.SchemaVersion >= 4 || (scene.Livery != null) == (manifest.SchemaVersion == 3)), "Schéma des données de projet incohérent.");
@@ -100,7 +101,8 @@ internal static class OdlArchive
         { throw new InvalidDataException("Projet ODL invalide : " + ex.Message, ex); }
     }
 
-    private static bool NeedsV5(OdlScene scene) => scene.PortableModel != null || scene.UvProfile != null || scene.Atlases != null || scene.Presentation != null;
+    private static bool NeedsV5(OdlScene scene) => scene.PortableModel != null || scene.UvProfile != null
+        || scene.Atlases != null || scene.Presentation != null || scene.BlenderLink != null;
 
     private static bool NeedsV4(OdlScene scene) => scene.LayeredSource != null || scene.Livery?.Paint != null
         || scene.Livery?.UvCoverage != null || scene.Livery?.LayerSettings?.Any(entry => entry?.Raster != null) == true;

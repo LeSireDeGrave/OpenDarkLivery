@@ -1,0 +1,16 @@
+schema_version = "1.0.0"
+id = "odl_connect"
+version = "1.0.0"
+name = "ODL Connect"
+tagline = "Échanger localement modèles et livrées avec OpenDarkLivery"
+maintainer = "OpenDarkLivery contributors"
+type = "add-on"
+tags = ["Import-Export", "Material"]
+blender_version_min = "5.0.0"
+license = ["SPDX:GPL-3.0-only"]
+
+[permissions]
+files = "Lire et écrire les modèles et les textures du dossier local"
+
+[build]
+paths_exclude_pattern = ["__pycache__/", "*.pyc", "*.zip"]

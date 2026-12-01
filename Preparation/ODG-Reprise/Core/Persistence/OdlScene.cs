@@ -21,6 +21,8 @@ internal sealed class OdlScene
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public OdlStoredStudio? Presentation { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BlenderLink? BlenderLink { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LayeredSource? LayeredSource { get; init; }
     public required Guid Id { get; init; }
     public required string Title { get; init; }

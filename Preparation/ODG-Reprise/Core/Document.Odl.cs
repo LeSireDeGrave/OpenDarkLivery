@@ -15,6 +15,7 @@ public sealed partial class Document
     internal OdlAttachment? EmbeddedUvProfile { get; set; }
     internal StudioAtlases? StudioAtlases { get; set; }
     internal StudioPresentation? Presentation { get; set; }
+    internal BlenderLink? BlenderLink { get; set; }
     internal ShapeBounds? RasterChangeBounds { get; set; }
     internal bool PresentationOnlyChange { get; set; }
     internal LayeredSource? LayeredSource { get; set; }
@@ -40,6 +41,7 @@ public sealed partial class Document
         EmbeddedUvProfile = prepared.EmbeddedUvProfile;
         StudioAtlases = prepared.StudioAtlases;
         Presentation = prepared.Presentation;
+        BlenderLink = prepared.BlenderLink;
         LayeredSource = prepared.LayeredSource;
         OdlOriginalImages = prepared.OdlOriginalImages;
         OdlOriginalImageObjects = prepared.OdlOriginalImageObjects;

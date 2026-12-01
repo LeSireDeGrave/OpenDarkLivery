@@ -165,6 +165,7 @@
             <MenuItem Header="{DynamicResource Menu.File}">
                 <MenuItem x:Name="NewProjectMenu" Header="Nouveau" />
                 <MenuItem Header="Nouvelle livrée…" Click="OnNewLivery" />
+                <MenuItem Header="ODL Connect · Blender…" Click="OnOdlConnect" />
                 <MenuItem x:Name="PageSetupMenu" Header="Format de page" Click="OnPageSetupClick" IsEnabled="False" ToolTip.Tip="Réglage de page indisponible dans cette candidate." />
                 <Separator />
                 <MenuItem x:Name="OpenProjectMenu" Header="Ouvrir…" />
