@@ -17,6 +17,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Core.Persistence;
 using OpenDarkLivery.Candidate.Services;
 using OpenDarkLivery.Candidate.ViewModels;
 using OpenDarkLivery.Candidate.Views;
@@ -25,7 +26,7 @@ using Pointer = Avalonia.Input.Pointer;
 
 namespace OpenDarkLivery.Candidate.Tests;
 
-public sealed class StudioModelTests
+public sealed partial class StudioModelTests
 {
     [Fact]
     public void ObjMtlRoundTripKeepsGeometryAndReportsUnaffiliatedUvs()
@@ -65,6 +66,11 @@ public sealed class StudioModelTests
         Assert.Equal(3, guide.Faces.Length);
         Assert.Equal(new ModelAtlasAnalysis(2, 1, 1, false), StudioModelAtlas.Analyze(guide));
         Assert.Equal(.4f, source.Materials[0].Metallic);
+        var bundle = source.Package();
+        var bundled = StudioModel.ReadBundle(bundle);
+        Assert.Null(bundled.SourcePath);
+        Assert.Equal(guide.Sha256, bundled.Mesh(0, 0).Sha256);
+        Assert.Contains(bundled.Images, image => image.Bytes.SequenceEqual(texture));
         Assert.Equal("BLEND", source.Materials[0].Alpha);
         Assert.NotEqual(guide.Sha256, source.Mesh(0, 0, false).Sha256);
         Assert.True(source.Mesh(0, null).HasActiveUvs);
@@ -85,6 +91,7 @@ public sealed class StudioModelTests
         }
         File.AppendAllText(Path.Combine(root, "source.mtl"), "\n# update\n");
         Assert.NotEqual(source.Sha256, StudioModel.Read(obj).Sha256);
+        Assert.Equal(source.Sha256, StudioModel.ReadBundle(bundle).Sha256);
     }
 
     [Fact]
@@ -120,6 +127,25 @@ public sealed class StudioModelTests
     }
 
     [Fact]
+    public void RadianceEnvironmentDecodesLinearRleAndLightsTheScene()
+    {
+        var path = Path.Combine(TestOutput.WorkDirectory("showroom-hdri"), "test.hdr");
+        using (var stream = File.Create(path))
+        {
+            stream.Write("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 8\n"u8);
+            stream.Write([2, 2, 0, 8, 136, 128, 136, 64, 136, 32, 136, 131]);
+        }
+        var environment = ShowroomHdri.Read(path);
+        Assert.Equal(new Vector3(4, 2, 1), environment.Sample(-Vector3.UnitZ));
+        var scene = new ShowroomScene(Floor: true);
+        var rgb = new Vector3(.3f);
+        var normal = -Vector3.UnitZ;
+        var diffuse = scene.Shade(rgb, normal, normal, normal, Vector3.UnitY, .5f, .4f, 1, Vector3.Zero, 0);
+        var lit = (scene with { Hdri = environment }).Shade(rgb, normal, normal, normal, Vector3.UnitY, .5f, .4f, 1, Vector3.Zero, 0);
+        Assert.True(lit.X > diffuse.X && lit.Y > diffuse.Y);
+    }
+
+    [Fact]
     public async Task BlenderCarInNativeWindowsStudio()
     {
         var output = Environment.GetEnvironmentVariable("ODL_3D_RECIPE");
@@ -148,6 +174,11 @@ public sealed class StudioModelTests
 
     private static async Task Run(MainWindow window, string output)
     {
+        if (Environment.GetEnvironmentVariable("ODL_MIXED_RECIPE") == "1")
+        {
+            await RunMixed(window, output);
+            return;
+        }
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         Assert.NotEqual(IntPtr.Zero, window.TryGetPlatformHandle()!.Handle);
         ((App)Application.Current!).ThemeService.SetMode(ThemeMode.Sport);
@@ -171,8 +202,8 @@ public sealed class StudioModelTests
         await Layout();
         Assert.True(window.FindControl<Control>("MainMenu")!.IsVisible);
         var combos = window.GetVisualDescendants().OfType<ComboBox>().Where(c => c.IsEffectivelyVisible).ToArray();
-        var byMaterial = combos.Single(c => c.Items.Any(i => i?.ToString() == "Paint 1 Carmine"));
-        byMaterial.SelectedItem = byMaterial.Items.Single(i => i?.ToString() == "Paint 1 Carmine");
+        var byMaterial = combos.Single(c => c.Items.Any(i => i?.ToString()?.EndsWith("Paint 1 Carmine", StringComparison.Ordinal) == true));
+        byMaterial.SelectedItem = byMaterial.Items.Single(i => i?.ToString()?.EndsWith("Paint 1 Carmine", StringComparison.Ordinal) == true);
         combos.Single(c => c.Items.Contains("TEXCOORD_2")).SelectedItem = "TEXCOORD_2";
         window.GetLogicalDescendants().OfType<CheckBox>().Single(box => box.Content?.ToString()?.StartsWith("Je suis autorisé") == true).IsChecked = true;
         var create = window.GetLogicalDescendants().OfType<Button>().Single(b =>
@@ -306,11 +337,18 @@ public sealed class StudioModelTests
             $"Faces 3D {mesh.Faces.Length}\nTriangles UV {analysis.Triangles}\nÎlots UV {analysis.Islands}\nSurfaces UV {analysis.Surfaces}\n"
             + $"Cartes UV {string.Join(", ", source.UvSets)}\nSélections .odluv {profile.Entries.Length}\nMatériaux source {source.Materials.Count}\n"
             + $"Premier chevauchement détecté {analysis.FirstOverlap}");
+        if (Environment.GetEnvironmentVariable("ODL_SHOWROOM_RECIPE") == "1")
+        {
+            await Showroom();
+            await (Task)Call("OpenOdlProjectAsync", projectPath)!;
+            await Until(() => document.Livery?.Model == initial.Model && document.PortableModel == null);
+            project = document.Livery!;
+        }
         await (Task)Call("ShowStudioModel", rawPath, document, project)!;
         await Layout();
         var bindingOptions = window.GetVisualDescendants().OfType<ComboBox>().Where(c => c.IsEffectivelyVisible).ToArray();
-        var bindingMaterial = bindingOptions.Single(c => c.Items.Any(item => item?.ToString() == "Paint 1 Carmine"));
-        bindingMaterial.SelectedItem = bindingMaterial.Items.Single(item => item?.ToString() == "Paint 1 Carmine");
+        var bindingMaterial = bindingOptions.Single(c => c.Items.Any(item => item?.ToString()?.EndsWith("Paint 1 Carmine", StringComparison.Ordinal) == true));
+        bindingMaterial.SelectedItem = bindingMaterial.Items.Single(item => item?.ToString()?.EndsWith("Paint 1 Carmine", StringComparison.Ordinal) == true);
         bindingOptions.Single(c => c.Items.Contains("TEXCOORD_2")).SelectedItem = "TEXCOORD_2";
         var permissions = window.GetLogicalDescendants().OfType<CheckBox>().ToArray();
         permissions.Single(box => box.Content?.ToString()?.StartsWith("Je suis autorisé") == true).IsChecked = true;
@@ -321,6 +359,129 @@ public sealed class StudioModelTests
         await Until(() => document.Livery?.Model is { UvConfirmed: false });
         Assert.False(((LiveryObjMesh)Field("_liveryMesh")!).HasActiveUvs);
         Assert.Equal(project.Paint, document.Livery!.Paint);
+
+        async Task Showroom()
+        {
+            Assert.Equal(other.Sha256, StudioModel.ReadBundle(other.Package()).Sha256);
+            Call("SetWorkshopLayout", 1);
+            await Layout();
+            await Until(() => Preview()?.RouteFrame is { } frame && Painted(frame));
+            ClickVisible("Masquer les panneaux");
+            await Until(() => Preview()?.RouteFrame is { } frame && Painted(frame));
+            ClickVisible("Plein écran");
+            await Until(() => window.WindowState == WindowState.FullScreen);
+            ClickVisible("Quitter le plein écran");
+            await Until(() => window.WindowState == WindowState.Normal);
+            ClickVisible("Afficher les panneaux");
+
+            var cameraMenu = Menu("Caméra");
+            var projection = ((Control)cameraMenu.Content!).GetLogicalDescendants().OfType<ComboBox>().Single();
+            projection.SelectedItem = "Orthographique";
+            await Until(() => Preview()?.RouteFrame?.Camera.Orthographic == true);
+            var rotation = ((Control)cameraMenu.Content!).GetLogicalDescendants().OfType<CheckBox>().Single(b => Equals(b.Content, "Rotation automatique"));
+            var yaw = Preview()!.RouteFrame!.Camera.Yaw;
+            rotation.IsChecked = true;
+            await Until(() => Preview()?.RouteFrame is { } moving && MathF.Abs(moving.Camera.Yaw - yaw) > .05f);
+            rotation.IsChecked = false;
+            projection.SelectedItem = "Perspective";
+            ClickVisible("Trois-quarts");
+            await Until(() => Preview()?.RouteFrame is { } frame && Painted(frame) && !frame.Camera.Orthographic);
+            Capture("08-showroom-sombre");
+
+            var lighting = ((Control)Menu("Éclairage et finitions").Content!).GetLogicalDescendants().OfType<ComboBox>().ToArray();
+            var environment = lighting.Single(control => control.Items.Contains("Studio clair"));
+            var finish = lighting.Single(control => control.Items.Contains("Métallique"));
+            var studio = Preview()!.RouteFrame!;
+            environment.SelectedItem = "Studio clair";
+            finish.SelectedItem = "Métallique";
+            await Until(() => Preview()?.RouteFrame is { } frame && (frame.Pixels[0] & 255) > 200 && frame != studio);
+            Capture("09-showroom-clair-metallique");
+            var light = Preview()!.RouteFrame!;
+            environment.SelectedItem = "Extérieur neutre";
+            finish.SelectedItem = "Carbone";
+            await Until(() => Preview()?.RouteFrame is { } frame && frame != light && (frame.Pixels[0] & 255) == 218);
+            Capture("10-showroom-exterieur-carbone");
+            var photo = Preview()!;
+            var hd = await photo.CaptureShowroom(1920, 1080, jpeg: true, transparent: false);
+            using (var jpg = SkiaSharp.SKBitmap.Decode(hd))
+                Assert.Equal((1920, 1080, (byte)255), (jpg.Width, jpg.Height, jpg.GetPixel(0, 0).Alpha));
+            File.WriteAllBytes(Path.Combine(output, "showroom-HD.jpg"), hd);
+            var fourK = await photo.CaptureShowroom(3840, 2160, jpeg: false, transparent: true);
+            using (var png4k = SkiaSharp.SKBitmap.Decode(fourK))
+            {
+                Assert.Equal((3840, 2160, (byte)0), (png4k.Width, png4k.Height, png4k.GetPixel(0, 0).Alpha));
+                Assert.Contains(png4k.Pixels, pixel => pixel.Alpha == 255);
+            }
+            File.WriteAllBytes(Path.Combine(output, "showroom-4K-transparent.png"), fourK);
+            using (var custom = SkiaSharp.SKBitmap.Decode(await photo.CaptureShowroom(777, 444, jpeg: false, transparent: false)))
+                Assert.Equal((777, 444, (byte)255), (custom.Width, custom.Height, custom.GetPixel(0, 0).Alpha));
+
+            var operation = (Task)Call("MakeStudioProjectPortable", document, document.Livery!)!;
+            await Until(() => ((IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!).Windows.Count > 1);
+            var authorization = ((IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!).Windows
+                .Single(dialog => dialog.Title == "Rendre le projet autonome");
+            Click(authorization.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "Incorporer les ressources")));
+            await operation;
+            Assert.NotNull(document.PortableModel);
+            var material = Enumerable.Range(0, source.Materials.Count).Single(index => source.Material(index).Name == "Tireside");
+            var map = source.UvSets.First(set => source.HasUsableAtlas(set, material));
+            ClickVisible("Ajouter un atlas…");
+            var windows = ((IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!).Windows;
+            await Until(() => windows.Any(dialog => dialog.Title == "Ajouter un atlas"));
+            var authoring = windows.Single(dialog => dialog.Title == "Ajouter un atlas");
+            authoring.UpdateLayout();
+            var inputs = authoring.GetVisualDescendants().ToArray();
+            var label = $"{material} · Flancs de pneus — Tireside";
+            var materials = inputs.OfType<ComboBox>().Single(box => box.Items.Contains(label));
+            materials.SelectedItem = label;
+            inputs.OfType<ComboBox>().Single(box => box != materials).SelectedItem = $"TEXCOORD_{map}";
+            foreach (var size in inputs.OfType<NumericUpDown>()) size.Value = 384;
+            Click(inputs.OfType<Button>().Single(button => Equals(button.Content, "Créer et ouvrir l’atlas")));
+            await Until(() => document.Livery?.Model?.Material == material && !(bool)Field("_odlIoBusy")!);
+            Assert.Equal(material, document.Livery!.Model!.Material);
+            Assert.Equal((384, 384), (document.Livery.Width, document.Livery.Height));
+            Assert.NotNull(document.StudioAtlases);
+            Assert.DoesNotContain(document.Layers.SelectMany(layer => layer.Shapes), shape => shape is TextShape { Content: "47" });
+            Call("ApplyBasePaint", document, document.Livery, PaintMask.Free(document.Livery), VectorColor.Parse("#6D243A"));
+            var tireProject = document.Livery!;
+            var tireTexture = window.CaptureLiveryPaint(document, tireProject, null, 384, 384);
+            var tirePng = LiveryTextures.EncodePng(384, 384, tireTexture);
+            Call("SetWorkshopLayout", 1);
+            await Layout();
+            await Until(() => Preview()?.RouteFrame is { } frame && Painted(frame));
+            Capture("11-showroom-deux-atlas");
+            var portable = Path.Combine(output, "CarConcept-showroom.odl");
+            window.OdlPathPickerForTests = (_, _) => Task.FromResult<string?>(portable);
+            Assert.True(await (Task<bool>)Call("SaveDocumentAsync", true)!);
+            using (var archive = File.OpenRead(portable))
+                Assert.Equal(5, OdlArchive.Read(archive).SchemaVersion);
+            var movedDirectory = Path.Combine(output, "Projet-Deplace");
+            Directory.CreateDirectory(movedDirectory);
+            var moved = Path.Combine(movedDirectory, "Showroom.odl");
+            File.Copy(portable, moved);
+            typeof(MainWindow).GetField("_liveryMesh", flags)!.SetValue(window, null);
+            await (Task)Call("OpenOdlProjectAsync", moved)!;
+            await Until(() => Field("_liveryMesh") is LiveryObjMesh { Source: { SourcePath: null } } restored
+                && restored.Sha256 == initial.Model!.Sha256 && !(bool)Field("_odlIoBusy")!);
+            Assert.Equal(tireProject.Model, Assert.Single(document.StudioAtlases!.Others).Model);
+            Assert.Contains(document.Layers.SelectMany(layer => layer.Shapes), shape => shape is TextShape { Content: "47" });
+            Assert.NotNull(document.EmbeddedUvProfile);
+            foreach (var format in new[] { "glb", "gltf" })
+            {
+                var multiple = Path.Combine(output, "Exports", format.ToUpperInvariant(), "CarConcept-showroom." + format);
+                await window.ExportStudioModelToPath(document, document.Livery!, (LiveryObjMesh)Field("_liveryMesh")!, null, multiple);
+                var exported = StudioModel.Read(multiple);
+                Assert.Equal(source.UvSets, exported.UvSets);
+                Assert.Equal(mesh.Faces.Length, exported.Mesh(0, null).Faces.Length);
+                Assert.True(exported.Materials.Count >= source.Materials.Count + 2);
+                Assert.Contains(exported.Images, image => image.Bytes.SequenceEqual(png));
+                Assert.Contains(exported.Images, image => image.Bytes.SequenceEqual(tirePng));
+            }
+            Assert.True(await (Task<bool>)Call("SaveDocumentAsync", false)!);
+            window.OdlPathPickerForTests = (_, _) => Task.FromResult<string?>(projectPath);
+        }
+
+        Flyout Menu(string name) => (Flyout)window.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, name)).Flyout!;
 
         bool InHood(int x, int y)
         {
@@ -346,8 +507,9 @@ public sealed class StudioModelTests
         void ClickVisible(string name)
         {
             window.UpdateLayout();
-            Click(window.GetVisualDescendants().OfType<Button>().Last(b => b.IsEffectivelyVisible
-                && (Equals(b.Content, name) || AutomationProperties.GetName(b) == name)));
+            var button = window.GetVisualDescendants().OfType<Button>().LastOrDefault(b => b.IsEffectivelyVisible
+                && (Equals(b.Content, name) || AutomationProperties.GetName(b) == name));
+            Click(button ?? ((Control)Menu("Vues").Content!).GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, name)));
         }
         async Task Until(Func<bool> ready)
         {
