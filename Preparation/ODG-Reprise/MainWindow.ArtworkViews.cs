@@ -129,13 +129,15 @@ public partial class MainWindow
 
     private Button? _artworkTechnicalViews;
 
-    private void ShowStudioCreation()
+    private void ShowStudioCreation() => ShowStudioCreation(false);
+
+    private void ShowStudioCreation(bool keep3d)
     {
         if (_artworkView != ArtworkView.Creation) SetArtworkView(ArtworkView.Creation);
         _workshopDisplay = WorkshopDisplay.Composition;
         ClearArtworkIsolation();
-        if (_workshopLayout == 1) SetWorkshopLayout(0);
-        else if (_workshopMaximizedPane == 1)
+        if (!keep3d && _workshopLayout == 1) SetWorkshopLayout(0);
+        else if (!keep3d && _workshopMaximizedPane == 1)
         {
             _workshopMaximizedPane = null;
             UpdateWorkshopLayout();

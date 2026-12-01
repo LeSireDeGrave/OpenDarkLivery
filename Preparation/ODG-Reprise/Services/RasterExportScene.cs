@@ -30,7 +30,7 @@ internal sealed class RasterExportScene
         IReadOnlyDictionary<IShape, ImageShape?>? substitutions = null, bool keepOriginals = false, ShapeBounds? frameBounds = null,
         Func<ILayer, bool>? includeLayer = null, bool respectLayerVisibility = true,
         Func<ILayer, IEnumerable<IShape>>? rootShapes = null, Func<ILayer, IShape, bool>? includeShape = null,
-        Guid? firstLayer = null, Func<IShape, DocumentAffine?>? previewTransform = null)
+        Guid? firstLayer = null, Func<IShape, DocumentAffine?>? previewTransform = null, RasterDraft? rasterDraft = null)
     {
         Dispatcher.UIThread.VerifyAccess();
         if (!Enum.IsDefined(scope)) throw new ArgumentException("Zone d'export invalide.");
@@ -51,7 +51,8 @@ internal sealed class RasterExportScene
             { foreach (var child in group.Children) foreach (var item in Visit(layer, child)) yield return item; }
             else yield return (node, node);
         }
-        var layers = firstLayer.HasValue ? document.Layers.OrderBy(layer => layer.Id != firstLayer.Value) : document.Layers.AsEnumerable();
+        var layers = (firstLayer.HasValue ? document.Layers.OrderBy(layer => layer.Id != firstLayer.Value)
+            : document.Layers.AsEnumerable()).ToArray();
         var leaves = layers.Where(l => (!respectLayerVisibility || l.IsVisible) && (includeLayer == null || includeLayer(l))
                 && (scope != RasterExportScope.Layer || l.Id == layerId))
             .SelectMany(layer => (rootShapes?.Invoke(layer) ?? layer.Shapes).SelectMany(shape => Visit(layer, shape))
@@ -65,10 +66,15 @@ internal sealed class RasterExportScene
             .ToDictionary(settings => settings.Layer);
         var rasterLayers = new HashSet<Guid>();
         ShapeBounds? bounds = null;
+        var draftLayerOrder = rasterDraft == null ? -1 : Array.IndexOf(layers, rasterDraft.Layer);
+        var draftPainted = false;
         using var reads = new PathGeometryCache.ReadScope();
         using var hierarchyReads = new DocumentHierarchyReadScope();
         foreach (var (layer, source, context) in leaves)
         {
+            if (!draftPainted && rasterDraft != null && draftLayerOrder >= 0
+                && (layer == rasterDraft.Layer || Array.IndexOf(layers, layer) > draftLayerOrder)) AddDraft();
+            if (layer == rasterDraft?.Layer) continue;
             if (rasterSettings?.TryGetValue(layer.Id, out var settings) == true && document is Document artwork)
             {
                 if (rasterLayers.Add(layer.Id))
@@ -137,6 +143,16 @@ internal sealed class RasterExportScene
                 parent = container;
             }
             parent.Children.Add(visual);
+        }
+        if (!draftPainted && rasterDraft != null) AddDraft();
+
+        void AddDraft()
+        {
+            var draft = rasterDraft!;
+            var control = new RasterPaintLayerControl((Document)document, draft.Layer, draft.Settings, draft.Layer.Shapes);
+            control.UpdateTiles(draft.Pixels);
+            world.Children.Add(control);
+            draftPainted = true;
         }
         foreach (var group in groups.Values.Reverse()) DocumentImageControl.Compose(group.Children.ToArray());
         foreach (var layer in layerCanvases.Values) DocumentImageControl.Compose(layer.Children.ToArray());

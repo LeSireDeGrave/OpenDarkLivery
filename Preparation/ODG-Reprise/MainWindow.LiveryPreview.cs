@@ -1,5 +1,6 @@
 ﻿// SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
@@ -10,6 +11,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Core.Persistence;
 using OpenDarkLivery.Candidate.Services;
 using OpenDarkLivery.Candidate.Views;
 
@@ -350,7 +352,13 @@ public partial class MainWindow
         var mode = new ComboBox { ItemsSource = new[] { "Livrée", "Repères UV", "Zones", "Îlots UV", "Maillage", "Neutre" }, SelectedIndex = 0 };
         var variant = LiveryVariantChoice(project);
         var front = mesh.Source?.IsGltf == true ? MathF.PI : 0;
-        mode.SelectionChanged += (_, _) => { if (mode.SelectedIndex >= 0) preview.SetMode((LiveryPreviewMode)mode.SelectedIndex); };
+        mode.SelectionChanged += (_, _) =>
+        {
+            if (mode.SelectedIndex < 0) return;
+            _cancelSurfaceStroke?.Invoke();
+            preview.SetMode((LiveryPreviewMode)mode.SelectedIndex);
+            UpdateShellContext();
+        };
         Button? views = null;
         var presets = new StackPanel { Spacing = 5, Children =
         {
@@ -436,6 +444,8 @@ public partial class MainWindow
             CaptureWorkshopPhoto(document, mesh, preview, SelectedLiveryVariant(document.Livery ?? project, variant),
                 width, height, jpeg, transparent));
         var disconnectSelection = ConnectWorkshopSelection(document, project, mesh, preview, actions, message);
+        var disconnectSurfacePaint = ConnectSurfacePaint(document, project, mesh, preview, actions, message);
+        var disconnectSurfaceDecoration = ConnectSurfaceDecoration(document, project, mesh, preview, actions, message);
         frame.Children.Add(actions);
         ShowWorkshopToolbar(project);
         SetWorkshopLayout(layout);
@@ -445,6 +455,8 @@ public partial class MainWindow
         var textureReady = false;
         var textureSize = (Width: 0, Height: 0);
         (ShowroomQuality Quality, Size Area, double Density)? inactiveQuality = null;
+        StudioAtlases? inactiveState = null;
+        var inactiveDrafts = new Dictionary<Guid, (StudioAtlas Atlas, Document Document, RasterDraft Raster, ShapeBounds Dirty)>();
         ShapeBounds? dirty = null;
         void Refresh()
         {
@@ -464,11 +476,26 @@ public partial class MainWindow
                 if (!mesh.HasActiveUvs) { preview.ClearTexture(); return; }
                 if (preview.RenderArea.Width < 2 || preview.RenderArea.Height < 2) return;
                 var requested = (preview.Quality, preview.RenderArea, preview.ScreenDensity);
-                if (inactiveQuality != requested && document.StudioAtlases != null && mesh.Source is { } source)
+                if ((inactiveQuality != requested || inactiveState != document.StudioAtlases) && document.StudioAtlases != null && mesh.Source is { } source)
                 {
                     preview.SetOtherAtlases(CaptureOtherStudioAtlases(document, source, preview, notice => message.Text = notice));
                     inactiveQuality = requested;
+                    inactiveState = document.StudioAtlases;
+                    foreach (var (key, pending) in inactiveDrafts.ToArray())
+                        inactiveDrafts[key] = pending with { Dirty = pending.Document.PageBounds };
                 }
+                foreach (var (atlas, targetDoc, raster, changed) in inactiveDrafts.Values)
+                {
+                    if (atlas.Model.Material is not { } material || preview.OtherAtlas(material) is not { } texture) continue;
+                    var targetProject = targetDoc.Livery!;
+                    var patch = PaintPreviewArea(targetDoc.PageBounds, changed, texture.Width, texture.Height);
+                    var targetOverlay = LiveryTextures.TechnicalImage(targetDoc, targetProject.ProtectedLayer, targetProject.ProtectedHash);
+                    var alpha = mesh.Source?.Material(material).Alpha is "MASK" or "BLEND";
+                    var patchPixels = CaptureLiveryPaint(targetDoc, targetProject, targetOverlay, texture.Width, texture.Height,
+                        preserveAlpha: alpha, applyUvPadding: false, previewArea: patch, rasterDraft: raster);
+                    preview.UpdateOtherAtlasRegion(texture, patch, patchPixels);
+                }
+                inactiveDrafts.Clear();
                 var dimensions = preview.Quality.Texture(current.Width, current.Height, preview.RenderArea,
                     preview.ScreenDensity, RasterMemoryBudget.CurrentBudget(), out var reduced);
                 var (w, h) = (dimensions.Width, dimensions.Height);
@@ -478,17 +505,14 @@ public partial class MainWindow
                 var area = new PixelRect(0, 0, w, h);
                 if (!invalidateAll && textureReady && dirty is { } changes)
                 {
-                    var page = document.PageBounds;
-                    var left = Math.Clamp((int)Math.Floor((changes.MinX - page.MinX) / page.Width * w) - 2, 0, w - 1);
-                    var top = Math.Clamp((int)Math.Floor((changes.MinY - page.MinY) / page.Height * h) - 2, 0, h - 1);
-                    var right = Math.Clamp((int)Math.Ceiling((changes.MaxX - page.MinX) / page.Width * w) + 2, left + 1, w);
-                    var bottom = Math.Clamp((int)Math.Ceiling((changes.MaxY - page.MinY) / page.Height * h) + 2, top + 1, h);
-                    area = new(left, top, right - left, bottom - top);
+                    area = PaintPreviewArea(document.PageBounds, changes, w, h);
                 }
                 var overlay = LiveryTextures.TechnicalImage(document, current.ProtectedLayer, current.ProtectedHash);
                 var started = System.Diagnostics.Stopwatch.GetTimestamp();
+                var draft = _rasterGesture is { } gesture && gesture.Document == document && gesture.Project == current
+                    ? gesture.RasterDraft : null;
                 var pixels = CaptureLiveryPaint(document, current, overlay, w, h, SelectedLiveryVariant(current, variant),
-                    preserveAlpha: StudioModelPreservesAlpha(mesh, current), applyUvPadding: false, previewArea: area);
+                    preserveAlpha: StudioModelPreservesAlpha(mesh, current), applyUvPadding: false, previewArea: area, rasterDraft: draft);
                 if (area.Width == w && area.Height == h) preview.SetTexture(pixels, w, h);
                 else preview.UpdateTextureRegion(area, pixels);
                 preview.LastTextureUpdate = (area, System.Diagnostics.Stopwatch.GetElapsedTime(started), started);
@@ -510,6 +534,23 @@ public partial class MainWindow
         timer.Tick += (_, _) => Refresh();
         variant.SelectionChanged += (_, _) => { invalidateAll = true; Refresh(); };
         _refreshWorkshopTexture = Refresh;
+        _refreshRasterWorkshop = region =>
+        {
+            dirty = MergeRasterBounds(dirty, region);
+            if (!timer.IsEnabled) timer.Start();
+        };
+        _refreshSurfaceAtlas = (atlas, targetDoc, raster, changed) =>
+        {
+            if (inactiveDrafts.TryGetValue(atlas.Id, out var pending)) changed = MergeRasterBounds(pending.Dirty, changed);
+            inactiveDrafts[atlas.Id] = (atlas, targetDoc, raster, changed);
+            if (!timer.IsEnabled) timer.Start();
+        };
+        _cancelSurfaceAtlasPreviews = () =>
+        {
+            inactiveDrafts.Clear();
+            inactiveQuality = null;
+            if (!timer.IsEnabled) timer.Start();
+        };
         void TextureQualityChanged() { if (!timer.IsEnabled) timer.Start(); }
         preview.TextureQualityChanged += TextureQualityChanged;
         document.StateChanged += QueueUpdate;
@@ -527,12 +568,17 @@ public partial class MainWindow
         _selectionService.SelectionChanged += SelectionChanged;
         _detachWorkshopPreview = () =>
         {
+            disconnectSurfacePaint();
+            disconnectSurfaceDecoration();
             document.StateChanged -= QueueUpdate;
             _selectionService.SelectionChanged -= SelectionChanged;
             timer.Stop();
             preview.TextureQualityChanged -= TextureQualityChanged;
             _activeWorkshop3d = null;
             _refreshWorkshopTexture = null;
+            _refreshRasterWorkshop = null;
+            _refreshSurfaceAtlas = null;
+            _cancelSurfaceAtlasPreviews = null;
             closeShowroom();
             disconnectSelection();
             thumbnailBitmap?.Dispose();
@@ -540,6 +586,15 @@ public partial class MainWindow
         };
         Refresh();
         HighlightSelection();
+    }
+
+    private static PixelRect PaintPreviewArea(ShapeBounds page, ShapeBounds changes, int width, int height)
+    {
+        var left = Math.Clamp((int)Math.Floor((changes.MinX - page.MinX) / page.Width * width) - 2, 0, width - 1);
+        var top = Math.Clamp((int)Math.Floor((changes.MinY - page.MinY) / page.Height * height) - 2, 0, height - 1);
+        var right = Math.Clamp((int)Math.Ceiling((changes.MaxX - page.MinX) / page.Width * width) + 2, left + 1, width);
+        var bottom = Math.Clamp((int)Math.Ceiling((changes.MaxY - page.MinY) / page.Height * height) + 2, top + 1, height);
+        return new(left, top, right - left, bottom - top);
     }
 
     private static void UpdateLiveryMetadata(Document document, LiveryProject updated, string name)

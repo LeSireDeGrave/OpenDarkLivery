@@ -45,6 +45,11 @@ public sealed partial class StudioModelTests
         var mesh = (LiveryObjMesh)Field("_liveryMesh")!;
         var document = (Core.Document)((MainWindowViewModel)Field("_viewModel")!).Document;
         Assert.NotEmpty(document.StudioAtlases!.Others);
+        if (Environment.GetEnvironmentVariable("ODL_3D_PAINT_RECIPE") == "1")
+        {
+            await RunDirectSurfacePaint(window, document, mesh, output);
+            return;
+        }
         if (Environment.GetEnvironmentVariable("ODL_3D_OPERATION_RECIPE") == "1")
         {
             await RunGpuOperations(window, document, mesh, output);

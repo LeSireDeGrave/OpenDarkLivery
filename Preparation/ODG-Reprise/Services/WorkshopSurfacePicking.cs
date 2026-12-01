@@ -40,8 +40,13 @@ internal static class WorkshopSurfacePicking
     {
         var face = mesh.Faces[index];
         var uv = face.ActiveUv ? Blend(mesh.Uvs[face.A.Uv], mesh.Uvs[face.B.Uv], mesh.Uvs[face.C.Uv], barycentric) : (Vector2?)null;
-        var name = face.SourceTriangle >= 0 ? mesh.Source?.TriangleObject(face.SourceTriangle) : null;
-        return new(index, mesh.Islands[index], face.Material, name ?? face.Surface, face.Surface, barycentric, position, uv);
+        return new(index, mesh.Islands[index], face.Material, SurfaceName(mesh, index), face.Surface, barycentric, position, uv);
+    }
+
+    internal static string SurfaceName(LiveryObjMesh mesh, int index)
+    {
+        var face = mesh.Faces[index];
+        return (face.SourceTriangle >= 0 ? mesh.Source?.TriangleObject(face.SourceTriangle) : null) ?? face.Surface;
     }
 
     internal static Vector2 Blend(Vector2 a, Vector2 b, Vector2 c, Vector3 barycentric) =>

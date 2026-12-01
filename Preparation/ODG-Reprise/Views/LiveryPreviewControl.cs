@@ -50,7 +50,11 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
     private LiveryFrame? _frame;
     private Point? _pressed;
     private Point _last;
-    private bool _pan, _moved;
+    private bool _pan, _moved, _navigateOnly;
+    private (Point From, Point To)[] _surfaceOutline = [];
+    internal bool SurfaceEditing { get; set; }
+    internal bool SurfaceDrawingAvailable { get; set; }
+    internal bool CanPaintSurface => SurfaceDrawingAvailable && _mode == LiveryPreviewMode.Paint;
     private (int Width, int Height)? _routeSize;
     private IReadOnlyList<LiveryRoutePoint> _route = Array.Empty<LiveryRoutePoint>();
     private bool _curve;
@@ -85,6 +89,15 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
 
     internal void SetScene(ShowroomScene scene) { _scene = scene; QueueRender(); }
     internal void SetOtherAtlases(StudioAtlasTexture[] atlases) { _otherAtlases = atlases; QueueRender(); }
+    internal StudioAtlasTexture? OtherAtlas(int material) => Array.Find(_otherAtlases ?? [], a => a.Material == material);
+    internal void UpdateOtherAtlasRegion(StudioAtlasTexture source, PixelRect area, byte[] rgba)
+    {
+        var pixels = (byte[])source.Pixels.Clone();
+        for (var y = 0; y < area.Height; y++)
+            rgba.AsSpan(y * area.Width * 4, area.Width * 4).CopyTo(pixels.AsSpan(((area.Y + y) * source.Width + area.X) * 4));
+        SetOtherAtlases(Array.ConvertAll(_otherAtlases ?? [], atlas => atlas.Material == source.Material
+            ? atlas with { Pixels = pixels, Previous = source.Pixels, Dirty = area } : atlas));
+    }
     internal void SetProjection(bool orthographic)
     {
         _camera = _camera with { Orthographic = orthographic };
@@ -135,7 +148,7 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
         var now = Stopwatch.GetTimestamp();
         var elapsed = (float)Stopwatch.GetElapsedTime(_rotationTick, now).TotalSeconds;
         _rotationTick = now;
-        if (_running || !IsEffectivelyVisible || _pressed != null) return;
+        if (_running || !IsEffectivelyVisible || _pressed != null || SurfaceEditing) return;
         _camera = _camera with { Yaw = MathF.IEEERemainder(_camera.Yaw + _rotationSpeed * elapsed, MathF.Tau) };
         QueueRender();
     }
@@ -346,6 +359,7 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
         {
             context.FillRectangle(Brushes.Transparent, destination);
             if (RouteView is { } view) DrawRoute(context, ImageRect(view.Width, view.Height), view.Width, view.Height);
+            DrawSurfaceOutline(context);
             return;
         }
         context.FillRectangle(Brushes.DarkSlateGray, destination);
@@ -355,6 +369,23 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
         context.DrawImage(_bitmap, image);
         DrawSurfaceOverlay(context, image);
         DrawRoute(context, image, _frame.Width, _frame.Height);
+        DrawSurfaceOutline(context);
+    }
+
+    internal void SetSurfaceOutline((Point From, Point To)[] outline)
+    {
+        if (_surfaceOutline.Length == 0 && outline.Length == 0) return;
+        _surfaceOutline = outline;
+        InvalidateVisual();
+    }
+
+    private void DrawSurfaceOutline(DrawingContext context)
+    {
+        if (_surfaceOutline.Length == 0) return;
+        var shadow = new Pen(Brushes.Black, 3);
+        var line = new Pen(Brushes.White, 1.15);
+        foreach (var (from, to) in _surfaceOutline) context.DrawLine(shadow, from, to);
+        foreach (var (from, to) in _surfaceOutline) context.DrawLine(line, from, to);
     }
 
     private void DrawRoute(DrawingContext context, Rect image, int width, int height)
@@ -381,10 +412,11 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         var pointer = e.GetCurrentPoint(this);
-        if (!pointer.Properties.IsLeftButtonPressed && !pointer.Properties.IsRightButtonPressed) return;
+        if (!pointer.Properties.IsLeftButtonPressed && !pointer.Properties.IsRightButtonPressed && !pointer.Properties.IsMiddleButtonPressed) return;
         _pressed = _last = pointer.Position;
         _moved = false;
         _pan = pointer.Properties.IsRightButtonPressed;
+        _navigateOnly = pointer.Properties.IsMiddleButtonPressed;
         e.Pointer.Capture(this);
         e.Handled = true;
     }
@@ -408,19 +440,37 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
         RenderWhileMoving();
     }
 
+    internal void WarmSurfacePicking() => PrepareGpuPicking();
+
+    internal (LiveryCamera Camera, int Width, int Height, Func<SkiaSharp.SKPoint, WorkshopSurfaceHit?> Hit)? SurfaceRayFrame()
+    {
+        if (_pickingTree is not { } tree || Bounds.Width < 2 || Bounds.Height < 2) return null;
+        var width = (int)Math.Round(Bounds.Width);
+        var height = (int)Math.Round(Bounds.Height);
+        var camera = _camera;
+        var (mode, paint, other) = (_mode, _gpuPaint, _otherAtlases);
+        Func<int, Vector3, bool> visible = (face, weights) => IsFaceVisible(face, weights, mode, paint, other);
+        return (camera, width, height, point =>
+        {
+            if (point.X < 0 || point.Y < 0 || point.X >= width || point.Y >= height) return null;
+            var (origin, direction) = WorkshopSurfacePicking.Ray(mesh, camera, width, height, point.X, point.Y);
+            return tree.At(origin, direction, visible);
+        });
+    }
+
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         if (_pressed == null) return;
-        if (!_pan && !_moved && _workshopPicking && (_gpuActive || RouteFrame != null))
+        if (!_navigateOnly && !_pan && !_moved && _workshopPicking && (_gpuActive || RouteFrame != null))
             SurfacePicked?.Invoke(WorkshopHit(e.GetPosition(this)), e.KeyModifiers);
-        else if (!_pan && !_moved && _gpuActive && RoutePicked is { } route && RouteView is { } view)
+        else if (!_navigateOnly && !_pan && !_moved && _gpuActive && RoutePicked is { } route && RouteView is { } view)
         {
             var point = e.GetPosition(this);
             var image = ImageRect(view.Width, view.Height);
             if (GpuHit(point) != null)
                 route(new((point.X - image.X) / image.Width, (point.Y - image.Y) / image.Height));
         }
-        else if (!_pan && !_moved && RouteFrame is { } frame && Bounds.Width > 0 && Bounds.Height > 0)
+        else if (!_navigateOnly && !_pan && !_moved && RouteFrame is { } frame && Bounds.Width > 0 && Bounds.Height > 0)
         {
             var point = e.GetPosition(this);
             var image = ImageRect(frame);
@@ -449,7 +499,7 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
-        if (_routeSize != null) { e.Handled = true; return; }
+        if (_routeSize != null || SurfaceEditing) { e.Handled = true; return; }
         _manualFrame = true;
         _camera = _navigation.Wheel(_camera, e.Delta.Y);
         RenderWhileMoving();

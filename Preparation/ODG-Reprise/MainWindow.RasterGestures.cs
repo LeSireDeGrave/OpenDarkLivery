@@ -41,7 +41,7 @@ public partial class MainWindow
         if (!RasterActive || CanvasViewport.IsPanning || !pointer.Properties.IsLeftButtonPressed
             || _viewModel?.Document is not Document { Livery: { } project } document) return false;
         e.Handled = true;
-        if (_rasterPointer != null) return true;
+        if (_rasterPointer != null || _cancelSurfaceStroke != null) return true;
         surface.Focus();
         RasterStatus("");
         var size = RasterSize(project);
@@ -163,7 +163,9 @@ public partial class MainWindow
         return true;
     }
 
-    private bool BeginRasterStroke(Document document, LiveryProject project, (int Width, int Height) size)
+    private bool BeginRasterStroke(Document document, LiveryProject project, (int Width, int Height) size,
+        RasterBrush? projectedBrush = null, Func<SKPoint, double, IEnumerable<(int X, int Y, SKPoint Screen)>>? projection = null,
+        Func<SKPoint, (int X, int Y)?>? center = null)
     {
         byte[]? coverage = null;
         if (_rasterScope == RasterPaintScope.Selection)
@@ -199,7 +201,8 @@ public partial class MainWindow
             }
             coverage = PaintableIntersection(coverage, paintable);
         }
-        if (coverage != null) coverage = ProtectRasterScope(document, project, size, coverage);
+        if (coverage != null || projection != null)
+            coverage = ProtectRasterScope(document, project, size, coverage ?? PixelSelection.All(size.Width, size.Height).Coverage);
         var originalLayer = _rasterTarget is { } target && document.Layers.Contains(target) && project.IsRasterLayer(target.Id)
             ? target : null;
         if (originalLayer is { IsLocked: true } or { IsVisible: false })
@@ -212,30 +215,47 @@ public partial class MainWindow
             RasterStatus("Sélectionnez un calque raster contenant de la peinture.");
             return false;
         }
+        _rasterGesture = CreateRasterGesture(document, project, size, originalLayer, coverage,
+            projectedBrush ?? _rasterBrush, projection, center);
+        if (_rasterGesture == null) return false;
+        if (_rasterTool != RasterTool.Bucket) RedrawShapes();
+        return true;
+    }
+
+    private RasterGesture? CreateRasterGesture(Document document, LiveryProject project, (int Width, int Height) size,
+        ILayer? originalLayer, byte[]? coverage, RasterBrush brush,
+        Func<SKPoint, double, IEnumerable<(int X, int Y, SKPoint Screen)>>? projection = null,
+        Func<SKPoint, (int X, int Y)?>? center = null)
+    {
         var layer = originalLayer ?? NewRasterLayer(document);
         var settings = originalLayer == null ? new LiveryLayerSettings(layer.Id, Raster: new(size.Width, size.Height)) : project.Settings(layer);
         if (settings.Raster is not { } raster || (raster.Width, raster.Height) != size)
         {
             RasterStatus("Ce calque raster a une autre résolution. Créez un calque pour la résolution actuelle.");
-            return false;
+            return null;
         }
         var tiles = RasterPaintLayers.Read(document, layer.Shapes, size.Width, size.Height);
-        var stroke = new RasterPaintStroke(size.Width, size.Height, tiles, coverage, _rasterTool, _rasterBrush, _rasterInk);
+        var stroke = new RasterPaintStroke(size.Width, size.Height, tiles, coverage, _rasterTool, brush, _rasterInk, projection, center);
         var visual = new RasterPaintLayerControl(document, layer, settings, layer.Shapes);
-        _rasterGesture = new(document, project, layer, originalLayer == null, settings, tiles, stroke, visual);
-        if (_rasterTool != RasterTool.Bucket) RedrawShapes();
-        return true;
+        return new(document, project, layer, originalLayer == null, settings, tiles, stroke, visual);
     }
 
     private void CommitRasterStroke()
     {
         if (_rasterGesture is not { } gesture) return;
         _rasterGesture = null;
+        if (PrepareRasterChange(gesture) is not { } changes) { RedrawShapes(); return; }
+        gesture.Document.History.Push(new LiveryEdit(RasterToolName(_rasterTool), () => changes(true), () => changes(false)));
+        if (gesture.IsNew) SelectRasterLayer(gesture.Layer);
+        RedrawShapes();
+    }
+
+    private Action<bool>? PrepareRasterChange(RasterGesture gesture)
+    {
         var (document, project, layer, isNew, settings, originals, stroke, _) = gesture;
         if (document.Livery != project || !isNew && (!document.Layers.Contains(layer) || layer.IsLocked || !layer.IsVisible))
         {
-            RedrawShapes();
-            return;
+            return null;
         }
         var changes = new List<(ImageShape? Before, ImageShape? After)>();
         var raster = settings.Raster!;
@@ -247,14 +267,12 @@ public partial class MainWindow
             var after = pixels == null ? null : RasterPaintLayers.MakeTile(document, raster.Width, raster.Height, key, pixels, before?.Id);
             changes.Add((before, after));
         }
-        if (changes.Count == 0) { RedrawShapes(); return; }
+        if (changes.Count == 0) return null;
         var regions = changes.Select(change => (change.After ?? change.Before)!.GetWorldBounds()).ToArray();
         var changed = new ShapeBounds(regions.Min(region => region.MinX), regions.Min(region => region.MinY),
             regions.Max(region => region.MaxX), regions.Max(region => region.MaxY));
         var updated = isNew ? WithRasterSettings(project, settings) : project;
-        document.History.Push(new LiveryEdit(RasterToolName(_rasterTool), () => Apply(true), () => Apply(false)));
-        if (isNew) SelectRasterLayer(layer);
-        RedrawShapes();
+        return Apply;
 
         void Apply(bool forward)
         {
@@ -280,6 +298,7 @@ public partial class MainWindow
     private void CancelRasterGesture()
     {
         var redraw = _rasterGesture != null;
+        var dirty = _rasterGesture?.DraftBounds;
         _rasterGesture = null;
         _queuedRasterPreview = null;
         _sprayClock.Stop();
@@ -287,6 +306,7 @@ public partial class MainWindow
         _rasterPointer = null;
         _rasterPoints.Clear();
         pointer?.Capture(null);
+        if (dirty is { } region) _refreshRasterWorkshop?.Invoke(region);
         if (redraw) RedrawShapes();
     }
 
@@ -296,7 +316,8 @@ public partial class MainWindow
             || _viewModel?.Document is not Document { Livery: { } project } document) return false;
         if (e.Key == Key.Escape)
         {
-            if (_rasterPointer != null || _rasterPoints.Count > 0) { CancelRasterGesture(); CanvasViewport.RefreshPaintOverlay(); }
+            if (_cancelSurfaceStroke is { } stop) stop();
+            else if (_rasterPointer != null || _rasterPoints.Count > 0) { CancelRasterGesture(); CanvasViewport.RefreshPaintOverlay(); }
             else if (_pixelSelection != null) SetPixelSelection(null);
             else StopRasterTool();
             return e.Handled = true;

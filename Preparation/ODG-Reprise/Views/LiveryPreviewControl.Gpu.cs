@@ -169,21 +169,24 @@ internal sealed partial class LiveryPreviewControl
         return _pickingTree.At(ray.Origin, ray.Direction, IsGpuFaceVisible);
     }
 
-    private bool IsGpuFaceVisible(int index, Vector3 weights)
+    private bool IsGpuFaceVisible(int index, Vector3 weights) =>
+        IsFaceVisible(index, weights, _mode, _gpuPaint, _otherAtlases);
+
+    private bool IsFaceVisible(int index, Vector3 weights, LiveryPreviewMode mode, GpuPaint? paint, StudioAtlasTexture[]? atlases)
     {
         var face = mesh.Faces[index];
         if (mesh.Source is not { } source) return true;
         var material = source.Material(face.Material);
         if (material.Alpha is not ("MASK" or "BLEND")) return true;
         var alpha = material.Color.W;
-        if (_mode == LiveryPreviewMode.Paint)
+        if (mode == LiveryPreviewMode.Paint)
         {
             var textureUv = WorkshopSurfacePicking.Blend(Uv(face.A), Uv(face.B), Uv(face.C), weights);
             var original = (material.Placement ?? ModelTexturePlacement.Default).Map(textureUv);
-            var other = _otherAtlases?.FirstOrDefault(atlas => atlas.Material == face.Material);
-            if (other != null && face.SourceTriangle >= 0 && source.PaintTriangleUvs(face.SourceTriangle, other.Uv) is { } paint)
-                alpha *= Sample(other.Pixels, other.Width, other.Height, WorkshopSurfacePicking.Blend(paint.A, paint.B, paint.C, weights), 3);
-            else if (face.ActiveUv && _gpuPaint is { } active)
+            var other = atlases?.FirstOrDefault(atlas => atlas.Material == face.Material);
+            if (other != null && face.SourceTriangle >= 0 && source.PaintTriangleUvs(face.SourceTriangle, other.Uv) is { } secondary)
+                alpha *= Sample(other.Pixels, other.Width, other.Height, WorkshopSurfacePicking.Blend(secondary.A, secondary.B, secondary.C, weights), 3);
+            else if (face.ActiveUv && paint is { } active)
                 alpha *= Sample(active.Pixels, active.Width, active.Height,
                     WorkshopSurfacePicking.Blend(mesh.Uvs[face.A.Uv], mesh.Uvs[face.B.Uv], mesh.Uvs[face.C.Uv], weights), 3);
             else if (material.Image is { } id && source.PreviewImage(id) is { } image)

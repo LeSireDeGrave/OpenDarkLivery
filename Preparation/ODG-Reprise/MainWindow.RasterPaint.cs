@@ -22,7 +22,12 @@ namespace OpenDarkLivery.Candidate;
 public partial class MainWindow
 {
     private sealed record RasterGesture(Document Document, LiveryProject Project, ILayer Layer, bool IsNew,
-        LiveryLayerSettings Settings, Dictionary<PaintTile, ImageShape> Original, RasterPaintStroke Stroke, RasterPaintLayerControl Visual);
+        LiveryLayerSettings Settings, Dictionary<PaintTile, ImageShape> Original, RasterPaintStroke Stroke, RasterPaintLayerControl Visual)
+    {
+        internal Dictionary<PaintTile, ImagePixels> Draft { get; } = [];
+        internal ShapeBounds? DraftBounds { get; set; }
+        internal RasterDraft RasterDraft => new(Layer, Settings, IsNew, Draft);
+    }
 
     private RasterTool _rasterTool;
     private RasterPaintScope _rasterScope;
@@ -52,8 +57,9 @@ public partial class MainWindow
 
     private bool RasterSelectionTool => _rasterTool >= RasterTool.Rectangle;
     private bool RasterDabTool => _rasterTool is RasterTool.Brush or RasterTool.Spray or RasterTool.Smudge or RasterTool.Eraser;
-    private bool RasterActive => _rasterTool != RasterTool.None && !IsFinalArtworkPreview && _artworkView == ArtworkView.Creation
-        && _workshopDisplay == WorkshopDisplay.Composition && _workshopLayout != 1 && _workshopMaximizedPane != 1
+    private bool RasterActive => RasterToolsAvailable && _workshopLayout != 1 && _workshopMaximizedPane != 1;
+    private bool RasterToolsAvailable => _rasterTool != RasterTool.None && !IsFinalArtworkPreview && _artworkView == ArtworkView.Creation
+        && _workshopDisplay == WorkshopDisplay.Composition
         && !WorkshopStart.IsVisible && !WorkshopOperation.IsVisible;
 
     private static (int Width, int Height) RasterSize(LiveryProject project)
@@ -120,7 +126,8 @@ public partial class MainWindow
         EndColorTool();
         EndMeasurement();
         if (_symmetryActive) CancelSymmetry();
-        ShowStudioCreation();
+        ShowStudioCreation(_surfacePaintEnabled && _activeWorkshop3d is { CanPaintSurface: true, IsEffectivelyVisible: true }
+            && tool is >= RasterTool.Brush and <= RasterTool.Gradient);
         if (tool == RasterTool.None) return;
         _rasterTool = tool;
         _selectionService.DeselectAll();
@@ -136,6 +143,7 @@ public partial class MainWindow
     private void StopRasterTool(bool resetSelection = false)
     {
         var wasActive = _rasterTool != RasterTool.None;
+        _cancelSurfaceStroke?.Invoke();
         CancelRasterGesture();
         _rasterTool = RasterTool.None;
         _rasterPosition = null;
@@ -172,9 +180,35 @@ public partial class MainWindow
         {
             if (!ReferenceEquals(_queuedRasterPreview, gesture)) return;
             _queuedRasterPreview = null;
-            if (ReferenceEquals(_rasterGesture, gesture)) gesture.Visual.UpdateTiles(gesture.Stroke.Preview());
+            if (ReferenceEquals(_rasterGesture, gesture)) PublishRasterPreview(gesture);
         }, DispatcherPriority.Render);
     }
+
+    private ShapeBounds? PublishRasterPreview(RasterGesture gesture)
+    {
+        var changed = gesture.Stroke.Preview().ToArray();
+        if (changed.Length == 0) return null;
+        gesture.Visual.UpdateTiles(changed);
+        var page = gesture.Document.PageBounds;
+        var raster = gesture.Settings.Raster!;
+        ShapeBounds? dirty = null;
+        foreach (var (tile, pixels) in changed)
+        {
+            gesture.Draft[tile] = pixels;
+            var bounds = new ShapeBounds(page.MinX + tile.X * page.Width / raster.Width,
+                page.MinY + tile.Y * page.Height / raster.Height,
+                page.MinX + (tile.X + pixels.Width) * page.Width / raster.Width,
+                page.MinY + (tile.Y + pixels.Height) * page.Height / raster.Height);
+            dirty = MergeRasterBounds(dirty, bounds);
+        }
+        gesture.DraftBounds = MergeRasterBounds(gesture.DraftBounds, dirty!.Value);
+        if (ReferenceEquals(gesture.Document, _viewModel?.Document)) _refreshRasterWorkshop?.Invoke(dirty.Value);
+        return dirty;
+    }
+
+    private static ShapeBounds MergeRasterBounds(ShapeBounds? old, ShapeBounds region) => old is { } bounds
+        ? new(Math.Min(bounds.MinX, region.MinX), Math.Min(bounds.MinY, region.MinY),
+            Math.Max(bounds.MaxX, region.MaxX), Math.Max(bounds.MaxY, region.MaxY)) : region;
 
     private void BuildRasterContext()
     {

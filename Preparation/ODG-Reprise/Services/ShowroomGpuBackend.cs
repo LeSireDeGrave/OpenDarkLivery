@@ -253,7 +253,7 @@ internal sealed unsafe class ShowroomGpuBackend : IDisposable
         var pbr = material.Pbr;
         var other = atlases.GetValueOrDefault(batch.Material);
         var isActive = batch.Painted && other == null;
-        var paint = batch.Painted ? other == null ? frame.Active : new(other.Pixels, other.Width, other.Height) : null;
+        var paint = batch.Painted ? other == null ? frame.Active : new(other.Pixels, other.Width, other.Height, other.Previous, other.Dirty) : null;
         I("painted", batch.Painted ? 1 : 0);
         I("hasPaint", paint == null ? 0 : 1);
         if (paint != null)

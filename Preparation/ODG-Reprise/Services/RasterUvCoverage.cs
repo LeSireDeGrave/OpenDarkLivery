@@ -129,6 +129,26 @@ internal sealed class RasterUvCoverage(int width, int height, byte[] coverage, L
 
     internal bool UsesMesh => mesh != null;
 
+    internal bool IsShared(int x, int y)
+    {
+        if (mesh == null) return false;
+        var point = new SKPoint(x + .5f, y + .5f);
+        _meshLookup ??= new MeshLookup(mesh, width, height);
+        var first = -1;
+        var interiors = 0;
+        foreach (var i in _meshLookup.At(x, y))
+        {
+            var face = mesh.Faces[i];
+            if (!face.ActiveUv || !Inside(point, Uv(mesh, face.A, width, height), Uv(mesh, face.B, width, height),
+                Uv(mesh, face.C, width, height), out var interior)) continue;
+            if (first >= 0 && (mesh.Islands[first] != mesh.Islands[i] || mesh.Faces[first].Surface != face.Surface
+                || mesh.Faces[first].Material != face.Material)) return true;
+            first = i;
+            if (interior && ++interiors > 1) return true;
+        }
+        return false;
+    }
+
     internal string[] SurfaceNamesAt(int x, int y)
     {
         if (mesh == null || (uint)x >= width || (uint)y >= height) return [];

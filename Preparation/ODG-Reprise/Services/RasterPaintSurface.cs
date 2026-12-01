@@ -22,6 +22,9 @@ internal readonly record struct PaintTile(int X, int Y)
     internal static PaintTile At(int x, int y) => new(x / Size * Size, y / Size * Size);
 }
 
+internal sealed record RasterDraft(ILayer Layer, LiveryLayerSettings Settings, bool IsNew,
+    IReadOnlyDictionary<PaintTile, ImagePixels> Pixels);
+
 internal static class RasterPaintLayers
 {
     internal const string MaskName = "Masque du calque raster";
@@ -76,7 +79,9 @@ internal static class RasterPaintLayers
 }
 
 internal sealed class RasterPaintStroke(int width, int height, IReadOnlyDictionary<PaintTile, ImageShape> source,
-    byte[]? coverage, RasterTool tool, RasterBrush brush, VectorColor color)
+    byte[]? coverage, RasterTool tool, RasterBrush brush, VectorColor color,
+    Func<SKPoint, double, IEnumerable<(int X, int Y, SKPoint Screen)>>? project = null,
+    Func<SKPoint, (int X, int Y)?>? projectCenter = null)
 {
     private readonly Dictionary<PaintTile, byte[]> _original = new();
     private readonly Dictionary<PaintTile, byte[]> _changed = new();
@@ -161,12 +166,12 @@ internal sealed class RasterPaintStroke(int width, int height, IReadOnlyDictiona
 
     internal void Air() { if (_last is { } point) Stamp(point, _lastPressure); }
 
-    internal void Bucket(int x, int y, int tolerance)
+    internal void Bucket(int x, int y, int tolerance, Func<int, int, bool>? surface = null)
     {
         if (!Allows(x, y)) return;
         var target = Sample(x, y);
         var area = PixelSelection.Flood(width, height, x, y,
-            (px, py) => Allows(px, py) && PixelSelection.Similar(Sample(px, py), target, tolerance));
+            (px, py) => Allows(px, py) && surface?.Invoke(px, py) != false && PixelSelection.Similar(Sample(px, py), target, tolerance));
         ApplyArea(area, (_, _) => color, brush.Opacity);
     }
 
@@ -177,12 +182,34 @@ internal sealed class RasterPaintStroke(int width, int height, IReadOnlyDictiona
         var lengthSquared = dx * dx + dy * dy;
         if (lengthSquared < 1) return;
         var area = coverage == null ? PixelSelection.All(width, height) : new PixelSelection(width, height, coverage);
-        ApplyArea(area, (x, y) =>
+        ApplyArea(area, (x, y) => GradientInk(start, end, new(x + .5f, y + .5f), other), brush.Opacity);
+    }
+
+    internal void ProjectedGradient(SKPoint start, SKPoint end, VectorColor other,
+        IEnumerable<(int X, int Y, SKPoint Screen)> pixels)
+    {
+        if (SKPoint.Distance(start, end) < 1) return;
+        foreach (var (x, y, screen) in pixels)
+            if (Allows(x, y)) Paint(x, y, GradientInk(start, end, screen, other), brush.Opacity);
+    }
+
+    internal void ResetProjectedPreview()
+    {
+        foreach (var (key, bytes) in _changed)
         {
-            var t = Math.Clamp(((x + .5 - start.X) * dx + (y + .5 - start.Y) * dy) / lengthSquared, 0, 1);
-            byte Interpolate(byte a, byte b) => (byte)Math.Round(a + (b - a) * t);
-            return new(Interpolate(color.R, other.R), Interpolate(color.G, other.G), Interpolate(color.B, other.B), Interpolate(color.A, other.A));
-        }, brush.Opacity);
+            if (Original(key) is { } original) original.CopyTo(bytes, 0);
+            else Array.Clear(bytes);
+            _dirty.Add(key);
+        }
+    }
+
+    private VectorColor GradientInk(SKPoint start, SKPoint end, SKPoint sample, VectorColor other)
+    {
+        var dx = end.X - start.X;
+        var dy = end.Y - start.Y;
+        var t = Math.Clamp(((sample.X - start.X) * dx + (sample.Y - start.Y) * dy) / (dx * dx + dy * dy), 0, 1);
+        byte Interpolate(byte a, byte b) => (byte)Math.Round(a + (b - a) * t);
+        return new(Interpolate(color.R, other.R), Interpolate(color.G, other.G), Interpolate(color.B, other.B), Interpolate(color.A, other.A));
     }
 
     private void ApplyArea(PixelSelection area, Func<int, int, VectorColor> ink, double amount)
@@ -212,7 +239,9 @@ internal sealed class RasterPaintStroke(int width, int height, IReadOnlyDictiona
         }
         if (tool == RasterTool.Smudge)
         {
-            var sampled = Sample((int)Math.Floor(point.X), (int)Math.Floor(point.Y));
+            var at = projectCenter == null ? ((int)Math.Floor(point.X), (int)Math.Floor(point.Y)) : projectCenter(point);
+            if (at is not { } center) return;
+            var sampled = Sample(center.Item1, center.Item2);
             var carry = _smudge ?? (sampled.R, sampled.G, sampled.B, sampled.A);
             if (carry.A > 1)
                 Dab(point, radius, amount, new((byte)carry.R, (byte)carry.G, (byte)carry.B, (byte)carry.A));
@@ -226,20 +255,29 @@ internal sealed class RasterPaintStroke(int width, int height, IReadOnlyDictiona
 
     private void Dab(SKPoint center, double radius, double amount, VectorColor ink)
     {
+        var hard = Math.Max(0, radius * brush.Hardness - .5);
+        var outer = radius + .5;
+        if (project != null)
+        {
+            foreach (var (x, y, screen) in project(center, outer))
+                Apply(x, y, screen.X, screen.Y);
+            return;
+        }
         var left = Math.Max(0, (int)Math.Floor(center.X - radius - .5));
         var top = Math.Max(0, (int)Math.Floor(center.Y - radius - .5));
         var right = Math.Min(width - 1, (int)Math.Ceiling(center.X + radius + .5));
         var bottom = Math.Min(height - 1, (int)Math.Ceiling(center.Y + radius + .5));
-        var hard = Math.Max(0, radius * brush.Hardness - .5);
-        var outer = radius + .5;
         for (var y = top; y <= bottom; y++)
         for (var x = left; x <= right; x++)
+            Apply(x, y, x + .5, y + .5);
+
+        void Apply(int x, int y, double screenX, double screenY)
         {
-            if (!Allows(x, y)) continue;
-            var dx = x + .5 - center.X;
-            var dy = y + .5 - center.Y;
+            if (!Allows(x, y)) return;
+            var dx = screenX - center.X;
+            var dy = screenY - center.Y;
             var distanceSquared = dx * dx + dy * dy;
-            if (distanceSquared >= outer * outer) continue;
+            if (distanceSquared >= outer * outer) return;
             var falloff = distanceSquared <= hard * hard ? 1 : (outer - Math.Sqrt(distanceSquared)) / (outer - hard);
             Paint(x, y, ink, amount * falloff);
         }

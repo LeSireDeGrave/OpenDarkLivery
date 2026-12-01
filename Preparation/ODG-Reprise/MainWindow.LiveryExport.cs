@@ -710,7 +710,7 @@ public partial class MainWindow
     internal byte[] CaptureLiveryPaint(Document document, LiveryProject project, ImagePixels? overlay, int width, int height,
         LiveryVariant? variant = null, bool preserveAlpha = false, Func<ILayer, IEnumerable<IShape>>? rootShapes = null,
         bool applyUvPadding = true, bool matchWorkingVisibility = false, Avalonia.PixelRect? previewArea = null,
-        Func<IShape, DocumentAffine?>? previewTransform = null)
+        Func<IShape, DocumentAffine?>? previewTransform = null, RasterDraft? rasterDraft = null)
     {
         ITextShape RenderText(ITextShape source)
         {
@@ -734,7 +734,7 @@ public partial class MainWindow
                 : (layer.Id == paintLayer && project.IsExportVisible(layer)) || ArtworkLayerRoles.IncludesPaintLayer(document, project, layer, variant),
             respectLayerVisibility: false, rootShapes: rootShapes,
             includeShape: (layer, shape) => layer.Id == paintLayer || ArtworkLayerRoles.ForShape(document, layer, shape) == ArtworkLayerRole.Decoration,
-            firstLayer: paintLayer, previewTransform: previewTransform);
+            firstLayer: paintLayer, previewTransform: previewTransform, rasterDraft: rasterDraft);
         var artwork = previewArea is { } area ? scene.ReadTexturePixels(width, height, area)
             : project.Game == "studio3d" ? scene.ReadTexturePixels(width, height, new Avalonia.PixelRect(0, 0, width, height))
             : LiveryTextures.ReadRenderedPng(scene.EncodeTexture(width, height));

@@ -7,7 +7,8 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal enum ShowroomEnvironment { Dark, Light, Outdoor, Transparent, Image }
 internal enum ShowroomFinish { Original, Matte, Satin, Gloss, Metallic, Carbon, Glass }
-internal sealed record StudioAtlasTexture(int Material, int Uv, int Width, int Height, byte[] Pixels);
+internal sealed record StudioAtlasTexture(int Material, int Uv, int Width, int Height, byte[] Pixels,
+    byte[]? Previous = null, Avalonia.PixelRect? Dirty = null);
 
 internal sealed record ShowroomScene(ShowroomEnvironment Environment = ShowroomEnvironment.Dark,
     ShowroomFinish Finish = ShowroomFinish.Original, float Exposure = 0, float Key = 1, float Fill = 1,
