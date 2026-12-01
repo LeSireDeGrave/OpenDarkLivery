@@ -17,6 +17,11 @@ internal readonly record struct MeshFace(MeshCorner A, MeshCorner B, MeshCorner 
 internal sealed record LiveryObjMesh(Vector3[] Positions, Vector2[] Uvs, MeshFace[] Faces, int[] Islands, string Sha256)
 {
     internal StudioModel? Source { get; init; }
+    internal IReadOnlyDictionary<int, ModelMaterial>? SceneryMaterials { get; init; }
+    internal SceneryContact? ContactShadow { get; init; }
+    internal bool IsScenery(int material) => SceneryMaterials?.ContainsKey(material) == true;
+    internal ModelMaterial? Material(int index) =>
+        SceneryMaterials?.TryGetValue(index, out var material) == true ? material : Source?.Material(index);
     internal int? PaintMaterial { get; init; }
     internal bool HasActiveUvs => Faces.Any(face => face.ActiveUv);
     internal static LiveryObjMesh Read(string path)

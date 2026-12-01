@@ -20,10 +20,14 @@ internal static class ShowroomGpuShaders
         uniform vec2 projectionScale;
         uniform vec2 pan;
         uniform float distanceToCamera;
+        uniform float focusDepth;
+        uniform vec2 opticalOffset;
+        uniform vec2 cameraTranslation;
         uniform int orthographic;
         uniform vec4 tile;
         uniform int background;
         out vec3 viewPosition;
+        out vec3 modelPosition;
         out vec3 vertexNormal;
         out vec2 paint;
         out vec2 base;
@@ -45,10 +49,12 @@ internal static class ShowroomGpuShaders
             vec3 p = (rotation * vec4(position, 1.0)).xyz;
             float w = orthographic != 0 ? 1.0 : distanceToCamera + p.z;
             float scale = orthographic != 0 ? 1.0 / distanceToCamera : 1.0;
-            vec2 projected = p.xy * projectionScale * scale + pan * w;
+            vec2 shift = opticalOffset * ((distanceToCamera + p.z) / focusDepth - 1.0) - cameraTranslation;
+            vec2 projected = (p.xy + shift) * projectionScale * scale + pan * w;
             float z = orthographic != 0 ? p.z / 16.0 : 1.001 * w - 0.10005;
             gl_Position = vec4(projected * tile.xy + tile.zw * w, z, w);
             viewPosition = p;
+            modelPosition = position;
             vertexNormal = (rotation * vec4(normal, 0.0)).xyz;
             paint = paintUv; base = baseUv; metal = metalUv; bump = normalUv;
             ao = aoUv; emission = emissionUv; bary = corner; islandId = island; surfaceId = surface;
@@ -57,6 +63,7 @@ internal static class ShowroomGpuShaders
 
     internal const string Fragment = """
         in vec3 viewPosition;
+        in vec3 modelPosition;
         in vec3 vertexNormal;
         in vec2 paint;
         in vec2 base;
@@ -73,10 +80,14 @@ internal static class ShowroomGpuShaders
         uniform int hasMetal, hasNormal, hasAo, hasEmission, hasOpacity, hasHdri, hasBackdrop, hasSelection, showHover;
         uniform int hasIslands;
         uniform int reflections, floorEnabled, shadowEnabled;
+        uniform int scenery;
+        uniform vec4 contactFootprint;
+        uniform float contactGround;
         uniform vec4 baseColor, selectionBox;
         uniform vec3 emissionFactor;
         uniform float cutoff, metallic, roughness, normalStrength, aoStrength, coat, exposure, lightAngle, hoverIsland, hoverSurface;
-        uniform vec2 lights, backgroundAspect;
+        uniform vec2 lights, backgroundAspect, lightDistances;
+        uniform vec3 keyDirection, fillDirection, keyColor, fillColor, whiteGain;
         uniform vec4 basePlacement, metalPlacement, normalPlacement, aoPlacement, emissionPlacement;
         uniform vec3 baseSampling, metalSampling, normalSampling, aoSampling, emissionSampling;
         uniform sampler2D paintTex, baseTex, metalTex, normalTex, aoTex, emissionTex, opacityTex, hdriTex, selectionTex, islandsTex;
@@ -175,21 +186,41 @@ internal static class ShowroomGpuShaders
             vec3 emitted = mode == 0 ? emissionFactor : vec3(0.0);
             if (hasEmission != 0) emitted *= linearColor(texture(emissionTex, place(emission, emissionPlacement, emissionSampling)).rgb);
             if (mode == 5) { color = vec4(0.56, 0.58, 0.62, 1.0); m = 0.0; r = 0.8; }
-            vec3 keyLight = rotatedLight(vec3(-0.45,0.75,-0.65));
-            vec3 fillLight = rotatedLight(vec3(0.9,0.2,0.55));
+            vec3 keyLight = dot(keyDirection,keyDirection) == 0.0 ? rotatedLight(vec3(-0.45,0.75,-0.65)) : keyDirection;
+            vec3 fillLight = dot(fillDirection,fillDirection) == 0.0 ? rotatedLight(vec3(0.9,0.2,0.55)) : fillDirection;
+            vec2 lightGain = lights;
+            if (lightDistances.x > 0.0) {
+                vec3 delta = keyLight * lightDistances.x - viewPosition;
+                float dist = max(length(delta), 0.001);
+                keyLight = delta / dist;
+                lightGain.x *= pow(lightDistances.x / dist, 2.0);
+            }
+            if (lightDistances.y > 0.0) {
+                vec3 delta = fillLight * lightDistances.y - viewPosition;
+                float dist = max(length(delta), 0.001);
+                fillLight = delta / dist;
+                lightGain.y *= pow(lightDistances.y / dist, 2.0);
+            }
             vec3 view = vec3(0.0,0.0,-1.0);
             float nh = max(0.0, dot(n, normalize(keyLight + view)));
             vec3 fresnel = mix(mix(vec3(0.04), color.rgb, m), vec3(1.0), pow(1.0-clamp(dot(n,view),0.0,1.0),5.0));
-            float diffuse = (environment == 2 ? 0.56 : 0.32) * occ
-                + 0.55 * lights.x * max(0.0,dot(n,keyLight)) + 0.23 * lights.y * max(0.0,dot(n,fillLight));
-            vec3 reflection = reflections != 0 ? pow(nh,2.0+120.0*(1.0-r)*(1.0-r)) * (1.0-0.65*r) * lights.x * fresnel
+            vec3 diffuse = vec3((environment == 2 ? 0.56 : 0.32) * occ)
+                + 0.55 * lightGain.x * max(0.0,dot(n,keyLight)) * keyColor + 0.23 * lightGain.y * max(0.0,dot(n,fillLight)) * fillColor;
+            vec3 reflection = reflections != 0 ? pow(nh,2.0+120.0*(1.0-r)*(1.0-r)) * (1.0-0.65*r) * lightGain.x * fresnel * keyColor
                 + vec3(coat * 0.24 * pow(nh,85.0)) : vec3(0.0);
             if (hasHdri != 0) {
                 diffuse *= 0.6 + 0.4*clamp(dot(environmentLight(n),vec3(0.2126,0.7152,0.0722)),0.0,4.0);
                 if (reflections != 0) reflection += 0.17*fresnel*environmentLight(reflect(-view,n))/(1.0+r);
             }
-            vec3 rgb = displayColor((unlit != 0 && mode == 0 && finishMode == 0 ? color.rgb
-                : color.rgb*diffuse*(1.0-0.25*m)+reflection+emitted)*exp2(exposure));
+            vec3 shaded = unlit != 0 && mode == 0 && finishMode == 0 ? color.rgb
+                : color.rgb*diffuse*(1.0-0.25*m)+reflection+emitted;
+            if (scenery != 0 && shadowEnabled != 0) {
+                float radius = length((modelPosition.xz - contactFootprint.xy) / contactFootprint.zw);
+                float footprint = 1.0 - smoothstep(0.64,1.28,radius);
+                float height = 1.0 - smoothstep(0.006,0.09,abs(modelPosition.y-contactGround));
+                shaded *= 1.0 - 0.63 * footprint * height;
+            }
+            vec3 rgb = displayColor(shaded*whiteGain*exp2(exposure));
             if (mode == 4) {
                 vec3 edge = smoothstep(vec3(0.0), fwidth(bary) * 1.4, bary);
                 rgb = mix(vec3(0.55,0.84,1.0),vec3(0.125,0.16,0.2),min(edge.x,min(edge.y,edge.z)));

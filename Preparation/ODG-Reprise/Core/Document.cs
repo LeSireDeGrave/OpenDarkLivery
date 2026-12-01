@@ -438,6 +438,7 @@ public sealed partial class Document : IDocument
         var activeId = preparedLayers.Any(layer => layer.Id == imported.ActiveLayerId)
             ? imported.ActiveLayerId : preparedLayers[0].Id;
         Livery = null;
+        Presentation = null;
         PortableModel = null;
         EmbeddedUvProfile = null;
         StudioAtlases = null;
@@ -485,6 +486,7 @@ public sealed partial class Document : IDocument
             _filePath = null;
             OdlId = Guid.NewGuid();
             Livery = null;
+            Presentation = null;
             PortableModel = null;
             EmbeddedUvProfile = null;
             StudioAtlases = null;

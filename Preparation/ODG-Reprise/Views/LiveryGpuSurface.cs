@@ -30,7 +30,7 @@ internal sealed class LiveryGpuSurface(LiveryObjMesh mesh) : OpenGlControlBase
     private double? _fps;
     private long _lastNotice;
 
-    private sealed record CaptureRequest(GpuShowroomFrame Frame, TaskCompletionSource<byte[]> Completion);
+    private sealed record CaptureRequest(GpuShowroomFrame Frame, TaskCompletionSource<byte[]> Completion, CancellationToken Token);
     internal event Action<GpuShowroomMetrics>? Presented;
     internal event Action<string>? Failed;
     internal bool EverInitialized { get; private set; }
@@ -74,14 +74,16 @@ internal sealed class LiveryGpuSurface(LiveryObjMesh mesh) : OpenGlControlBase
         }
     }
 
-    internal Task<byte[]> Capture(GpuShowroomFrame frame)
+    internal async Task<byte[]> Capture(GpuShowroomFrame frame, CancellationToken token = default)
     {
         if (!HasBackend || _geometry == null || _capture != null)
             throw new InvalidOperationException("La surface OpenGL est indisponible pour la capture.");
         var completion = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _capture = new(frame, completion);
+        var request = new CaptureRequest(frame, completion, token);
+        _capture = request;
         RequestNextFrameRendering();
-        return completion.Task;
+        try { return await completion.Task.WaitAsync(token); }
+        finally { if (ReferenceEquals(_capture, request)) _capture = null; }
     }
 
     protected override void OnOpenGlInit(GlInterface gl)
@@ -112,7 +114,7 @@ internal sealed class LiveryGpuSurface(LiveryObjMesh mesh) : OpenGlControlBase
         if (_capture is { } pending)
         {
             _capture = null;
-            try { pending.Completion.TrySetResult(_backend.Capture(_geometry, pending.Frame, fb)); }
+            try { pending.Completion.TrySetResult(_backend.Capture(_geometry, pending.Frame, fb, pending.Token)); }
             catch (Exception error) { pending.Completion.TrySetException(error); }
         }
         try

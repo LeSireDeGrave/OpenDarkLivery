@@ -32,6 +32,14 @@ internal sealed partial class LiveryPreviewControl
         QueueRender();
     }
 
+    internal void UseStudioCamera(LiveryCamera camera, ShowroomScene scene)
+    {
+        _manualFrame = true;
+        _camera = camera;
+        _scene = scene;
+        QueueRender();
+    }
+
     internal void SetWorkshopPicking(bool active)
     {
         _workshopPicking = active;

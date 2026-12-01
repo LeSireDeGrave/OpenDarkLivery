@@ -23,6 +23,7 @@ internal sealed partial class LiveryPreviewControl
     private bool _gpuContextDelayed;
     private string? _gpuFailure;
     internal GpuShowroomMetrics? GpuMetrics => _gpuActive ? _gpu?.Metrics : null;
+    internal bool HasRenderingDecision => GpuMetrics != null || _forceSoftware || _gpuContextDelayed || _gpuFailure != null;
     internal string? GpuFailure => _gpuFailure;
     internal string? GraphicsDescription { get; private set; }
     private bool GpuMode => _mode is LiveryPreviewMode.Paint or LiveryPreviewMode.Wireframe or LiveryPreviewMode.Neutral;

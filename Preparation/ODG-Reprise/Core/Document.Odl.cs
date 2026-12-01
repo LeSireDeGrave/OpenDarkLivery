@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenDarkLivery.Candidate.Core.Persistence;
+using OpenDarkLivery.Candidate.Services;
 
 namespace OpenDarkLivery.Candidate.Core;
 
@@ -13,6 +14,7 @@ public sealed partial class Document
     internal OdlAttachment? PortableModel { get; set; }
     internal OdlAttachment? EmbeddedUvProfile { get; set; }
     internal StudioAtlases? StudioAtlases { get; set; }
+    internal StudioPresentation? Presentation { get; set; }
     internal ShapeBounds? RasterChangeBounds { get; set; }
     internal bool PresentationOnlyChange { get; set; }
     internal LayeredSource? LayeredSource { get; set; }
@@ -37,6 +39,7 @@ public sealed partial class Document
         PortableModel = prepared.PortableModel;
         EmbeddedUvProfile = prepared.EmbeddedUvProfile;
         StudioAtlases = prepared.StudioAtlases;
+        Presentation = prepared.Presentation;
         LayeredSource = prepared.LayeredSource;
         OdlOriginalImages = prepared.OdlOriginalImages;
         OdlOriginalImageObjects = prepared.OdlOriginalImageObjects;

@@ -154,30 +154,36 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
     }
 
     internal async Task<byte[]> CaptureShowroom(int width, int height, bool jpeg, bool transparent,
-        StudioAtlasTexture? active = null, StudioAtlasTexture[]? nativeAtlases = null)
+        StudioAtlasTexture? active = null, StudioAtlasTexture[]? nativeAtlases = null, LiveryCamera? shot = null,
+        ShowroomScene? lighting = null, bool antialias = true, CancellationToken token = default)
     {
         var cost = ShowroomQuality.PhotoCost(width, height, jpeg);
         var (camera, mode, texture, tw, th, scene) = (_camera, _mode, _texture, _textureWidth, _textureHeight,
             _scene ?? new ShowroomScene());
+        token.ThrowIfCancellationRequested();
+        if (shot is { } explicitCamera) camera = explicitCamera;
+        if (lighting != null) scene = lighting;
+        if (shot != null) mode = LiveryPreviewMode.Paint;
         if (active != null) (texture, tw, th) = (active.Pixels, active.Width, active.Height);
         if (transparent && !jpeg) scene = scene with { Environment = ShowroomEnvironment.Transparent };
         if (jpeg && scene.Environment == ShowroomEnvironment.Transparent) scene = scene with { Environment = ShowroomEnvironment.Dark };
         var atlases = nativeAtlases ?? _otherAtlases;
-        if (showroom && !_manualFrame) camera = LiveryPreviewRenderer.FrameModel(mesh, camera, width, height);
+        if (shot == null && showroom && !_manualFrame) camera = LiveryPreviewRenderer.FrameModel(mesh, camera, width, height);
         if (_gpuActive && _gpu is { HasBackend: true } surface)
         {
             try
             {
                 using var memory = RasterMemoryBudget.Reserve(cost, width, height);
                 var paint = texture != null ? new GpuPaint(texture, tw, th) : null;
-                var rgba = await surface.Capture(GpuFrame(camera, scene, new(width, height), paint, atlases ?? [], false));
+                var frame = GpuFrame(camera, scene, new(width, height), paint, atlases ?? [], false) with { Antialias = antialias, Mode = mode };
+                var rgba = await surface.Capture(frame, token);
                 return await Task.Run(() =>
                 {
                     using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
                     for (var y = 0; y < height; y++)
                         Marshal.Copy(rgba, y * width * 4, bitmap.GetPixels() + y * bitmap.RowBytes, width * 4);
                     return EncodePhoto(bitmap, jpeg);
-                });
+                }, token);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -186,15 +192,22 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
         }
         return await Task.Run(() =>
         {
-            using var memory = RasterMemoryBudget.Reserve(cost + (long)mesh.Positions.Length * 24, width, height);
+            var supersample = shot != null && antialias;
+            var renderWidth = supersample ? checked(width * 2) : width;
+            var renderHeight = supersample ? checked(height * 2) : height;
+            var renderingCost = supersample ? checked(cost + ShowroomQuality.PhotoCost(renderWidth, renderHeight, false)) : cost;
+            using var memory = RasterMemoryBudget.Reserve(renderingCost + (long)mesh.Positions.Length * 24, width, height);
             var frame = LiveryPreviewRenderer.Render(mesh, texture, tw, th, zones, camera, mode,
-                width, height, CancellationToken.None, scene: scene, capture: true, opaque: jpeg, otherAtlases: atlases,
+                renderWidth, renderHeight, token, scene: scene, capture: true, opaque: jpeg, otherAtlases: atlases,
                 filteredTextures: showroom);
-            using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul));
-            for (var y = 0; y < height; y++)
-                Marshal.Copy(frame.Pixels, y * width, bitmap.GetPixels() + y * bitmap.RowBytes, width);
-            return EncodePhoto(bitmap, jpeg);
-        });
+            using var bitmap = new SKBitmap(new SKImageInfo(renderWidth, renderHeight, SKColorType.Bgra8888, SKAlphaType.Unpremul));
+            for (var y = 0; y < renderHeight; y++)
+                Marshal.Copy(frame.Pixels, y * renderWidth, bitmap.GetPixels() + y * bitmap.RowBytes, renderWidth);
+            if (!supersample) return EncodePhoto(bitmap, jpeg);
+            using var resized = bitmap.Resize(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul),
+                new SKSamplingOptions(SKFilterMode.Linear)) ?? throw new InvalidOperationException("Résolution du suréchantillonnage impossible.");
+            return EncodePhoto(resized, jpeg);
+        }, token);
     }
 
     private static byte[] EncodePhoto(SKBitmap bitmap, bool jpeg)

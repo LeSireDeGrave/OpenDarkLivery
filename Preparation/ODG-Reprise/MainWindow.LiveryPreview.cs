@@ -443,6 +443,11 @@ public partial class MainWindow
         var closeShowroom = CreateShowroomControls(preview, frame, actions, message, (width, height, jpeg, transparent) =>
             CaptureWorkshopPhoto(document, mesh, preview, SelectedLiveryVariant(document.Livery ?? project, variant),
                 width, height, jpeg, transparent));
+        actions.Children.Add(LiveryButton("Studio Photo & Vidéo", () =>
+        {
+            try { OpenStudioPresentation(document, mesh, preview, SelectedLiveryVariant(document.Livery ?? project, variant)); }
+            catch (Exception error) { message.Text = error.GetBaseException().Message; }
+        }));
         var disconnectSelection = ConnectWorkshopSelection(document, project, mesh, preview, actions, message);
         var disconnectSurfacePaint = ConnectSurfacePaint(document, project, mesh, preview, actions, message);
         var disconnectSurfaceDecoration = ConnectSurfaceDecoration(document, project, mesh, preview, actions, message);

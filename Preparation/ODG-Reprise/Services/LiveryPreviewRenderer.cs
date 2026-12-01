@@ -11,7 +11,7 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal enum LiveryPreviewMode { Paint, Uv, Zones, Islands, Wireframe, Neutral }
 internal readonly record struct LiveryCamera(float Yaw, float Pitch, float Distance, Vector2 Pan, bool Orthographic = false,
-    float FramingScale = 1);
+    float FramingScale = 1, float Roll = 0, Vector2 OpticalOffset = default, float FocusDepth = 1, Vector2 Translation = default);
 internal sealed record LiveryFrame(int Width, int Height, int[] Pixels, int[] FaceIndices, Vector2[] Uvs, LiveryCamera Camera);
 
 internal static class LiveryPreviewRenderer
@@ -39,6 +39,7 @@ internal static class LiveryPreviewRenderer
         Vector4? selection = null, ShowroomScene? scene = null, bool capture = false, bool opaque = false,
         StudioAtlasTexture[]? otherAtlases = null, bool filteredTextures = false)
     {
+        mesh = StudioScenery.ClipForSoftware(mesh, camera);
         var pixelCount = checked(width * height);
         var pixels = new int[pixelCount];
         var faceIndices = capture ? [] : new int[pixelCount];
@@ -55,8 +56,9 @@ internal static class LiveryPreviewRenderer
             projected[i] = Project(position, camera, width, height);
         }
         DrawBackground(pixels, width, height, projected, scene, opaque, token);
-        var key = scene == null ? Key : Vector3.Transform(Key, Quaternion.CreateFromAxisAngle(Vector3.UnitY, scene.LightAngle));
-        var fill = scene == null ? Fill : Vector3.Transform(Fill, Quaternion.CreateFromAxisAngle(Vector3.UnitY, scene.LightAngle));
+        var lightRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, scene?.LightAngle ?? 0);
+        var key = scene?.KeyDirection is { } primary ? Vector3.Transform(primary, rotation) : Vector3.Transform(Key, lightRotation);
+        var fill = scene?.FillDirection is { } secondary ? Vector3.Transform(secondary, rotation) : Vector3.Transform(Fill, lightRotation);
 
         var source = mesh.Source;
         var atlases = otherAtlases?.ToDictionary(atlas => atlas.Material);
@@ -87,6 +89,7 @@ internal static class LiveryPreviewRenderer
         {
             if ((index & 127) == 0) token.ThrowIfCancellationRequested();
             var face = mesh.Faces[index];
+            if (scene?.Environment == ShowroomEnvironment.Transparent && mesh.IsScenery(face.Material)) continue;
             var a = projected[face.A.Position];
             var b = projected[face.B.Position];
             var c = projected[face.C.Position];
@@ -105,7 +108,7 @@ internal static class LiveryPreviewRenderer
             var uvA = mesh.Uvs[face.A.Uv] * a.Weight;
             var uvB = mesh.Uvs[face.B.Uv] * b.Weight;
             var uvC = mesh.Uvs[face.C.Uv] * c.Weight;
-            var material = source?.Material(face.Material);
+            var material = mesh.Material(face.Material);
             var painted = face.ActiveUv && texture != null;
             var other = atlases?.GetValueOrDefault(face.Material);
             var otherUv = other != null && face.SourceTriangle >= 0 ? source?.PaintTriangleUvs(face.SourceTriangle, other.Uv) : null;
@@ -219,11 +222,17 @@ internal static class LiveryPreviewRenderer
                             rgb *= ((u + v / 2) & 3) < 2 ? .26f : .52f;
                         }
                         shaded = pbr?.Unlit == true && tintedFinish.Finish == ShowroomFinish.Original
-                            ? Vector3.Clamp(rgb * MathF.Pow(2, tintedFinish.Exposure), Vector3.Zero, Vector3.One)
+                            ? Vector3.Clamp(rgb * (tintedFinish.WhiteGain ?? Vector3.One) * MathF.Pow(2, tintedFinish.Exposure), Vector3.Zero, Vector3.One)
                             : tintedFinish.Shade(rgb, pixelNormal, -Vector3.UnitZ, key, fill,
                                 Math.Clamp(material.Metallic * mr.Z, 0, 1), Math.Clamp(material.Roughness * mr.Y, 0, 1),
-                                Math.Clamp(occlusion, 0, 1), emission, pbr?.Clearcoat ?? 0);
+                                Math.Clamp(occlusion, 0, 1), emission, pbr?.Clearcoat ?? 0,
+                                tintedFinish.KeyDistance > 0 || tintedFinish.FillDistance > 0
+                                    ? (positions[face.A.Position] * wa + positions[face.B.Position] * wb + positions[face.C.Position] * wc) / weight
+                                    : default);
                     }
+                    if (scene?.Shadow == true && mesh.ContactShadow is { } contact && mesh.IsScenery(face.Material))
+                        shaded *= contact.At((mesh.Positions[face.A.Position] * wa + mesh.Positions[face.B.Position] * wb
+                            + mesh.Positions[face.C.Position] * wc) / weight);
                     var alpha = 1f;
                     if (material.Alpha == "BLEND" || glass && face.ActiveUv)
                     {
@@ -272,17 +281,19 @@ internal static class LiveryPreviewRenderer
         }
     }
 
-    internal static Quaternion Rotation(LiveryObjMesh mesh, LiveryCamera camera) => mesh.Source == null
-        ? Quaternion.CreateFromYawPitchRoll(camera.Yaw, camera.Pitch, 0)
-        : Quaternion.CreateFromAxisAngle(Vector3.UnitX, camera.Pitch) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, camera.Yaw);
+    internal static Quaternion Rotation(LiveryObjMesh mesh, LiveryCamera camera) =>
+        Quaternion.CreateFromAxisAngle(Vector3.UnitZ, camera.Roll) * (mesh.Source == null
+            ? Quaternion.CreateFromYawPitchRoll(camera.Yaw, camera.Pitch, 0)
+            : Quaternion.CreateFromAxisAngle(Vector3.UnitX, camera.Pitch) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, camera.Yaw));
 
     internal static Projected Project(Vector3 rotated, LiveryCamera camera, int width, int height)
     {
         var focal = FocalLength(camera, width, height);
         var inverse = 1 / (camera.Distance + rotated.Z);
         var scale = camera.Orthographic ? 1 / camera.Distance : inverse;
-        return new(new(width * (.5f + camera.Pan.X) + focal * rotated.X * scale,
-            height * (.5f + camera.Pan.Y) - focal * rotated.Y * scale), camera.Orthographic ? 20 - rotated.Z : inverse,
+        var offset = camera.OpticalOffset * ((camera.Distance + rotated.Z) / camera.FocusDepth - 1) - camera.Translation;
+        return new(new(width * (.5f + camera.Pan.X) + focal * (rotated.X + offset.X) * scale,
+            height * (.5f + camera.Pan.Y) - focal * (rotated.Y + offset.Y) * scale), camera.Orthographic ? 20 - rotated.Z : inverse,
             camera.Orthographic ? 1 : inverse);
     }
 

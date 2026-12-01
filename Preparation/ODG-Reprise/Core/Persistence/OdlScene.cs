@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using OpenDarkLivery.Candidate.Services;
 
 namespace OpenDarkLivery.Candidate.Core.Persistence;
 
@@ -18,6 +19,8 @@ internal sealed class OdlScene
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public OdlStoredAtlases? Atlases { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public OdlStoredStudio? Presentation { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LayeredSource? LayeredSource { get; init; }
     public required Guid Id { get; init; }
     public required string Title { get; init; }
@@ -31,6 +34,26 @@ internal sealed class OdlScene
     public required List<WorkspaceGuideData> Guides { get; init; }
     public required List<OdlRaster> Resources { get; init; }
 }
+internal sealed record OdlStoredStudio(StudioShot[] Shots, StudioKey[] Keys, double Duration, bool Loop,
+    StudioBoard Board, OdlStoredStudioAsset[] Assets)
+{
+    internal static OdlStoredStudio Capture(StudioPresentation studio, Dictionary<string, byte[]>? blobs) =>
+        new(studio.Shots, studio.Keys, studio.Duration, studio.Loop, studio.Board,
+            Array.ConvertAll(studio.Assets, asset => new OdlStoredStudioAsset(asset.Id, asset.Name, asset.Kind, asset.Content.Capture(blobs))));
+
+    internal StudioPresentation Restore(Dictionary<string, byte[]> blobs, HashSet<string> used)
+    {
+        OdlArchive.Require(Assets != null, "Ressources du studio photo absentes.");
+        var result = new StudioPresentation(Shots, Keys, Duration, Loop, Board, Array.ConvertAll(Assets!, asset =>
+        {
+            OdlArchive.Require(asset?.Parts != null, "Ressource du studio photo absente.");
+            return new StudioAsset(asset!.Id, asset.Name, asset.Kind, OdlAttachment.Restore(asset.Parts, blobs, used)!);
+        }));
+        OdlArchive.Require(result.IsValid, "Configurations du studio photo invalides.");
+        return result with { Keys = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.OrderBy(result.Keys, key => key.Time)) };
+    }
+}
+internal sealed record OdlStoredStudioAsset(Guid Id, string Name, StudioAssetKind Kind, string[] Parts);
 internal sealed record OdlPage(double X, double Y, double Width, double Height);
 internal sealed record OdlLayer(Guid Id, string Name, string Color, bool Visible, bool Locked, Guid[] Children);
 internal sealed record OdlGroup(string Name, bool IsVisible, bool IsLocked, DynamicArrayParameters? Array);

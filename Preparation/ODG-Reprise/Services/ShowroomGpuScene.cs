@@ -52,7 +52,7 @@ internal sealed record GpuShowroomMesh(GpuShowroomVertex[] Vertices, int[] Indic
                 var b = mesh.Positions[face.B.Position];
                 var c = mesh.Positions[face.C.Position];
                 var normal = Vector3.Normalize(Vector3.Cross(b - a, c - a));
-                var material = source?.Material(face.Material);
+                var material = mesh.Material(face.Material);
                 var pbr = material?.Pbr;
                 var triangle = face.SourceTriangle;
                 var paint = !face.ActiveUv && group.Key.Painted

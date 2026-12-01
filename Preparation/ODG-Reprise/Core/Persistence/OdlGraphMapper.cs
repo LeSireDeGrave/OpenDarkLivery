@@ -151,6 +151,7 @@ internal static class OdlGraphMapper
             PortableModel = standaloneAtlas ? null : doc.PortableModel?.Capture(captureBlobs ? blobs : null),
             UvProfile = (standaloneAtlas ? atlasProfile : doc.EmbeddedUvProfile)?.Capture(captureBlobs ? blobs : null),
             Atlases = standaloneAtlas ? null : doc.StudioAtlases?.Capture(captureBlobs ? blobs : null),
+            Presentation = standaloneAtlas || doc.Presentation == null ? null : OdlStoredStudio.Capture(doc.Presentation, captureBlobs ? blobs : null),
             LayeredSource = doc.LayeredSource,
             Id = doc.OdlId, Title = doc.Title, Author = doc.Author, Created = doc.Created, Modified = doc.Modified,
             Page = new(doc.PageBounds.MinX, doc.PageBounds.MinY, doc.WidthMm, doc.HeightMm), ActiveLayer = doc.ActiveLayerId,
@@ -255,6 +256,8 @@ internal static class OdlGraphMapper
         var portableModel = OdlAttachment.Restore(s.PortableModel, snapshot.Blobs, used);
         var uvProfile = OdlAttachment.Restore(s.UvProfile, snapshot.Blobs, used);
         var atlases = StudioAtlases.Restore(s.Atlases, s.Livery, snapshot.Blobs, used);
+        OdlArchive.Require(s.Presentation == null || s.Livery?.Model is not null, "Studio photo sans association de modèle.");
+        var presentation = s.Presentation?.Restore(snapshot.Blobs, used);
         if (uvProfile != null)
         {
             OdlArchive.Require(s.Livery != null, "Profil UV sans livrée.");
@@ -401,6 +404,7 @@ internal static class OdlGraphMapper
         doc.PortableModel = portableModel;
         doc.EmbeddedUvProfile = uvProfile;
         doc.StudioAtlases = atlases;
+        doc.Presentation = presentation;
         doc.History.Clear();
         var imageIds = doc.Layers.SelectMany(l => l.Shapes).SelectMany(GroupHierarchy.Nodes).OfType<ImageShape>().Select(i => i.Pixels.ContentKey).ToHashSet();
         OdlArchive.Require(imageIds.SetEquals(pixels.Keys), "Ressource incorporée inutilisée.");

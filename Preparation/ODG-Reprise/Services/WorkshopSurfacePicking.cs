@@ -32,6 +32,7 @@ internal static class WorkshopSurfacePicking
         var inverse = Quaternion.Inverse(LiveryPreviewRenderer.Rotation(mesh, camera));
         var origin = camera.Orthographic ? new Vector3(u * camera.Distance, v * camera.Distance, -camera.Distance)
             : new Vector3(0, 0, -camera.Distance);
+        origin += new Vector3(camera.Translation, 0);
         var direction = camera.Orthographic ? Vector3.UnitZ : new Vector3(u, v, 1);
         return (Vector3.Transform(origin, inverse), Vector3.Transform(direction, inverse));
     }

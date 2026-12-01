@@ -278,9 +278,16 @@ public partial class MainWindow
     private async Task<byte[]> CaptureWorkshopPhoto(Document document, LiveryObjMesh mesh, LiveryPreviewControl preview,
         LiveryVariant? variant, int width, int height, bool jpeg, bool transparent)
     {
+        using var memory = RasterMemoryBudget.Reserve(ShowroomQuality.PhotoCost(width, height, jpeg), width, height);
+        var (active, others) = PrepareStudioTextures(document, mesh, variant);
+        return await preview.CaptureShowroom(width, height, jpeg, transparent, active, others);
+    }
+
+    private (StudioAtlasTexture? Active, StudioAtlasTexture[] Others) PrepareStudioTextures(Document document, LiveryObjMesh mesh,
+        LiveryVariant? variant)
+    {
         if (document.Livery is not { Model: { } model } project || model.Sha256 != mesh.Sha256)
             throw new InvalidOperationException("Le modèle ou l’atlas actif a changé avant la capture.");
-        using var memory = RasterMemoryBudget.Reserve(ShowroomQuality.PhotoCost(width, height, jpeg), width, height);
         StudioAtlasTexture? active = null;
         if (mesh.HasActiveUvs)
         {
@@ -290,6 +297,31 @@ public partial class MainWindow
             active = new(model.Material ?? -1, model.UvSet ?? 0, project.Width, project.Height, pixels);
         }
         var other = mesh.Source == null ? [] : CaptureOtherStudioAtlases(document, mesh.Source);
-        return await preview.CaptureShowroom(width, height, jpeg, transparent, active, other);
+        return (active, other);
+    }
+
+    private StudioPresentationWindow? _presentationWindow;
+
+    private StudioPresentationWindow OpenStudioPresentation(Document document, LiveryObjMesh mesh,
+        LiveryPreviewControl showroom, LiveryVariant? variant)
+    {
+        if (_presentationWindow is { } existing) { existing.Activate(); return existing; }
+        var project = document.Livery ?? throw new InvalidOperationException("Ouvrez une livrée avec un modèle 3D.");
+        var (active, other) = PrepareStudioTextures(document, mesh, variant);
+        var id = document.OdlId;
+        var studio = new StudioPresentationWindow(mesh, project, active, other, showroom.Camera, document.Presentation,
+            DockShell.Layout.Navigation3d, DockShell.Layout.ShowroomForceSoftware, next =>
+            {
+                if (document.OdlId != id || document.Livery?.Model == null) return false;
+                var previous = document.Presentation;
+                if (previous == next) return true;
+                document.History.Push(new LiveryEdit("Réglages du studio photo", () => Apply(next), () => Apply(previous)));
+                return true;
+                void Apply(StudioPresentation? state) { document.Presentation = state; document.NotifyModified(); }
+            });
+        _presentationWindow = studio;
+        studio.Closed += (_, _) => _presentationWindow = null;
+        studio.Show(this);
+        return studio;
     }
 }

@@ -174,6 +174,11 @@ public sealed partial class StudioModelTests
 
     private static async Task Run(MainWindow window, string output)
     {
+        if (Environment.GetEnvironmentVariable("ODL_SURFACE_FOLLOWUP") == "1")
+        {
+            await RunSurfaceFollowup(window, output);
+            return;
+        }
         if (Environment.GetEnvironmentVariable("ODL_GPU_RECIPE") == "1")
         {
             await RunGpu(window, output);

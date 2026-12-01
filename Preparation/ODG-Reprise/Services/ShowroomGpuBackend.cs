@@ -128,7 +128,7 @@ internal sealed unsafe class ShowroomGpuBackend : IDisposable
         Check("présentation du showroom");
     }
 
-    internal byte[] Capture(GpuShowroomMesh geometry, GpuShowroomFrame frame, int framebuffer)
+    internal byte[] Capture(GpuShowroomMesh geometry, GpuShowroomFrame frame, int framebuffer, System.Threading.CancellationToken token = default)
     {
         UploadGeometry(geometry);
         var pixels = new byte[checked(frame.Size.Width * frame.Size.Height * 4)];
@@ -144,6 +144,7 @@ internal sealed unsafe class ShowroomGpuBackend : IDisposable
             for (var y = 0; y < frame.Size.Height; y += tileHeight)
             for (var x = 0; x < frame.Size.Width; x += tileWidth)
             {
+                token.ThrowIfCancellationRequested();
                 var area = new PixelRect(x, y, Math.Min(tileWidth, frame.Size.Width - x), Math.Min(tileHeight, frame.Size.Height - y));
                 var target = RenderTile(frame, area);
                 _gl.BindFramebuffer(GL_FRAMEBUFFER, target);
@@ -184,11 +185,24 @@ internal sealed unsafe class ShowroomGpuBackend : IDisposable
         I("environment", (int)scene.Environment);
         I("floorEnabled", scene.Floor ? 1 : 0);
         I("shadowEnabled", scene.Shadow ? 1 : 0);
+        if (_mesh.ContactShadow is { } contact)
+        {
+            V("contactFootprint", new Vector4(contact.Center.X, contact.Center.Y, contact.Radius.X, contact.Radius.Y));
+            F("contactGround", contact.Ground);
+        }
         I("reflections", scene.Reflections ? 1 : 0);
         I("mode", (int)frame.Mode);
         F("exposure", scene.Exposure);
         F("lightAngle", scene.LightAngle);
         V("lights", new Vector2(scene.Key, scene.Fill));
+        var camera = frame.Camera;
+        var cameraRotation = LiveryPreviewRenderer.Rotation(_mesh, camera);
+        V("keyDirection", scene.KeyDirection is { } primary ? Vector3.Transform(primary, cameraRotation) : Vector3.Zero);
+        V("fillDirection", scene.FillDirection is { } secondary ? Vector3.Transform(secondary, cameraRotation) : Vector3.Zero);
+        V("lightDistances", new Vector2(scene.KeyDistance, scene.FillDistance));
+        V("keyColor", scene.KeyColor ?? Vector3.One);
+        V("fillColor", scene.FillColor ?? Vector3.One);
+        V("whiteGain", scene.WhiteGain ?? Vector3.One);
         _gl.Disable(GL_DEPTH_TEST);
         _gl.Disable(GL_BLEND);
         I("background", 1);
@@ -203,14 +217,16 @@ internal sealed unsafe class ShowroomGpuBackend : IDisposable
         _gl.DrawArrays(GL_TRIANGLES, 0, (nint)3);
         I("background", 0);
 
-        var camera = frame.Camera;
-        var rotation = Matrix4x4.CreateFromQuaternion(LiveryPreviewRenderer.Rotation(_mesh, camera));
+        var rotation = Matrix4x4.CreateFromQuaternion(cameraRotation);
         var rotationUniform = rotation;
         _gl.UniformMatrix4fv(U("rotation"), 1, false, &rotationUniform);
         var focal = LiveryPreviewRenderer.FocalLength(camera, frame.Size.Width, frame.Size.Height);
         V("projectionScale", new Vector2(focal * 2 / frame.Size.Width, focal * 2 / frame.Size.Height));
         V("pan", new Vector2(camera.Pan.X * 2, -camera.Pan.Y * 2));
         F("distanceToCamera", camera.Distance);
+        F("focusDepth", camera.FocusDepth);
+        V("opticalOffset", camera.OpticalOffset);
+        V("cameraTranslation", camera.Translation);
         I("orthographic", camera.Orthographic ? 1 : 0);
         if (scene.Hdri is { } light)
         {
@@ -243,12 +259,14 @@ internal sealed unsafe class ShowroomGpuBackend : IDisposable
     }
 
     private bool Blends(GpuBatch batch, GpuShowroomFrame frame) =>
-        _mesh.Source?.Material(batch.Material).Alpha == "BLEND"
+        _mesh.Material(batch.Material)?.Alpha == "BLEND"
         || batch.Painted && !frame.Other.Any(atlas => atlas.Material == batch.Material) && frame.Scene.Finish == ShowroomFinish.Glass;
 
     private void DrawBatch(GpuBatch batch, GpuShowroomFrame frame, Dictionary<int, StudioAtlasTexture> atlases)
     {
-        var material = _mesh.Source?.Material(batch.Material)
+        if (frame.Scene.Environment == ShowroomEnvironment.Transparent && _mesh.IsScenery(batch.Material)) return;
+        I("scenery", _mesh.IsScenery(batch.Material) && _mesh.ContactShadow != null ? 1 : 0);
+        var material = _mesh.Material(batch.Material)
             ?? new ModelMaterial("", Vector4.One, 0, .6f, "OPAQUE", .5f, null);
         var pbr = material.Pbr;
         var other = atlases.GetValueOrDefault(batch.Material);

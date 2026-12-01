@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using System.Numerics;
 using System.Text;
+using OpenDarkLivery.Candidate.Core;
 
 namespace OpenDarkLivery.Candidate.Services;
 
@@ -19,7 +20,11 @@ internal sealed class ShowroomHdri(int width, int height, Vector3[] pixels)
     internal static ShowroomHdri Read(string path)
     {
         using var stream = File.OpenRead(path);
-        if (stream.Length > 96 * 1024 * 1024) throw new InvalidDataException("HDRI limitée à 96 Mio.");
+        return Read(stream);
+    }
+
+    internal static ShowroomHdri Read(Stream stream)
+    {
         using var input = new BinaryReader(new BufferedStream(stream));
         if (Line() is not ("#?RADIANCE" or "#?RGBE")) throw new InvalidDataException("Image Radiance .hdr attendue.");
         var supported = false;
@@ -27,13 +32,14 @@ internal sealed class ShowroomHdri(int width, int height, Vector3[] pixels)
         var axes = Line().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (!supported || axes.Length != 4 || axes[0] != "-Y" || axes[2] != "+X"
             || !int.TryParse(axes[1], out var h) || !int.TryParse(axes[3], out var w)
-            || w is < 1 or > 8192 || h is < 1 or > 4096 || (long)w * h > 32_000_000)
-            throw new InvalidDataException("HDRI Radiance RGBE equirectangulaire -Y +X attendue (8192 × 4096 maximum).");
+            || w < 1 || h < 1)
+            throw new InvalidDataException("HDRI Radiance RGBE équirectangulaire -Y +X attendue.");
 
-        var cols = Math.Min(512, w);
-        var rows = Math.Min(256, h);
-        var pixels = new Vector3[cols * rows];
-        var counts = new int[pixels.Length];
+        var length = (long)w * h;
+        if (length > Array.MaxLength || (long)w * 4 > Array.MaxLength)
+            throw new InvalidDataException("Dimensions incompatibles avec les tampons HDRI contigus.");
+        using var memory = RasterMemoryBudget.Reserve(checked(length * 12 + (long)w * 4), w, h);
+        var pixels = new Vector3[(int)length];
         var scan = new byte[w * 4];
         for (var y = 0; y < h; y++)
         {
@@ -60,13 +66,10 @@ internal sealed class ShowroomHdri(int width, int height, Vector3[] pixels)
                 if (scan[at] == 1 && scan[at + 1] == 1 && scan[at + 2] == 1)
                     throw new InvalidDataException("Ancienne compression RGBE non prise en charge.");
                 var gain = scan[at + 3] == 0 ? 0 : MathF.ScaleB(1, scan[at + 3] - 136);
-                var cell = y * rows / h * cols + x * cols / w;
-                pixels[cell] += Vector3.Min(new(scan[at] * gain, scan[at + 1] * gain, scan[at + 2] * gain), new(64));
-                counts[cell]++;
+                pixels[y * w + x] = new(scan[at] * gain, scan[at + 1] * gain, scan[at + 2] * gain);
             }
         }
-        for (var i = 0; i < pixels.Length; i++) pixels[i] /= counts[i];
-        return new(cols, rows, pixels);
+        return new(w, h, pixels);
 
         string Line()
         {
