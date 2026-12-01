@@ -371,9 +371,15 @@ public partial class MainWindow
                 if (!await Launcher.LaunchUriAsync(official)) throw new IOException("Impossible d’ouvrir la documentation.");
             })));
         if (WorkshopCatalog.Download(vehicle) is { } download)
-            body.Children.Add(WorkshopButton("Télécharger le gabarit Reiza ↗", async () => await Run(async () =>
+            body.Children.Add(WorkshopButton("Télécharger le gabarit officiel ↗", async () => await Run(async () =>
             {
-                if (!await Launcher.LaunchUriAsync(download)) throw new IOException("Impossible d’ouvrir le téléchargement Reiza.");
+                if (!await Launcher.LaunchUriAsync(download)) throw new IOException("Impossible d’ouvrir le téléchargement.");
+            })));
+        else if (game.Id == "iracing")
+            body.Children.Add(WorkshopButton("Consulter les gabarits officiels iRacing ↗", async () => await Run(async () =>
+            {
+                if (!await Launcher.LaunchUriAsync(new Uri("https://support.iracing.com/support/solutions/articles/31000157675-templates-to-all-iracing-cars-helmet-and-suits")))
+                    throw new IOException("Impossible d’ouvrir les gabarits officiels.");
             })));
 
         var details = new StackPanel { Spacing = 6 };
@@ -385,7 +391,9 @@ public partial class MainWindow
             inputs.Protection = value;
             inputs.PsdParts = null;
         });
-        Resource("Modèle 3D OBJ", inputs.Model, ObjWorkshopFiles, value =>
+        if (game.Id == "iracing")
+            body.Children.Add(WorkshopSecondary("Commencez sur le guide UV. Un modèle autorisé peut être associé dans le Studio après comparaison des atlas."));
+        else Resource("Modèle 3D OBJ", inputs.Model, ObjWorkshopFiles, value =>
         {
             inputs.Model = value;
             inputs.ModelConfirmed = false;
@@ -444,7 +452,7 @@ public partial class MainWindow
                     inputs.Protection = await MatchingPath(entry.Protection);
                     inputs.Paint = await MatchingPath(entry.Paint);
                     inputs.Template = await MatchingPath(entry.Template);
-                    inputs.Model = await MatchingPath(entry.Model
+                    inputs.Model = game.Id == "iracing" ? null : await MatchingPath(entry.Model
                         ?? WorkshopCatalog.UniqueModel(_workshopCatalog.KnownModels, vehicle, entry.GuideContentKey));
                     inputs.ModelConfirmed = inputs.Model != null;
                     inputs.ModelGuide = entry.GuideContentKey;

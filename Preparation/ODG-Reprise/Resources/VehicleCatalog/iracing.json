@@ -658,6 +658,7 @@
         {
           "id": "global-mazda-mx-5-cup",
           "name": "Global Mazda MX-5 Cup",
+          "nativeId": "mx5 mx52016",
           "source": "https://www.iracing.com/cars/global-mazda-mx-5-cup/",
           "conditions": "Inclus avec l’abonnement",
           "manufacturer": "Mazda",

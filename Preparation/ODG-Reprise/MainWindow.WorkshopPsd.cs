@@ -27,7 +27,10 @@ public partial class MainWindow
         var vehicle = draft.Vehicle!;
         var (info, companions) = await Task.Run(() =>
         {
-            if (WorkshopCatalog.Ams2TemplateConflict(vehicle, path) is { } conflict) throw new InvalidDataException(conflict);
+            if (WorkshopCatalog.KnownTemplateConflict(vehicle, path) is { } conflict) throw new InvalidDataException(conflict);
+            if (vehicle.Game == "iracing" && vehicle.Id != WorkshopCatalog.IRacingMazdaId
+                && WorkshopAsset.Read(path, "PSD iRacing").Sha256 == WorkshopCatalog.IRacingMazdaPsdHash)
+                throw new InvalidDataException($"Le PSD correspond à la Global Mazda MX-5 Cup. Véhicule sélectionné : {vehicle.Label}.");
             WorkshopCatalog.ValidateLmuPsd(vehicle, path);
             var info = NativeWorkshopPsd.Inspect(path);
             return (info, vehicle.Game == "lmu" ? FindTemplateCompanions(path, discovered, info.Index.Width, info.Index.Height) : []);
@@ -103,9 +106,11 @@ public partial class MainWindow
                 WorkshopCatalog.ValidateLmuPsd(vehicle, path);
                 using var source = File.OpenRead(path);
                 var prepared = NativeWorkshopPsd.Prepare(vehicle, path, selected.Scene);
-                var verified = vehicle.Game == "ams2" && Ams2Vehicle.Find(vehicle.Id) is { OfficialPsdHash: { } hash } car
-                    && Ams2Vehicle.TemplateOwner(path) == car && NativeWorkshopPsd.FindGuide(index)?.Scene == selected.Scene
-                    && Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(source)) == hash;
+                var expected = vehicle.Game == "ams2" && Ams2Vehicle.Find(vehicle.Id) is { OfficialPsdHash: { } hash } car
+                    && Ams2Vehicle.TemplateOwner(path) == car ? hash
+                    : vehicle.Game == "iracing" && vehicle.Id == WorkshopCatalog.IRacingMazdaId ? WorkshopCatalog.IRacingMazdaPsdHash : null;
+                var verified = expected != null && NativeWorkshopPsd.FindGuide(index)?.Scene == selected.Scene
+                    && Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(source)) == expected;
                 return (prepared, verified);
             });
             if (_workshopDraft != draft || draft.Step != 3) return;

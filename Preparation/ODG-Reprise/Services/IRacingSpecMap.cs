@@ -1,14 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using OpenDarkLivery.Candidate.Core;
 
 namespace OpenDarkLivery.Candidate.Services;
 
 internal static class IRacingSpecMap
 {
+    internal const string BodyAlphaName = "Alpha carrosserie iRacing";
+
+    internal static ImagePixels? BodyAlpha(Document document, LiveryProject project)
+    {
+        var matches = document.Layers.Where(layer => project.IsTechnical(layer.Id)
+            && layer.Name == BodyAlphaName).Take(2).ToArray();
+        if (matches.Length != 1 || matches[0].Shapes.Count != 1
+            || matches[0].Shapes[0] is not ImageShape { AvailablePixels: { } pixels }) return null;
+        return LiveryTextures.TechnicalImage(document, matches[0].Id, pixels.ContentKey);
+    }
+
+    internal static void CopyBodyAlpha(ImagePixels image, int width, int height, byte[]? paint)
+    {
+        if (image.Width != width || image.Height != height)
+            throw new InvalidDataException("Le masque alpha doit avoir les dimensions du template iRacing.");
+        var rgba = image.Rgba;
+        for (var index = 0; index < rgba.Length; index += 4)
+        {
+            var alpha = Gray(rgba, index, BodyAlphaName);
+            if (paint != null) paint[index + 3] = alpha;
+        }
+    }
     internal static IReadOnlyDictionary<string, byte[]> Read(string directory, LiveryProject project)
     {
         var filename = Filename(project);
@@ -25,6 +49,27 @@ internal static class IRacingSpecMap
         return "car_spec_" + (project.IRacing?.Team == true ? "team_" : "")
             + project.CustomerId.ToString(CultureInfo.InvariantCulture) + ".tga";
     }
+
+    internal static IReadOnlyDictionary<string, byte[]> ReadPacked(string path, LiveryProject project)
+    {
+        var bytes = File.ReadAllBytes(path);
+        if (bytes.Length < 18 || bytes[16] is not (24 or 32)
+            || BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(12)) != project.Width
+            || BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(14)) != project.Height)
+            throw new InvalidDataException("La carte TGA doit suivre les dimensions du template iRacing et être en 24 ou 32 bits.");
+        using var buffer = new MemoryStream(bytes, writable: false);
+        _ = LiveryTextures.ReadTga(buffer);
+        return new Dictionary<string, byte[]>(StringComparer.Ordinal) { [Filename(project)] = bytes };
+    }
+
+    internal static string[][] RestorationSets(LiveryProject project, IRacingProfile profile)
+    {
+        var paint = profile.TextureNames(project);
+        return [paint, [paint[0], Filename(project)]];
+    }
+
+    internal static void EnsureGameClosed() =>
+        LiveryProcessGuard.EnsureClosed("iRacing", "iRacingSim64DX11", "iRacingSim64", "iRacingSim64DX12");
 
     internal static byte[] Encode(LiveryProject project, ImagePixels metallic, ImagePixels roughness, ImagePixels? mask)
     {

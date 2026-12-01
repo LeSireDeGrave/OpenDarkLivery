@@ -34,6 +34,7 @@ internal sealed class OdlConnect
     private readonly ConnectOffer _offer;
     private readonly StudioModel _model;
     internal BlenderLink Link => new(_offer.Channel, _offer.ModelSha256);
+    internal string ModelPath => Path.Combine(_directory, _offer.Model);
     internal int Width => _offer.Width;
     internal int Height => _offer.Height;
     internal ConnectBinding[] Bindings { get; }

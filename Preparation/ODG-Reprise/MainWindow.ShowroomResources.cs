@@ -60,9 +60,10 @@ public partial class MainWindow
             var updated = project with { Model = model with { Path = name } };
             _workshopCatalog.SaveModel(updated, asset);
             var bundle = document.PortableModel;
+            var link = document.BlenderLink;
             document.History.Push(new LiveryEdit("Lier le modèle externe",
-                () => { document.Livery = updated; document.PortableModel = null; },
-                () => { document.Livery = project; document.PortableModel = bundle; }));
+                () => { document.Livery = updated; document.PortableModel = null; document.BlenderLink = null; },
+                () => { document.Livery = project; document.PortableModel = bundle; document.BlenderLink = link; }));
             _liveryMesh = mesh;
             _liveryMeshDocument = document.OdlId;
             _workshopRecovery = null;

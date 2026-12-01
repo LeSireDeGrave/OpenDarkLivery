@@ -197,7 +197,7 @@ public partial class MainWindow
         }
         else if (profile is IRacingProfile)
         {
-            var maps = LiveryLabel("Export des matériaux facultatif. Choisissez metallic.png, roughness.png et éventuellement mask-light.png dans le même dossier.");
+            var maps = LiveryLabel("Carte facultative. Le TGA sert à iRacing, qui produit le MIP à joindre sur Trading Paints.");
             body.Children.Add(LiveryRow(LiveryButton("Joindre la carte spéculaire…", async () =>
             {
                 var folder = await PickLiveryDirectory("Dossier des cartes de matériaux iRacing");
@@ -206,7 +206,16 @@ public partial class MainWindow
                 {
                     var loaded = await RunLiveryIo(() => IRacingSpecMap.Read(folder, project));
                     materials = loaded;
-                    maps.Text = string.Join(", ", loaded.Keys) + " · Export vers un dossier. Le simulateur produit le fichier .mip.";
+                    maps.Text = string.Join(", ", loaded.Keys) + " · Incluse à l’export et à l’installation.";
+                }
+                catch (Exception ex) { await ShowMessage("Carte spéculaire iRacing", ex.Message); }
+            }), LiveryButton("Joindre un TGA spéculaire…", async () =>
+            {
+                if (await PickWorkshopFile("Carte spéculaire TGA iRacing", new("Carte TGA") { Patterns = ["*.tga"] }) is not { } path) return;
+                try
+                {
+                    materials = await RunLiveryIo(() => IRacingSpecMap.ReadPacked(path, project));
+                    maps.Text = string.Join(", ", materials.Keys) + " · Incluse à l’export et à l’installation.";
                 }
                 catch (Exception ex) { await ShowMessage("Carte spéculaire iRacing", ex.Message); }
             }), LiveryButton("Retirer la carte jointe", () =>
@@ -215,6 +224,8 @@ public partial class MainWindow
                 maps.Text = "Aucune carte spéculaire jointe.";
             })));
             body.Children.Add(maps);
+            body.Children.Add(LiveryButton("Instructions Trading Paints ↗", async () =>
+                await Launcher.LaunchUriAsync(new Uri("https://help.tradingpaints.com/painting/how-do-i-create-a-spec-map-file-for-use-in-iracing/"))));
         }
         var export = LiveryButton("Exporter vers un dossier…", () => dialog.Close("export"));
         var zip = LiveryButton("Exporter un ZIP…", () => dialog.Close("zip"));
@@ -249,7 +260,8 @@ public partial class MainWindow
                 if (errors.Count != 0) status.Text = string.Join("\n", errors.Select(error => "• " + error));
                 else
                 {
-                    var detail = preserveAlpha ? $"Le canal alpha de la décoration est conservé. Couleur de base {project.BaseColor}."
+                    var detail = preserveAlpha && profile is IRacingProfile ? "Le canal alpha vérifié du gabarit est appliqué."
+                        : preserveAlpha ? $"Le canal alpha de la décoration est conservé. Couleur de base {project.BaseColor}."
                         : $"Les éléments protégés sont composés au-dessus de la décoration. Couleur de fond {project.BaseColor}.";
                     if (bc3 != null)
                         detail = $"Slot {bc3.Slot} · BC3/DXT5 · {bc3.Patch.Levels.Count} niveau(x). "
@@ -312,7 +324,7 @@ public partial class MainWindow
                 var destination = GuideDestination(document, project);
                 await RunLiveryIo(() =>
                 {
-                    var files = EncodeLivery(profile, project, paint, regions, profile is IRacingProfile ? null : materials, bc3);
+                    var files = EncodeLivery(profile, project, paint, regions, materials, bc3);
                     LiveryGuideTransfer.VerifyIsolated(project, profile, destination.Root, destination.Destination,
                         document.OdlId, document.Title, files);
                     return true;
@@ -425,15 +437,12 @@ public partial class MainWindow
     private async Task InstallLivery(Document document, LiveryProject project, LiveryGameProfile profile, byte[] paint, ImagePixels? region,
         IReadOnlyDictionary<string, byte[]>? materials, string? key, Bc3Export? bc3, string? variant)
     {
-        if (profile is IRacingProfile && materials != null
-            && !await ConfirmAsync("Installer la peinture iRacing", "Ce parcours installe la peinture. Utilisez Exporter vers un dossier pour récupérer la carte spéculaire.",
-                "Installer la peinture", 260)) return;
         var destination = await PickLiveryDestination(project, profile);
         if (destination == null || !ReferenceEquals(document.Livery, project)) return;
         var files = await RunLiveryIo(() =>
         {
             bc3?.Verify(destination);
-            return EncodeLivery(profile, project, paint, region, profile is IRacingProfile ? null : materials, bc3);
+            return EncodeLivery(profile, project, paint, region, materials, bc3);
         });
         await CheckInstallationInSandbox(document, project, profile, _ams2Root, destination, files, key);
         if (!ReferenceEquals(document.Livery, project)) return;
@@ -486,12 +495,16 @@ public partial class MainWindow
             message = $"LMU lit ces fichiers partagés sur la voiture {vehicle.Label} ({vehicle.DisplayCategory}) sélectionnée dans le Showroom. "
                 + "Vérifiez le modèle et sa catégorie et fermez complètement LMU avant de confirmer.";
         }
+        else if (profile is IRacingProfile)
+            message = "Fermez le simulateur et interrompez Trading Paints avant le transfert."
+                + (materials == null ? "" : " iRacing génère le MIP à partir du TGA spéculaire. La sauvegarde ODL couvre les TGA installés.");
         if (!await ConfirmGuideInstall(project, destination, files.Keys, expected, message,
             "Un reçu et les contenus remplacés seront disponibles dans Restaurer une version.")
             || !ReferenceEquals(document.Livery, project)) return;
         var backup = await RunLiveryIo(() =>
         {
             if (profile is LeMansUltimateProfile) EnsureLmuClosed();
+            if (profile is IRacingProfile) IRacingSpecMap.EnsureGameClosed();
             return LiveryDelivery.Install(destination, files, expected);
         });
         var details = "\n\nReçu et sauvegarde : " + backup
@@ -510,7 +523,8 @@ public partial class MainWindow
         var backup = await PickLiveryDirectory("Dossier ODL-Sauvegarde à restaurer", rally?.Path ?? destination);
         if (backup == null) return;
         var fileSets = profile is Automobilista2Profile { Car: { } car } && project.Ams2Slot is { } slot
-            ? Ams2Overrides.RestorationSets(slot, car) : [profile.TextureNames(project)];
+            ? Ams2Overrides.RestorationSets(slot, car) : profile is IRacingProfile iracing
+                ? IRacingSpecMap.RestorationSets(project, iracing) : [profile.TextureNames(project)];
         if (!await ConfirmAsync("Restaurer la livrée précédente", backup + "\n\nDestination\n" + (rally?.Path ?? destination)
             + "\n\nFermez le jeu. La version courante sera conservée dans une nouvelle sauvegarde.", "Restaurer", 360)
             || !ReferenceEquals(document.Livery, project))
@@ -519,6 +533,7 @@ public partial class MainWindow
         {
             if (profile is Automobilista2Profile) Ams2SlotCatalog.EnsureGameClosed();
             if (profile is LeMansUltimateProfile) EnsureLmuClosed();
+            if (profile is IRacingProfile) IRacingSpecMap.EnsureGameClosed();
             if (rally != null)
             {
                 RallyDelivery.EnsureGameClosed();
@@ -616,7 +631,14 @@ public partial class MainWindow
         if (errors.Count == 0)
         {
             var (width, height) = profile.OutputSize(project);
-            paint = CaptureLiveryPaint(document, project, overlay, width, height, variant, profile.PreserveAlpha(project));
+            if (profile is IRacingProfile && profile.PreserveAlpha(project))
+            {
+                if (IRacingSpecMap.BodyAlpha(document, project) is not { } alpha)
+                    return ["Importez le canal alpha du gabarit dans les options iRacing."];
+                paint = CaptureLiveryPaint(document, project, overlay, width, height, variant);
+                IRacingSpecMap.CopyBodyAlpha(alpha, width, height, paint);
+            }
+            else paint = CaptureLiveryPaint(document, project, overlay, width, height, variant, profile.PreserveAlpha(project));
         }
         return errors;
     }

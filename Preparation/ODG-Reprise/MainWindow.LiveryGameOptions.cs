@@ -2,6 +2,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using OpenDarkLivery.Candidate.Core;
@@ -25,6 +26,7 @@ public partial class MainWindow
         var profile = LiveryGames.Get(project);
         body.Children.Add(LiveryLabel(profile.Status));
         Func<LiveryProject> update;
+        ImagePixels? pendingBodyAlpha = null;
         switch (project.Game)
         {
             case "acevo":
@@ -59,6 +61,26 @@ public partial class MainWindow
                 var id = new NumericUpDown { Minimum = 0, Maximum = int.MaxValue, Value = project.CustomerId, FormatString = "0" };
                 body.Children.Add(LiveryLabel("Identifiant pilote ou équipe selon le type de peinture"));
                 foreach (var control in new Control[] { id, team, number, alpha, verified }) body.Children.Add(control);
+                var maskStatus = LiveryLabel(IRacingSpecMap.BodyAlpha(document, project) == null
+                    ? "Canal alpha facultatif selon le gabarit. Importez un PNG gris opaque du canal fourni par iRacing."
+                    : "Canal alpha du gabarit disponible dans le projet.");
+                body.Children.Add(LiveryButton("Importer le canal alpha du gabarit…", async () =>
+                {
+                    if (await PickWorkshopFile("Canal alpha du gabarit iRacing", LiveryPng) is not { } path) return;
+                    try
+                    {
+                        pendingBodyAlpha = await Task.Run(() =>
+                        {
+                            var pixels = LiveryTextures.ReadPng(path);
+                            IRacingSpecMap.CopyBodyAlpha(pixels, project.Width, project.Height, null);
+                            return pixels.Compact();
+                        });
+                        alpha.IsChecked = true;
+                        maskStatus.Text = Path.GetFileName(path);
+                    }
+                    catch (Exception error) { maskStatus.Text = error.Message; }
+                }));
+                body.Children.Add(maskStatus);
                 update = () => project with { CustomerId = (int)(id.Value ?? 0), LevelsPrepared = verified.IsChecked == true,
                     IRacing = new(team.IsChecked == true, number.IsChecked == true, alpha.IsChecked == true) };
                 break;
@@ -132,7 +154,30 @@ public partial class MainWindow
         body.Children.Add(LiveryButton("Appliquer", () => dialog.Close(true)));
         if (await dialog.ShowDialog<bool>(this) && ReferenceEquals(document.Livery, project))
         {
-            UpdateLiveryMetadata(document, update(), title);
+            var updated = update();
+            if (pendingBodyAlpha == null) UpdateLiveryMetadata(document, updated, title);
+            else
+            {
+                var previous = document.Layers.Where(layer => project.IsTechnical(layer.Id)
+                    && layer.Name == IRacingSpecMap.BodyAlphaName).ToArray();
+                var layer = new Layer(IRacingSpecMap.BodyAlphaName) { IsLocked = true, IsVisible = false };
+                layer.AddShape(new ImageShape(pendingBodyAlpha, new(document.PageBounds.CenterX, document.PageBounds.CenterY))
+                    { IsLocked = true });
+                updated = updated with { TemplateLayers = (project.TemplateLayers ?? [])
+                    .Except(previous.Select(item => item.Id)).Append(layer.Id).ToArray() };
+                updated.Validate();
+                document.History.Push(new LiveryEdit(title, () =>
+                {
+                    foreach (var item in previous) document.RemoveLayer(item);
+                    document.AddLayer(layer);
+                    document.Livery = updated;
+                }, () =>
+                {
+                    document.RemoveLayer(layer);
+                    foreach (var item in previous) document.AddLayer(item);
+                    document.Livery = project;
+                }));
+            }
             _refreshLiveryGuide?.Invoke();
         }
     }

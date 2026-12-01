@@ -33,7 +33,7 @@ internal static class NativeWorkshopPsd
     }
 
     internal static PsdTemplateLayer? FindGuide(PsdTemplateIndex index) =>
-        index.Layers.FirstOrDefault(layer => PsdArtworkReader.HasPixels(layer) && layer.Name is "Wireframe" or "Body_UV" or "UV");
+        index.Layers.FirstOrDefault(layer => PsdArtworkReader.HasPixels(layer) && layer.Name is "Wireframe" or "Wire" or "Body_UV" or "UV");
 
     internal static PsdTemplateResult Prepare(WorkshopVehicle vehicle, string path, int? guideScene = null)
     {
@@ -74,6 +74,19 @@ internal static class NativeWorkshopPsd
         // The Porsche has named PSD groups. Other vehicles keep their previously verified workflows.
         var parts = new List<PsdTemplatePart>();
         string? protection = null;
+        if (vehicle.Game == "iracing")
+        {
+            foreach (var name in new[] { "Number Blocks", "Alpha Channel Needed for glass" })
+            {
+                var matching = index.Layers.Where(layer => layer.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
+                    && PsdArtworkReader.HasPixels(layer) && layer.Blend == "norm" && !layer.Clipped).Take(2).ToArray();
+                if (matching.Length != 1) continue;
+                var filename = Path.Combine(folder, $"iracing-{parts.Count}.png");
+                using var rendered = Render(path, index, matching, new(0, 0, index.Width, index.Height), ignoreOpacity: true);
+                SavePng(rendered, filename);
+                parts.Add(new(name.StartsWith("Alpha", StringComparison.Ordinal) ? IRacingSpecMap.BodyAlphaName : name, filename, 0, 0));
+            }
+        }
         if (vehicle.IsPorscheRsr)
         {
             var names = new[] { "Class Stickers", "Number Plates(Don't Move)", "Carbon", "Plastic", "Mask(Disable for export)" };

@@ -70,6 +70,9 @@ internal sealed class WorkshopCatalog
     internal static readonly WorkshopVehicle PorscheGt3 = new("lmu", "LMGT3", "porsche-911-gt3-r",
         "Porsche 911 GT3 R", "Template_GT3_Porsche911LMGT3R", 4096, 4096, InstalledId: "911GT3R_2024");
     private static readonly string[] PorscheGt3TemplateSuffixes = ["_2025", "_2025_ELMS", "_2026"];
+    internal const string IRacingMazdaId = "mx5 mx52016";
+    internal const string IRacingMazdaTemplate = "Mazda MX5 2016";
+    internal const string IRacingMazdaPsdHash = "CA1D78CD6E2FE42FB53406344F4AF2D075F5B3A1FC06FD6EE85A36B11868AEF2";
 
     internal static Uri? OfficialSource(string game) => game switch
     {
@@ -82,7 +85,9 @@ internal sealed class WorkshopCatalog
     };
 
     internal static Uri? Download(WorkshopVehicle vehicle) => vehicle.HasAms2Export
-        ? new($"https://downloads.game-automobilista2.com/AMS2/templates/{Ams2Vehicle.Find(vehicle.Id)!.Template}.rar") : null;
+        ? new($"https://downloads.game-automobilista2.com/AMS2/templates/{Ams2Vehicle.Find(vehicle.Id)!.Template}.rar")
+        : vehicle.Game == "iracing" && vehicle.Id == IRacingMazdaId
+            ? new("https://ir-core-sites.iracing.com/members/member_images/cars/car_templates/67_template_MX5.zip") : null;
 
     internal WorkshopResources? Find(WorkshopVehicle vehicle) => Read().Vehicles.GetValueOrDefault(vehicle.Key);
     internal string? SearchDirectory => Read().SearchDirectory;
@@ -158,6 +163,8 @@ internal sealed class WorkshopCatalog
             return PorscheGt3 with { Id = id };
         if (game == "acr" && id == "Peugeot306IIMaxi")
             return new(game, category, id, label, "Peugeot306IIMaxi_Body", 4096, 4096);
+        if (game == "iracing" && id == IRacingMazdaId)
+            return new(game, category, id, label, IRacingMazdaTemplate, 2048, 2048);
         if (game == "acevo" && AceEvoGarage.TemplateFolder(id) is { } evo)
             return id == AceEvoGarage.PorscheCatalogId
                 ? new(game, category, id, label, evo, 4096, 4096)
@@ -186,7 +193,10 @@ internal sealed class WorkshopCatalog
             : null;
 
     internal static string? KnownTemplateConflict(WorkshopVehicle vehicle, string template) =>
-        LmuTemplateConflict(vehicle, template) ?? Ams2TemplateConflict(vehicle, template);
+        LmuTemplateConflict(vehicle, template) ?? Ams2TemplateConflict(vehicle, template)
+        ?? (vehicle.Game == "iracing" && vehicle.Id != IRacingMazdaId
+            && Path.GetFileNameWithoutExtension(template).Equals(IRacingMazdaTemplate, StringComparison.OrdinalIgnoreCase)
+            ? $"Ce gabarit appartient à la Global Mazda MX-5 Cup. Véhicule sélectionné : {vehicle.Label}." : null);
 
     internal static void ValidateLmuPsd(WorkshopVehicle vehicle, string path, string? installedRoot = null)
     {

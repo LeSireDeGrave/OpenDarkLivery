@@ -61,6 +61,11 @@ internal static class LiveryTextures
     internal static ImagePixels ReadTga(string path)
     {
         using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return ReadTga(source);
+    }
+
+    internal static ImagePixels ReadTga(Stream source)
+    {
         Span<byte> header = stackalloc byte[18];
         source.ReadExactly(header);
         var width = BinaryPrimitives.ReadUInt16LittleEndian(header[12..]);

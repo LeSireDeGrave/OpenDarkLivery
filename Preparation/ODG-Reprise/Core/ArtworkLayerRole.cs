@@ -13,7 +13,7 @@ internal static class ArtworkLayerRoles
         var key = name.Split('·', 2)[0].Trim().ToUpperInvariant();
         return key switch
         {
-            "WIREFRAME" or "BODY_UV" or "UV" => ArtworkLayerRole.UvReference,
+            "WIREFRAME" or "WIRE" or "BODY_UV" or "UV" => ArtworkLayerRole.UvReference,
             "MASK(DISABLE FOR EXPORT)" or "BODY PAINT MASK" => ArtworkLayerRole.ExportMask,
             "REGION" or "PLASTIC" or "MATTE PLASTIC" => ArtworkLayerRole.Material,
             "CARBON" or "CLASS STICKERS" or "NUMBER PLATES(DON'T MOVE)"

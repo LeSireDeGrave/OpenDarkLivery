@@ -602,22 +602,29 @@ public partial class MainWindow
         return new(left, top, right - left, bottom - top);
     }
 
-    private static void UpdateLiveryMetadata(Document document, LiveryProject updated, string name)
+    private static void UpdateLiveryMetadata(Document document, LiveryProject updated, string name) =>
+        UpdateLiveryBinding(document, updated, name, null, null);
+
+    private static void UpdateLiveryBinding(Document document, LiveryProject updated, string name,
+        OdlAttachment? embedded, BlenderLink? blenderLink)
     {
         var previous = document.Livery;
-        if (previous == updated) return;
+        if (previous == updated && embedded == null) return;
         updated.Validate();
         var bundle = document.PortableModel;
         var profile = document.EmbeddedUvProfile;
+        var link = document.BlenderLink;
         var sameBinding = previous?.Model?.Sha256 == updated.Model?.Sha256 && previous?.GuideHash == updated.GuideHash;
         document.History.Push(new LiveryEdit(name, () =>
         {
             document.Livery = updated;
-            if (!sameBinding) { document.PortableModel = null; document.EmbeddedUvProfile = null; }
+            if (!sameBinding) { document.PortableModel = null; document.EmbeddedUvProfile = null; document.BlenderLink = null; }
+            if (embedded != null) { document.PortableModel = embedded; document.BlenderLink = blenderLink; }
         }, () =>
         {
             document.Livery = previous;
-            if (!sameBinding) { document.PortableModel = bundle; document.EmbeddedUvProfile = profile; }
+            if (!sameBinding) document.EmbeddedUvProfile = profile;
+            if (!sameBinding || embedded != null) { document.PortableModel = bundle; document.BlenderLink = link; }
         }));
     }
 }

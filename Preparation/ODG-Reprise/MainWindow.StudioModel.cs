@@ -39,7 +39,10 @@ public partial class MainWindow
         await ShowStudioModel(path, document, existing);
     }
 
-    private async Task ShowStudioModel(string path, Document? document, LiveryProject? existing)
+    private Task ShowStudioModel(string path, Document? document, LiveryProject? existing) =>
+        ShowStudioModelBinding(path, document, existing, null);
+
+    private async Task ShowStudioModelBinding(string path, Document? document, LiveryProject? existing, OdlConnect? connect)
     {
         var page = WorkshopPage();
         var title = existing == null ? "Créer depuis un modèle 3D" : "Associer un modèle 3D";
@@ -141,7 +144,7 @@ public partial class MainWindow
                     (modelGuide.Source as Bitmap)?.Dispose();
                     modelGuide.Source = ImageFor(result.Item3);
                     ready = result.mesh;
-                    texture.IsEnabled = dimensions is { Width: <= 4096, Height: <= 4096 } && !changedMap;
+                    texture.IsEnabled = dimensions.HasValue && !changedMap;
                     if (!texture.IsEnabled) texture.IsChecked = false;
                     generateSelections.IsEnabled = analysis.Triangles > 0;
                     match.IsEnabled = analysis.Triangles > 0 && verifiedGuide != null;
@@ -191,11 +194,20 @@ public partial class MainWindow
                     if (document != null && existing != null)
                     {
                         if (document.Livery != existing) return;
+                        if (connect != null)
+                        {
+                            if (!uvConfirmed || !string.Equals(asset.Sha256, connect.Link.SourceSha256, StringComparison.OrdinalIgnoreCase))
+                                throw new InvalidDataException("Confirmez l’alignement des UV du GLB Blender avec le guide officiel.");
+                            connect.Resolve(metadata);
+                        }
+                        var embedded = connect != null || existing.Game == "iracing"
+                            ? await Task.Run(source.Package) : null;
+                        if (!Current() || document.Livery != existing) return;
                         var updated = existing with { Model = metadata };
                         _workshopCatalog.SaveModel(updated, asset);
                         _liveryMesh = mesh;
                         _liveryMeshDocument = document.OdlId;
-                        UpdateLiveryMetadata(document, updated, "Associer un modèle 3D");
+                        UpdateLiveryBinding(document, updated, "Associer un modèle 3D", embedded, connect?.Link);
                         ResumeWorkshopEditor();
                         OpenWorkshopPreview(document, updated, mesh, 2);
                         return;

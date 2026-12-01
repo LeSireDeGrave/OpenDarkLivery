@@ -60,6 +60,7 @@ public partial class MainWindow
         var controls = new StackPanel { Spacing = 10 };
         var import = new Button { Content = "Importer depuis Blender · nouveau projet" };
         var associate = new Button { Content = "Associer le projet ODL ouvert" };
+        var compare = new Button { Content = "Comparer le modèle Blender avec le guide iRacing" };
         var update = new Button { Content = "Actualiser les textures Blender" };
         var export = new Button { Content = "Envoyer vers Blender · textures et GLB décoré" };
         var bindingBoxes = new List<(CheckBox Enabled, ComboBox Maps)>();
@@ -104,6 +105,13 @@ public partial class MainWindow
             await AssociateConnectAsync(document, RequireConnectSource());
             Refresh();
         });
+        compare.Click += async (_, _) => await Run(async () =>
+        {
+            var source = RequireConnectSource();
+            if (document.Livery is not { Game: "iracing" } existing) return;
+            dialog.Close();
+            await ShowStudioModelBinding(source.ModelPath, document, existing, source);
+        });
         update.Click += async (_, _) => await Run(async () =>
         {
             var count = await PublishConnectAsync(document, RequireConnectSource(), decorated: false);
@@ -116,6 +124,7 @@ public partial class MainWindow
         });
         automatic.IsCheckedChanged += (_, _) => _connectAutoProject = automatic.IsChecked == true ? document.OdlId : null;
         controls.Children.Add(LiveryRow(import, associate));
+        controls.Children.Add(compare);
         controls.Children.Add(LiveryRow(update, export));
         controls.Children.Add(automatic);
         controls.Children.Add(LiveryRow(
@@ -154,6 +163,8 @@ public partial class MainWindow
                 : linked ? $"Projet associé · {_connectDirectory}"
                 : $"Modèle reçu · {_connectDirectory}\nChoisissez les matériaux et cartes UV à créer.";
             associate.IsEnabled = source != null && document.Livery?.Model != null && !linked;
+            compare.IsVisible = document.Livery?.Game == "iracing";
+            compare.IsEnabled = source != null && !linked;
             import.IsEnabled = source != null;
             update.IsEnabled = export.IsEnabled = automatic.IsEnabled = linked;
             selected.Children.Clear();
