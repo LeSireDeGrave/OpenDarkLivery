@@ -63,22 +63,7 @@ internal sealed class OdlConnect
             throw new InvalidDataException("Sélectionnez un dossier d’échange sur un disque local.");
         var offer = ReadOffer(directory);
         var path = Path.Combine(directory, offer.Model);
-        using (var stream = File.OpenRead(LocalFile(path)))
-        using (var reader = new BinaryReader(stream))
-        {
-            if (reader.ReadUInt32() != 0x46546C67 || reader.ReadUInt32() != 2 || reader.ReadUInt32() != stream.Length)
-                throw new InvalidDataException("Le modèle Blender doit être un GLB 2.0 autonome.");
-            var size = reader.ReadInt32();
-            if (reader.ReadUInt32() != 0x4E4F534A || size <= 0 || size > stream.Length - stream.Position)
-                throw new InvalidDataException("En-tête JSON du GLB invalide.");
-            using var json = JsonDocument.Parse(reader.ReadBytes(size));
-            foreach (var group in new[] { "images", "buffers" })
-                if (json.RootElement.TryGetProperty(group, out var assets))
-                    foreach (var asset in assets.EnumerateArray())
-                        if (asset.TryGetProperty("uri", out var uri)
-                            && !(uri.GetString()?.StartsWith("data:", StringComparison.Ordinal) ?? false))
-                            throw new InvalidDataException("Le dossier d’échange exige un GLB sans ressources externes.");
-        }
+        StudioModel.VerifySelfContainedGlb(LocalFile(path));
         var model = StudioModel.Read(path);
         if (!string.Equals(model.FileSha256, offer.ModelSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Le GLB Blender a changé ou son empreinte est incorrecte.");

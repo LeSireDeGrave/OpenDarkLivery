@@ -162,6 +162,7 @@ public partial class MainWindow
             var roots = WorkshopCatalog.InstalledRoot(selectedGame);
             var searchFolder = _workshopCatalog.SearchDirectory;
             var models = _workshopCatalog.KnownModels;
+            var preparedModels = _workshopCatalog.KnownPreparedModels;
             var presence = allCars.ToDictionary(car => car.Key, car =>
             {
                 var assets = known.GetValueOrDefault(car.Key);
@@ -169,13 +170,15 @@ public partial class MainWindow
                 var foundTemplate = hasGuide || car.Template != null
                     && WorkshopCatalog.Discover(car, roots, searchFolder).Length > 0;
                 var model = assets == null ? null : assets.Model ?? WorkshopCatalog.UniqueModel(models, car, assets.GuideContentKey);
-                return (HasUv: foundTemplate, HasModel: hasGuide && model != null && File.Exists(model.Path));
+                var prepared = assets != null && _workshopCatalog.IsPreparedModelAvailable(preparedModels.GetValueOrDefault(
+                    WorkshopCatalog.VehicleAtlasKey(car, assets.GuideContentKey, assets.Width, assets.Height)));
+                return (HasUv: foundTemplate, HasModel: prepared || hasGuide && model != null && File.Exists(model.Path));
             });
             var galleryCards = new Dictionary<string, ToggleButton>(StringComparer.Ordinal);
             void UpdateAvailability()
             {
                 availability.Children.Clear();
-                foreach (var filter in new[] { "Toutes", "UV détecté", "OBJ associé", "Ressources à importer" })
+                foreach (var filter in new[] { "Toutes", "UV détecté", "Modèle 3D associé", "Ressources à importer" })
                 {
                     var button = WorkshopButton(filter, () =>
                     {
@@ -203,7 +206,7 @@ public partial class MainWindow
                         && (draft.ResourceFilter switch
                         {
                             "UV détecté" => files.HasUv,
-                            "OBJ associé" => files.HasModel,
+                            "Modèle 3D associé" => files.HasModel,
                             "Ressources à importer" => !files.HasUv,
                             _ => true
                         });
@@ -214,7 +217,7 @@ public partial class MainWindow
                     if (!galleryCards.TryGetValue(car.Key, out var card))
                     {
                         var files = presence[car.Key];
-                        var detail = car.DisplayCategory + " · " + (files.HasModel ? "OBJ associé" : files.HasUv ? "UV détecté" : "Guide à importer");
+                        var detail = car.DisplayCategory + " · " + (files.HasModel ? "Modèle 3D associé" : files.HasUv ? "UV détecté" : "Guide à importer");
                         var thumb = draft.Entries.GetValueOrDefault(car.Key)?.Thumbnail ?? known.GetValueOrDefault(car.Key)?.Thumbnail;
                         card = WorkshopChoice(car.Label, "vehicle", car.Key == draft.Vehicle?.Key, () => ChooseCar(car),
                             detail + "\n" + (selectedGame.Id == "acevo" ? AceEvoGarage.CatalogStatus(car.Id, evoCars) : car.ExportStatus), thumb);

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using OpenDarkLivery.Candidate.Core;
 using OpenDarkLivery.Candidate.Core.Persistence;
 
@@ -11,6 +12,31 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal sealed partial class StudioModel
 {
+    internal static void VerifySelfContainedGlb(string path)
+    {
+        using var stream = File.OpenRead(path);
+        using var reader = new BinaryReader(stream);
+        if (reader.ReadUInt32() != 0x46546C67 || reader.ReadUInt32() != 2 || reader.ReadUInt32() != stream.Length)
+            throw new InvalidDataException("Un GLB 2.0 autonome est requis.");
+        var size = reader.ReadInt32();
+        if (reader.ReadUInt32() != 0x4E4F534A || size <= 0 || size > stream.Length - stream.Position)
+            throw new InvalidDataException("En-tête JSON du GLB invalide.");
+        using var json = JsonDocument.Parse(reader.ReadBytes(size));
+        foreach (var group in new[] { "images", "buffers" })
+            if (json.RootElement.TryGetProperty(group, out var assets))
+                foreach (var asset in assets.EnumerateArray())
+                    if (asset.TryGetProperty("uri", out var uri)
+                        && !(uri.GetString()?.StartsWith("data:", StringComparison.Ordinal) ?? false))
+                        throw new InvalidDataException("Le GLB doit incorporer ses ressources.");
+    }
+
+    internal static StudioModel ReadAdaptation(byte[] glb)
+    {
+        const string filename = "modele-adapte.glb";
+        var path = Path.Combine(AppContext.BaseDirectory, filename);
+        return ReadCore(path, new StudioModel(path, new(StringComparer.OrdinalIgnoreCase) { [filename] = glb }));
+    }
+
     internal OdlAttachment Package()
     {
         var path = SourcePath ?? throw new InvalidOperationException("Ce modèle provient déjà d’un projet autonome.");

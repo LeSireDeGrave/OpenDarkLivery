@@ -452,8 +452,7 @@ public partial class MainWindow
                     inputs.Protection = await MatchingPath(entry.Protection);
                     inputs.Paint = await MatchingPath(entry.Paint);
                     inputs.Template = await MatchingPath(entry.Template);
-                    inputs.Model = game.Id == "iracing" ? null : await MatchingPath(entry.Model
-                        ?? WorkshopCatalog.UniqueModel(_workshopCatalog.KnownModels, vehicle, entry.GuideContentKey));
+                    inputs.Model = game.Id == "iracing" ? null : await MatchingPath(entry.Model);
                     inputs.ModelConfirmed = inputs.Model != null;
                     inputs.ModelGuide = entry.GuideContentKey;
                     inputs.Thumbnail ??= entry.Thumbnail;

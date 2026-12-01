@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -42,13 +43,46 @@ public partial class MainWindow
     private Task ShowStudioModel(string path, Document? document, LiveryProject? existing) =>
         ShowStudioModelBinding(path, document, existing, null);
 
-    private async Task ShowStudioModelBinding(string path, Document? document, LiveryProject? existing, OdlConnect? connect)
+    private async Task DownloadAndAssociateVehicle(Document document, LiveryProject project)
+    {
+        var dialog = LiveryDialog("Récupérer un modèle 3D autorisé", out var body);
+        var url = LiveryField(body, "Lien HTTPS direct vers le GLB autonome", "");
+        url.MaxLength = 0;
+        var hash = LiveryField(body, "SHA‑256 fourni avec le modèle", "");
+        var licence = LiveryField(body, "Licence ou référence de l’autorisation", "");
+        var status = LiveryLabel("Le modèle sera comparé au guide UV avant son association.");
+        using var cancellation = new CancellationTokenSource();
+        dialog.Closed += (_, _) => cancellation.Cancel();
+        var transfer = new Button { Content = "Télécharger et comparer" };
+        transfer.Click += async (_, _) =>
+        {
+            transfer.IsEnabled = false;
+            status.Text = "Téléchargement et vérification de l’empreinte…";
+            try
+            {
+                var asset = await VehicleModelDownload.GetAsync(url.Text ?? "", hash.Text ?? "", licence.Text ?? "", cancellation.Token);
+                if (document.Livery == project && !cancellation.IsCancellationRequested)
+                    dialog.Close(asset);
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+            catch (Exception error) { status.Text = error.Message; }
+            finally { transfer.IsEnabled = true; }
+        };
+        body.Children.Add(LiveryRow(transfer, LiveryButton("Annuler", () => dialog.Close())));
+        body.Children.Add(status);
+        if (await dialog.ShowDialog<WorkshopAsset?>(this) is { } downloaded && document.Livery == project)
+            await ShowStudioModelBinding(downloaded.Path, document, project, null, downloaded);
+    }
+
+    private async Task ShowStudioModelBinding(string path, Document? document, LiveryProject? existing, OdlConnect? connect,
+        WorkshopAsset? downloaded = null)
     {
         var page = WorkshopPage();
         var title = existing == null ? "Créer depuis un modèle 3D" : "Associer un modèle 3D";
         var message = WorkshopSecondary("Analyse du modèle…");
         page.Children.Add(WorkshopHeading(title, 30));
         page.Children.Add(WorkshopSecondary(Path.GetFileName(path)));
+        if (downloaded != null) page.Children.Add(WorkshopSecondary(downloaded.Source));
         page.Children.Add(message);
         page.Children.Add(WorkshopButton("Retour", Back));
         var screen = WorkshopScreen(title, page);
@@ -73,6 +107,8 @@ public partial class MainWindow
             var generateSelections = new CheckBox { Content = "Créer les sélections dans le profil UV local", IsChecked = true };
             var match = new CheckBox { Content = "J’ai vérifié le calage, l’orientation et les surfaces sur le guide de la livrée" };
             var authorize = new CheckBox { Content = "Je suis autorisé à utiliser ce modèle et ses ressources" };
+            var remember = new CheckBox { Content = "Réutiliser ce modèle pour le même véhicule et le même atlas",
+                IsChecked = true, IsVisible = existing is { Game: not "studio3d" } };
             var comparison = new WrapPanel { ItemSpacing = 16, LineSpacing = 8 };
             var modelGuide = new Image { Width = 260, Height = 210, Stretch = Avalonia.Media.Stretch.Uniform };
             var currentGuide = new Image { Width = 260, Height = 210, Stretch = Avalonia.Media.Stretch.Uniform };
@@ -86,7 +122,7 @@ public partial class MainWindow
             LiveryObjMesh? ready = null;
             var create = WorkshopButton(existing == null ? "Générer le template et ouvrir le Studio" : "Associer et ouvrir en 3D",
                 async () => await Commit(), true);
-            var associations = new StackPanel { Spacing = 6, Children = { match } };
+            var associations = new StackPanel { Spacing = 6, Children = { match, remember } };
             var verifiedGuide = existing != null && document != null ? LiveryTextures.ArtworkGuide(document, existing) : null;
             if (verifiedGuide is { } original)
             {
@@ -97,12 +133,29 @@ public partial class MainWindow
                 comparison.Children.Add(new StackPanel { Children = { WorkshopSecondary("Guide de la livrée"), currentGuide } });
             }
             comparison.Children.Add(new StackPanel { Children = { WorkshopSecondary("Atlas du modèle"), modelGuide } });
+            var adapt = WorkshopButton("Adapter les UV au gabarit…", async () =>
+            {
+                if (document == null || existing == null || !Current() || authorize.IsChecked != true
+                    || (material.SelectedItem as StudioMaterialChoice)?.Index is not int layer || map.SelectedIndex < 0) return;
+                try
+                {
+                    var origin = await Task.Run(() => WorkshopAsset.Read(path,
+                        downloaded?.Source ?? "Modèle autorisé pour adaptation locale"));
+                    if (origin.Sha256 != source.FileSha256 || downloaded != null && origin.Sha256 != downloaded.Sha256)
+                        throw new IOException("Le modèle a changé pendant l’analyse.");
+                    if (Current() && document.Livery == existing)
+                        await AdaptVehicleModel(document, existing, source, maps[map.SelectedIndex], layer, origin);
+                }
+                catch (Exception error) { diagnostics.Text = error.GetBaseException().Message; }
+            });
+            adapt.IsEnabled = false;
+            adapt.IsVisible = verifiedGuide != null && existing is { Game: not "studio3d" } && connect == null;
             page.Children.Add(WorkshopPanel(new StackPanel { Spacing = 9, Children =
             {
                 LiveryRow(LiveryLabel("Matériau à peindre"), material, LiveryLabel("Carte UV"), map),
                 existing == null ? LiveryRow(LiveryLabel("Largeur × hauteur (px)"), widthInput, heightInput, texture) : associations,
                 existing == null ? generateSelections : new Panel { IsVisible = false },
-                diagnostics, comparison, authorize, create
+                diagnostics, comparison, authorize, LiveryRow(create, adapt)
             } }, 14));
             message.Text = string.Join("\n", source.Warnings);
             material.SelectionChanged += (_, _) =>
@@ -113,7 +166,12 @@ public partial class MainWindow
                 _ = Analyze();
             };
             map.SelectionChanged += (_, _) => _ = Analyze();
-            authorize.IsCheckedChanged += (_, _) => create.IsEnabled = authorize.IsChecked == true && ready != null;
+            authorize.IsCheckedChanged += (_, _) =>
+            {
+                create.IsEnabled = authorize.IsChecked == true && ready != null;
+                adapt.IsEnabled = authorize.IsChecked == true && ready?.HasActiveUvs == true
+                    && (material.SelectedItem as StudioMaterialChoice)?.Index.HasValue == true;
+            };
             await Analyze();
 
             async Task Analyze()
@@ -144,6 +202,7 @@ public partial class MainWindow
                     (modelGuide.Source as Bitmap)?.Dispose();
                     modelGuide.Source = ImageFor(result.Item3);
                     ready = result.mesh;
+                    adapt.IsEnabled = authorize.IsChecked == true && ready.HasActiveUvs && selected.HasValue;
                     texture.IsEnabled = dimensions.HasValue && !changedMap;
                     if (!texture.IsEnabled) texture.IsChecked = false;
                     generateSelections.IsEnabled = analysis.Triangles > 0;
@@ -188,8 +247,10 @@ public partial class MainWindow
                     var mesh = uvConfirmed ? ready : await Task.Run(() => source.Mesh(set, selected, false));
                     var metadata = new LiveryModel(Path.GetFileName(path), mesh.Sha256, uvConfirmed, set, selected,
                         texture.IsChecked == true);
-                    var asset = await Task.Run(() => WorkshopAsset.Read(path, "Modèle autorisé importé par l’utilisateur"));
-                    if (asset.Sha256 != source.FileSha256) throw new IOException("Le modèle a changé pendant l’analyse. Importez-le à nouveau.");
+                    var asset = await Task.Run(() => WorkshopAsset.Read(path,
+                        downloaded?.Source ?? "Modèle autorisé importé par l’utilisateur"));
+                    if (asset.Sha256 != source.FileSha256 || downloaded != null && asset.Sha256 != downloaded.Sha256)
+                        throw new IOException("Le modèle a changé pendant l’analyse. Importez-le à nouveau.");
                     if (!Current()) return;
                     if (document != null && existing != null)
                     {
@@ -200,10 +261,14 @@ public partial class MainWindow
                                 throw new InvalidDataException("Confirmez l’alignement des UV du GLB Blender avec le guide officiel.");
                             connect.Resolve(metadata);
                         }
-                        var embedded = connect != null || existing.Game == "iracing"
+                        var prepareForReuse = existing.Game != "studio3d" && uvConfirmed && remember.IsChecked == true;
+                        var embedded = connect != null || existing.Game == "iracing" || prepareForReuse
                             ? await Task.Run(source.Package) : null;
                         if (!Current() || document.Livery != existing) return;
                         var updated = existing with { Model = metadata };
+                        if (prepareForReuse)
+                            await Task.Run(() => _workshopCatalog.SavePreparedModel(updated, embedded!, asset));
+                        if (!Current() || document.Livery != existing) return;
                         _workshopCatalog.SaveModel(updated, asset);
                         _liveryMesh = mesh;
                         _liveryMeshDocument = document.OdlId;

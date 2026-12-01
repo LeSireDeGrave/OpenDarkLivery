@@ -115,6 +115,7 @@ public partial class MainWindow
             if (preferBody) _ = PreferBodyAtlasOnOpen(document, project, _liveryMesh);
         }
         else if (project.Model is { UvConfirmed: true } or { UvSet: not null }) _ = RestoreWorkshopModel(document, project, preferBody);
+        else if (project.Model == null) _ = TryUsePreparedVehicleModel(document, project, openMixed: false);
         FitWorkshopPage(document);
     }
 
@@ -126,6 +127,36 @@ public partial class MainWindow
             if (!WorkshopStart.IsVisible && document.OdlId == id)
                 CanvasViewport.FitWorldBounds(document.PageBounds);
         }, DispatcherPriority.Loaded);
+    }
+
+    internal async Task<bool> TryUsePreparedVehicleModel(Document document, LiveryProject project, bool openMixed,
+        bool replaceExisting = false)
+    {
+        if (project.Model != null && !replaceExisting || _workshopCatalog.FindPreparedModel(project) is not { } prepared) return false;
+        var id = document.OdlId;
+        var layout = _workshopLayout;
+        try
+        {
+            var (mesh, package) = await Task.Run(() => _workshopCatalog.LoadPreparedModel(prepared));
+            if (document.OdlId != id || document.Livery != project || WorkshopStart.IsVisible) return false;
+            var updated = project with { Model = prepared.Binding };
+            UpdateLiveryBinding(document, updated, "Associer le modèle préparé du véhicule", package, null);
+            _liveryMesh = mesh;
+            _liveryMeshDocument = id;
+            _workshopRecovery = null;
+            OpenWorkshopPreview(document, updated, mesh, openMixed ? 2 : layout);
+            return true;
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
+            or ArgumentException or FormatException or System.Text.Json.JsonException)
+        {
+            if (document.OdlId == id && document.Livery == project && !WorkshopStart.IsVisible)
+            {
+                _workshopRecovery = error.Message;
+                ShowWorkshopToolbar(project);
+            }
+            return false;
+        }
     }
 
     private async Task RestoreWorkshopModel(Document document, LiveryProject project, bool preferBody)
@@ -198,6 +229,9 @@ public partial class MainWindow
             resources.IsVisible = _workshopResourceControlsExpanded = toggle.IsChecked == true;
         toolbar.Children.Add(LiveryRow(context, WorkshopSecondary(vehicle.DisplayCategory + " · " + LiveryGames.Get(project.Game).Name),
             toggle));
+        if (project.Model?.AutoMesh is { } autoMesh) toolbar.Children.Add(WorkshopSecondary(AutoMeshDescription(autoMesh.Fidelity)));
+        else if (!model && project.Model == null && AutoMesh.Supports(project) && _viewModel?.Document is Document autoDocument)
+            toolbar.Children.Add(WorkshopButton("Générer la Porsche 3D", async () => await RunAutoMeshAsync(autoDocument, project, AutoMesh.Porsche), major: true));
         if (model) toolbar.Children.Add(CreateWorkshopViewControls(uv, shared, only3d));
         if (model && project.Game == "studio3d" && _liveryMesh?.Source is { } studioSource && _viewModel?.Document is Document studioDocument)
             toolbar.Children.Add(StudioAtlasControls(studioDocument, project, studioSource));
@@ -205,14 +239,24 @@ public partial class MainWindow
         resources.Children.Add(LiveryRow(
             WorkshopButton("Cadrer l'UV", () => { if (_workshopLayout == 1) SetWorkshopLayout(2); FitWorkshopPage((Document)_viewModel!.Document); }),
             WorkshopButton("Ressources UV", () => DockShell.ShowPanel("workshop-resources"))));
+        if (AutoMesh.Supports(project) && _viewModel?.Document is Document calibrationDocument
+            && (project.Model == null || project.Model.AutoMesh != null))
+            resources.Children.Add(LiveryRow(
+                LiveryButton("Exporter la mire de calibration UV…", async () => await ExportAutoMeshCalibrationAsync(project)),
+                LiveryButton("Affiner avec des vues calibrées…", async () => await RefineAutoMeshAsync(calibrationDocument, project))));
         if (!model)
         {
             var recovery = LiveryRow(WorkshopSecondary((vehicle.IsPorscheRsr
-                ? "Aperçu 3D ODL indisponible : aucun maillage compatible associé"
+                ? "Porsche 911 RSR-19 · maillage autorisé et UV compatibles avec le gabarit GTE requis"
                 : "Aucun modèle 3D compatible associé.")
                 + (_workshopRecovery == null ? "" : " " + _workshopRecovery)));
-            if (_viewModel?.Document is not Document { StudioAtlases: not null })
+            if (_viewModel?.Document is Document { StudioAtlases: null } vehicleDocument)
+            {
                 recovery.Children.Add(LiveryButton("Associer un modèle 3D…", () => OnLiveryPreview(null, new RoutedEventArgs())));
+                if (project.Game != "studio3d")
+                    recovery.Children.Add(LiveryButton("Télécharger un GLB autorisé…",
+                        async () => await DownloadAndAssociateVehicle(vehicleDocument, project)));
+            }
             resources.Children.Add(recovery);
         }
         else if (_viewModel?.Document is not Document { StudioAtlases: not null })
@@ -285,6 +329,8 @@ public partial class MainWindow
             else SetWorkshopLayout(2);
             return;
         }
+        if (project.Model == null && (await TryUsePreparedVehicleModel(document, project, openMixed: true)
+            || document.Livery != project)) return;
         await ChooseStudioModel(document, project);
     }
 
@@ -615,10 +661,16 @@ public partial class MainWindow
         var profile = document.EmbeddedUvProfile;
         var link = document.BlenderLink;
         var sameBinding = previous?.Model?.Sha256 == updated.Model?.Sha256 && previous?.GuideHash == updated.GuideHash;
+        var preserveInitialUv = previous is { Model: null } && updated.Model?.AutoMesh != null && previous.GuideHash == updated.GuideHash;
         document.History.Push(new LiveryEdit(name, () =>
         {
             document.Livery = updated;
-            if (!sameBinding) { document.PortableModel = null; document.EmbeddedUvProfile = null; document.BlenderLink = null; }
+            if (!sameBinding)
+            {
+                document.PortableModel = null;
+                if (!preserveInitialUv) document.EmbeddedUvProfile = null;
+                document.BlenderLink = null;
+            }
             if (embedded != null) { document.PortableModel = embedded; document.BlenderLink = blenderLink; }
         }, () =>
         {

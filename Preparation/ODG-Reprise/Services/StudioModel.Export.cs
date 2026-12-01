@@ -156,10 +156,11 @@ internal sealed partial class StudioModel
         }
     }
 
-    private Dictionary<string, byte[]> ExportGltf(string fileName, ModelPaint[] paints, bool binary)
+    private Dictionary<string, byte[]> ExportGltf(string fileName, ModelPaint[] paints, bool binary,
+        JsonObject? adapted = null, byte[][]? adaptedBuffers = null)
     {
-        var buffers = _buffers;
-        var root = _gltf?.DeepClone().AsObject();
+        var buffers = adaptedBuffers ?? _buffers;
+        var root = adapted ?? _gltf?.DeepClone().AsObject();
         if (root == null)
         {
             root = ObjToGltf(out var converted);

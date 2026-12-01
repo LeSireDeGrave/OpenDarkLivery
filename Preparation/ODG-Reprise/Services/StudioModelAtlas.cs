@@ -74,15 +74,17 @@ internal static class StudioModelAtlas
         }
     }
 
-    internal static ImagePixels Guide(LiveryObjMesh mesh, int width, int height)
+    internal static ImagePixels Guide(LiveryObjMesh mesh, int width, int height, int? island = null)
     {
         using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.Transparent);
         using var paint = new SKPaint { Color = new(115, 177, 201, 230), IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1 };
         using var path = new SKPath();
-        foreach (var f in mesh.Faces.Where(face => face.ActiveUv))
+        for (var index = 0; index < mesh.Faces.Length; index++)
         {
+            var f = mesh.Faces[index];
+            if (!f.ActiveUv || island.HasValue && mesh.Islands[index] != island.Value) continue;
             var a = mesh.Uvs[f.A.Uv]; var b = mesh.Uvs[f.B.Uv]; var c = mesh.Uvs[f.C.Uv];
             path.MoveTo(a.X * width, a.Y * height);
             path.LineTo(b.X * width, b.Y * height);

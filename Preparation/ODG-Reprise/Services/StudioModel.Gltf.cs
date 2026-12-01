@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json.Nodes;
+using OpenDarkLivery.Candidate.Core;
 
 namespace OpenDarkLivery.Candidate.Services;
 
@@ -14,6 +15,9 @@ internal sealed partial class StudioModel
     private JsonObject? _gltf;
     private byte[][] _buffers = [];
     private int[] _gltfImages = [];
+    private readonly List<PrimitiveOrigin> _primitiveOrigins = [];
+    private sealed record PrimitiveOrigin(int Node, int Primitive, int FirstVertex, int Vertices,
+        int FirstTriangle, int Triangles, bool Mirrored);
 
     private void ReadGltf(string path, byte[] bytes)
     {
@@ -149,33 +153,39 @@ internal sealed partial class StudioModel
                 var mesh = At(Array(root, "meshes"), I(node["mesh"]));
                 if (mesh["weights"] != null || node["weights"] != null)
                     _warnings.Add("Déformations morphologiques conservées en glTF. L’aperçu utilise la forme de base.");
-                foreach (var primitive in Array(mesh, "primitives"))
-                    ReadPrimitive(primitive!, world, S(node["name"], S(mesh["name"])), S(mesh["name"]));
+                var primitives = Array(mesh, "primitives");
+                for (var p = 0; p < primitives.Count; p++)
+                    ReadPrimitive(primitives[p]!, world, S(node["name"], S(mesh["name"])), S(mesh["name"]), index, p);
             }
             foreach (var child in Array(node, "children")) Visit(I(child), world);
             stack.Remove(index);
         }
     }
 
-    private void ReadPrimitive(JsonNode primitive, Matrix4x4 transform, string name, string group)
+    private void ReadPrimitive(JsonNode primitive, Matrix4x4 transform, string name, string group, int node, int primitiveIndex)
     {
         var mode = I(primitive["mode"], 4);
         if (mode is not (4 or 5 or 6)) { _warnings.Add("Points et lignes glTF exclus de l’aperçu."); return; }
         var attributes = primitive["attributes"]?.AsObject() ?? throw new InvalidDataException("Attributs glTF absents.");
         var position = Access(I(attributes["POSITION"], -1), 3);
         var normal = attributes["NORMAL"] is { } normalIndex ? Access(I(normalIndex), 3) : null;
-        var maps = new ModelAccessor?[16];
+        var maps = new Dictionary<int, ModelAccessor>();
         foreach (var (key, value) in attributes)
         {
             if (!key.StartsWith("TEXCOORD_", StringComparison.Ordinal)) continue;
-            if (int.TryParse(key.AsSpan(9), out var set) && set is >= 0 and < 16) maps[set] = Access(I(value), 2);
-            else _warnings.Add("Cartes UV au-delà de TEXCOORD_15 conservées en glTF.");
+            if (!int.TryParse(key.AsSpan(9), out var set) || set < 0 || !maps.TryAdd(set, Access(I(value), 2)))
+                throw new InvalidDataException("Indice de carte UV glTF invalide ou dupliqué.");
         }
-        if (normal != null && normal.Count != position.Count || maps.Any(map => map != null && map.Count != position.Count))
+        if (normal != null && normal.Count != position.Count || maps.Values.Any(map => map.Count != position.Count))
             throw new InvalidDataException("Nombre d’attributs glTF incohérent.");
-        if (position.Count + _positions.Count > 600_000) throw new InvalidDataException("Trop de sommets glTF pour l’aperçu.");
-        var mapCount = System.Array.FindLastIndex(maps, map => map != null) + 1;
-        if ((long)position.Count * mapCount + _uvs.Count > 3_000_000) throw new InvalidDataException("Trop de coordonnées UV glTF.");
+        var maximumSet = maps.Keys.DefaultIfEmpty(-1).Max();
+        if (maximumSet >= System.Array.MaxLength)
+            throw new InvalidDataException("Indice de carte UV au-delà de la capacité des tableaux .NET.");
+        var mapCount = maximumSet + 1;
+        RasterMemoryBudget.Ensure(checked(96L * (position.Count + (long)_positions.Count)
+            + 24L * ((long)position.Count * mapCount + _uvs.Count)));
+        var firstVertex = _positions.Count;
+        var firstTriangle = _triangles.Count;
         var vertices = new ModelCorner[position.Count];
         var invertible = Matrix4x4.Invert(transform, out var inverse);
         var normalMatrix = Matrix4x4.Transpose(inverse);
@@ -193,7 +203,7 @@ internal sealed partial class StudioModel
             var coords = new int[mapCount];
             for (var set = 0; set < mapCount; set++)
             {
-                if (maps[set] is not { } map) continue;
+                if (!maps.TryGetValue(set, out var map)) continue;
                 coords[set] = _uvs.Count;
                 _uvs.Add(new(map.Value(i, 0), map.Value(i, 1)));
             }
@@ -215,6 +225,8 @@ internal sealed partial class StudioModel
             if (a.Position != b.Position && a.Position != c.Position && b.Position != c.Position)
                 AddTriangle(new(a, b, c, name, group, material));
         }
+        _primitiveOrigins.Add(new(node, primitiveIndex, firstVertex, position.Count, firstTriangle,
+            _triangles.Count - firstTriangle, mirror));
         return;
 
         ModelCorner Vertex(int index)

@@ -174,6 +174,21 @@ public sealed partial class StudioModelTests
 
     private static async Task Run(MainWindow window, string output)
     {
+        if (Environment.GetEnvironmentVariable("ODL_AUTOMESH_RECIPE") == "1")
+        {
+            await RunAutoMesh(window, output);
+            return;
+        }
+        if (Environment.GetEnvironmentVariable("ODL_VEHICLES_ADAPT_RECIPE") == "1")
+        {
+            await RunVehicleAdaptation(window, output);
+            return;
+        }
+        if (Environment.GetEnvironmentVariable("ODL_VEHICLES_RECIPE") == "1")
+        {
+            await RunVehicleLibrary(window, output);
+            return;
+        }
         if (Environment.GetEnvironmentVariable("ODL_IRACING_RECIPE") == "1")
         {
             await RunIRacing(window, output);

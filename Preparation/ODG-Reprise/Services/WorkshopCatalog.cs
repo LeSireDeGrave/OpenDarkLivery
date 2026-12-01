@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Core.Persistence;
 
 namespace OpenDarkLivery.Candidate.Services;
 
@@ -55,11 +56,15 @@ internal sealed record WorkshopResources(WorkshopAsset Guide, string GuideConten
     bool Prepared, WorkshopAsset? Template = null, WorkshopAsset? Thumbnail = null, string? PaintFolder = null,
     PsdTemplatePart[]? PsdParts = null, LiveryLevels? PsdLevels = null);
 
+internal sealed record PreparedVehicleModel(LiveryModel Binding, string PackageHash, WorkshopAsset Origin);
+
 internal sealed class WorkshopCatalog
 {
     private sealed record Data(int Version, string? SearchDirectory, Dictionary<string, WorkshopResources> Vehicles,
-        Dictionary<string, WorkshopAsset>? Models = null, string? ProjectDirectory = null);
+        Dictionary<string, WorkshopAsset>? Models = null, string? ProjectDirectory = null,
+        Dictionary<string, PreparedVehicleModel>? PreparedModels = null);
     private readonly string _path = Path.Combine(CandidatePaths.DataDirectory, "workshop-catalog.json");
+    private readonly object _writeGate = new();
 
     internal static readonly WorkshopVehicle Corvette = new("lmu", "LMGT3", "Chevrolet Corvette Z06 LMGT3.R",
         "Chevrolet Corvette Z06 LMGT3.R · WEC", "Template_GT3_CorvetteZ06LMGT3", 4096, 4096);
@@ -94,13 +99,17 @@ internal sealed class WorkshopCatalog
     internal string? ProjectDirectory => Read().ProjectDirectory;
     internal IReadOnlyDictionary<string, WorkshopResources> KnownVehicles => Read().Vehicles;
     internal IReadOnlyDictionary<string, WorkshopAsset> KnownModels => Read().Models ?? new(StringComparer.Ordinal);
-    internal void SetSearchDirectory(string directory) => Write(Read() with { SearchDirectory = directory });
-    internal void SetProjectDirectory(string directory) => Write(Read() with { ProjectDirectory = directory });
+    internal IReadOnlyDictionary<string, PreparedVehicleModel> KnownPreparedModels => Read().PreparedModels ?? new(StringComparer.Ordinal);
+    internal void SetSearchDirectory(string directory) { lock (_writeGate) Write(Read() with { SearchDirectory = directory }); }
+    internal void SetProjectDirectory(string directory) { lock (_writeGate) Write(Read() with { ProjectDirectory = directory }); }
     internal void Save(WorkshopVehicle vehicle, WorkshopResources entry)
     {
-        var data = Read();
-        data.Vehicles[vehicle.Key] = entry;
-        Write(data);
+        lock (_writeGate)
+        {
+            var data = Read();
+            data.Vehicles[vehicle.Key] = entry;
+            Write(data);
+        }
     }
 
     internal WorkshopAsset? FindModel(LiveryProject project)
@@ -115,11 +124,75 @@ internal sealed class WorkshopCatalog
 
     internal void SaveModel(LiveryProject project, WorkshopAsset asset)
     {
-        var data = Read();
-        var models = data.Models ?? new(StringComparer.Ordinal);
-        models[ModelKey(project)] = asset;
-        Write(data with { Models = models });
+        lock (_writeGate)
+        {
+            var data = Read();
+            var models = data.Models ?? new(StringComparer.Ordinal);
+            models[ModelKey(project)] = asset;
+            Write(data with { Models = models });
+        }
     }
+
+    internal void SavePreparedModel(LiveryProject project, OdlAttachment package, WorkshopAsset origin)
+    {
+        if (project.Game == "studio3d" || project.Model is not { UvConfirmed: true, UvSet: not null } binding)
+            throw new InvalidDataException("Le modèle doit être vérifié contre l’atlas d’un véhicule.");
+        var digest = Convert.ToHexString(SHA256.HashData(package.Bytes));
+        var file = ModelPackagePath(digest);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        var pending = file + "." + Guid.NewGuid().ToString("N");
+        lock (_writeGate)
+        {
+            try
+            {
+                if (!File.Exists(file) || WorkshopAsset.Read(file, origin.Source).Sha256 != digest)
+                {
+                    File.WriteAllBytes(pending, package.Bytes);
+                    File.Move(pending, file, overwrite: true);
+                }
+                var data = Read();
+                var prepared = data.PreparedModels ?? new(StringComparer.Ordinal);
+                prepared[VehicleAtlasKey(project)] = new(binding, digest, origin);
+                Write(data with { PreparedModels = prepared });
+            }
+            finally { File.Delete(pending); }
+        }
+    }
+
+    internal PreparedVehicleModel? FindPreparedModel(LiveryProject project) => project.Game == "studio3d" ? null
+        : Read().PreparedModels?.GetValueOrDefault(VehicleAtlasKey(project));
+
+    internal (LiveryObjMesh Mesh, OdlAttachment Package) LoadPreparedModel(PreparedVehicleModel prepared)
+    {
+        if (prepared.PackageHash is not { Length: 64 } digest || !digest.All(Uri.IsHexDigit)
+            || prepared.Binding is not { UvConfirmed: true, UvSet: int uv })
+            throw new InvalidDataException("La référence du modèle préparé est invalide.");
+        var path = ModelPackagePath(digest);
+        if (!File.Exists(path)) throw new FileNotFoundException("Le fichier du modèle préparé est absent.");
+        var length = new FileInfo(path).Length;
+        if (length <= 0 || length > Array.MaxLength)
+            throw new InvalidDataException("Le modèle préparé dépasse la taille d’un tampon .NET.");
+        using var memory = RasterMemoryBudget.Reserve(length);
+        var bytes = File.ReadAllBytes(path);
+        if (!SHA256.HashData(bytes).AsSpan().SequenceEqual(Convert.FromHexString(digest)))
+            throw new InvalidDataException("Le modèle préparé a été modifié. Réimportez sa source autorisée.");
+        var package = new OdlAttachment(bytes);
+        var mesh = StudioModel.ReadBundle(package).Mesh(uv, prepared.Binding.Material, true);
+        if (!mesh.HasActiveUvs || mesh.Sha256 != prepared.Binding.Sha256)
+            throw new InvalidDataException("La carte UV du modèle préparé ne correspond plus à la référence.");
+        return (mesh, package);
+    }
+
+    private string ModelPackagePath(string hash) => Path.Combine(Path.GetDirectoryName(_path)!, "vehicle-models", hash + ".odx");
+
+    private static string VehicleAtlasKey(LiveryProject project) => VehicleAtlasKey(
+        Resolve(project.Game, project.VehicleClass, project.Vehicle), project.GuideHash, project.Width, project.Height);
+
+    internal static string VehicleAtlasKey(WorkshopVehicle vehicle, string guideHash, int width, int height) =>
+        $"{vehicle.Key}/{guideHash.ToUpperInvariant()}/{width}x{height}";
+
+    internal bool IsPreparedModelAvailable(PreparedVehicleModel? model) => model?.PackageHash is { Length: 64 } digest
+        && digest.All(Uri.IsHexDigit) && File.Exists(ModelPackagePath(digest));
 
     internal static WorkshopAsset? UniqueModel(IReadOnlyDictionary<string, WorkshopAsset> models,
         WorkshopVehicle vehicle, string guideHash)
@@ -282,9 +355,11 @@ internal sealed class WorkshopCatalog
     {
         try
         {
-            if (File.Exists(_path) && new FileInfo(_path).Length <= 2 * 1024 * 1024
-                && JsonSerializer.Deserialize<Data>(File.ReadAllText(_path)) is { Version: 1, Vehicles: not null } data)
-                return data;
+            if (File.Exists(_path))
+            {
+                using var catalog = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+                if (JsonSerializer.Deserialize<Data>(catalog) is { Version: 1, Vehicles: not null } data) return data;
+            }
         }
         catch (JsonException) { }
         catch (IOException) { }
