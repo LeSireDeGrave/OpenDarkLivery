@@ -8,6 +8,7 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal sealed class ShowroomHdri(int width, int height, Vector3[] pixels)
 {
+    internal (int Width, int Height, Vector3[] Pixels) Texture => (width, height, pixels);
     internal Vector3 Sample(Vector3 direction)
     {
         var u = MathF.Atan2(direction.X, -direction.Z) / (2 * MathF.PI) + .5f;

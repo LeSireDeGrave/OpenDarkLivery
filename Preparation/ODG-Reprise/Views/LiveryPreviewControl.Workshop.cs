@@ -42,6 +42,7 @@ internal sealed partial class LiveryPreviewControl
     {
         _uvMask = selection;
         _selectedIslands = islands == null ? null : new(islands);
+        _gpuIslands = islands;
         InvalidateSurfaceOverlay();
     }
 
@@ -50,11 +51,12 @@ internal sealed partial class LiveryPreviewControl
         if (_showSelectionOverlay == visible) return;
         _showSelectionOverlay = visible;
         InvalidateVisual();
-        if (_selection != null) QueueRender();
+        if (_gpuActive || _selection != null) QueueRender();
     }
 
     private WorkshopSurfaceHit? WorkshopHit(Point point)
     {
+        if (_gpuActive) return GpuHit(point);
         if (RouteFrame is not { } frame) return null;
         var image = ImageRect(frame);
         if (image.Width <= 0 || image.Height <= 0) return null;
@@ -75,6 +77,7 @@ internal sealed partial class LiveryPreviewControl
     {
         _surfaceOverlayDirty = true;
         InvalidateVisual();
+        if (_gpuActive) QueueRender();
     }
 
     private void DrawSurfaceOverlay(DrawingContext context, Rect destination)

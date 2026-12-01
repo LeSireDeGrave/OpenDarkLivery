@@ -36,7 +36,10 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
     private double _frameMilliseconds;
     private double _motionMilliseconds;
     private ShowroomQuality _quality = new();
+    private Navigation3dPreferences _navigation = Navigation3dPreferences.Default;
     private float _rotationSpeed;
+    private long _rotationTick;
+    private bool _rotationFramePending;
     private byte[]? _texture;
     private int _textureWidth, _textureHeight;
     private Vector4? _selection;
@@ -62,6 +65,7 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
     internal ShowroomQuality Quality => _quality;
     internal Size RenderArea => _arrangedSize;
     internal double ScreenDensity => TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+    internal void SetNavigation(Navigation3dPreferences preferences) => _navigation = preferences;
 
     internal void SetQuality(ShowroomQuality value)
     {
@@ -82,28 +86,52 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
     internal void SetRotation(float degreesPerSecond)
     {
         _rotationSpeed = degreesPerSecond * MathF.PI / 180;
+        UpdateRotationClock();
+        if (degreesPerSecond == 0) QueueRender();
+    }
+
+    private void UpdateRotationClock()
+    {
+        _rotationTick = Stopwatch.GetTimestamp();
+        if (_rotationSpeed == 0 || _gpuActive)
+        {
+            _turntable?.Stop();
+            if (_gpuActive && _rotationSpeed != 0) RequestRotationFrame();
+            return;
+        }
         if (_turntable == null)
         {
             _turntable = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(55) };
-            var last = System.Diagnostics.Stopwatch.GetTimestamp();
-            _turntable.Tick += (_, _) =>
-            {
-                var now = System.Diagnostics.Stopwatch.GetTimestamp();
-                var elapsed = (float)System.Diagnostics.Stopwatch.GetElapsedTime(last, now).TotalSeconds;
-                last = now;
-                if (_running || !IsEffectivelyVisible || _pressed != null) return;
-                _camera = _camera with
-                {
-                    Yaw = MathF.IEEERemainder(_camera.Yaw + _rotationSpeed * Math.Min(.15f, elapsed), 2 * MathF.PI)
-                };
-                QueueRender();
-            };
+            _turntable.Tick += (_, _) => AdvanceRotation();
         }
-        if (degreesPerSecond == 0) { _turntable.Stop(); QueueRender(); }
-        else _turntable.Start();
+        _turntable.Start();
     }
 
-    internal Task<byte[]> CaptureShowroom(int width, int height, bool jpeg, bool transparent,
+    private void RequestRotationFrame()
+    {
+        if (_rotationFramePending || !_gpuActive || _disposed || _rotationSpeed == 0
+            || TopLevel.GetTopLevel(this) is not { } top) return;
+        _rotationFramePending = true;
+        top.RequestAnimationFrame(_ =>
+        {
+            _rotationFramePending = false;
+            if (!_gpuActive || _disposed || _rotationSpeed == 0) return;
+            AdvanceRotation();
+            RequestRotationFrame();
+        });
+    }
+
+    private void AdvanceRotation()
+    {
+        var now = Stopwatch.GetTimestamp();
+        var elapsed = (float)Stopwatch.GetElapsedTime(_rotationTick, now).TotalSeconds;
+        _rotationTick = now;
+        if (_running || !IsEffectivelyVisible || _pressed != null) return;
+        _camera = _camera with { Yaw = MathF.IEEERemainder(_camera.Yaw + _rotationSpeed * elapsed, MathF.Tau) };
+        QueueRender();
+    }
+
+    internal async Task<byte[]> CaptureShowroom(int width, int height, bool jpeg, bool transparent,
         StudioAtlasTexture? active = null, StudioAtlasTexture[]? nativeAtlases = null)
     {
         var cost = ShowroomQuality.PhotoCost(width, height, jpeg);
@@ -111,9 +139,30 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
             _scene ?? new ShowroomScene());
         if (active != null) (texture, tw, th) = (active.Pixels, active.Width, active.Height);
         if (transparent && !jpeg) scene = scene with { Environment = ShowroomEnvironment.Transparent };
+        if (jpeg && scene.Environment == ShowroomEnvironment.Transparent) scene = scene with { Environment = ShowroomEnvironment.Dark };
         var atlases = nativeAtlases ?? _otherAtlases;
         if (showroom && !_manualFrame) camera = LiveryPreviewRenderer.FrameModel(mesh, camera, width, height);
-        return Task.Run(() =>
+        if (_gpuActive && _gpu is { HasBackend: true } surface)
+        {
+            try
+            {
+                using var memory = RasterMemoryBudget.Reserve(cost, width, height);
+                var paint = texture != null ? new GpuPaint(texture, tw, th) : null;
+                var rgba = await surface.Capture(GpuFrame(camera, scene, new(width, height), paint, atlases ?? [], false));
+                return await Task.Run(() =>
+                {
+                    using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
+                    for (var y = 0; y < height; y++)
+                        Marshal.Copy(rgba, y * width * 4, bitmap.GetPixels() + y * bitmap.RowBytes, width * 4);
+                    return EncodePhoto(bitmap, jpeg);
+                });
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                RenderError?.Invoke("Capture OpenGL indisponible · " + ex.GetBaseException().Message + " · reprise CPU à la résolution demandée.");
+            }
+        }
+        return await Task.Run(() =>
         {
             using var memory = RasterMemoryBudget.Reserve(cost + (long)mesh.Positions.Length * 24, width, height);
             var frame = LiveryPreviewRenderer.Render(mesh, texture, tw, th, zones, camera, mode,
@@ -122,11 +171,16 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
             using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul));
             for (var y = 0; y < height; y++)
                 Marshal.Copy(frame.Pixels, y * width, bitmap.GetPixels() + y * bitmap.RowBytes, width);
-            using var image = SKImage.FromBitmap(bitmap);
-            using var encoded = image.Encode(jpeg ? SKEncodedImageFormat.Jpeg : SKEncodedImageFormat.Png, jpeg ? 94 : 100)
-                ?? throw new InvalidOperationException("Encodage de la capture impossible.");
-            return encoded.ToArray();
+            return EncodePhoto(bitmap, jpeg);
         });
+    }
+
+    private static byte[] EncodePhoto(SKBitmap bitmap, bool jpeg)
+    {
+        using var image = SKImage.FromBitmap(bitmap);
+        using var encoded = image.Encode(jpeg ? SKEncodedImageFormat.Jpeg : SKEncodedImageFormat.Png, jpeg ? 94 : 100)
+            ?? throw new InvalidOperationException("Encodage de la capture impossible.");
+        return encoded.ToArray();
     }
 
     internal void SetTexture(byte[] texture, int width, int height)
@@ -134,6 +188,7 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
         _texture = texture;
         _textureWidth = width;
         _textureHeight = height;
+        _gpuPaint = _gpu == null ? null : new(texture, width, height);
         QueueRender();
     }
 
@@ -144,12 +199,26 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
         var buffer = (byte[])_texture.Clone();
         for (var y = 0; y < area.Height; y++)
             rgba.AsSpan(y * area.Width * 4, area.Width * 4).CopyTo(buffer.AsSpan(((area.Y + y) * _textureWidth + area.X) * 4));
-        SetTexture(buffer, _textureWidth, _textureHeight);
+        if (_gpu is { } surface)
+        {
+            var previous = _texture;
+            if (_gpuPaint is { Dirty: { } pending, Previous: { } resident }
+                && !ReferenceEquals(surface.PresentedPaint, previous))
+            {
+                var (x, y) = (Math.Min(area.X, pending.X), Math.Min(area.Y, pending.Y));
+                area = new(x, y, Math.Max(area.Right, pending.Right) - x, Math.Max(area.Bottom, pending.Bottom) - y);
+                previous = resident;
+            }
+            _gpuPaint = new(buffer, _textureWidth, _textureHeight, previous, area);
+        }
+        _texture = buffer;
+        QueueRender();
     }
 
     internal void ClearTexture()
     {
         _texture = null;
+        _gpuPaint = null;
         QueueRender();
     }
 
@@ -250,6 +319,11 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
     {
         base.Render(context);
         var destination = new Rect(Bounds.Size);
+        if (_gpuActive)
+        {
+            context.FillRectangle(Brushes.Transparent, destination);
+            return;
+        }
         context.FillRectangle(Brushes.DarkSlateGray, destination);
         if (showroom) ProbeGraphics(context, destination);
         if (_bitmap == null || _frame == null) return;
@@ -301,18 +375,14 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
         if (_routeSize != null) return;
         var delta = at - _last;
         _last = at;
-        _camera = _pan
-            ? _camera with { Pan = Vector2.Clamp(_camera.Pan + new Vector2((float)(delta.X / Math.Max(1, Bounds.Width)),
-                (float)(delta.Y / Math.Max(1, Bounds.Height))), new(-2), new(2)) }
-            : _camera with { Yaw = MathF.IEEERemainder(_camera.Yaw + (float)delta.X * .009f, MathF.Tau),
-                Pitch = MathF.IEEERemainder(_camera.Pitch + (float)delta.Y * .009f, MathF.Tau) };
+        _camera = _navigation.Drag(_camera, _pan, delta.X, delta.Y, Bounds.Width, Bounds.Height);
         RenderWhileMoving();
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         if (_pressed == null) return;
-        if (!_pan && !_moved && _workshopPicking && RouteFrame != null)
+        if (!_pan && !_moved && _workshopPicking && (_gpuActive || RouteFrame != null))
             SurfacePicked?.Invoke(WorkshopHit(e.GetPosition(this)), e.KeyModifiers);
         else if (!_pan && !_moved && RouteFrame is { } frame && Bounds.Width > 0 && Bounds.Height > 0)
         {
@@ -345,7 +415,7 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
     {
         if (_routeSize != null) { e.Handled = true; return; }
         _manualFrame = true;
-        _camera = _camera with { Distance = Math.Clamp(_camera.Distance * MathF.Pow(.88f, (float)e.Delta.Y), 1.25f, 15f) };
+        _camera = _navigation.Wheel(_camera, e.Delta.Y);
         RenderWhileMoving();
         e.Handled = true;
     }
@@ -377,6 +447,7 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
         if (_disposed) return;
         var size = newSize ?? Bounds.Size;
         if (size.Width < 2 || size.Height < 2) return;
+        if (QueueGpu(size)) return;
         if (_running)
         {
             _queued = true;
@@ -389,7 +460,7 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
             do
             {
                 _queued = false;
-                if (_disposed) break;
+                if (_disposed || _gpuActive) break;
                 var active = _cameraMoving || _turntable?.IsEnabled == true;
                 var camera = _camera;
                 var mode = _mode;
@@ -451,6 +522,13 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
             for (var row = 0; row < frame.Height; row++)
                 Marshal.Copy(frame.Pixels, row * frame.Width, locked.Address + row * locked.RowBytes, frame.Width);
         _frame = frame;
+        if (showroom && !_gpuActive)
+        {
+            var cause = _forceSoftware ? "choix manuel" : _gpuFailure ?? (!GpuMode ? "vue de diagnostic UV"
+                : _gpuContextDelayed ? "interopérabilité OpenGL indisponible dans le contexte actuel" : "contexte OpenGL en attente");
+            var texture = _texture != null ? $" · texture {_textureWidth} × {_textureHeight}" : "";
+            ReportGraphics($"3D logicielle (CPU) · {cause} · rendu {frame.Width} × {frame.Height}{texture} · calcul {(_motionMilliseconds > 0 ? _motionMilliseconds : _frameMilliseconds):F2} ms");
+        }
         _surfaceOverlayDirty = true;
         InvalidateVisual();
     }
@@ -466,6 +544,9 @@ internal sealed partial class LiveryPreviewControl(LiveryObjMesh mesh, LiveryZon
 
     public void Dispose()
     {
+        _gpuDiagnosticTimer?.Stop();
+        _gpu?.Cancel();
+        _pickingPreparation?.Cancel();
         _disposed = true;
         _turntable?.Stop();
         _settle?.Stop();

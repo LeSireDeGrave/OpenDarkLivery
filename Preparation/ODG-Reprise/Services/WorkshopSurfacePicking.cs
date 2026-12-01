@@ -16,22 +16,32 @@ internal static class WorkshopSurfacePicking
         if ((uint)x >= frame.Width || (uint)y >= frame.Height || frame.FaceIndices.Length == 0) return null;
         var index = frame.FaceIndices[y * frame.Width + x];
         if (index < 0) return null;
-        var camera = frame.Camera;
-        var focal = LiveryPreviewRenderer.FocalLength(camera, frame.Width, frame.Height);
-        var u = (x + .5f - frame.Width * (.5f + camera.Pan.X)) / focal;
-        var v = (frame.Height * (.5f + camera.Pan.Y) - y - .5f) / focal;
+        var (origin, direction) = Ray(mesh, frame.Camera, frame.Width, frame.Height, x + .5f, y + .5f);
+        var face = mesh.Faces[index];
+        if (!Intersect(origin, direction, mesh.Positions[face.A.Position], mesh.Positions[face.B.Position],
+            mesh.Positions[face.C.Position], out var barycentric, out var distance)) return null;
+        return Hit(mesh, index, barycentric, origin + direction * distance);
+    }
+
+    internal static (Vector3 Origin, Vector3 Direction) Ray(LiveryObjMesh mesh, LiveryCamera camera, int width, int height,
+        float x, float y)
+    {
+        var focal = LiveryPreviewRenderer.FocalLength(camera, width, height);
+        var u = (x - width * (.5f + camera.Pan.X)) / focal;
+        var v = (height * (.5f + camera.Pan.Y) - y) / focal;
         var inverse = Quaternion.Inverse(LiveryPreviewRenderer.Rotation(mesh, camera));
         var origin = camera.Orthographic ? new Vector3(u * camera.Distance, v * camera.Distance, -camera.Distance)
             : new Vector3(0, 0, -camera.Distance);
         var direction = camera.Orthographic ? Vector3.UnitZ : new Vector3(u, v, 1);
-        origin = Vector3.Transform(origin, inverse);
-        direction = Vector3.Transform(direction, inverse);
+        return (Vector3.Transform(origin, inverse), Vector3.Transform(direction, inverse));
+    }
+
+    internal static WorkshopSurfaceHit Hit(LiveryObjMesh mesh, int index, Vector3 barycentric, Vector3 position)
+    {
         var face = mesh.Faces[index];
-        if (!Intersect(origin, direction, mesh.Positions[face.A.Position], mesh.Positions[face.B.Position],
-            mesh.Positions[face.C.Position], out var barycentric, out var distance)) return null;
         var uv = face.ActiveUv ? Blend(mesh.Uvs[face.A.Uv], mesh.Uvs[face.B.Uv], mesh.Uvs[face.C.Uv], barycentric) : (Vector2?)null;
         var name = face.SourceTriangle >= 0 ? mesh.Source?.TriangleObject(face.SourceTriangle) : null;
-        return new(index, mesh.Islands[index], face.Material, name ?? face.Surface, face.Surface, barycentric, origin + direction * distance, uv);
+        return new(index, mesh.Islands[index], face.Material, name ?? face.Surface, face.Surface, barycentric, position, uv);
     }
 
     internal static Vector2 Blend(Vector2 a, Vector2 b, Vector2 c, Vector3 barycentric) =>

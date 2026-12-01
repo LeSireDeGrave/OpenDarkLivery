@@ -323,8 +323,12 @@
                     <MenuItem x:Name="ThemeSportMenuItem" Header="{DynamicResource Theme.Sport}" ToggleType="Radio" Click="OnThemeSportClick" />
                 </MenuItem>
             </MenuItem>
+            <MenuItem Header="Préférences">
+                <MenuItem Header="Navigation 3D…" Click="OnNavigation3dClick" />
+            </MenuItem>
             <MenuItem Header="{DynamicResource Menu.Help}">
                 <MenuItem Header="A propos" />
+                <MenuItem Header="Informations graphiques 3D" Click="OnGraphicsInformationClick" />
                 <MenuItem x:Name="CrashReportMenu" Header="{DynamicResource Crash.Menu}" />
             </MenuItem>
 

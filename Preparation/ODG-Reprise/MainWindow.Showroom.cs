@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using OpenDarkLivery.Candidate.Core;
 using OpenDarkLivery.Candidate.Services;
@@ -13,6 +14,21 @@ namespace OpenDarkLivery.Candidate;
 
 public partial class MainWindow
 {
+    private void OnGraphicsInformationClick(object? sender, RoutedEventArgs args)
+    {
+        var information = new TextBox
+        {
+            Text = _activeWorkshop3d?.GraphicsDescription ?? "Ouvrez un modèle dans le showroom pour relever les capacités du moteur 3D.",
+            IsReadOnly = true, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Avalonia.Thickness(18)
+        };
+        var details = new Window
+        {
+            Title = "Informations graphiques 3D", Width = 620, MinWidth = 350,
+            SizeToContent = SizeToContent.Height, Content = information, WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
+        details.Show(this);
+    }
+
     private static Button ShowroomMenu(string title, Control content) => new()
     {
         Content = title,
@@ -85,6 +101,7 @@ public partial class MainWindow
         }
         AddHandler(KeyDownEvent, LeaveOnEscape, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         var preferences = DockShell.Layout;
+        preview.SetNavigation(preferences.Navigation3d);
         var quality = Choice("Qualité automatique", "Qualité manuelle");
         quality.SelectedIndex = preferences.ShowroomQualityAutomatic ? 0 : 1;
         var percent = Number(1, decimal.MaxValue, (decimal)Math.Min((double)long.MaxValue, preferences.ShowroomRenderPercent), 5);
@@ -110,13 +127,33 @@ public partial class MainWindow
         quality.SelectionChanged += (_, _) => ApplyQuality();
         percent.ValueChanged += (_, _) => ApplyQuality();
         native.IsCheckedChanged += (_, _) => ApplyQuality();
-        var backend = LiveryLabel("Détection du contexte graphique…");
+        var backend = LiveryLabel("3D logicielle (CPU) · vérification du contexte OpenGL");
+        backend.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
         preview.GraphicsChanged += text => backend.Text = text;
-        actions.Children.Add(ShowroomMenu("Caméra", new StackPanel
+        var engine = Choice("Moteur 3D automatique", "Moteur 3D logiciel (CPU)");
+        engine.SelectedIndex = preferences.ShowroomForceSoftware ? 1 : 0;
+        preview.SetForceSoftware(preferences.ShowroomForceSoftware);
+        engine.SelectionChanged += (_, _) =>
+        {
+            var software = engine.SelectedIndex == 1;
+            foreach (var layout in new[] { DockShell.Layout, _freeWorkshopLayout })
+                if (layout != null) layout.ShowroomForceSoftware = software;
+            preview.SetForceSoftware(software);
+            _layoutSaveTimer.Stop();
+            _layoutSaveTimer.Start();
+        };
+        Button? cameraMenu = null;
+        var navigation = LiveryButton("Navigation 3D…", () =>
+        {
+            cameraMenu?.Flyout?.Hide();
+            ShowNavigation3d();
+        });
+        cameraMenu = ShowroomMenu("Caméra", new StackPanel
         {
             Spacing = 6, Children = { projection, LiveryRow(rotate, LiveryLabel("Vitesse °/s"), speed),
-                LiveryRow(quality, LiveryLabel("Résolution écran (%)"), percent), native, backend }
-        }));
+                LiveryRow(quality, LiveryLabel("Résolution écran (%)"), percent), native, engine, navigation, backend }
+        });
+        actions.Children.Add(cameraMenu);
 
         var environment = Choice("Studio sombre", "Studio clair", "Extérieur neutre", "Transparent", "Image personnalisée");
         var finish = Choice("Matériaux d’origine", "Mate", "Satinée", "Brillante", "Métallique", "Carbone", "Transparente");

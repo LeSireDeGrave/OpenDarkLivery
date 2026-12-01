@@ -340,6 +340,9 @@ public partial class MainWindow
         ToolTip.SetTip(preview, "Clic : sélection · Glisser : rotation · Glisser droit : déplacement · Molette : zoom");
         Grid.SetRow(message, 2);
         Grid.SetRow(preview, 1);
+        var gpu = preview.AttachGpu();
+        Grid.SetRow(gpu, 1);
+        frame.Children.Add(gpu);
         frame.Children.Add(preview);
         frame.Children.Add(message);
         _workshopPreviewHost!.Content = frame;

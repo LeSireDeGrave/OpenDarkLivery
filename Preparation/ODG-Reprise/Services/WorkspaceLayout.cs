@@ -40,6 +40,8 @@ public sealed class WorkspaceLayout
     public bool ShowroomQualityAutomatic { get; set; } = true;
     public double ShowroomRenderPercent { get; set; } = 100;
     public bool ShowroomNativeTextures { get; set; }
+    public bool ShowroomForceSoftware { get; set; }
+    public Navigation3dPreferences Navigation3d { get; set; } = Navigation3dPreferences.Default;
     public double WorkshopSideBySideShare { get; set; } = .52;
     public double WorkshopStackedShare { get; set; } = .56;
     // Reference proportions use logical units, never physical screen pixels.
@@ -91,6 +93,8 @@ public sealed class WorkspaceLayout
         result.ShowroomRenderPercent = double.IsFinite(ShowroomRenderPercent) && ShowroomRenderPercent >= 1
             ? ShowroomRenderPercent : 100;
         result.ShowroomNativeTextures = ShowroomNativeTextures;
+        result.ShowroomForceSoftware = ShowroomForceSoftware;
+        result.Navigation3d = Navigation3d?.Normalize() ?? Navigation3dPreferences.Default;
         result.WorkshopSideBySideShare = Clamp(WorkshopSideBySideShare, .08, .92, .52);
         result.WorkshopStackedShare = Clamp(WorkshopStackedShare, .08, .92, .56);
         if (StudioContext is { Id: "context" } context && Enum.IsDefined(context.Dock))

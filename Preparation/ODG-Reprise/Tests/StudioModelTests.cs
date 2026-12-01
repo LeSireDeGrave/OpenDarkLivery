@@ -174,6 +174,12 @@ public sealed partial class StudioModelTests
 
     private static async Task Run(MainWindow window, string output)
     {
+        if (Environment.GetEnvironmentVariable("ODL_GPU_RECIPE") == "1")
+        {
+            await RunGpu(window, output);
+            return;
+        }
+        window.FindControl<DockWorkspace>("DockShell")!.Layout.ShowroomForceSoftware = true;
         if (Environment.GetEnvironmentVariable("ODL_MIXED_RECIPE") == "1")
         {
             await RunMixed(window, output);

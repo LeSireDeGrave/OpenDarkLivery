@@ -49,12 +49,14 @@ public partial class MainWindow
 
     private void ResetStartupLayout()
     {
+        var startup = CreateStartupLayout();
+        startup.Navigation3d = DockShell.Layout.Navigation3d;
         if (_freeWorkshopLayout != null)
         {
-            DockShell.Restore(CreateStudioLayout(CreateStartupLayout()));
+            DockShell.Restore(CreateStudioLayout(startup));
             return;
         }
-        DockShell.Restore(CreateStartupLayout());
+        DockShell.Restore(startup);
         DockShell.ShowPanel("properties");
     }
 

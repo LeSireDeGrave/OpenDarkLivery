@@ -25,7 +25,7 @@ internal sealed partial class LiveryPreviewControl
             if (graphics == Interlocked.Exchange(ref _graphics, graphics)) return;
             Dispatcher.UIThread.Post(() =>
             {
-                if (_disposed) return;
+                if (_disposed || _gpuActive || _forceSoftware || _gpuFailure != null || !GpuMode) return;
                 var name = graphics.MaxTexture > 0
                     ? $"Composition {graphics.Backend} · texture maximale du pilote {graphics.MaxTexture:N0} px"
                     : "Composition Skia sans contexte GPU détecté";

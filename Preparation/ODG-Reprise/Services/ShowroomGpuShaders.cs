@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+namespace OpenDarkLivery.Candidate.Services;
+
+internal static class ShowroomGpuShaders
+{
+    internal const string Vertex = """
+        layout(location=0) in vec3 position;
+        layout(location=1) in vec3 normal;
+        layout(location=2) in vec2 paintUv;
+        layout(location=3) in vec2 baseUv;
+        layout(location=4) in vec2 metalUv;
+        layout(location=5) in vec2 normalUv;
+        layout(location=6) in vec2 aoUv;
+        layout(location=7) in vec2 emissionUv;
+        layout(location=8) in vec3 corner;
+        layout(location=9) in float island;
+        layout(location=10) in float surface;
+
+        uniform mat4 rotation;
+        uniform vec2 projectionScale;
+        uniform vec2 pan;
+        uniform float distanceToCamera;
+        uniform int orthographic;
+        uniform vec4 tile;
+        uniform int background;
+        out vec3 viewPosition;
+        out vec3 vertexNormal;
+        out vec2 paint;
+        out vec2 base;
+        out vec2 metal;
+        out vec2 bump;
+        out vec2 ao;
+        out vec2 emission;
+        out vec3 bary;
+        flat out float islandId;
+        flat out float surfaceId;
+
+        void main() {
+            if (background != 0) {
+                vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+                base = ((p - tile.zw) / tile.xy + 1.0) * 0.5;
+                gl_Position = vec4(p, 0.0, 1.0);
+                return;
+            }
+            vec3 p = (rotation * vec4(position, 1.0)).xyz;
+            float w = orthographic != 0 ? 1.0 : distanceToCamera + p.z;
+            float scale = orthographic != 0 ? 1.0 / distanceToCamera : 1.0;
+            vec2 projected = p.xy * projectionScale * scale + pan * w;
+            float z = orthographic != 0 ? p.z / 16.0 : 1.001 * w - 0.10005;
+            gl_Position = vec4(projected * tile.xy + tile.zw * w, z, w);
+            viewPosition = p;
+            vertexNormal = (rotation * vec4(normal, 0.0)).xyz;
+            paint = paintUv; base = baseUv; metal = metalUv; bump = normalUv;
+            ao = aoUv; emission = emissionUv; bary = corner; islandId = island; surfaceId = surface;
+        }
+        """;
+
+    internal const string Fragment = """
+        in vec3 viewPosition;
+        in vec3 vertexNormal;
+        in vec2 paint;
+        in vec2 base;
+        in vec2 metal;
+        in vec2 bump;
+        in vec2 ao;
+        in vec2 emission;
+        in vec3 bary;
+        flat in float islandId;
+        flat in float surfaceId;
+        out vec4 outputColor;
+
+        uniform int background, environment, mode, finishMode, painted, hasPaint, hasBase, alphaMode, unlit;
+        uniform int hasMetal, hasNormal, hasAo, hasEmission, hasOpacity, hasHdri, hasBackdrop, hasSelection, showHover;
+        uniform int hasIslands;
+        uniform int reflections, floorEnabled, shadowEnabled;
+        uniform vec4 baseColor, selectionBox;
+        uniform vec3 emissionFactor;
+        uniform float cutoff, metallic, roughness, normalStrength, aoStrength, coat, exposure, lightAngle, hoverIsland, hoverSurface;
+        uniform vec2 lights, backgroundAspect;
+        uniform vec4 basePlacement, metalPlacement, normalPlacement, aoPlacement, emissionPlacement;
+        uniform vec3 baseSampling, metalSampling, normalSampling, aoSampling, emissionSampling;
+        uniform sampler2D paintTex, baseTex, metalTex, normalTex, aoTex, emissionTex, opacityTex, hdriTex, selectionTex, islandsTex;
+        uniform vec2 islandsSize;
+
+        vec3 linearColor(vec3 color) {
+            return mix(color / 12.92, pow((color + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), color));
+        }
+        vec3 displayColor(vec3 color) {
+            color = clamp(color, 0.0, 1.0);
+            return mix(color * 12.92, pow(color, vec3(1.0 / 2.4)) * 1.055 - 0.055, step(vec3(0.0031308), color));
+        }
+        float wrapUv(float v, float modeValue) {
+            if (modeValue == 33071.0) return clamp(v, 0.0, 1.0);
+            if (modeValue == 33648.0) return 1.0 - abs(mod(v, 2.0) - 1.0);
+            return fract(v);
+        }
+        vec2 place(vec2 at, vec4 placement, vec3 sampling) {
+            float c = cos(sampling.x); float s = sin(sampling.x);
+            at = mat2(c, s, -s, c) * (at * placement.zw) + placement.xy;
+            return vec2(wrapUv(at.x, sampling.y), wrapUv(at.y, sampling.z));
+        }
+        vec3 rotatedLight(vec3 light) {
+            float c = cos(lightAngle); float s = sin(lightAngle);
+            return normalize(vec3(c * light.x + s * light.z, light.y, -s * light.x + c * light.z));
+        }
+        vec3 environmentLight(vec3 direction) {
+            vec2 coord = vec2(atan(direction.x, -direction.z) / 6.283185 + 0.5,
+                acos(clamp(direction.y, -1.0, 1.0)) / 3.141593);
+            return texture(hdriTex, coord).rgb;
+        }
+        void main() {
+            if (background != 0) {
+                float t = 1.0 - base.y;
+                vec3 rgb = environment == 1 ? mix(vec3(0.93,0.94,0.96),vec3(0.72,0.73,0.76),t)
+                    : environment == 2 ? mix(vec3(0.57,0.71,0.86),vec3(0.90,0.89,0.84),clamp(t*1.6,0.0,1.0))
+                    : mix(vec3(0.145,0.157,0.176),vec3(0.082,0.094,0.114),t);
+                if (floorEnabled != 0) {
+                    rgb *= 1.0 - 0.16 * smoothstep(0.58, 0.95, t);
+                    if (shadowEnabled != 0) {
+                        vec2 delta = (base - vec2(0.5, 0.19)) * vec2(3.2, 20.0);
+                        rgb *= 1.0 - 0.5 * exp(-dot(delta, delta));
+                    }
+                }
+                if (environment == 4 && hasBackdrop != 0) {
+                    vec2 coord = (vec2(base.x, 1.0 - base.y) - 0.5) * backgroundAspect + 0.5;
+                    vec4 backdrop = texture(paintTex, coord);
+                    rgb = mix(rgb, backdrop.rgb, backdrop.a);
+                }
+                outputColor = environment == 3 ? vec4(0.0) : vec4(rgb, 1.0);
+                return;
+            }
+            vec2 sourceUv = place(base, basePlacement, baseSampling);
+            vec4 color = baseColor;
+            if (painted != 0 && hasPaint != 0 && mode == 0) {
+                vec4 ink = texture(paintTex, paint);
+                color = vec4(linearColor(ink.rgb), color.a * ink.a);
+            } else if (hasBase != 0 && mode == 0) {
+                vec4 ink = texture(baseTex, sourceUv);
+                color *= vec4(linearColor(ink.rgb), ink.a);
+            }
+            if (hasOpacity != 0 && mode == 0) color.a *= texture(opacityTex, sourceUv).r;
+            if (alphaMode == 1 && color.a < cutoff) discard;
+            if (alphaMode != 2) color.a = 1.0;
+            if (finishMode == 6) color.a *= 0.32;
+            if (color.a < 0.001) discard;
+            vec3 n = normalize(vertexNormal);
+            if (n.z > 0.0) n = -n;
+            if (hasNormal != 0 && mode == 0) {
+                vec2 uv = place(bump, normalPlacement, normalSampling);
+                vec3 dx = dFdx(viewPosition), dy = dFdy(viewPosition);
+                vec2 du = dFdx(bump), dv = dFdy(bump);
+                float determinant = du.x * dv.y - du.y * dv.x;
+                if (abs(determinant) > 1e-10) {
+                    vec3 t = normalize((dx * dv.y - dy * du.y) * sign(determinant));
+                    t = normalize(t - n * dot(t, n));
+                    vec3 normalMap = texture(normalTex, uv).rgb * 2.0 - 1.0;
+                    n = normalize(t * normalMap.x * normalStrength + cross(n, t) * normalMap.y
+                        * sign(determinant) * normalStrength + n * normalMap.z);
+                }
+            }
+            float m = metallic, r = roughness;
+            if (hasMetal != 0) {
+                vec3 mr = texture(metalTex, place(metal, metalPlacement, metalSampling)).rgb;
+                m *= mr.b; r *= mr.g;
+            }
+            if (finishMode == 1) { m = 0.0; r = 0.9; }
+            if (finishMode == 2) { m = 0.0; r = 0.55; }
+            if (finishMode == 3) { m = 0.0; r = 0.15; }
+            if (finishMode == 4) { m = 0.82; r = 0.25; }
+            if (finishMode == 5) { m = 0.13; r = 0.35; color.rgb *= mix(0.26, 0.52, step(2.0, mod(floor(paint.x * 320.0)+floor(paint.y*160.0),4.0))); }
+            if (finishMode == 6) { m = 0.0; r = 0.09; }
+            m = clamp(m, 0.0, 1.0); r = clamp(r, 0.0, 1.0);
+            float occ = hasAo != 0 && mode == 0
+                ? mix(1.0, texture(aoTex, place(ao, aoPlacement, aoSampling)).r, aoStrength) : 1.0;
+            vec3 emitted = mode == 0 ? emissionFactor : vec3(0.0);
+            if (hasEmission != 0) emitted *= linearColor(texture(emissionTex, place(emission, emissionPlacement, emissionSampling)).rgb);
+            if (mode == 5) { color = vec4(0.56, 0.58, 0.62, 1.0); m = 0.0; r = 0.8; }
+            vec3 keyLight = rotatedLight(vec3(-0.45,0.75,-0.65));
+            vec3 fillLight = rotatedLight(vec3(0.9,0.2,0.55));
+            vec3 view = vec3(0.0,0.0,-1.0);
+            float nh = max(0.0, dot(n, normalize(keyLight + view)));
+            vec3 fresnel = mix(mix(vec3(0.04), color.rgb, m), vec3(1.0), pow(1.0-clamp(dot(n,view),0.0,1.0),5.0));
+            float diffuse = (environment == 2 ? 0.56 : 0.32) * occ
+                + 0.55 * lights.x * max(0.0,dot(n,keyLight)) + 0.23 * lights.y * max(0.0,dot(n,fillLight));
+            vec3 reflection = reflections != 0 ? pow(nh,2.0+120.0*(1.0-r)*(1.0-r)) * (1.0-0.65*r) * lights.x * fresnel
+                + vec3(coat * 0.24 * pow(nh,85.0)) : vec3(0.0);
+            if (hasHdri != 0) {
+                diffuse *= 0.6 + 0.4*clamp(dot(environmentLight(n),vec3(0.2126,0.7152,0.0722)),0.0,4.0);
+                if (reflections != 0) reflection += 0.17*fresnel*environmentLight(reflect(-view,n))/(1.0+r);
+            }
+            vec3 rgb = displayColor((unlit != 0 && mode == 0 && finishMode == 0 ? color.rgb
+                : color.rgb*diffuse*(1.0-0.25*m)+reflection+emitted)*exp2(exposure));
+            if (mode == 4) {
+                vec3 edge = smoothstep(vec3(0.0), fwidth(bary) * 1.4, bary);
+                rgb = mix(vec3(0.55,0.84,1.0),vec3(0.125,0.16,0.2),min(edge.x,min(edge.y,edge.z)));
+            }
+            vec2 islandPixel = vec2(mod(max(0.0,islandId), islandsSize.x), floor(max(0.0,islandId)/islandsSize.x));
+            bool selected = islandId >= 0.0 && hasSelection != 0 && (hasIslands != 0
+                ? texture(islandsTex,(islandPixel+0.5)/islandsSize).r > 0.5 : texture(selectionTex, paint).r > 0.0);
+            if (selected) rgb = mix(rgb,vec3(1.0,0.84,0.36),0.25);
+            if (showHover != 0 && (hoverIsland < 0.0 ? hoverSurface == surfaceId : hoverIsland == islandId))
+                rgb = mix(rgb,vec3(0.42,0.9,0.94),0.24);
+            if (islandId >= 0.0 && paint.x >= selectionBox.x && paint.y >= selectionBox.y
+                && paint.x <= selectionBox.z && paint.y <= selectionBox.w) rgb = mix(rgb,vec3(0.36,0.92,1.0),0.5);
+            outputColor = vec4(rgb, color.a);
+        }
+        """;
+}

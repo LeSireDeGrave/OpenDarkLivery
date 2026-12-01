@@ -1,5 +1,11 @@
 ﻿# Architecture OpenDarkLivery
 
+## Politique de capacité
+
+Les dimensions et le nombre de ressources doivent être déterminés par le format, le simulateur, les capacités du moteur et les ressources disponibles. Les tailles de blocs et de tuiles servent à organiser le travail. La qualité d’aperçu peut être réglée ou adaptée avec un diagnostic visible. Les exportations utilisent la résolution demandée et une insuffisance de ressources interrompt l’opération avec ses dimensions et sa cause.
+
+Le showroom utilise le moteur GPU lorsque le contexte graphique compatible est disponible. La voie logicielle conserve le rendu dans les environnements dépourvus de ce contexte.
+
 ## Candidate produit ODL-PRODUIT-012
 
 La candidate `Preparation/ODG-Reprise/OpenDarkLivery.Candidate.csproj` intègre
@@ -155,19 +161,36 @@ distincte par variante et liste les sorties terminées si l’export est interro
 
 ### Choix du rendu 3D
 
-- Le rendu CPU s’intègre à Avalonia (MIT) et au runtime .NET (MIT), avec les dépendances
-  déjà présentes. C’est la solution choisie pour le parcours actuel. Les maillages
-  denses, les performances et les systèmes autres que Windows restent à qualifier.
-  [Licence Avalonia](https://github.com/AvaloniaUI/Avalonia/blob/main/licence.md) ·
-  [Licence .NET](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT)
-- `OpenGlControlBase` (MIT via Avalonia) permet une accélération GPU avec intégration
-  au cycle de vie du contrôle. Une évolution GPU exige de qualifier les profils
-  OpenGL et les pilotes sur chaque système. [API Avalonia](https://docs.avaloniaui.net/api/avalonia/opengl/controls/openglcontrolbase)
-- OpenTK (MIT) fournit les liaisons OpenGL. HelixToolkit.Avalonia.SharpDX (MIT) fournit
-  une scène via DirectX 11. Ces options ajoutent une dépendance structurante. Le backend
-  DirectX 11 requiert une solution distincte pour Linux et macOS.
-  [Licence OpenTK](https://github.com/opentk/opentk/blob/master/LICENSE.md) ·
-  [Documentation HelixToolkit](https://github.com/helix-toolkit/helix-toolkit/blob/develop3/Source/Documentation/index.md/)
+Le showroom utilise `OpenGlControlBase` pour accéder au contexte graphique partagé
+avec Avalonia. Le maillage réside dans des buffers de sommets et d’indices. Les
+programmes GLSL assurent la projection, la rasterisation et l’éclairage. Les
+textures résident sur le GPU et une retouche locale peut alimenter uniquement
+sa région modifiée. Les photos utilisent le même rendu avec lecture par tuiles
+quand la mémoire ou les dimensions de framebuffer l’exigent. Le moteur CPU
+partage les mêmes données et conserve les vues de diagnostic UV ainsi que le
+repli en cas de contexte absent, logiciel ou incompatible.
+[API Avalonia](https://docs.avaloniaui.net/api/avalonia/opengl/controls/openglcontrolbase) ·
+[Référence OpenGL ES 3](https://registry.khronos.org/OpenGL-Refpages/es3.0/html/indexflat.php)
+
+Le code prend en charge OpenGL 3.3 et OpenGL ES 3.0 avec les dépendances Avalonia
+et .NET existantes sous licence MIT. Cette approche évite d’ajouter une
+bibliothèque de rendu et permet de partager les shaders entre les pilotes
+compatibles. Une intégration Direct3D directe aurait exigé un second backend
+pour Linux et macOS. Un backend Vulkan ou Metal demanderait une couche
+d’intégration supplémentaire avec le compositeur. Sur macOS, l’accélération de
+ce showroom dépend de la disponibilité de l’interopérabilité OpenGL d’Avalonia.
+Un contexte de composition accéléré peut donc coexister avec un showroom CPU.
+[Licence Avalonia](https://github.com/AvaloniaUI/Avalonia/blob/main/licence.md) ·
+[Licence .NET](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) ·
+[Rendu Avalonia sur macOS](https://docs.avaloniaui.net/docs/platform-specific-guides/macos)
+
+Le menu **Caméra** permet de comparer le moteur automatique et le moteur CPU à
+qualité identique. **Aide → Informations graphiques 3D** présente le moteur,
+le pilote, les dimensions et les mesures disponibles. Le temps GPU provient
+d’une requête de durée OpenGL. La cadence est relevée sur les images réellement
+produites. La mémoire vidéo libre s’affiche lorsque le pilote expose cette
+mesure. L’ombre de contact est analytique. Les reflets utilisent
+l’environnement et restent une approximation de l’éclairage de la scène.
 
 ### Compilation locale
 
