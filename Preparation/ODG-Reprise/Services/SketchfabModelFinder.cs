@@ -52,7 +52,8 @@ internal static class SketchfabModelFinder
             CachedSketchfabModel? item;
             try { item = JsonSerializer.Deserialize<CachedSketchfabModel>(File.ReadAllBytes(file)); }
             catch (Exception ex) when (ex is IOException or JsonException) { continue; }
-            if (item?.Model is { } model && SafeId(model.Id) && File.Exists(ModelPath(model.Id))) yield return model;
+            if (item?.Model is { } model && SafeId(model.Id) && ValidDigest(item.Sha256)
+                && File.Exists(ModelPath(item.Sha256))) yield return model;
         }
     }
 
@@ -60,10 +61,11 @@ internal static class SketchfabModelFinder
     {
         if (!SafeId(model.Id)) return null;
         var file = Path.Combine(Cache, model.Id + ".json");
-        var path = ModelPath(model.Id);
-        if (!File.Exists(file) || !File.Exists(path)) return null;
+        if (!File.Exists(file)) return null;
         var stored = JsonSerializer.Deserialize<CachedSketchfabModel>(File.ReadAllBytes(file));
-        if (stored?.Model.Id != model.Id) return null;
+        if (stored?.Model?.Id != model.Id || !ValidDigest(stored.Sha256)) return null;
+        var path = ModelPath(stored.Sha256);
+        if (!File.Exists(path)) return null;
         var asset = WorkshopAsset.Read(path, stored.Model.Credit);
         if (asset.Sha256 != stored.Sha256) return null;
         StudioModel.VerifySelfContainedGlb(path);
@@ -142,7 +144,7 @@ internal static class SketchfabModelFinder
                 var inspected = WorkshopAsset.Read(pending, model.Credit);
                 LiveryDelivery.Write(receipt, JsonSerializer.SerializeToUtf8Bytes(new CachedSketchfabModel(model, inspected.Sha256)));
                 token.ThrowIfCancellationRequested();
-                var installed = ModelPath(model.Id);
+                var installed = ModelPath(inspected.Sha256);
                 File.Move(pending, installed, overwrite: true);
                 File.Move(receipt, Path.Combine(Cache, model.Id + ".json"), overwrite: true);
                 return inspected with { Path = installed };
@@ -193,7 +195,8 @@ internal static class SketchfabModelFinder
         return path is ["publicdomain", "zero", _]
             or ["licenses", "by" or "by-sa" or "by-nc" or "by-nc-sa", _];
     }
-    private static string ModelPath(string id) => Path.Combine(Cache, id + ".glb");
+    private static bool ValidDigest(string? digest) => digest is { Length: 64 } && digest.All(Uri.IsHexDigit);
+    private static string ModelPath(string digest) => Path.Combine(Cache, digest + ".glb");
 }
 
 internal sealed partial class StudioModel
