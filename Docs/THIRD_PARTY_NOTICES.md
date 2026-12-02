@@ -2,6 +2,10 @@
 
 The current application lists its packages and notices in [Candidate dependencies](../Preparation/ODG-Reprise/Notices/README.md).
 
+The Studio 3D contains modified C# and GLSL ports from ArmorPaint revision
+`f6b4bbe6fe6526a24308961884adb684a33f868f`. See the [source inventory](ODL-3D-ARMORPAINT-001.md)
+and the [original zlib notice](Licenses/ArmorPaint-license.md).
+
 ## Historical bootstrap runtime
 
 NuGet metadata inspected locally; no proprietary ODG package is included.

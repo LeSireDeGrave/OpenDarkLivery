@@ -88,6 +88,9 @@ internal static class ShowroomGpuShaders
         uniform float cutoff, metallic, roughness, normalStrength, aoStrength, coat, exposure, lightAngle, hoverIsland, hoverSurface;
         uniform vec2 lights, backgroundAspect, lightDistances;
         uniform vec3 keyDirection, fillDirection, keyColor, fillColor, whiteGain;
+        uniform mat4 rotation;
+        uniform vec3 hdrSh[9];
+        uniform float hdrMaxLod;
         uniform vec4 basePlacement, metalPlacement, normalPlacement, aoPlacement, emissionPlacement;
         uniform vec3 baseSampling, metalSampling, normalSampling, aoSampling, emissionSampling;
         uniform sampler2D paintTex, baseTex, metalTex, normalTex, aoTex, emissionTex, opacityTex, hdriTex, selectionTex, islandsTex;
@@ -114,10 +117,27 @@ internal static class ShowroomGpuShaders
             float c = cos(lightAngle); float s = sin(lightAngle);
             return normalize(vec3(c * light.x + s * light.z, light.y, -s * light.x + c * light.z));
         }
-        vec3 environmentLight(vec3 direction) {
+        vec3 environmentDirection(vec3 direction) {
+            vec3 world = transpose(mat3(rotation)) * direction;
+            float c = cos(lightAngle); float s = sin(lightAngle);
+            return vec3(c * world.x - s * world.z, world.y, s * world.x + c * world.z);
+        }
+        // Modified GLSL port of ArmorPaint deferred_light.shader at f6b4bbe6fe6526a24308961884adb684a33f868f (zlib).
+        vec3 environmentIrradiance(vec3 direction) {
+            vec3 n = environmentDirection(direction);
+            vec3 p = vec3(n.x, -n.z, n.y);
+            vec3 value = 0.429043 * hdrSh[8] * (p.x * p.x - p.y * p.y)
+                + hdrSh[6] * (0.743125 * p.z * p.z - 0.247708)
+                + 0.886227 * hdrSh[0]
+                + 0.858086 * (hdrSh[4] * p.x * p.y + hdrSh[7] * p.x * p.z + hdrSh[5] * p.y * p.z)
+                + 1.023328 * (hdrSh[3] * p.x + hdrSh[1] * p.y + hdrSh[2] * p.z);
+            return max(vec3(0.0), value / 3.14159265);
+        }
+        vec3 environmentRadiance(vec3 direction, float rough) {
+            direction = environmentDirection(direction);
             vec2 coord = vec2(atan(direction.x, -direction.z) / 6.283185 + 0.5,
                 acos(clamp(direction.y, -1.0, 1.0)) / 3.141593);
-            return texture(hdriTex, coord).rgb;
+            return textureLod(hdriTex, coord, rough * hdrMaxLod).rgb;
         }
         void main() {
             if (background != 0) {
@@ -204,14 +224,18 @@ internal static class ShowroomGpuShaders
             vec3 view = vec3(0.0,0.0,-1.0);
             float nh = max(0.0, dot(n, normalize(keyLight + view)));
             vec3 fresnel = mix(mix(vec3(0.04), color.rgb, m), vec3(1.0), pow(1.0-clamp(dot(n,view),0.0,1.0),5.0));
-            vec3 diffuse = vec3((environment == 2 ? 0.56 : 0.32) * occ)
-                + 0.55 * lightGain.x * max(0.0,dot(n,keyLight)) * keyColor + 0.23 * lightGain.y * max(0.0,dot(n,fillLight)) * fillColor;
+            float ambient = (environment == 2 ? 0.56 : 0.32) * occ;
+            vec3 diffuse = 0.55 * lightGain.x * max(0.0,dot(n,keyLight)) * keyColor + 0.23 * lightGain.y * max(0.0,dot(n,fillLight)) * fillColor;
             vec3 reflection = reflections != 0 ? pow(nh,2.0+120.0*(1.0-r)*(1.0-r)) * (1.0-0.65*r) * lightGain.x * fresnel * keyColor
                 + vec3(coat * 0.24 * pow(nh,85.0)) : vec3(0.0);
             if (hasHdri != 0) {
-                diffuse *= 0.6 + 0.4*clamp(dot(environmentLight(n),vec3(0.2126,0.7152,0.0722)),0.0,4.0);
-                if (reflections != 0) reflection += 0.17*fresnel*environmentLight(reflect(-view,n))/(1.0+r);
-            }
+                diffuse += ambient * environmentIrradiance(n);
+                if (reflections != 0) {
+                    vec3 reflected = reflect(-view,n);
+                    reflection += 0.17 * fresnel * environmentRadiance(reflected,r) / (1.0+r);
+                    if (coat > 0.0) reflection += coat * 0.0068 * environmentRadiance(reflected,0.15);
+                }
+            } else diffuse += vec3(ambient);
             vec3 shaded = unlit != 0 && mode == 0 && finishMode == 0 ? color.rgb
                 : color.rgb*diffuse*(1.0-0.25*m)+reflection+emitted;
             if (scenery != 0 && shadowEnabled != 0) {

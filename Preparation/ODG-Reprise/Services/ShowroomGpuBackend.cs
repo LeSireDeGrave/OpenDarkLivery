@@ -230,8 +230,11 @@ internal sealed unsafe class ShowroomGpuBackend : IDisposable
         I("orthographic", camera.Orthographic ? 1 : 0);
         if (scene.Hdri is { } light)
         {
-            var (width, height, texels) = light.Texture;
-            fixed (Vector3* memory = texels) UseTexture((8, 0), 7, light, width, height, Rgb16f, GL_RGB, GL_FLOAT, memory);
+            var lighting = light.Lighting;
+            UseEnvironment(lighting);
+            for (var coefficient = 0; coefficient < lighting.Harmonics.Length; coefficient++)
+                V("hdrSh[" + coefficient + "]", lighting.Harmonics[coefficient]);
+            F("hdrMaxLod", lighting.Radiance.Length - 1);
             I("hasHdri", 1);
         }
         else I("hasHdri", 0);
@@ -353,6 +356,32 @@ internal sealed unsafe class ShowroomGpuBackend : IDisposable
     {
         _gl.ActiveTexture(GL_TEXTURE0 + unit);
         _gl.BindTexture(GL_TEXTURE_2D, id);
+    }
+
+    private void UseEnvironment(ShowroomEnvironmentLight lighting)
+    {
+        var source = lighting.Radiance[0];
+        if (source.Width > MaxTexture || source.Height > MaxTexture)
+            throw new InvalidOperationException($"HDRI native de {source.Width} × {source.Height} incompatible avec le pilote (maximum {MaxTexture} par côté).");
+        var key = (8, 0);
+        if (!_textures.TryGetValue(key, out var texture)) _textures.Add(key, texture = new(_gl.GenTexture()));
+        BindTexture(7, texture.Id);
+        if (ReferenceEquals(texture.Identity, lighting)) return;
+        _extra.PixelStore(0x0CF5, 1);
+        _gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, 0x2901); // GL_REPEAT
+        _gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        _gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, 0x2703); // GL_LINEAR_MIPMAP_LINEAR
+        _gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        _gl.TexParameteri(GL_TEXTURE_2D, 0x813D, lighting.Radiance.Length - 1); // GL_TEXTURE_MAX_LEVEL
+        for (var level = 0; level < lighting.Radiance.Length; level++)
+        {
+            var data = lighting.Radiance[level];
+            fixed (Vector3* pixels = data.Pixels)
+                _gl.TexImage2D(GL_TEXTURE_2D, level, Rgb16f, data.Width, data.Height, 0, GL_RGB, GL_FLOAT, (nint)pixels);
+        }
+        _textureUploads++;
+        Check("chargement de la radiance HDRI");
+        texture.Identity = lighting;
     }
 
     private void UseTexture((int, int) key, int unit, object identity, int width, int height, int storage,

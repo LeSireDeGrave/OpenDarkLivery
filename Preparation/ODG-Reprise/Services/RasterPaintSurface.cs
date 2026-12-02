@@ -279,6 +279,9 @@ internal sealed class RasterPaintStroke(int width, int height, IReadOnlyDictiona
             var distanceSquared = dx * dx + dy * dy;
             if (distanceSquared >= outer * outer) return;
             var falloff = distanceSquared <= hard * hard ? 1 : (outer - Math.Sqrt(distanceSquared)) / (outer - hard);
+            // Modified port of the cubic brush mask from ArmorPaint paint/sources/render/make_paint.c
+            // (zlib, f6b4bbe6fe6526a24308961884adb684a33f868f). Keep ODL's texel antialias margin.
+            if (project != null) falloff *= falloff * (3 - 2 * falloff);
             Paint(x, y, ink, amount * falloff);
         }
     }

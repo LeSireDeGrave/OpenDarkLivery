@@ -9,18 +9,17 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal sealed class ShowroomHdri(int width, int height, Vector3[] pixels)
 {
+    private readonly Lazy<ShowroomEnvironmentLight> _lighting = new(() => new(new(width, height, pixels)));
+    internal ShowroomEnvironmentLight Lighting => _lighting.Value;
     internal (int Width, int Height, Vector3[] Pixels) Texture => (width, height, pixels);
-    internal Vector3 Sample(Vector3 direction)
-    {
-        var u = MathF.Atan2(direction.X, -direction.Z) / (2 * MathF.PI) + .5f;
-        var v = MathF.Acos(Math.Clamp(direction.Y, -1, 1)) / MathF.PI;
-        return pixels[Math.Min(height - 1, (int)(v * height)) * width + (int)(u * width) % width];
-    }
+    internal Vector3 Sample(Vector3 direction) => ShowroomEnvironmentLight.Sample(new(width, height, pixels), direction);
 
     internal static ShowroomHdri Read(string path)
     {
         using var stream = File.OpenRead(path);
-        return Read(stream);
+        var image = Read(stream);
+        _ = image.Lighting; // Path-based imports run on the showroom's resource worker.
+        return image;
     }
 
     internal static ShowroomHdri Read(Stream stream)

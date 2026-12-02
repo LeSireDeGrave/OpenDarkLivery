@@ -57,6 +57,7 @@ internal static class LiveryPreviewRenderer
         }
         DrawBackground(pixels, width, height, projected, scene, opaque, token);
         var lightRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, scene?.LightAngle ?? 0);
+        var environmentRotation = Quaternion.Conjugate(lightRotation) * Quaternion.Conjugate(rotation);
         var key = scene?.KeyDirection is { } primary ? Vector3.Transform(primary, rotation) : Vector3.Transform(Key, lightRotation);
         var fill = scene?.FillDirection is { } secondary ? Vector3.Transform(secondary, rotation) : Vector3.Transform(Fill, lightRotation);
 
@@ -228,7 +229,7 @@ internal static class LiveryPreviewRenderer
                                 Math.Clamp(occlusion, 0, 1), emission, pbr?.Clearcoat ?? 0,
                                 tintedFinish.KeyDistance > 0 || tintedFinish.FillDistance > 0
                                     ? (positions[face.A.Position] * wa + positions[face.B.Position] * wb + positions[face.C.Position] * wc) / weight
-                                    : default);
+                                    : default, environmentRotation);
                     }
                     if (scene?.Shadow == true && mesh.ContactShadow is { } contact && mesh.IsScenery(face.Material))
                         shaded *= contact.At((mesh.Positions[face.A.Position] * wa + mesh.Positions[face.B.Position] * wb
