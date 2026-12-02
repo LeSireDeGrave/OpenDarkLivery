@@ -424,8 +424,9 @@ public sealed class AutoMeshVehicleQualificationTests
             var observed007 = StudioModel.ReadAdaptation(StudioModel.WriteAutoMesh([adapted.Surface]))
                 .GeometryForQualification(0, 0, 0).ToArray();
             AutoMeshPart? wire = null;
+            AutoMeshRasterWire? traced = null;
             if (Environment.GetEnvironmentVariable("ODL_ADAPTIVE_BENCHMARK_WIRE") == "1")
-                wire = RecordRasterWire(destination,adapted);
+                wire = RecordRasterWire(destination,adapted,out traced);
             Assert.Equal(observed007.GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count()),
                 model007.Where(t => t.Ua.HasValue).GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count()), new GeometryMultisetComparer());
             Write(Path.Combine(destination, "pertes-et-acquisition.json"), new
@@ -460,9 +461,11 @@ public sealed class AutoMeshVehicleQualificationTests
             if (Environment.GetEnvironmentVariable("ODL_HYBRID_BENCHMARK_MAPS") is { } inferenceRoot)
                 RecordHybrid(destination,inferenceRoot,prior,adapted,normalized,training.ToArray(),allCameras,depthFolder,
                     merged,observed007,assessment,wire);
+            if (Environment.GetEnvironmentVariable("ODL_PANELS_BENCHMARK") == "1" && traced != null)
+                RecordPanels009(destination,traced,adapted,normalized,training.ToArray(),allCameras,observed007,assessment);
         }
 
-        AutoMeshPart? RecordRasterWire(string destination, DenseFit fit)
+        AutoMeshPart? RecordRasterWire(string destination, DenseFit fit, out AutoMeshRasterWire traced)
         {
             var file = Path.Combine(destination,"filaire-atlas.png");
             using (var bitmap = new SKBitmap(Atlas,Atlas))
@@ -480,7 +483,7 @@ public sealed class AutoMeshVehicleQualificationTests
                 File.WriteAllBytes(file,png.ToArray());
             }
             var source = AutoMeshWireSource.Read(file);
-            var traced = AutoMeshRasterWire.Trace(source, source.Layers.Single(), AutoMeshWireInk.Dark, .42f, token);
+            traced = AutoMeshRasterWire.Trace(source, source.Layers.Single(), AutoMeshWireInk.Dark, .42f, token);
             var result = AutoMeshWirePanels.Fit(traced,fit,token,alignSeams:Environment.GetEnvironmentVariable("ODL_HYBRID_BENCHMARK_MAPS") != null);
             Assert.True(result.Report.ClosedFaces > 0);
             File.WriteAllText(Path.Combine(destination,"filaire.svg"),traced.Svg(),Encoding.UTF8);
@@ -490,6 +493,45 @@ public sealed class AutoMeshVehicleQualificationTests
                     provenance: new Dictionary<string,AutoMeshSurfaceInfo> { [placed.Name] = AutoMeshWirePanels.EstimateEvidence("Filaire") }));
             Write(Path.Combine(destination,"qualification-filaire.json"),result.Report);
             return result.Estimated;
+        }
+
+        void RecordPanels009(string destination,AutoMeshRasterWire wire,DenseFit fit,DenseFit normalized,DenseCapture[] input,
+            IReadOnlyDictionary<string,DenseCamera> cameras,DenseTriangle[] measured,AutoMeshLossQualification evaluation)
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(destination,"panneaux-009")).FullName;
+            using var visibility = AutoMeshMeasuredVisibility.Raster(fit,input,cameras,token);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var result = AutoMeshWirePanels.Fit(wire,fit,token,alignSeams:true,refinePanels:true,visibility:visibility);
+            var seconds = watch.Elapsed.TotalSeconds;
+            Assert.True(result.Report.RefinedTriangles >= wire.Faces.Sum(face => face.Triangles.Length/3));
+            var source = StudioModel.ReadAdaptation(AutoMeshWirePanels.Assemble(fit,result,meta.GetProperty("credit").GetString()));
+            var triangles = source.GeometryForQualification(0,0,0).ToArray();
+            var measuredCounts = measured.GroupBy(t => t).ToDictionary(g => g.Key,g => g.Count());
+            var totalCounts = triangles.GroupBy(t => t).ToDictionary(g => g.Key,g => g.Count());
+            Assert.All(measuredCounts, pair => Assert.True(totalCounts.GetValueOrDefault(pair.Key) >= pair.Value));
+            var estimate = triangles.Where(t => !measuredCounts.ContainsKey(t)).ToArray();
+            var occlusionMesh = measured.Concat(estimate.Select(t => t with { Ua = null, Ub = null, Uc = null })).ToArray();
+            var continuity = AutoMeshFusion.Continuity(result.Estimated is { } placed ? [fit.Surface,placed] : [fit.Surface]);
+            Write(Path.Combine(folder,"qualification-panneaux-009.json"),new { Vehicle = name,result.Report,Seconds = seconds,
+                Whole = evaluation.Mesh(triangles,token), Painted = evaluation.Mesh(triangles.Where(t => t.Ua.HasValue),token),
+                Measured = evaluation.Mesh(measured,token), Continuity = continuity,
+                Controls = AutoMeshDenseQualification.Compare("AutoMesh-009",triangles,normalized,captures,truth,token).Where(v => v.Independent),
+                OcclusionControls = AutoMeshDenseQualification.Compare("AutoMesh-009 · occultation",occlusionMesh,normalized,captures,truth,token).Where(v => v.Independent) });
+
+            const string glbName = "reconstruction-009.glb";
+            var glb = Path.Combine(folder,glbName);
+            File.WriteAllBytes(glb,source.Export(glbName,0,0,DrawLivery())[glbName]);
+            var textured = StudioModel.Read(glb);
+            var paint = Assert.Single(Enumerable.Range(0,textured.Materials.Count),
+                i => textured.Material(i).Image.HasValue && textured.Mesh(0,i).HasActiveUvs);
+            var mesh = textured.Mesh(0,paint);
+            var project = MainWindow.BuildStudioModelDocument(mesh,new(glbName,mesh.Sha256,true,0,paint,
+                UseSourceTexture:true,DenseReconstruction:true,FusedReconstruction:true,ReconstructionVersion:9),Atlas,Atlas);
+            project.Title = $"{meta.GetProperty("name").GetString()} · AutoMesh-009";
+            project.PortableModel = textured.Package();
+            using var output = File.Create(Path.Combine(folder,"reconstruction-009.odl"));
+            OdlArchive.Write(output,OdlGraphMapper.Capture(project));
+            CaptureReview(mesh,folder,"009");
         }
 
         void RecordHybrid(string destination,string inferenceRoot,string prior,DenseFit fit,DenseFit normalized,DenseCapture[] input,

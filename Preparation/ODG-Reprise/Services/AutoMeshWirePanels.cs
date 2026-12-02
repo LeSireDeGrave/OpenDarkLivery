@@ -5,17 +5,20 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Threading;
+using OpenDarkLivery.Candidate.Core;
 
 namespace OpenDarkLivery.Candidate.Services;
 
 internal sealed record AutoMeshWireReport(int Charts, int ClosedFaces, int Junctions, int OpenEnds, int RejectedContours, int Anchors,
-    int AcceptedWholeFaces, int UnsupportedFaces, int OverlappingFaces, int Triangles, string GeometryEvidence, int AnchoredSeamVertices = 0);
+    int AcceptedWholeFaces, int UnsupportedFaces, int OverlappingFaces, int Triangles, string GeometryEvidence, int AnchoredSeamVertices = 0,
+    int PartialFaces = 0, int OccludingTriangles = 0, int CurvedVertices = 0, int RefinedTriangles = 0,
+    int MissingSupportTriangles = 0, int IntersectingTriangles = 0);
 internal sealed record AutoMeshWirePanelsResult(AutoMeshPart Flat, AutoMeshPart? Estimated, AutoMeshWireReport Report);
 
 internal static class AutoMeshWirePanels
 {
     private readonly record struct Anchor(Vector2 Pixel, Vector3 Position, Vector3 Evidence);
-    private readonly record struct Located(Vector3 Position, Vector3 Evidence, bool Joined = false);
+    private readonly record struct Located(Vector3 Position, Vector3 Evidence, bool Joined = false, bool Curved = false);
 
     internal static AutoMeshPart Flat(AutoMeshRasterWire wire)
     {
@@ -28,16 +31,35 @@ internal static class AutoMeshWirePanels
     internal static AutoMeshSurfaceInfo EstimateEvidence(string basis) => new(AutoMeshEvidence.PanelInterpolation, AutoMeshVehiclePart.Unknown,
         AutoMeshMaterialFamily.BodyPaint, 0, basis, false, false);
 
-    internal static AutoMeshWirePanelsResult Fit(AutoMeshRasterWire wire, DenseFit fit, CancellationToken token, bool alignSeams = false)
+    internal static byte[] Assemble(DenseFit fit, AutoMeshWirePanelsResult panels, string? attribution = null)
+    {
+        var observed = fit.Surface;
+        var evidence = new Dictionary<string,AutoMeshSurfaceInfo>
+        {
+            [observed.Name] = new(AutoMeshEvidence.ObservedUv, AutoMeshVehiclePart.Unknown,
+                AutoMeshMaterialFamily.BodyPaint, 1, "UV et points triangulés", true, false)
+        };
+        if (panels.Estimated is not { } estimate) return StudioModel.WriteAutoMesh([observed],attribution,evidence,compact:true);
+        evidence.Add(estimate.Name,EstimateEvidence(panels.Report.GeometryEvidence));
+        return StudioModel.WriteAutoMesh([observed,estimate],attribution,evidence,compact:true);
+    }
+
+    internal static AutoMeshWirePanelsResult Fit(AutoMeshRasterWire wire, DenseFit fit, CancellationToken token,
+        bool alignSeams = false, bool refinePanels = false, AutoMeshMeasuredVisibility? visibility = null)
     {
         var target = fit.Report.Target;
         if (target.Width != wire.Width || target.Height != wire.Height)
             throw new InvalidDataException("Le filaire doit avoir les dimensions originales de l’atlas.");
+        var flat = Flat(wire);
+        var tile = target.CellSize * 6;
+        if (refinePanels) wire = AutoMeshPanelTopology.Refine(wire, tile, token);
         var pixels = wire.Vertices;
         var uvs = wire.Uvs();
-        var flat = Flat(wire);
         var size = new Vector2(wire.Width, wire.Height);
-        var tile = target.CellSize * 6;
+        using var budget = refinePanels
+            ? RasterMemoryBudget.Reserve(wire.Faces.Sum(face => face.Triangles.LongLength * 32) + pixels.LongLength * 128)
+            : null;
+        var borders = refinePanels ? ChartBorders(wire) : null;
         var bindings = new Dictionary<(int,int), List<(int Chart, int A, int B, int C)>>();
         foreach (var face in wire.Faces)
         {
@@ -87,38 +109,74 @@ internal static class AutoMeshWirePanels
         var unsupported = 0;
         var overlapping = 0;
         var placed = 0;
+        var partial = 0;
+        var occlusions = 0;
+        var missingSupport = 0;
+        var intersections = 0;
         foreach (var face in wire.Faces)
         {
             token.ThrowIfCancellationRequested();
-            var vertices = face.Boundary.Select(v => Get(face.Chart,v)).ToArray();
-            if (vertices.Any(x => !x.HasValue)) { unsupported++; continue; }
+            if (!refinePanels && face.Boundary.Any(v => !Get(face.Chart,v).HasValue)) { unsupported++; continue; }
             var propose = new List<(int A,int B,int C,Vector3 Cross)>();
+            var support = false;
             for (var i = 0; i < face.Triangles.Length; i += 3)
             {
                 var (a,b,c) = (face.Triangles[i],face.Triangles[i+1],face.Triangles[i+2]);
-                var (pa,pb,pc) = (Get(face.Chart,a)!.Value, Get(face.Chart,b)!.Value, Get(face.Chart,c)!.Value);
+                if (Get(face.Chart,a) is not { } pa || Get(face.Chart,b) is not { } pb || Get(face.Chart,c) is not { } pc)
+                {
+                    if (!refinePanels) break;
+                    missingSupport++;
+                    continue;
+                }
+                support = true;
                 var cross = Vector3.Cross(pb.Position-pa.Position,pc.Position-pa.Position);
-                if (cross.LengthSquared() < 1e-14f || !float.IsFinite(cross.LengthSquared())) break;
                 var evidence = pa.Evidence + pb.Evidence + pc.Evidence;
-                if (evidence.LengthSquared() < .001f || Math.Abs(Vector3.Dot(Vector3.Normalize(cross), Vector3.Normalize(evidence))) < .12) break;
+                if (cross.LengthSquared() < 1e-14f || !float.IsFinite(cross.LengthSquared()) || evidence.LengthSquared() < .001f
+                    || Math.Abs(Vector3.Dot(Vector3.Normalize(cross), Vector3.Normalize(evidence))) < (refinePanels ? .35f : .12f))
+                {
+                    if (!refinePanels) break;
+                    continue;
+                }
                 if (Vector3.Dot(cross,evidence) < 0) { (b,c) = (c,b); cross = -cross; }
                 var query = new AutoMeshSurfaceIndex.Face(pa.Position,pb.Position,pc.Position);
-                if (measured.Nearest(query.Center,.008f,Vector3.Normalize(cross),.6f) != null || measured.Crosses(query)) break;
+                var normal = Vector3.Normalize(cross);
+                if (measured.Nearest(query.Center,refinePanels ? .003f : .008f,normal,.6f) != null || measured.Crosses(query))
+                {
+                    if (!refinePanels) break;
+                    intersections++;
+                    continue;
+                }
+                if (visibility?.Conflicts(query.Center,normal,.025f,protectPaint:true) == true)
+                {
+                    occlusions++;
+                    continue;
+                }
                 propose.Add((a,b,c,cross));
             }
-            if (propose.Count * 3 != face.Triangles.Length) { overlapping++; continue; }
+            if (propose.Count * 3 != face.Triangles.Length)
+            {
+                if (!refinePanels || propose.Count == 0)
+                {
+                    if (support) overlapping++;
+                    else unsupported++;
+                    continue;
+                }
+                partial++;
+            }
+            else placed++;
             foreach (var (a,b,c,cross) in propose)
             {
                 Add(face.Chart,a,cross); Add(face.Chart,b,cross); Add(face.Chart,c,cross);
             }
-            placed++;
         }
         var estimated = outFaces.Count == 0 ? null : new AutoMeshPart("Panneaux filaire · profondeurs estimées", 0, outPositions.ToArray(),
             outNormals.Select(n => n.LengthSquared() > 0 ? Vector3.Normalize(n) : Vector3.UnitY).ToArray(), outUv.ToArray(), outFaces.ToArray());
         return new(flat, estimated, new(wire.Faces.Select(f => f.Chart).Distinct().Count(), wire.Faces.Length, wire.Junctions.Length,
             wire.OpenEnds, wire.RejectedContours, used, placed, unsupported, overlapping, outFaces.Count / 3,
             "Coordonnées UV du filaire. Position calculée sous contraintes UV/3D locales.",
-            outIndices.Keys.Count(key => mapping[key]?.Joined == true)));
+            outIndices.Keys.Count(key => mapping[key]?.Joined == true), partial, occlusions,
+            outIndices.Keys.Count(key => mapping[key]?.Curved == true),
+            refinePanels ? wire.Faces.Sum(face => face.Triangles.Length / 3) : 0, missingSupport, intersections));
 
         Located? Get(int chart, int id)
         {
@@ -132,9 +190,11 @@ internal static class AutoMeshWirePanels
                 for (var dy = -limit; dy <= limit; dy++)
                 for (var dx = -limit; dx <= limit; dx++)
                     if (anchors.TryGetValue((chart,x+dx,y+dy), out var bucket)) near.AddRange(bucket);
-                var ordered = near.OrderBy(a => Vector2.DistanceSquared(a.Pixel,p)).Take(22).ToArray();
+                var ordered = near.OrderBy(a => Vector2.DistanceSquared(a.Pixel,p)).Take(refinePanels ? 28 : 22).ToArray();
                 point = Deform(p,ordered,tile,target.CellSize);
-                if (seams != null && point is { } placed)
+                if (refinePanels && point is { } initial && Curve(p,ordered,tile,initial.Position) is { } curve)
+                    point = initial with { Position = curve, Curved = true };
+                if (seams != null && point is { } placed && (borders == null || borders.Contains((chart,id))))
                 {
                     var (gx,gy,gz) = SeamCell(placed.Position);
                     var best = .0032f * .0032f;
@@ -167,6 +227,91 @@ internal static class AutoMeshWirePanels
             }
             outNormals[(int)id] += cross;
             outFaces.Add(id);
+        }
+    }
+
+    private static HashSet<(int Chart,int Vertex)> ChartBorders(AutoMeshRasterWire wire)
+    {
+        var edges = new Dictionary<(int Chart,int A,int B),int>();
+        foreach (var face in wire.Faces)
+        for (var i = 0; i < face.Boundary.Length; i++)
+        {
+            var a = face.Boundary[i];
+            var b = face.Boundary[(i+1)%face.Boundary.Length];
+            var key = (face.Chart,Math.Min(a,b),Math.Max(a,b));
+            edges[key] = edges.GetValueOrDefault(key)+1;
+        }
+        return edges.Where(edge => edge.Value == 1)
+            .SelectMany(edge => new[] { (edge.Key.Chart,edge.Key.A), (edge.Key.Chart,edge.Key.B) }).ToHashSet();
+    }
+
+    private static Vector3? Curve(Vector2 pixel, Anchor[] anchors, float radius, Vector3 initial)
+    {
+        if (anchors.Length < 18) return null;
+        var affine = Fit(3, reserve:true);
+        var curve = Fit(6, reserve:true);
+        if (affine == null || curve == null) return null;
+        var before = 0f;
+        var after = 0f;
+        for (var i = 0; i < anchors.Length; i += 4)
+        {
+            var anchor = anchors[i];
+            before += Vector3.DistanceSquared(anchor.Position, Evaluate(affine,anchor.Pixel));
+            after += Vector3.DistanceSquared(anchor.Position, Evaluate(curve,anchor.Pixel));
+        }
+        if (after >= .78f*before || after > .000144f * ((anchors.Length+3)/4)) return null;
+        var all = Fit(6, reserve:false);
+        if (all == null || Vector3.DistanceSquared(initial,all[0]) > .000625f) return null;
+        return all[0];
+
+        Vector3 Evaluate(Vector3[] model,Vector2 p)
+        {
+            Span<float> t = stackalloc float[6];
+            Features(p,t);
+            var result = Vector3.Zero;
+            for (var i = 0; i < model.Length; i++) result += t[i]*model[i];
+            return result;
+        }
+
+        void Features(Vector2 p, Span<float> basis)
+        {
+            var d = (p-pixel)/radius;
+            basis[0]=1; basis[1]=d.X; basis[2]=d.Y; basis[3]=d.X*d.X; basis[4]=d.X*d.Y; basis[5]=d.Y*d.Y;
+        }
+
+        Vector3[]? Fit(int n,bool reserve)
+        {
+            Span<float> matrix = stackalloc float[36];
+            Span<Vector3> rhs = stackalloc Vector3[6];
+            Span<float> t = stackalloc float[6];
+            for (var i = 0; i < anchors.Length; i++)
+            {
+                if (reserve && i%4 == 0) continue;
+                var anchor = anchors[i];
+                Features(anchor.Pixel,t);
+                var w = 1/(1+12*(t[1]*t[1]+t[2]*t[2]));
+                for (var k = 0; k < n; k++)
+                {
+                    rhs[k] += w*t[k]*anchor.Position;
+                    for (var j = 0; j < n; j++) matrix[k*n+j] += w*t[k]*t[j];
+                }
+            }
+            for (var k = 3; k < n; k++) matrix[k*n+k] += .0002f;
+            for (var k = 0; k < n; k++)
+            {
+                var pivot = matrix[k*n+k];
+                if (!(pivot > 1e-7f)) return null;
+                for (var j = k; j < n; j++) matrix[k*n+j] /= pivot;
+                rhs[k] /= pivot;
+                for (var i = 0; i < n; i++)
+                {
+                    if (i == k) continue;
+                    var factor = matrix[i*n+k];
+                    for (var j = k; j < n; j++) matrix[i*n+j] -= factor*matrix[k*n+j];
+                    rhs[i] -= factor*rhs[k];
+                }
+            }
+            return rhs[..n].ToArray();
         }
     }
 

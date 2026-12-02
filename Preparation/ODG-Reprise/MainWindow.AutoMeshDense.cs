@@ -139,7 +139,7 @@ public partial class MainWindow
         {
             ItemsSource = new[] { "006 · Poisson et panneaux mesurés", "006 · Delaunay et panneaux mesurés", "006 · Poisson et transfert UV contrôlé",
                 "006 · Panneaux UV", "005 · Enveloppe multivue", "007 · Acquisition adaptative et fusion", "007 · Filaire raster déformé",
-                "006 · Ball Pivoting et panneaux mesurés", "008 · Hybride et profondeur IA locale" },
+                "006 · Ball Pivoting et panneaux mesurés", "008 · Hybride et profondeur IA locale", "009 · Panneaux UV sous contraintes" },
             SelectedIndex = (int)AutoMeshSurfaceMode.Adaptive007
         };
         var hullSpacing = new TextBox { PlaceholderText = "Pas (mm)", Text = "25", Width = 90 };
@@ -676,7 +676,7 @@ public partial class MainWindow
             var mode = (AutoMeshSurfaceMode)reconstruction.SelectedIndex;
             var hybridMode = mode == AutoMeshSurfaceMode.Hybrid008;
             var hull = mode is AutoMeshSurfaceMode.Reference005 or AutoMeshSurfaceMode.Adaptive007 or AutoMeshSurfaceMode.Hybrid008;
-            if (finalize && mode == AutoMeshSurfaceMode.Raster007 && wire == null)
+            if (finalize && mode is (AutoMeshSurfaceMode.Raster007 or AutoMeshSurfaceMode.Panels009) && wire == null)
                 throw new InvalidDataException("Importez et vectorisez un filaire avant de reconstruire les panneaux raster.");
             var voxel = 0f;
             if (finalize && hull && ((!float.TryParse(hullSpacing.Text, CultureInfo.CurrentCulture, out voxel)
@@ -700,7 +700,8 @@ public partial class MainWindow
                 ? await Task.Run(() => AutoMeshDenseCameras.ReadColmap(imported), token)
                 : await Task.Run(() => AutoMeshDenseCameras.Estimate(colmap!, output, complete.Where(c => c.Samples.Count > c.Ambiguous).ToArray(),
                     useCameraGpu, sharedLens, progress, token), token);
-            var adaptive = !finalize || mode is AutoMeshSurfaceMode.Adaptive007 or AutoMeshSurfaceMode.Raster007 or AutoMeshSurfaceMode.Hybrid008;
+            var adaptive = !finalize || mode is AutoMeshSurfaceMode.Adaptive007 or AutoMeshSurfaceMode.Raster007
+                or AutoMeshSurfaceMode.Hybrid008 or AutoMeshSurfaceMode.Panels009;
             if (adaptive)
             {
                 iteration = await Task.Run(() => AutoMeshAdaptive.Run(kit!.Target, complete, cameras, state.Marks, state.Wheelbase,
@@ -829,6 +830,25 @@ public partial class MainWindow
                 }, token);
                 if (fusedPath != null) version = hybridMode ? 8 : adaptive ? 7 : 5;
                 else if (adaptive) version = 7;
+            }
+            else if (mode == AutoMeshSurfaceMode.Panels009)
+            {
+                var traced = wire!;
+                status.Text = "Déformation des panneaux UV et contrôle des surfaces mesurées";
+                var fittedPanels = await Task.Run(() =>
+                {
+                    using var visibility = AutoMeshMeasuredVisibility.Raster(fit,complete,cameras,token);
+                    return AutoMeshWirePanels.Fit(traced,fit,token,alignSeams:true,refinePanels:true,visibility:visibility);
+                },token);
+                fusedPath = Path.Combine(output,"panneaux-009.glb");
+                LiveryDelivery.Write(fusedPath,AutoMeshWirePanels.Assemble(fit,fittedPanels));
+                LiveryDelivery.Write(Path.Combine(output,"panneaux-a-plat.glb"),StudioModel.WriteAutoMesh([fittedPanels.Flat],compact:true));
+                LiveryDelivery.Write(Path.Combine(output,"filaire-vectorise.svg"),Encoding.UTF8.GetBytes(traced.Svg()));
+                WriteDenseReport(Path.Combine(output,"panneaux-009.json"),new { Sha256 = wireIdentity,fittedPanels.Report });
+                var panelReport = fittedPanels.Report;
+                fusionMessage = $"{panelReport.AcceptedWholeFaces:N0} régions entières · {panelReport.PartialFaces:N0} régions partielles · "
+                    + $"{panelReport.AnchoredSeamVertices:N0} sommets de couture ancrés · {panelReport.OccludingTriangles:N0} triangles occultants écartés.";
+                version = 9;
             }
             else if (mode == AutoMeshSurfaceMode.Raster007)
             {
