@@ -19,7 +19,7 @@ internal sealed record AutoMeshFusionReport(int ObservedTriangles, int Reconstru
     int DetachedTrianglesRemoved = 0);
 internal sealed record AutoMeshFusionResult(AutoMeshPart[] Parts, AutoMeshFusionReport Report);
 
-internal static class AutoMeshFusion
+internal static partial class AutoMeshFusion
 {
     private readonly record struct Triangle(int A, int B, int C, bool Join, bool Depth = false);
     private readonly record struct ApproxVertex(Vector3 Position, Vector3 Normal, bool Snapped);
@@ -28,6 +28,8 @@ internal static class AutoMeshFusion
     internal static AutoMeshFusionResult Fuse(DenseFit fit, AutoMeshHullResult hull, IReadOnlyList<DenseCapture> captures,
         IReadOnlyDictionary<string, DenseCamera> cameras, CancellationToken token, AutoMeshDepthResult? depth = null)
     {
+        if (depth is { Report.SupportedVertices: > 0 })
+            return ContinueWithDepth(fit, hull, captures, cameras, token, depth);
         var observed = fit.Surface;
         var envelope = depth?.Hull.Surface ?? hull.Surface;
         var spacing = (float)hull.VoxelMetres;
