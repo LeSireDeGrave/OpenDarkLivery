@@ -11,7 +11,7 @@ namespace OpenDarkLivery.Candidate.Services;
 internal sealed class AutoMeshMeasuredVisibility(DenseFrame frame, IDisposable memory) : IDisposable
 {
     private const int PixelStep = 3;
-    private sealed record View(DenseCamera Camera, Vector3 Center, int Width, int Height, float[] Depth);
+    private sealed record View(DenseCamera Camera, Vector3 Center, int Width, int Height, float[] Depth, bool[] VerifiedSamples);
     private readonly List<View> _views = [];
     internal int Views => _views.Count;
 
@@ -22,7 +22,7 @@ internal sealed class AutoMeshMeasuredVisibility(DenseFrame frame, IDisposable m
             .Select(c => (Capture: c, Camera: cameras[c.Name], Width: (c.Width + PixelStep - 1) / PixelStep,
                 Height: (c.Height + PixelStep - 1) / PixelStep)).ToArray();
         var result = new AutoMeshMeasuredVisibility(fit.Frame,
-            RasterMemoryBudget.Reserve(usable.Sum(x => 5L * x.Width * x.Height)));
+            RasterMemoryBudget.Reserve(usable.Sum(x => 6L * x.Width * x.Height)));
         try
         {
             var faces = AutoMeshSurfaceIndex.Faces(fit.Surface).ToArray();
@@ -31,7 +31,8 @@ internal sealed class AutoMeshMeasuredVisibility(DenseFrame frame, IDisposable m
                 token.ThrowIfCancellationRequested();
                 if ((capture.Width, capture.Height) != (camera.Width, camera.Height)) continue;
                 var support = new bool[checked(width * height)];
-                foreach (var sample in capture.Samples.Values)
+                var verified = new bool[support.Length];
+                foreach (var (id, sample) in capture.Samples)
                 {
                     if (sample.Confidence <= 0) continue;
                     var x = (int)(sample.Pixel.X / PixelStep);
@@ -39,6 +40,10 @@ internal sealed class AutoMeshMeasuredVisibility(DenseFrame frame, IDisposable m
                     for (var v = Math.Max(0, y - 1); v <= Math.Min(height - 1, y + 1); v++)
                     for (var u = Math.Max(0, x - 1); u <= Math.Min(width - 1, x + 1); u++)
                         support[v * width + u] = true;
+                    if ((uint)x < width && (uint)y < height && (uint)id < fit.Points.Length && fit.Points[id] is { } known
+                        && camera.Project(fit.Frame.Source(known.Position)) is { } projected
+                        && Vector2.DistanceSquared(projected, sample.Pixel) <= 3.24f)
+                        verified[y * width + x] = true;
                 }
                 var depth = new float[support.Length];
                 var center = fit.Frame.Convert(camera.Center);
@@ -53,7 +58,7 @@ internal sealed class AutoMeshMeasuredVisibility(DenseFrame frame, IDisposable m
                         if (support[i]) depth[i] = Math.Max(depth[i], a.Inverse * u + b.Inverse * v + c.Inverse * w);
                     });
                 }
-                result._views.Add(new(camera, center, width, height, depth));
+                result._views.Add(new(camera, center, width, height, depth, verified));
             }
             return result;
         }
@@ -64,7 +69,7 @@ internal sealed class AutoMeshMeasuredVisibility(DenseFrame frame, IDisposable m
         }
     }
 
-    internal bool Conflicts(Vector3 point, Vector3 normal, float spacing)
+    internal bool Conflicts(Vector3 point, Vector3 normal, float spacing, bool protectPaint = false)
     {
         Vector3? first = null;
         foreach (var view in _views)
@@ -76,10 +81,15 @@ internal sealed class AutoMeshMeasuredVisibility(DenseFrame frame, IDisposable m
             var x = (int)MathF.Floor(p.Pixel.X);
             var y = (int)MathF.Floor(p.Pixel.Y);
             if ((uint)x >= view.Width || (uint)y >= view.Height) continue;
-            var depth = view.Depth[y * view.Width + x];
+            var index = y * view.Width + x;
+            var depth = view.Depth[index];
             if (depth <= 0) continue;
             var gap = (1 / depth - 1 / p.Inverse) * frame.Scale;
-            if (gap < .2f * spacing || gap > Math.Max(.15f, 7 * spacing)) continue;
+            if (gap < (protectPaint ? .12f : .2f) * spacing) continue;
+            if (protectPaint && view.VerifiedSamples[index] && Vector3.Dot(look, normal) > .43f) return true;
+            if (gap > Math.Max(.15f, 7 * spacing)) continue;
+            // A close duplicate with strong incidence already contradicts a supported UV sample in this view.
+            if (protectPaint && gap < 1.3f * spacing && Vector3.Dot(look, normal) > .58f) return true;
             if (first.HasValue) return true;
             first = look;
         }

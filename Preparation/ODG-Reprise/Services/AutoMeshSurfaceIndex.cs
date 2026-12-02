@@ -76,6 +76,36 @@ internal sealed class AutoMeshSurfaceIndex
         }
     }
 
+    internal bool Crosses(Face query)
+    {
+        var low = Vector3.Min(query.A, Vector3.Min(query.B, query.C));
+        var high = Vector3.Max(query.A, Vector3.Max(query.B, query.C));
+        return Visit(_root);
+
+        bool Visit(Node node)
+        {
+            var a = node.Bounds.Low;
+            var b = node.Bounds.High;
+            if (low.X > b.X || high.X < a.X || low.Y > b.Y || high.Y < a.Y || low.Z > b.Z || high.Z < a.Z) return false;
+            if (node.Left is { } left && node.Right is { } right) return Visit(left) || Visit(right);
+            for (var i = node.Start; i < node.Start + node.Count; i++)
+            {
+                var refFace = _faces[_order[i]];
+                if (Through(query.A, query.B, refFace) || Through(query.B, query.C, refFace) || Through(query.C, query.A, refFace)
+                    || Through(refFace.A, refFace.B, query) || Through(refFace.B, refFace.C, query) || Through(refFace.C, refFace.A, query))
+                    return true;
+            }
+            return false;
+        }
+
+        static bool Through(Vector3 a, Vector3 b, Face triangle)
+        {
+            const float edge = .00002f;
+            return WorkshopSurfacePicking.Intersect(a, b - a, triangle.A, triangle.B, triangle.C, out var barycentric, out var t)
+                && t is > edge and < (1 - edge) && barycentric.X > edge && barycentric.Y > edge && barycentric.Z > edge;
+        }
+    }
+
     private Node Build(int start, int count)
     {
         var min = new Vector3(float.PositiveInfinity);

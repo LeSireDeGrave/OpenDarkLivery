@@ -150,7 +150,8 @@ public partial class MainWindow
             var binding = new LiveryModel(Path.GetFileName(path), fittedMesh.Sha256, true, result.UvSet, material,
                 AutoMesh: project.Model?.AutoMesh, AutoMeshComparison: report,
                 DenseReconstruction: project.Model?.DenseReconstruction == true,
-                FusedReconstruction: project.Model?.FusedReconstruction == true);
+                FusedReconstruction: project.Model?.FusedReconstruction == true,
+                ReconstructionVersion: project.Model?.ReconstructionVersion ?? 0);
             if (!fittedMesh.HasActiveUvs) throw new InvalidDataException("Le GLB adapté ne contient aucun triangle peignable.");
             _workshopCatalog.SavePreparedModel(project with { Model = binding }, package, origin);
         });

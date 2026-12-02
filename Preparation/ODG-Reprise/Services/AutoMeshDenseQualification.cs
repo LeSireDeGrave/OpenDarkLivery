@@ -11,7 +11,8 @@ namespace OpenDarkLivery.Candidate.Services;
 internal readonly record struct DenseTriangle(Vector3 A, Vector3 B, Vector3 C, Vector2? Ua, Vector2? Ub, Vector2? Uc, int Material = -1);
 internal sealed record DenseBenchmark(string Model, string View, bool Independent, double? SilhouetteIoU, double? PaintedSilhouetteIoU,
     int ObservedUvCells, int UvCellsOnMesh, int VisibleUvCells, double? GraphicRmsPixels, double? MedianAtlasPixels,
-    double? MedianDecorationScale, double? MirroredFraction);
+    double? MedianDecorationScale, double? MirroredFraction, int AccessiblePaintPixels, int ComplementOccludedUvCells,
+    int ComplementOccludedPaintPixels);
 
 internal sealed partial class StudioModel
 {
@@ -44,6 +45,7 @@ internal static class AutoMeshDenseQualification
         DenseBenchmark Evaluate(DenseCapture capture, DenseCamera camera)
         {
             var pixels = new Pixel[checked(capture.Width * capture.Height)];
+            var paintDepth = new float[pixels.Length];
             foreach (var t in triangles)
             {
                 token.ThrowIfCancellationRequested();
@@ -52,6 +54,8 @@ internal static class AutoMeshDenseQualification
                 {
                     var i = y * capture.Width + x;
                     var depth = u * a.InverseDepth + v * b.InverseDepth + w * c.InverseDepth;
+                    if (t.Ua.HasValue && t.Ub.HasValue && t.Uc.HasValue)
+                        paintDepth[i] = Math.Max(paintDepth[i], depth);
                     if (depth <= pixels[i].InverseDepth) return;
                     pixels[i] = t.Ua is { } sa && t.Ub is { } sb && t.Uc is { } sc
                         ? new(depth, (u * a.InverseDepth * sa + v * b.InverseDepth * sb + w * c.InverseDepth * sc) / depth, true)
@@ -65,6 +69,7 @@ internal static class AutoMeshDenseQualification
             double square = 0;
             var visits = 0;
             var covered = 0;
+            var occludedCells = 0;
             foreach (var (id, sample) in capture.Samples)
             {
                 if (sample.Confidence <= 0) continue;
@@ -79,7 +84,9 @@ internal static class AutoMeshDenseQualification
                 covered++;
                 if (Project(modelPoint) is not { } mapped || mapped.Pixel.X < 0 || mapped.Pixel.Y < 0
                     || mapped.Pixel.X >= capture.Width || mapped.Pixel.Y >= capture.Height) continue;
-                var visible = pixels[(int)mapped.Pixel.Y * capture.Width + (int)mapped.Pixel.X];
+                var location = (int)mapped.Pixel.Y * capture.Width + (int)mapped.Pixel.X;
+                var visible = pixels[location];
+                if (Occluded(location) && paintDepth[location] <= mapped.InverseDepth * 1.005f) occludedCells++;
                 if (visible.InverseDepth > mapped.InverseDepth * 1.005f) continue;
                 visits++;
                 square += Vector2.DistanceSquared(sample.Pixel, mapped.Pixel);
@@ -99,7 +106,11 @@ internal static class AutoMeshDenseQualification
             }
             return new(model, capture.Name, capture.Holdout, silhouette, paintedSilhouette, capture.Samples.Count - capture.Ambiguous,
                 covered, visits, visits == 0 ? null : Math.Sqrt(square / visits), Median(errors),
-                Median(scales), scales.Count == 0 ? null : (double)mirrored / scales.Count);
+                Median(scales), scales.Count == 0 ? null : (double)mirrored / scales.Count,
+                pixels.Count(p => p.HasUv), occludedCells, Enumerable.Range(0, pixels.Length).Count(Occluded));
+
+            bool Occluded(int i) => paintDepth[i] > 0 && !pixels[i].HasUv
+                && (1 / paintDepth[i] - 1 / pixels[i].InverseDepth) * fit.Frame.Scale > .003f;
 
             double? Silhouette(string file, bool painted)
             {

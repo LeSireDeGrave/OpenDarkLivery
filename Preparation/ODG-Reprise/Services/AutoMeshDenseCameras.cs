@@ -40,6 +40,15 @@ internal static class AutoMeshDenseCameras
             .Select(path => Path.Combine(path.Trim('"'), name)).FirstOrDefault(File.Exists);
     }
 
+    internal static string? FindStereoExecutable()
+    {
+        var configured = Environment.GetEnvironmentVariable("ODL_COLMAP_STEREO");
+        if (configured != null && File.Exists(configured)) return Path.GetFullPath(configured);
+        var filename = OperatingSystem.IsWindows() ? "colmap.exe" : "colmap";
+        var bundled = Path.Combine(AppContext.BaseDirectory, "tools", "COLMAP-CUDA", "bin", filename);
+        return File.Exists(bundled) ? bundled : FindExecutable();
+    }
+
     internal static Dictionary<string, DenseCamera> ReadColmap(string directory)
     {
         var optics = new Dictionary<int, (int Width, int Height, double Fx, double Fy, double Cx, double Cy)>();
@@ -187,7 +196,7 @@ internal static class AutoMeshDenseCameras
         finally { File.Delete(temporary); }
     }
 
-    private static async Task<string> Run(string executable, string? log, CancellationToken token, params string[] arguments)
+    internal static async Task<string> Run(string executable, string? log, CancellationToken token, params string[] arguments)
     {
         token.ThrowIfCancellationRequested();
         var start = new ProcessStartInfo(executable)

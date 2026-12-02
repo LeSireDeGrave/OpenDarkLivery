@@ -71,6 +71,7 @@ internal sealed partial class StudioModel
                     {
                         ["odlEvidence"] = surface.Evidence.ToString(), ["odlVehiclePart"] = surface.Part.ToString(),
                         ["odlMaterialFamily"] = surface.MaterialFamily.ToString(), ["odlConfidence"] = surface.Confidence,
+                        ["odlConfidenceKind"] = "heuristic",
                         ["odlRecognitionBasis"] = surface.Indicator, ["odlVerifiedUv"] = surface.VerifiedUv,
                         ["odlVerifiedMaterial"] = surface.VerifiedMaterial
                     };

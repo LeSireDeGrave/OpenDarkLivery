@@ -35,7 +35,11 @@ public sealed class AutoMeshVehicleQualificationTests
         var assets = Environment.GetEnvironmentVariable("ODL_DENSE_BENCHMARK_ASSETS");
         var output = Environment.GetEnvironmentVariable("ODL_DENSE_BENCHMARK_OUTPUT");
         if (assets == null || output == null) return;
-        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(9));
+        if (Environment.GetEnvironmentVariable("ODL_DENSE_BENCHMARK_VEHICLE") is { } vehicle && vehicle != name) return;
+        var stereo = Environment.GetEnvironmentVariable("ODL_DENSE_BENCHMARK_STEREO");
+        var reuse = Environment.GetEnvironmentVariable("ODL_DENSE_BENCHMARK_KNOWN_DEPTH");
+        var advanced = Environment.GetEnvironmentVariable("ODL_DENSE_BENCHMARK_ADVANCED") == "1" || stereo != null || reuse != null;
+        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(24));
         var token = limit.Token;
         var root = Directory.CreateDirectory(Path.Combine(output, name + "-" + Guid.NewGuid().ToString("N")[..8])).FullName;
         var original = Path.Combine(assets, name + ".glb");
@@ -70,7 +74,7 @@ public sealed class AutoMeshVehicleQualificationTests
         {
             var pose = definitions[i];
             var directory = Directory.CreateDirectory(AutoMeshDenseSession.PoseDirectory(kit, pose.Name)).FullName;
-            Render(geometry, truth[pose.Name], frames, directory, colors, token);
+            Render(geometry, truth[pose.Name], frames, directory, colors, stereo != null || reuse != null, token);
             captures[i] = AutoMeshDensePattern.Read(directory, target, pose.Holdout, token);
         });
 
@@ -185,6 +189,13 @@ public sealed class AutoMeshVehicleQualificationTests
             var beforeIndex = Enumerable.Range(0, beforeMesh.Materials.Count).Single(i => beforeMesh.Material(i).Image.HasValue);
             CaptureReview(beforeMesh.Mesh(0, beforeIndex), "003");
             CaptureReview(preview, "004");
+            if (advanced)
+            {
+                var (result, mesh005) = await RecordAdvanced(folder, exact, hull, cameras: truth, before, after, actual);
+                Assert.Equal(0, result.Report.FusedContinuity.NonManifoldEdges);
+                Assert.All(result.Parts, p => Assert.Equal(result.Report.Surfaces[p.Name].VerifiedUv, p.Uvs != null));
+                CaptureReview(mesh005, "005");
+            }
 
             void CaptureReview(LiveryObjMesh mesh, string version)
             {
@@ -202,10 +213,28 @@ public sealed class AutoMeshVehicleQualificationTests
             }
         }
 
-        if (Environment.GetEnvironmentVariable("ODL_DENSE_BENCHMARK_COLMAP") is { } exe)
+        var estimateExe = Environment.GetEnvironmentVariable("ODL_DENSE_BENCHMARK_COLMAP");
+        var recoveredEstimate = reuse != null ? Directory.EnumerateDirectories(reuse, name + "-*")
+            .Select(dir => Path.Combine(dir, "estimation-colmap")).FirstOrDefault(dir =>
+                Directory.Exists(Path.Combine(dir, "controle-colmap-txt"))) : null;
+        if ((estimateExe != null || recoveredEstimate != null)
+            && (Environment.GetEnvironmentVariable("ODL_DENSE_BENCHMARK_ESTIMATED_VEHICLE") is not { } only || only == name))
         {
-            var colmap = Directory.CreateDirectory(Path.Combine(root, "estimation-colmap")).FullName;
-            var calibrated = await AutoMeshDenseCameras.Estimate(exe, colmap, captures, false, true, null, token);
+            Dictionary<string, DenseCamera> calibrated;
+            if (recoveredEstimate != null)
+            {
+                calibrated = Directory.EnumerateDirectories(recoveredEstimate, "colmap-*")
+                    .Select(AutoMeshDenseCameras.ReadColmap).MaxBy(c => c.Count)!;
+                var localized = AutoMeshDenseCameras.ReadColmap(Path.Combine(recoveredEstimate, "controle-colmap-txt"));
+                foreach (var independent in captures.Where(c => c.Holdout))
+                    if (localized.TryGetValue(independent.Name, out var camera)) calibrated.Add(independent.Name, camera);
+                File.WriteAllText(Path.Combine(root, "calibration-estimee-source.txt"), recoveredEstimate);
+            }
+            else
+            {
+                var colmap = Directory.CreateDirectory(Path.Combine(root, "estimation-colmap")).FullName;
+                calibrated = await AutoMeshDenseCameras.Estimate(estimateExe!, colmap, captures, false, true, null, token);
+            }
             var estimated = AutoMeshDense.Reconstruct(target, captures, calibrated, marks, wheelbase, scaleSource, "COLMAP SIFT CPU", null, token);
             var estimatedErrors = Record("cameras-estimees", estimated);
             var cameraChecks = calibrated.Select(pair =>
@@ -220,6 +249,90 @@ public sealed class AutoMeshVehicleQualificationTests
             Assert.InRange(estimatedErrors.MedianMillimetres, 0, 20);
             Assert.InRange(estimatedErrors.PaintedIoU, .50, 1);
             Assert.Contains(estimated.Report.Views, v => v.Holdout && v.RmsPixels != null);
+            if (advanced)
+            {
+                var estimatedHull = AutoMeshPerspectiveHull.Reconstruct(estimated, captures, calibrated, .025f, token);
+                var folder = Path.Combine(root, "cameras-estimees");
+                var measuredMesh = StudioModel.Read(Path.Combine(folder, "reconstruction.glb")).GeometryForQualification(0, 0, 0).ToArray();
+                var baseline = AutoMeshFusion.Fuse(estimated, estimatedHull, captures, calibrated, token);
+                var baselinePath = Path.Combine(folder, "automesh-004.glb");
+                File.WriteAllBytes(baselinePath, StudioModel.WriteAutoMesh(baseline.Parts, provenance: baseline.Report.Surfaces));
+                var oldGeometry = StudioModel.Read(baselinePath).GeometryForQualification(0, 0, 0).ToArray();
+                var evaluation = estimated with { Frame = new(origin, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, 1) };
+                await RecordAdvanced(folder, estimated, estimatedHull, calibrated,
+                    AutoMeshDenseQualification.Compare("AutoMesh-003", measuredMesh, evaluation, captures, truth, token),
+                    AutoMeshDenseQualification.Compare("AutoMesh-004", oldGeometry, evaluation, captures, truth, token),
+                    alignedGeometry.Select(t => new AutoMeshSurfaceIndex.Face(t.A, t.B, t.C)).ToArray());
+            }
+        }
+
+        async Task<(AutoMeshFusionResult Result, LiveryObjMesh Mesh)> RecordAdvanced(string folder, DenseFit fit,
+            AutoMeshHullResult hull, IReadOnlyDictionary<string, DenseCamera> cameras, DenseBenchmark[] old, DenseBenchmark[] baseline,
+            AutoMeshSurfaceIndex.Face[] actual)
+        {
+            var elapsed = System.Diagnostics.Stopwatch.StartNew();
+            var existing = reuse == null ? null : Directory.EnumerateDirectories(reuse, name + "-*")
+                .Select(dir => Path.Combine(dir, Path.GetFileName(folder), "stereo-colmap", "stereo", "depth_maps"))
+                .FirstOrDefault(dir => Directory.Exists(dir) && Directory.EnumerateFiles(dir, "*.geometric.bin").Count() > 1);
+            var depthFolder = existing ?? (stereo != null
+                ? await AutoMeshColmapStereo.Compute(stereo, Path.Combine(folder, "stereo-colmap"), fit, hull.Surface, captures,
+                    cameras, null, token) : null);
+            var stereoMs = elapsed.Elapsed.TotalMilliseconds;
+            elapsed.Restart();
+            var depth = AutoMeshDepthFusion.Fuse(depthFolder, fit, hull, captures, cameras, token);
+            var result = AutoMeshFusion.Fuse(fit, hull, captures, cameras, token, depth);
+            var fusionMs = elapsed.Elapsed.TotalMilliseconds;
+            var path = Path.Combine(folder, "automesh-005.glb");
+            File.WriteAllBytes(path, StudioModel.WriteAutoMesh(result.Parts,
+                $"{meta.GetProperty("credit").GetString()}. AutoMesh-005, UV xatlas et livrée de qualification.", result.Report.Surfaces));
+            var model = StudioModel.Read(path);
+            var current = model.GeometryForQualification(0, 0, 0).ToArray();
+            var measured = StudioModel.Read(Path.Combine(folder, "reconstruction.glb")).GeometryForQualification(0, 0, 0).ToArray();
+            Assert.Equal(measured.GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count()),
+                current.Where(t => t.Ua.HasValue).GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count()), new GeometryMultisetComparer());
+            var comparison = AutoMeshDenseQualification.Compare("AutoMesh-005", current,
+                fit with { Frame = new(origin, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, 1) }, captures, truth, token);
+            var index = new AutoMeshSurfaceIndex(current.Select(t => new AutoMeshSurfaceIndex.Face(t.A, t.B, t.C)).ToArray());
+            var truthSurface = new AutoMeshSurfaceIndex(actual);
+            var previousPath = Path.Combine(folder, Path.GetFileName(folder) == "cameras-connues" ? "vehicule-fusionne.glb" : "automesh-004.glb");
+            var previous = new AutoMeshSurfaceIndex(StudioModel.Read(previousPath).GeometryForQualification(0, 0, 0)
+                .Select(t => new AutoMeshSurfaceIndex.Face(t.A, t.B, t.C)).ToArray());
+            var details = alignedGeometry.Where(t => t.Material >= 0)
+                .GroupBy(t => sourceModel.Material(t.Material).Name)
+                .Where(g => g.Key.Contains("Lamp", StringComparison.OrdinalIgnoreCase)
+                    || g.Key.Contains("Mirror", StringComparison.OrdinalIgnoreCase)
+                    || g.Key.Contains("Intake", StringComparison.OrdinalIgnoreCase)
+                    || g.Key.Contains("Tyre", StringComparison.OrdinalIgnoreCase)
+                    || g.Key.Contains("Rim", StringComparison.OrdinalIgnoreCase))
+                .ToDictionary(g => g.Key, g =>
+                {
+                    var faces = g.Select(t => new AutoMeshSurfaceIndex.Face(t.A, t.B, t.C)).ToArray();
+                    return new { AutoMesh004 = AreaDistances(faces, previous, token), AutoMesh005 = AreaDistances(faces, index, token) };
+                });
+            Write(Path.Combine(folder, "comparaison-005.json"), new
+            {
+                Cameras = fit.Report.CameraSource, result.Report, StereoMs = stereoMs, FusionMs = fusionMs, UVTrianglesUnchanged = measured.Length,
+                DepthSource = depthFolder, Before = old, Baseline = baseline, After = comparison,
+                ReferenceTo004 = AreaDistances(actual, previous, token), ReferenceTo005 = AreaDistances(actual, index, token), Details = details,
+                GeometryToReference = result.Parts.GroupBy(p => result.Report.Surfaces[p.Name].Evidence.ToString())
+                    .ToDictionary(g => g.Key, g => AreaDistances(g.SelectMany(AutoMeshSurfaceIndex.Faces), truthSurface, token))
+            });
+            const string glbName = "reconstruction-005.glb";
+            var glb = Path.Combine(folder, glbName);
+            File.WriteAllBytes(glb, model.Export(glbName, 0, 0, DrawLivery())[glbName]);
+            var textured = StudioModel.Read(glb);
+            var paintIndex = Assert.Single(Enumerable.Range(0, textured.Materials.Count),
+                i => textured.Material(i).Image.HasValue && textured.Mesh(0, i).HasActiveUvs);
+            var mesh = textured.Mesh(0, paintIndex);
+            var project = MainWindow.BuildStudioModelDocument(mesh, new LiveryModel(glbName, mesh.Sha256, true, 0, paintIndex,
+                UseSourceTexture: true, DenseReconstruction: true, FusedReconstruction: true, ReconstructionVersion: 5), Atlas, Atlas);
+            project.Title = $"{meta.GetProperty("name").GetString()} · AutoMesh-005";
+            project.PortableModel = textured.Package();
+            var odl = Path.Combine(folder, "reconstruction-005.odl");
+            using (var stream = File.Create(odl)) OdlArchive.Write(stream, OdlGraphMapper.Capture(project));
+            using var saved = File.OpenRead(odl);
+            Assert.Equal(5, OdlArchive.Read(saved).Document.Livery?.Model?.ReconstructionVersion);
+            return (result, mesh);
         }
 
         Vector3 Wheel(string key)
@@ -371,7 +484,7 @@ public sealed class AutoMeshVehicleQualificationTests
     }
 
     private static void Render(DenseTriangle[] geometry, DenseCamera camera, IReadOnlyDictionary<string, byte[]> frames,
-        string directory, Vector4[] colors, CancellationToken token)
+        string directory, Vector4[] colors, bool stereo, CancellationToken token)
     {
         var pixels = new RenderPixel[ImageWidth * ImageHeight];
         var light = Vector3.Normalize(new(.35f, .9f, .28f));
@@ -455,6 +568,17 @@ public sealed class AutoMeshVehicleQualificationTests
             var p = pixels[i];
             var baseColor = p.Depth > 0 && (uint)p.Material < colors.Length ? colors[p.Material] : new Vector4(.12f);
             var lightAmount = p.Depth > 0 ? p.Neutral / 208f : 1;
+            if (stereo && p.Depth > 0)
+            {
+                // Stable, surface-anchored microcontrast for the stereo fixture, with no change to depth or calibration inputs.
+                var ray = new Vector3((float)((i % ImageWidth + .5 - camera.Cx) / camera.Fx),
+                    (float)((i / ImageWidth + .5 - camera.Cy) / camera.Fy), 1);
+                var world = camera.Center + Vector3.Transform(ray, Quaternion.Conjugate(camera.Rotation)) / p.Depth;
+                var pattern = MathF.Sin(Vector3.Dot(world, new(197, 149, 83)))
+                    * MathF.Sin(Vector3.Dot(world, new(61, -127, 103))) + .45f * MathF.Cos(Vector3.Dot(world, new(-83, 87, 67)));
+                baseColor += new Vector4(.016f * (1.45f + pattern));
+                lightAmount *= .90f + .12f * pattern;
+            }
             rgba[i * 4] = Channel(baseColor.X, lightAmount);
             rgba[i * 4 + 1] = Channel(baseColor.Y, lightAmount);
             rgba[i * 4 + 2] = Channel(baseColor.Z, lightAmount);

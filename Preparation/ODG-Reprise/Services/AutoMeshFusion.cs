@@ -14,22 +14,24 @@ internal sealed record AutoMeshFusionReport(int ObservedTriangles, int Reconstru
     int VisibilityConflicts, int VisibilityViews, int AppearanceViews,
     double VoxelMetres,
     AutoMeshContinuity ObservedContinuity, AutoMeshContinuity FusedContinuity,
-    IReadOnlyDictionary<string, AutoMeshSurfaceInfo> Surfaces);
+    IReadOnlyDictionary<string, AutoMeshSurfaceInfo> Surfaces,
+    AutoMeshDepthReport? Depth = null, AutoMeshBoundaryReport? Boundary = null, int DepthTriangles = 0, int IntersectionsRemoved = 0,
+    int DetachedTrianglesRemoved = 0);
 internal sealed record AutoMeshFusionResult(AutoMeshPart[] Parts, AutoMeshFusionReport Report);
 
 internal static class AutoMeshFusion
 {
-    private readonly record struct Triangle(int A, int B, int C, bool Join);
+    private readonly record struct Triangle(int A, int B, int C, bool Join, bool Depth = false);
     private readonly record struct ApproxVertex(Vector3 Position, Vector3 Normal, bool Snapped);
     private readonly record struct Group(AutoMeshEvidence Evidence, AutoMeshPartLabel Label);
 
     internal static AutoMeshFusionResult Fuse(DenseFit fit, AutoMeshHullResult hull, IReadOnlyList<DenseCapture> captures,
-        IReadOnlyDictionary<string, DenseCamera> cameras, CancellationToken token)
+        IReadOnlyDictionary<string, DenseCamera> cameras, CancellationToken token, AutoMeshDepthResult? depth = null)
     {
         var observed = fit.Surface;
-        var envelope = hull.Surface;
+        var envelope = depth?.Hull.Surface ?? hull.Surface;
         var spacing = (float)hull.VoxelMetres;
-        var band = spacing * .78f;
+        var band = spacing * (depth == null ? .78f : .93f);
         var snapDistance = spacing * 1.65f;
         var surface = new AutoMeshSurfaceIndex(AutoMeshSurfaceIndex.Faces(observed));
         var boundary = BoundaryVertices(observed).ToLookup(i => Bin(observed.Points[i]));
@@ -42,7 +44,7 @@ internal static class AutoMeshFusion
             var sample = envelope.Points[i];
             var nearest = surface.Nearest(sample, 2 * band, envelope.Normals[i]);
             signed[i] = (nearest?.Distance ?? 2 * band) - band;
-            if (signed[i] > 0 && visibility.Conflicts(sample, envelope.Normals[i], spacing))
+            if (signed[i] > 0 && visibility.Conflicts(sample, envelope.Normals[i], spacing, protectPaint: depth != null))
             {
                 signed[i] = -band;
                 Interlocked.Increment(ref conflicts);
@@ -63,7 +65,9 @@ internal static class AutoMeshFusion
             var c = (int)envelope.Indices[i + 2];
             var face = new AutoMeshSurfaceIndex.Face(envelope.Points[a], envelope.Points[b], envelope.Points[c]);
             if (signed[a] < 0 && signed[b] < 0 && signed[c] < 0
-                || signed[a] >= 0 && signed[b] >= 0 && signed[c] >= 0 && surface.Nearest(face.Center, band * .42f, face.Normal) != null)
+                || signed[a] >= 0 && signed[b] >= 0 && signed[c] >= 0
+                    && (surface.Nearest(face.Center, band * .42f, face.Normal) != null
+                        || depth != null && visibility.Conflicts(face.Center, face.Normal, spacing, protectPaint: true)))
             {
                 removed++;
                 continue;
@@ -81,7 +85,7 @@ internal static class AutoMeshFusion
                     degenerate++;
                     continue;
                 }
-                kept.Add(new(x, y, z, false));
+                kept.Add(new(x, y, z, false, depth != null && depth.Supported[a] && depth.Supported[b] && depth.Supported[c]));
             }
         }
         var (snapped, bridged) = Attach(observed, scraps, kept, proposed, spacing, token);
@@ -90,6 +94,9 @@ internal static class AutoMeshFusion
             var face = kept[i];
             kept[i] = face with { Join = face.Join || scraps[face.A].Snapped || scraps[face.B].Snapped || scraps[face.C].Snapped };
         }
+        var intersections = depth == null ? 0 : kept.RemoveAll(face => surface.Crosses(
+            new(scraps[face.A].Position, scraps[face.B].Position, scraps[face.C].Position)));
+        var detached = depth == null ? 0 : RemoveDetachedFragments(kept, scraps, spacing, surface);
 
         // Blend only the collar normals. Observed triangle positions, normals and UVs are copied exactly.
         var normals = new Vector3[scraps.Count];
@@ -109,9 +116,13 @@ internal static class AutoMeshFusion
         var groups = new Dictionary<Group, List<int>>();
         for (var i = 0; i < observed.Indices.Length; i += 3)
             GroupFace(AutoMeshEvidence.ObservedUv, observed.Points, (int)observed.Indices[i], (int)observed.Indices[i + 1], (int)observed.Indices[i + 2]);
-        foreach (var face in kept)
-            GroupFace(face.Join ? AutoMeshEvidence.ReconstructedJoin : AutoMeshEvidence.ApproximateEnvelope,
-                approxPoints, face.A, face.B, face.C);
+        var labels = depth == null ? null : SmoothLabels();
+        for (var i = 0; i < kept.Count; i++)
+        {
+            var face = kept[i];
+            GroupFace(face.Join ? AutoMeshEvidence.ReconstructedJoin : face.Depth ? AutoMeshEvidence.MultiviewDepth : AutoMeshEvidence.ApproximateEnvelope,
+                approxPoints, face.A, face.B, face.C, labels?[i]);
+        }
 
         var info = new Dictionary<string, AutoMeshSurfaceInfo>(StringComparer.Ordinal);
         var parts = new List<AutoMeshPart>();
@@ -121,6 +132,7 @@ internal static class AutoMeshFusion
             var quality = group.Evidence switch
             {
                 AutoMeshEvidence.ObservedUv => "UV observés", AutoMeshEvidence.ReconstructedJoin => "Raccord reconstruit",
+                AutoMeshEvidence.MultiviewDepth => "Profondeur multivue",
                 _ => "Enveloppe approximative"
             };
             var label = group.Label;
@@ -131,9 +143,26 @@ internal static class AutoMeshFusion
             parts.Add(Compact(name, material, indices, withUv ? observed.Points : approxPoints,
                 withUv ? observed.Normals : normals, withUv ? observed.Uvs : null));
         }
+        AutoMeshBoundaryReport? boundaryReport = null;
+        var repaired = 0;
+        if (depth != null)
+        {
+            var patch = AutoMeshBoundaryRepair.Repair(parts, info, spacing, (float)fit.Report.WheelbaseMetres,
+                visibility, surface, token);
+            boundaryReport = patch.Report;
+            if (patch.Patches is { } geometry)
+            {
+                repaired = geometry.Indices.Length / 3;
+                parts.Add(geometry);
+                info.Add(geometry.Name, new(AutoMeshEvidence.ReconstructedJoin, AutoMeshVehiclePart.Unknown,
+                    AutoMeshMaterialFamily.Unspecified, 0, "micro-boucle plane, contrôlée contre les observations UV", false, false));
+            }
+        }
         var joins = kept.Count(face => face.Join);
-        var report = new AutoMeshFusionReport(observed.Indices.Length / 3, joins, kept.Count - joins, removed, snapped, bridged,
-            degenerate, conflicts, visibility.Views, colors.Views, spacing, Continuity([observed]), Continuity(parts), info);
+        var stereo = kept.Count(face => face.Depth && !face.Join);
+        var report = new AutoMeshFusionReport(observed.Indices.Length / 3, joins + repaired, kept.Count - joins - stereo, removed, snapped, bridged,
+            degenerate, conflicts, visibility.Views, colors.Views, spacing, Continuity([observed]), Continuity(parts), info,
+            depth?.Report, boundaryReport, stereo, intersections, detached);
         return new(parts.ToArray(), report);
 
         (int, int, int) Bin(Vector3 p) => ((int)MathF.Floor(p.X / snapDistance), (int)MathF.Floor(p.Y / snapDistance),
@@ -172,15 +201,108 @@ internal static class AutoMeshFusion
             return index;
         }
 
-        void GroupFace(AutoMeshEvidence evidence, Vector3[] source, int a, int b, int c)
+        void GroupFace(AutoMeshEvidence evidence, Vector3[] source, int a, int b, int c, AutoMeshPartLabel? assigned = null)
         {
             var triangle = new AutoMeshSurfaceIndex.Face(source[a], source[b], source[c]);
             var observedUv = evidence == AutoMeshEvidence.ObservedUv;
-            var appearance = observedUv ? default : colors.At(triangle.Center, triangle.Normal, spacing);
-            var label = semantics.Classify(triangle.Center, triangle.Normal, observedUv, appearance);
+            var label = assigned ?? semantics.Classify(triangle.Center, triangle.Normal, observedUv,
+                observedUv ? default : colors.At(triangle.Center, triangle.Normal, spacing));
             var key = new Group(evidence, label);
             if (!groups.TryGetValue(key, out var list)) groups.Add(key, list = []);
             list.Add(a); list.Add(b); list.Add(c);
+        }
+
+        AutoMeshPartLabel[] SmoothLabels()
+        {
+            var current = new AutoMeshPartLabel[kept.Count];
+            var borders = new Dictionary<(int, int), (int First, int Second)>();
+            for (var i = 0; i < kept.Count; i++)
+            {
+                if ((i & 4095) == 0) token.ThrowIfCancellationRequested();
+                var face = kept[i];
+                var triangle = new AutoMeshSurfaceIndex.Face(approxPoints[face.A], approxPoints[face.B], approxPoints[face.C]);
+                current[i] = semantics.Classify(triangle.Center, triangle.Normal, false,
+                    colors.At(triangle.Center, triangle.Normal, spacing));
+                Add(face.A, face.B, i); Add(face.B, face.C, i); Add(face.C, face.A, i);
+            }
+            var output = (AutoMeshPartLabel[])current.Clone();
+            Span<int> neighbors = stackalloc int[3];
+            for (var i = 0; i < kept.Count; i++)
+            {
+                if (current[i].Confidence >= .6f) continue;
+                var f = kept[i];
+                neighbors[0] = Other(f.A, f.B, i); neighbors[1] = Other(f.B, f.C, i); neighbors[2] = Other(f.C, f.A, i);
+                for (var a = 0; a < neighbors.Length; a++)
+                for (var b = a + 1; b < neighbors.Length; b++)
+                {
+                    if (neighbors[a] < 0 || neighbors[b] < 0) continue;
+                    var first = current[neighbors[a]];
+                    var second = current[neighbors[b]];
+                    if (first.Part == AutoMeshVehiclePart.Unknown || first.Part == current[i].Part || first.Part != second.Part
+                        || first.Material != second.Material || Math.Min(first.Confidence, second.Confidence) <= current[i].Confidence)
+                        continue;
+                    output[i] = first with { Confidence = .46f, Indicator = "pièces voisines sur des arêtes communes" };
+                }
+            }
+            return output;
+
+            void Add(int a, int b, int i)
+            {
+                var key = Edge(a, b);
+                if (borders.TryGetValue(key, out var pair)) borders[key] = (pair.First, i);
+                else borders.Add(key, (i, -1));
+            }
+            int Other(int a, int b, int i)
+            {
+                var (first, second) = borders[Edge(a, b)];
+                return first == i ? second : first;
+            }
+        }
+    }
+
+    private static int RemoveDetachedFragments(List<Triangle> triangles, List<ApproxVertex> vertices, float spacing,
+        AutoMeshSurfaceIndex measured)
+    {
+        var owner = new Dictionary<(int, int), int>();
+        var parent = Enumerable.Range(0, triangles.Count).ToArray();
+        for (var i = 0; i < triangles.Count; i++)
+        {
+            var t = triangles[i];
+            Link(t.A, t.B, i); Link(t.B, t.C, i); Link(t.C, t.A, i);
+        }
+        var area = new double[triangles.Count];
+        var uncertain = new bool[triangles.Count];
+        for (var i = 0; i < triangles.Count; i++)
+        {
+            var t = triangles[i];
+            var group = Root(i);
+            var face = new AutoMeshSurfaceIndex.Face(vertices[t.A].Position, vertices[t.B].Position, vertices[t.C].Position);
+            area[group] += Vector3.Cross(face.B - face.A, face.C - face.A).Length() / 2d;
+            uncertain[group] |= t.Join || t.Depth;
+        }
+        for (var i = 0; i < triangles.Count; i++)
+        {
+            var id = Root(i);
+            if (uncertain[id] || area[id] > 1.8d * spacing * spacing) continue;
+            var t = triangles[i];
+            var face = new AutoMeshSurfaceIndex.Face(vertices[t.A].Position, vertices[t.B].Position, vertices[t.C].Position);
+            uncertain[id] = measured.Nearest(face.Center, 2 * spacing, face.Normal) == null;
+        }
+        var cursor = 0;
+        return triangles.RemoveAll(_ =>
+        {
+            var id = Root(cursor++);
+            return !uncertain[id] && area[id] <= 1.8d * spacing * spacing;
+        });
+
+        void Link(int a, int b, int i)
+        {
+            if (!owner.TryAdd(Edge(a, b), i)) parent[Root(i)] = Root(owner[Edge(a, b)]);
+        }
+        int Root(int i)
+        {
+            while (i != parent[i]) { parent[i] = parent[parent[i]]; i = parent[i]; }
+            return i;
         }
     }
 

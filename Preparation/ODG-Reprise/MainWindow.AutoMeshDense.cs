@@ -109,8 +109,10 @@ public partial class MainWindow
         var defaultState = state;
         var gameRoot = game.DetectRoot();
         string? cameraFolder = null;
+        string? stereoFolder = null;
         var baselines = new Dictionary<string, string>(StringComparer.Ordinal);
         string? colmap = AutoMeshDenseCameras.FindExecutable();
+        string? stereoExecutable = AutoMeshDenseCameras.FindStereoExecutable();
         var captures = new Dictionary<string, DenseCapture>(StringComparer.OrdinalIgnoreCase);
         Bitmap? image = null;
 
@@ -127,6 +129,7 @@ public partial class MainWindow
         var fixedLens = new CheckBox { Content = "Focale constante", IsChecked = true };
         var exportHull = new CheckBox { IsChecked = true, Content = "Compléter les surfaces manquantes avec les silhouettes" };
         var hullSpacing = new TextBox { PlaceholderText = "Pas (mm)", Text = "25", Width = 90 };
+        var computeStereo = new CheckBox { Content = "Calculer les profondeurs avec COLMAP GPU" };
         var preview = new Canvas { ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Black };
         var orientation = Note("Parcourez l’avant, l’arrière, les deux côtés, le dessus et les trois-quarts à plusieurs hauteurs. Ajoutez des poses intermédiaires lorsque les zones UV voisines se recouvrent peu.");
         var fitButton = new Button { Content = "Reconstruire et ouvrir dans le Studio 3D" };
@@ -179,6 +182,25 @@ public partial class MainWindow
             Button("Importer un masque de silhouette…", ImportSilhouette),
             Button("Importer une référence couleur…", ImportColor)));
         actions.Children.Add(Row(exportHull, hullSpacing));
+        actions.Children.Add(Row(computeStereo, Button("Choisir COLMAP pour la stéréo…", async () =>
+        {
+            var fileType = new FilePickerFileType("Exécutable COLMAP") { Patterns = OperatingSystem.IsWindows() ? ["*.exe"] : ["*"] };
+            if (await FilePicker("Exécutable COLMAP avec CUDA ou HIP", fileType) is not { } path) return;
+            stereoExecutable = path;
+            log.Text = "Moteur de stéréo · " + path;
+        }), Button("Importer les cartes de profondeur COLMAP…", async () =>
+        {
+            if (await Folder("Dossier depth_maps de la calibration courante") is not { } folder) return;
+            if (!Directory.EnumerateFiles(folder, "*.geometric.bin").Any())
+                throw new InvalidDataException("Le dossier doit contenir les cartes COLMAP géométriques des poses d’ajustement.");
+            stereoFolder = folder;
+            log.Text = "Profondeurs associées à la session · " + folder;
+        }), Button("Retirer les profondeurs importées", () =>
+        {
+            stereoFolder = null;
+            log.Text = "Profondeurs importées retirées.";
+            return Task.CompletedTask;
+        })));
         actions.IsEnabled = false;
         pose.SelectionChanged += (_, _) =>
         {
@@ -287,6 +309,7 @@ public partial class MainWindow
             var openedKit = await Task.Run(() => AutoMeshDenseSession.LoadKit(folder, project));
             var openedState = AutoMeshDenseSession.Load(folder, defaultState.Wheelbase, defaultState.ScaleSource);
             kit = openedKit;
+            stereoFolder = null;
             state = openedState;
             captures.Clear();
             root = folder;
@@ -572,19 +595,43 @@ public partial class MainWindow
             if (hull)
             {
                 status.Text = "Calcul de l’enveloppe et raccord aux surfaces UV observées";
-                (fusedPath, fusionMessage) = await Task.Run(() =>
+                var computeDepth = computeStereo.IsChecked == true;
+                (fusedPath, fusionMessage) = await Task.Run(async () =>
                 {
                     try
                     {
                         var result = AutoMeshPerspectiveHull.Reconstruct(fit, complete, cameras, voxel / 1000, token);
-                        var fusion = AutoMeshFusion.Fuse(fit, result, complete, cameras, token);
+                        var depthPath = stereoFolder;
+                        var depthMessage = "";
+                        AutoMeshDepthResult depth;
+                        try
+                        {
+                            if (depthPath == null && computeDepth)
+                            {
+                                if (stereoExecutable == null) throw new InvalidDataException("COLMAP est requis pour calculer les profondeurs.");
+                                depthPath = await AutoMeshColmapStereo.Compute(stereoExecutable, Path.Combine(output, "colmap-mvs"), fit,
+                                    result.Surface, complete, cameras, progress, token);
+                            }
+                            depth = AutoMeshDepthFusion.Fuse(depthPath, fit, result, complete, cameras, token);
+                        }
+                        catch (Exception ex) when (ex is IOException or InvalidDataException or RasterImportException)
+                        {
+                            depthMessage = "\nProfondeurs indisponibles · " + ex.GetBaseException().Message;
+                            depth = AutoMeshDepthFusion.Fuse(null, fit, result, complete, cameras, token);
+                        }
+                        var fusion = AutoMeshFusion.Fuse(fit, result, complete, cameras, token, depth);
                         var path = Path.Combine(output, "vehicule-fusionne.glb");
                         LiveryDelivery.Write(path, StudioModel.WriteAutoMesh(fusion.Parts, provenance: fusion.Report.Surfaces));
                         LiveryDelivery.Write(Path.Combine(output, "fusion.json"), JsonSerializer.SerializeToUtf8Bytes(
                             new { result.FittingViews, fusion.Report }, new JsonSerializerOptions { WriteIndented = true,
                                 Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } }));
-                        return ((string?)path, $"\nAutoMesh-004 · {fusion.Report.ObservedTriangles:N0} triangles UV observés, "
-                            + $"{fusion.Report.ReconstructedTriangles:N0} triangles de raccord et {fusion.Report.ApproximationTriangles:N0} triangles d’enveloppe.");
+                        var missing = string.Join(", ", depth.Report.MissingAreaSquareMetres.OrderByDescending(x => x.Value)
+                            .Select(x => $"{x.Key} ({x.Value:F1} m²)"));
+                        return ((string?)path, $"\nAutoMesh-005 · {fusion.Report.ObservedTriangles:N0} triangles UV observés, "
+                            + $"{fusion.Report.DepthTriangles:N0} triangles par profondeur, {fusion.Report.ReconstructedTriangles:N0} triangles de raccord "
+                            + $"et {fusion.Report.ApproximationTriangles:N0} triangles d’enveloppe."
+                            + (missing.Length == 0 ? "" : "\nZones à documenter par vues supplémentaires · " + missing)
+                            + depthMessage);
                     }
                     catch (Exception ex) when (ex is InvalidDataException or IOException or OverflowException or RasterImportException)
                     {
@@ -605,7 +652,7 @@ public partial class MainWindow
                 var denseGeometry = StudioModel.Read(Path.Combine(output, "carrosserie-observee.glb")).GeometryForQualification(0, 0, 0).ToArray();
                 benchmarks.AddRange(AutoMeshDenseQualification.Compare("AutoMesh-003", denseGeometry, fit, complete, cameras, token));
                 if (fusedPath != null)
-                    benchmarks.AddRange(AutoMeshDenseQualification.Compare("AutoMesh-004",
+                    benchmarks.AddRange(AutoMeshDenseQualification.Compare("AutoMesh-005",
                         StudioModel.Read(fusedPath).GeometryForQualification(0, 0, 0).ToArray(), fit, complete, cameras, token));
                 LiveryDelivery.Write(Path.Combine(output, "comparaison-modeles.json"),
                     JsonSerializer.SerializeToUtf8Bytes(benchmarks, new JsonSerializerOptions { WriteIndented = true }));
@@ -626,8 +673,8 @@ public partial class MainWindow
                 var mesh = model.Mesh(0, 0);
                 if (!mesh.HasActiveUvs) throw new InvalidDataException("La reconstruction ne contient pas de surface UV peignable.");
                 var binding = new LiveryModel(Path.GetFileName(path), mesh.Sha256, true, 0, 0, DenseReconstruction: true,
-                    FusedReconstruction: fusedPath != null);
-                var asset = WorkshopAsset.Read(path, fusedPath != null ? "AutoMesh-004 · UV observés et géométrie complétée"
+                    FusedReconstruction: fusedPath != null, ReconstructionVersion: fusedPath != null ? 5 : 3);
+                var asset = WorkshopAsset.Read(path, fusedPath != null ? "AutoMesh-005 · UV observés et géométrie complétée"
                     : "AutoMesh-003 · surfaces et UV observés");
                 var package = model.Package();
                 if (project.Game == "studio3d")
