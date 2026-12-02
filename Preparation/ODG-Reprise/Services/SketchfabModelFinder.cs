@@ -45,27 +45,25 @@ internal static class SketchfabModelFinder
         return Value(me["username"]) ?? throw new InvalidDataException("Le compte Sketchfab n’a pas pu être identifié.");
     }
 
-    internal static IEnumerable<SketchfabModel> Saved()
+    internal static IEnumerable<SketchfabModel> Saved(string? directory = null)
     {
-        if (!Directory.Exists(Cache)) yield break;
-        foreach (var file in Directory.EnumerateFiles(Cache, "*.json"))
+        var cache = directory ?? Cache;
+        if (!Directory.Exists(cache)) yield break;
+        foreach (var file in Directory.EnumerateFiles(cache, "*.json"))
         {
-            CachedSketchfabModel? item;
-            try { item = JsonSerializer.Deserialize<CachedSketchfabModel>(File.ReadAllBytes(file)); }
-            catch (Exception ex) when (ex is IOException or JsonException) { continue; }
+            var item = Receipt(file);
             if (item?.Model is { } model && SafeId(model.Id) && ValidDigest(item.Sha256)
-                && File.Exists(ModelPath(item.Sha256))) yield return model;
+                && File.Exists(ModelPath(cache,item.Sha256))) yield return model;
         }
     }
 
-    internal static WorkshopAsset? Restore(SketchfabModel model)
+    internal static WorkshopAsset? Restore(SketchfabModel model, string? directory = null)
     {
         if (!SafeId(model.Id)) return null;
-        var file = Path.Combine(Cache, model.Id + ".json");
-        if (!File.Exists(file)) return null;
-        var stored = JsonSerializer.Deserialize<CachedSketchfabModel>(File.ReadAllBytes(file));
+        var cache = directory ?? Cache;
+        var stored = Receipt(Path.Combine(cache, model.Id + ".json"));
         if (stored?.Model?.Id != model.Id || !ValidDigest(stored.Sha256)) return null;
-        var path = ModelPath(stored.Sha256);
+        var path = ModelPath(cache,stored.Sha256);
         if (!File.Exists(path)) return null;
         var asset = WorkshopAsset.Read(path, stored.Model.Credit);
         if (asset.Sha256 != stored.Sha256) return null;
@@ -73,31 +71,39 @@ internal static class SketchfabModelFinder
         return asset;
     }
 
-    internal static async Task<SketchfabModel> Describe(SketchfabModel item, CancellationToken token)
+    private static CachedSketchfabModel? Receipt(string file)
+    {
+        try { return File.Exists(file) ? JsonSerializer.Deserialize<CachedSketchfabModel>(File.ReadAllBytes(file)) : null; }
+        catch (Exception ex) when (ex is IOException or JsonException) { return null; }
+    }
+
+    internal static async Task<SketchfabModel> Describe(SketchfabModel item, CancellationToken token, HttpClient? transport = null)
     {
         if (!SafeId(item.Id)) throw new InvalidDataException("Identifiant Sketchfab invalide.");
-        var model = Parse(await ApiGet(new(Api, $"models/{item.Id}"), null, token));
+        var model = Parse(await ApiGet(new(Api, $"models/{item.Id}"), null, token, transport));
         if (model == null || model.Id != item.Id || model.LicenceUrl == null)
             throw new InvalidDataException("La provenance ou la licence de ce modèle n’a pas pu être vérifiée.");
         return model;
     }
 
-    internal static async Task<WorkshopAsset> Download(SketchfabModel item, string oauth, CancellationToken token)
+    internal static async Task<WorkshopAsset> Download(SketchfabModel item, string oauth, CancellationToken token,
+        HttpClient? transport = null, string? directory = null)
     {
-        var model = await Describe(item, token);
+        var cache = directory ?? Cache;
+        var model = await Describe(item, token, transport);
         if (model.LicenceUrl != item.LicenceUrl || model.Author != item.Author)
             throw new InvalidDataException("La licence ou l’attribution a changé. Rechargez la fiche avant de télécharger.");
         if (!Uri.TryCreate(model.LicenceUrl, UriKind.Absolute, out var licence)
             || licence.Host != "creativecommons.org" || !AllowsAdaptation(licence))
             throw new InvalidDataException("Le parcours d’adaptation exige une licence Creative Commons qui autorise la modification.");
-        var delivery = await ApiGet(new(Api, $"models/{model.Id}/download"), oauth, token);
+        var delivery = await ApiGet(new(Api, $"models/{model.Id}/download"), oauth, token, transport);
         var alternatives = new[] { Value(delivery["glb"]?["url"]), Value(delivery["gltf"]?["url"]) }
             .Select(link => Uri.TryCreate(link, UriKind.Absolute, out var url) && DownloadUri(url) ? url : null)
             .OfType<Uri>().Distinct().ToArray();
         if (alternatives.Length == 0)
             throw new InvalidDataException("Sketchfab n’a fourni aucun lien de téléchargement GLB ou glTF valide.");
 
-        Directory.CreateDirectory(Cache);
+        Directory.CreateDirectory(cache);
         Exception? failure = null;
         foreach (var address in alternatives)
         {
@@ -119,7 +125,7 @@ internal static class SketchfabModelFinder
         async Task<WorkshopAsset> Stage(string staging, Uri url)
         {
             var file = Path.Combine(staging, "delivery.bin");
-            using (var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token))
+            using (var response = await (transport ?? Http).GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token))
             {
                 if (!response.IsSuccessStatusCode)
                     throw new HttpRequestException($"Le stockage Sketchfab a répondu HTTP {(int)response.StatusCode}.");
@@ -155,7 +161,7 @@ internal static class SketchfabModelFinder
             }
             token.ThrowIfCancellationRequested();
             var glb = StudioModel.Read(source).ExportWithAttribution(model.Credit);
-            var pending = Path.Combine(Cache, Guid.NewGuid().ToString("N") + ".glb");
+            var pending = Path.Combine(cache, Guid.NewGuid().ToString("N") + ".glb");
             var receipt = pending + ".json";
             try
             {
@@ -164,22 +170,22 @@ internal static class SketchfabModelFinder
                 var inspected = WorkshopAsset.Read(pending, model.Credit);
                 LiveryDelivery.Write(receipt, JsonSerializer.SerializeToUtf8Bytes(new CachedSketchfabModel(model, inspected.Sha256)));
                 token.ThrowIfCancellationRequested();
-                var installed = ModelPath(inspected.Sha256);
+                var installed = ModelPath(cache,inspected.Sha256);
                 File.Move(pending, installed, overwrite: true);
-                File.Move(receipt, Path.Combine(Cache, model.Id + ".json"), overwrite: true);
+                File.Move(receipt, Path.Combine(cache, model.Id + ".json"), overwrite: true);
                 return inspected with { Path = installed };
             }
             finally { File.Delete(pending); File.Delete(receipt); }
         }
     }
 
-    private static async Task<JsonNode> ApiGet(Uri uri, string? token, CancellationToken cancel)
+    private static async Task<JsonNode> ApiGet(Uri uri, string? token, CancellationToken cancel, HttpClient? transport = null)
     {
         if (!ApiUri(uri)) throw new InvalidDataException("Adresse API Sketchfab invalide.");
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         request.Headers.UserAgent.ParseAdd("OpenDarkLivery");
         if (token != null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Trim());
-        using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel);
+        using var response = await (transport ?? Http).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel);
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             throw new InvalidDataException("Sketchfab refuse cet accès. Vérifiez le compte et l’autorisation OAuth.");
         response.EnsureSuccessStatusCode();
@@ -215,7 +221,7 @@ internal static class SketchfabModelFinder
             or ["licenses", "by" or "by-sa" or "by-nc" or "by-nc-sa", _];
     }
     private static bool ValidDigest(string? digest) => digest is { Length: 64 } && digest.All(Uri.IsHexDigit);
-    private static string ModelPath(string digest) => Path.Combine(Cache, digest + ".glb");
+    private static string ModelPath(string cache, string digest) => Path.Combine(cache, digest + ".glb");
 }
 
 internal sealed partial class StudioModel

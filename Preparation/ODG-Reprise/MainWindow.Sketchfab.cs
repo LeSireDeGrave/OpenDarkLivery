@@ -35,6 +35,7 @@ public partial class MainWindow
         using var cancel = new CancellationTokenSource();
         dialog.Closed += (_, _) => cancel.Cancel();
         var busy = false;
+        var offline = false;
         var more = new Button { Content = "Résultats suivants", IsEnabled = false };
         var download = new Button { Content = "Télécharger et importer", IsEnabled = false };
         var review = new Button { Content = "Vérifier la fiche", IsEnabled = false };
@@ -44,7 +45,10 @@ public partial class MainWindow
             {
                 if (busy) return;
                 nextPage = null;
-                Show(SketchfabModelFinder.Saved().ToArray());
+                offline = true;
+                var filter = query.Text?.Trim() ?? "";
+                Show(SketchfabModelFinder.Saved().Where(item => item.Name.Contains(filter,StringComparison.OrdinalIgnoreCase)
+                    || item.Author.Contains(filter,StringComparison.OrdinalIgnoreCase)).OrderBy(item => item.Name).ToArray());
             })));
         body.Children.Add(cars);
         body.Children.Add(choices);
@@ -111,8 +115,9 @@ public partial class MainWindow
         review.Click += async (_, _) => await Run(async () =>
         {
             if (choices.SelectedItem is not SketchfabModel selected) return;
-            verified = selected.LicenceUrl != null && SketchfabModelFinder.Restore(selected) != null ? selected
-                : await SketchfabModelFinder.Describe(selected, cancel.Token);
+            var locallyAvailable = selected.LicenceUrl != null && SketchfabModelFinder.Restore(selected) != null;
+            if (offline && !locallyAvailable) throw new InvalidDataException("Le modèle mémorisé est absent ou son empreinte a changé.");
+            verified = locallyAvailable ? selected : await SketchfabModelFinder.Describe(selected, cancel.Token);
             detail.Text = verified.Credit;
         });
         download.Click += async (_, _) => await Run(async () =>
@@ -121,6 +126,7 @@ public partial class MainWindow
             var asset = await Task.Run(() => SketchfabModelFinder.Restore(verified), cancel.Token);
             if (asset == null)
             {
+                if (offline) throw new InvalidDataException("Le modèle mémorisé est indisponible sur ce poste.");
                 if (bearer == null) throw new InvalidDataException("Connectez votre compte Sketchfab pour télécharger.");
                 asset = await SketchfabModelFinder.Download(verified, bearer, cancel.Token);
             }
@@ -132,6 +138,7 @@ public partial class MainWindow
         {
             if (string.IsNullOrWhiteSpace(query.Text)) throw new InvalidDataException("Indiquez le modèle ou le type de véhicule recherché.");
             var page = await SketchfabModelFinder.Search(query.Text.Trim(), next, cancel.Token, cars.IsChecked == true);
+            offline = false;
             nextPage = page.Next;
             Show(next == null ? page.Models : results.Concat(page.Models).DistinctBy(m => m.Id).ToArray());
         });
@@ -148,6 +155,7 @@ public partial class MainWindow
         void Update()
         {
             choices.IsEnabled = !busy;
+            download.Content = offline ? "Importer la copie hors connexion" : "Télécharger et importer";
             more.IsEnabled = !busy && nextPage != null;
             review.IsEnabled = !busy && choices.SelectedItem != null;
             approved.IsEnabled = !busy && verified != null;
