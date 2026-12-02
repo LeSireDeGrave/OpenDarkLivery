@@ -31,7 +31,9 @@ internal sealed record VehicleUvPlan(int Version, UvProfileKey Atlas, string Sou
 }
 
 internal sealed record VehicleUvResult(byte[] Glb, int UvSet, int MappedIslands, int TotalIslands, int Reflections,
-    double MaxDistortion, double? MaxCheckError, int Seams, double MaxSeamGap, int MissingMaterialFaces);
+    double MaxDistortion, double? MaxCheckError, int Seams, double MaxSeamGap, int MissingMaterialFaces, int ControlledIslands);
+internal sealed record VehicleUvQualification(VehicleUvPlan Plan, int ControlledIslands, int TotalIslands, int Reflections,
+    double MaxDistortion, double? MaxCheckError, int Seams, double MaxSeamGap, bool SharedUvReviewed);
 internal sealed record AdaptedUvTriangle(int Island, Vector2 A, Vector2 B, Vector2 C);
 
 internal static class VehicleUvAdaptation
@@ -92,7 +94,7 @@ internal static class VehicleUvAdaptation
         var (bytes, set) = source.ExportAdaptedUv(plan.UvSet, target);
         return new(bytes, set, fits.Count, known.Count, fits.Values.Count(fit => fit.Mirrored),
             fits.Values.Max(fit => fit.Distortion), fits.Values.Where(fit => fit.Check.HasValue).Select(fit => fit.Check)
-                .DefaultIfEmpty().Max(), seams.Count, maxGap, missing);
+                .DefaultIfEmpty().Max(), seams.Count, maxGap, missing, fits.Values.Count(fit => fit.Check.HasValue));
     }
 
     internal static string StoreGlb(byte[] bytes)
@@ -133,8 +135,11 @@ internal static class VehicleUvAdaptation
         var ratio = (double)targetDet / det;
         var trace = (double)u.LengthSquared() + v.LengthSquared();
         var stretch = (trace + Math.Sqrt(Math.Max(0, trace * trace - 4 * ratio * ratio))) / (2 * Math.Abs(ratio));
-        double? check = points.Length > 3
-            ? points.Skip(3).Max(point => Pixels(Vector2.Transform(point.Source.Vector, matrix) - point.Target.Vector, atlas)) : null;
+        var independent = points.Skip(3).Where(point => points.Take(3).All(reference =>
+            Pixels(reference.Source.Vector - point.Source.Vector,atlas) >= 1
+            && Pixels(reference.Target.Vector - point.Target.Vector,atlas) >= 1)).ToArray();
+        double? check = independent.Length == 0 ? null
+            : independent.Max(point => Pixels(Vector2.Transform(point.Source.Vector, matrix) - point.Target.Vector, atlas));
         return (matrix, ratio < 0, stretch, check);
     }
 

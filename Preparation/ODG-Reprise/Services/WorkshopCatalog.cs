@@ -56,7 +56,8 @@ internal sealed record WorkshopResources(WorkshopAsset Guide, string GuideConten
     bool Prepared, WorkshopAsset? Template = null, WorkshopAsset? Thumbnail = null, string? PaintFolder = null,
     PsdTemplatePart[]? PsdParts = null, LiveryLevels? PsdLevels = null);
 
-internal sealed record PreparedVehicleModel(LiveryModel Binding, string PackageHash, WorkshopAsset Origin);
+internal sealed record PreparedVehicleModel(LiveryModel Binding, string PackageHash, WorkshopAsset Origin,
+    VehicleUvQualification? UvQualification = null);
 
 internal sealed class WorkshopCatalog
 {
@@ -136,10 +137,14 @@ internal sealed class WorkshopCatalog
         }
     }
 
-    internal void SavePreparedModel(LiveryProject project, OdlAttachment package, WorkshopAsset origin)
+    internal void SavePreparedModel(LiveryProject project, OdlAttachment package, WorkshopAsset origin,
+        VehicleUvQualification? uvQualification = null)
     {
         if (project.Game == "studio3d" || project.Model is not { UvConfirmed: true, UvSet: not null } binding)
             throw new InvalidDataException("Le modèle doit être vérifié contre l’atlas d’un véhicule.");
+        if (uvQualification is { } proof && (!UvProfileKey.For(project,(project.Width,project.Height)).Matches(proof.Plan.Atlas)
+            || binding.Material != proof.Plan.Material || proof.ControlledIslands != proof.TotalIslands))
+            throw new InvalidDataException("Les contrôles UV ne correspondent pas au véhicule ou à son gabarit.");
         var digest = Convert.ToHexString(SHA256.HashData(package.Bytes));
         var file = ModelPackagePath(digest);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
@@ -155,7 +160,7 @@ internal sealed class WorkshopCatalog
                 }
                 var data = Read();
                 var prepared = data.PreparedModels ?? new(StringComparer.Ordinal);
-                prepared[VehicleAtlasKey(project)] = new(binding, digest, origin);
+                prepared[VehicleAtlasKey(project)] = new(binding, digest, origin, uvQualification);
                 Write(data with { PreparedModels = prepared });
             }
             finally { File.Delete(pending); }

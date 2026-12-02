@@ -23,7 +23,7 @@ public partial class MainWindow
     }
 
     private async Task AdaptVehicleModel(Document document, LiveryProject project, StudioModel model, int uv, int material,
-        WorkshopAsset origin)
+        WorkshopAsset origin, VehicleUvPlan? proposed = null)
     {
         if (LiveryTextures.ArtworkGuide(document, project) is not { } guide) return;
         if (!model.IsGltf)
@@ -59,6 +59,7 @@ public partial class MainWindow
         var state = new Dictionary<int, List<VehicleUvLandmark>>();
         VehicleUvPoint? pending = null;
         VehicleUvResult? computed = null;
+        VehicleUvPlan? comparedPlan = null;
         var complete = false;
         var hasOverlap = false;
         var busy = false;
@@ -88,11 +89,7 @@ public partial class MainWindow
                     { Title = "Recette d’adaptation UV", FileTypeFilter = [new("Recette UV ODL") { Patterns = ["*.odluvmatch"] }] });
                 if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
                 var plan = await Task.Run(() => VehicleUvPlan.Read(path));
-                await PreviewAsync(plan);
-                if (closed) return;
-                state = plan.Islands.ToDictionary(item => item.Island, item => item.Landmarks.ToList());
-                pending = null;
-                Mark();
+                await LoadPlan(plan);
             })),
             LiveryButton("Exporter la recette…", async () => await Run(async () =>
             {
@@ -135,8 +132,13 @@ public partial class MainWindow
             Edited();
         };
         ShowIsland();
-        var result = await dialog.ShowDialog<VehicleUvResult?>(this);
+        var modal = dialog.ShowDialog<VehicleUvResult?>(this);
+        if (proposed != null) await Run(() => LoadPlan(proposed));
+        var result = await modal;
         if (result == null || document.Livery != project) return;
+        var qualification = comparedPlan is { } approved && result.ControlledIslands == result.TotalIslands
+            ? new VehicleUvQualification(approved,result.ControlledIslands,result.TotalIslands,result.Reflections,
+                result.MaxDistortion,result.MaxCheckError,result.Seams,result.MaxSeamGap,shared.IsChecked == true) : null;
         await Task.Run(() =>
         {
             var path = VehicleUvAdaptation.StoreGlb(result.Glb);
@@ -153,7 +155,7 @@ public partial class MainWindow
                 FusedReconstruction: project.Model?.FusedReconstruction == true,
                 ReconstructionVersion: project.Model?.ReconstructionVersion ?? 0);
             if (!fittedMesh.HasActiveUvs) throw new InvalidDataException("Le GLB adapté ne contient aucun triangle peignable.");
-            _workshopCatalog.SavePreparedModel(project with { Model = binding }, package, origin);
+            _workshopCatalog.SavePreparedModel(project with { Model = binding }, package, origin, qualification);
         });
         if (document.Livery != project) return;
         ResumeWorkshopEditor();
@@ -184,6 +186,7 @@ public partial class MainWindow
         void Edited()
         {
             computed = null;
+            comparedPlan = null;
             complete = false;
             reviewed.IsChecked = false;
             reviewed.IsEnabled = false;
@@ -193,6 +196,14 @@ public partial class MainWindow
             projection.IsVisible = false;
             right.Present(ImageFor(official), []);
             status.Text = "";
+            Mark();
+        }
+        async Task LoadPlan(VehicleUvPlan plan)
+        {
+            await PreviewAsync(plan);
+            if (closed) return;
+            state = plan.Islands.ToDictionary(item => item.Island, item => item.Landmarks.ToList());
+            pending = null;
             Mark();
         }
         async Task PreviewAsync(VehicleUvPlan plan)
@@ -206,7 +217,9 @@ public partial class MainWindow
             });
             if (closed) return;
             computed = candidate;
+            comparedPlan = plan;
             complete = candidate.MappedIslands == candidate.TotalIslands && candidate.MissingMaterialFaces == 0;
+            if (proposed != null) complete &= candidate.ControlledIslands == candidate.TotalIslands;
             hasOverlap = coverage.Overlapping == true;
             shared.IsChecked = false;
             shared.IsVisible = hasOverlap;
@@ -223,7 +236,8 @@ public partial class MainWindow
             status.Text = $"Contrôle · {candidate.MappedIslands}/{candidate.TotalIslands} îlots · {candidate.Reflections} inversions "
                 + $"· distorsion maximale ×{candidate.MaxDistortion:F2} · {candidate.Seams} coutures avec écart "
                 + $"(max. {candidate.MaxSeamGap:F1} px) · {candidate.MissingMaterialFaces} triangles sans UV exploitable."
-                + (candidate.MaxCheckError is { } error ? $" Écart maximal aux repères de contrôle : {error:F1} px." : " Ajoutez un repère indépendant pour mesurer l’écart.")
+                + $"\nRepères indépendants sur {candidate.ControlledIslands}/{candidate.TotalIslands} îlots."
+                + (candidate.MaxCheckError is { } error ? $" Écart maximal {error:F1} px." : "")
                 + (hasOverlap ? $" Chevauchement : {coverage.FirstOverlap}. Vérifiez s’il est prévu par le gabarit."
                     : coverage.Overlapping == null ? " Vérification des chevauchements incomplète. Contrôlez les contours." : "");
         }
@@ -252,15 +266,25 @@ public partial class MainWindow
         {
             var u = x * 12d / guide.Width;
             var v = y * 12d / guide.Height;
+            var column = (int)u;
+            var row = (int)v;
+            var du = u-column;
+            var dv = v-row;
             var i = (y * guide.Width + x) * 4;
-            var grid = u % 1 < .035 || v % 1 < .035;
-            var shade = ((int)u + (int)v) % 2 == 0 ? 172 : 104;
+            var grid = du < .035 || dv < .035;
+            var finder = du is >= .10 and < .17 && dv is >= .10 and < .48
+                || dv is >= .10 and < .17 && du is >= .10 and < .39;
+            var code = du is >= .24 and < .80 && dv is >= .24 and < .44;
+            var bit = (int)((du-.24)/.14);
+            var lit = code && (((dv < .34 ? column : row) >> bit) & 1) != 0;
+            var shade = (column + row) % 2 == 0 ? 172 : 104;
             var mirrorTint = x * 2 < guide.Width ? 32 : 0;
             var outline = stroke[i + 3];
             for (var c = 0; c < 3; c++)
             {
                 var background = grid ? 236 : c == 0 ? shade + mirrorTint : c == 2 ? shade + 32 - mirrorTint : shade;
                 background = (pixels[i + c] * pixels[i + 3] + background * (255 - pixels[i + 3])) / 255;
+                if (finder || code) background = (background + 3 * (lit ? 248 : 17))/4;
                 var accent = c == 0 ? 255 : c == 1 ? 206 : 55;
                 pixels[i + c] = (byte)((accent * outline + background * (255 - outline)) / 255);
             }

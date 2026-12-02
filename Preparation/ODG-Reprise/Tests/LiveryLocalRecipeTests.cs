@@ -1,0 +1,157 @@
+using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Core.Persistence;
+using OpenDarkLivery.Candidate.Services;
+using Xunit;
+
+namespace OpenDarkLivery.Candidate.Tests;
+
+[Collection("Avalonia controls")]
+public sealed class LiveryLocalRecipeTests(UiSmokeSession runtime) : IClassFixture<UiSmokeSession>
+{
+    [Fact]
+    public async Task WriteRallyRecipeFromOfficialBodyGuide()
+    {
+        var output = Environment.GetEnvironmentVariable("ODL_MANUAL_RECIPE");
+        if (output == null) return;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        var guide = LiveryTextures.ReadPng(Environment.GetEnvironmentVariable("ODL_REFERENCE_ACR_BODY")!);
+        var profile = new AssettoCorsaRallyProfile();
+        var (snapshot, paint) = await runtime.Session.Dispatch(() =>
+        {
+            using var fixture = new UiSmokeWindow();
+            var document = (Document)fixture.Model.Document;
+            document.Title = "ODL Recette 306";
+            const double mm = 25.4 / 96;
+            document.PageBounds = new(0, 0, guide.Width * mm, guide.Height * mm);
+            var center = new Point(document.PageBounds.CenterX, document.PageBounds.CenterY);
+            var technical = new Layer("Guide officiel Peugeot 306 Maxi") { IsLocked = true };
+            technical.AddShape(new ImageShape(guide, center) { IsLocked = true });
+            var decoration = document.ActiveLayer;
+            document.AddLayer(technical);
+            for (var i = 0; i < 6; i++)
+            {
+                var u = .065 + .17 * i;
+                AddRectangle(u, .5, .057, 1, "#F7AD13");
+                AddRectangle(u + .046, .5, .035, 1, "#E52B51");
+            }
+            AddRectangle(.5, .22, 1, .025, "#FFFFFF");
+            AddRectangle(.5, .74, 1, .018, "#FFFFFF");
+            var project = new LiveryProject("acr", "Peugeot306IIMaxi", "Kit Car", "Peugeot306IIMaxi_Body",
+                guide.Width, guide.Height, technical.Id, null, null, true, [], null, [], guide.ContentKey, null, null,
+                BaseColor: "#2139AC", Rally: new(true, .28, .12, .25));
+            document.Livery = project;
+            var messages = new List<string>();
+            project.Validate();
+            profile.Check(project, null, null, messages);
+            Assert.Empty(messages);
+            Assert.Same(guide, LiveryTextures.TechnicalImage(document, technical.Id, guide.ContentKey));
+            var texture = fixture.Window.CaptureLiveryPaint(document, project, null, 4096, 4096, preserveAlpha: true);
+            Assert.Equal(255, texture[(2048 * 4096 + 260) * 4 + 3]);
+            Assert.Equal(0, texture[(2048 * 4096 + 4) * 4 + 3]);
+            return (OdlGraphMapper.Capture(document), texture);
+
+            void AddRectangle(double u, double v, double width, double height, string color)
+            {
+                var bounds = document.PageBounds;
+                var shape = new RectangleShape(new Point(bounds.Width * u, bounds.Height * v), bounds.Width * width, bounds.Height * height);
+                shape.VisualStyle.FillEnabled = true;
+                shape.VisualStyle.FillColor = VectorColor.Parse(color);
+                shape.VisualStyle.Stroke.IsEnabled = false;
+                decoration.AddShape(shape);
+            }
+        }, timeout.Token);
+        var store = new OdlFileStore();
+        var path = Path.Combine(output, "ODL-Recette-306.odl");
+        await store.SaveAsync(path, snapshot, null, timeout.Token);
+        var reopened = (await store.LoadAsync(path, timeout.Token)).Project;
+        Assert.Equal(3, reopened.SchemaVersion);
+        var project = reopened.Document.Livery!;
+        Assert.Equal("Peugeot306IIMaxi", project.Vehicle);
+        var gameFolder = Environment.GetEnvironmentVariable("ODL_REFERENCE_ACR_ROOT")!;
+        Assert.Equal("Peugeot306IIMaxiKitCar", Path.GetFileName(profile.Destination(gameFolder, project)));
+        var package = profile.Encode(project, paint, null);
+        var dds = package["body_livery_albedo.dds"];
+        Assert.Equal(4096, BinaryPrimitives.ReadInt32LittleEndian(dds.AsSpan(16)));
+        Assert.Equal(4096, BinaryPrimitives.ReadInt32LittleEndian(dds.AsSpan(12)));
+        Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(dds.AsSpan(28)));
+        Assert.True(dds.AsSpan(84, 4).SequenceEqual("DXT5"u8));
+        var destination = LiveryDelivery.Export(output, package, "ODL-Recette-306");
+        Assert.Equal(profile.TextureNames(project).Order(), Directory.GetFiles(destination).Select(Path.GetFileName).Order());
+        File.WriteAllText(Path.Combine(output, "paquet.txt"), destination);
+        if (Environment.GetEnvironmentVariable("ODL_RALLY_RECIPE_ISOLATED_INSTALL") == "1")
+        {
+            var clean = Path.Combine(output,"installation-isolee");
+            Directory.CreateDirectory(Path.Combine(clean,"Liveries","Peugeot306IIMaxiKitCar"));
+            var vehicle = profile.Destination(clean,project);
+            var target = RallyDelivery.Inspect(vehicle,reopened.Document.OdlId,project.Vehicle);
+            Assert.Null(RallyDelivery.Install(vehicle,target,package));
+            LiveryDelivery.VerifyExport(target.Path,package);
+            File.WriteAllText(Path.Combine(output,"installation-isolee.txt"),target.Path);
+        }
+    }
+
+    [Fact]
+    public async Task WriteAms2RecipeFromExactVehicleAtlas()
+    {
+        var output = Environment.GetEnvironmentVariable("ODL_MANUAL_RECIPE");
+        if (output == null) return;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        const string atlas = "AMS2_merc_amg_gt3_evo_template";
+        var examples = Environment.GetEnvironmentVariable("ODL_REFERENCE_EXAMPLES")!;
+        var guide = LiveryTextures.ReadPng(Path.Combine(examples, "AMS2", atlas, atlas + ".png"));
+        var profile = new Automobilista2Profile();
+        var (snapshot, paint) = await runtime.Session.Dispatch(() =>
+        {
+            using var fixture = new UiSmokeWindow();
+            var document = (Document)fixture.Model.Document;
+            document.Title = "ODL Recette AMG GT3 Evo";
+            const double mm = 25.4 / 96;
+            document.PageBounds = new(0, 0, guide.Width * mm, guide.Height * mm);
+            var center = new Point(document.PageBounds.CenterX, document.PageBounds.CenterY);
+            var technical = new Layer("Guide BODY Mercedes-AMG GT3 Evo") { IsLocked = true };
+            technical.AddShape(new ImageShape(guide, center) { IsLocked = true });
+            var decoration = document.ActiveLayer;
+            document.AddLayer(technical);
+            for (var i = 1; i <= 6; i++)
+            {
+                var shape = new RectangleShape(new Point(center.X, document.HeightMm * i / 7), document.WidthMm, document.HeightMm * .066);
+                shape.VisualStyle.FillEnabled = true;
+                shape.VisualStyle.FillColor = VectorColor.Parse(i % 2 == 0 ? "#FFBD1F" : "#FC4269");
+                shape.VisualStyle.Stroke.IsEnabled = false;
+                decoration.AddShape(shape);
+            }
+            var project = new LiveryProject("ams2", Automobilista2Profile.Vehicle, "GT3", atlas,
+                guide.Width, guide.Height, technical.Id, null, null, true, [], null, [], guide.ContentKey, null, null,
+                BaseColor: "#202D71");
+            document.Livery = project;
+            project.Validate();
+            var messages = new List<string>();
+            profile.Check(project, null, null, messages);
+            Assert.Empty(messages);
+            var (width, height) = profile.OutputSize(project);
+            return (OdlGraphMapper.Capture(document), fixture.Window.CaptureLiveryPaint(document, project, null, width, height));
+        }, timeout.Token);
+        var store = new OdlFileStore();
+        var path = Path.Combine(output, "ODL-Recette-AMG.odl");
+        await store.SaveAsync(path, snapshot, null, timeout.Token);
+        var reopened = (await store.LoadAsync(path, timeout.Token)).Project;
+        Assert.Equal(3, reopened.SchemaVersion);
+        var project = reopened.Document.Livery!;
+        Assert.Null(project.Ams2Slot);
+        var package = profile.Encode(project, paint, null);
+        var dds = package["body.dds"];
+        Assert.Equal(4096, BinaryPrimitives.ReadInt32LittleEndian(dds.AsSpan(16)));
+        Assert.Equal(6144, BinaryPrimitives.ReadInt32LittleEndian(dds.AsSpan(12)));
+        Assert.True(dds.AsSpan(84, 4).SequenceEqual("DXT1"u8));
+        Assert.True(BinaryPrimitives.ReadInt32LittleEndian(dds.AsSpan(28)) > 1);
+        var destination = LiveryDelivery.Export(output, package, "ODL-Recette-AMG");
+        File.WriteAllText(Path.Combine(output, "paquet-ams2.txt"), destination);
+    }
+}

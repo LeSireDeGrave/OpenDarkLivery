@@ -98,11 +98,21 @@ public partial class MainWindow
 
     private async Task DownloadAndAssociateVehicle(Document document, LiveryProject project)
     {
-        var dialog = LiveryDialog("Récupérer un modèle 3D autorisé", out var body);
+        var dialog = LiveryDialog("Model Finder · véhicule du simulateur", out var body);
+        var vehicle = WorkshopCatalog.Resolve(project.Game,project.VehicleClass,project.Vehicle);
+        body.Children.Add(LiveryLabel(vehicle.Label));
+        if (WorkshopCatalog.OfficialSource(vehicle.Game) is { } template)
+            body.Children.Add(LiveryButton("Source officielle du gabarit", async () =>
+                await dialog.Launcher.LaunchUriAsync(template)));
+        foreach (var lead in VehicleModelFinder.ForVehicle(vehicle))
+        {
+            body.Children.Add(LiveryButton(lead.Name, async () => await dialog.Launcher.LaunchUriAsync(lead.Source)));
+            body.Children.Add(LiveryLabel($"Piste à vérifier · {lead.Evidence} {lead.Remaining}"));
+        }
         var url = LiveryField(body, "Lien HTTPS direct vers le GLB autonome", "");
         url.MaxLength = 0;
         var hash = LiveryField(body, "SHA‑256 fourni avec le modèle", "");
-        var licence = LiveryField(body, "Licence ou référence de l’autorisation", "");
+        var licence = LiveryField(body, "Auteur, source et licence ou autorisation", "");
         var status = LiveryLabel("Le modèle sera comparé au guide UV avant son association.");
         using var cancellation = new CancellationTokenSource();
         dialog.Closed += (_, _) => cancellation.Cancel();
@@ -121,16 +131,69 @@ public partial class MainWindow
             catch (Exception error) { status.Text = error.Message; }
             finally { transfer.IsEnabled = true; }
         };
-        var finder = new Button { Content = "Model Finder…" };
+        (StudioModel Model,VehicleUvPlan Plan)? reusable = null;
+        var local = new Button { Content = "Importer un modèle et sa recette UV…" };
+        local.Click += async (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(licence.Text))
+            {
+                status.Text = "Renseignez l’auteur, la source et les droits d’adaptation du modèle.";
+                return;
+            }
+            local.IsEnabled = transfer.IsEnabled = false;
+            try
+            {
+                var models = await dialog.StorageProvider.OpenFilePickerAsync(new()
+                {
+                    Title = "Modèle autorisé à adapter",
+                    FileTypeFilter = [new("glTF") { Patterns = ["*.glb","*.gltf"] }]
+                });
+                if (models.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
+                var recipes = await dialog.StorageProvider.OpenFilePickerAsync(new()
+                {
+                    Title = "Recette UV du véhicule",
+                    FileTypeFilter = [new("Recette UV ODL") { Patterns = ["*.odluvmatch"] }]
+                });
+                if (recipes.FirstOrDefault()?.TryGetLocalPath() is not { } recipe) return;
+                var credit = licence.Text!.Trim();
+                var atlas = UvProfileKey.For(project,(project.Width,project.Height));
+                var pair = await Task.Run(() =>
+                {
+                    var asset = WorkshopAsset.Read(path,credit);
+                    var model = StudioModel.Read(path);
+                    var plan = VehicleUvPlan.Read(recipe);
+                    if (model.FileSha256 != asset.Sha256 || model.Sha256 != plan.SourceHash
+                        || plan.Atlas == null || !atlas.Matches(plan.Atlas))
+                        throw new InvalidDataException("Le modèle ou la recette vise un autre gabarit.");
+                    return (asset,model,plan);
+                },cancellation.Token);
+                if (document.Livery != project || cancellation.IsCancellationRequested) return;
+                reusable = (pair.model,pair.plan);
+                dialog.Close(pair.asset);
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+            catch (Exception error) { status.Text = error.GetBaseException().Message; }
+            finally { local.IsEnabled = transfer.IsEnabled = true; }
+        };
+        var finder = new Button { Content = "Autres fournisseurs…" };
         finder.Click += async (_, _) =>
         {
             if (await FindVehicleModel(dialog) is { } asset && document.Livery == project && !cancellation.IsCancellationRequested)
                 dialog.Close(asset);
         };
-        body.Children.Add(LiveryRow(transfer, finder, LiveryButton("Annuler", () => dialog.Close())));
+        body.Children.Add(LiveryRow(transfer, local));
+        body.Children.Add(LiveryRow(finder, LiveryButton("Annuler", () => dialog.Close())));
         body.Children.Add(status);
         if (await dialog.ShowDialog<WorkshopAsset?>(this) is { } downloaded && document.Livery == project)
-            await ShowStudioModelBinding(downloaded.Path, document, project, null, downloaded);
+        {
+            try
+            {
+                if (reusable is { } choice)
+                    await AdaptVehicleModel(document,project,choice.Model,choice.Plan.UvSet,choice.Plan.Material,downloaded,choice.Plan);
+                else await ShowStudioModelBinding(downloaded.Path, document, project, null, downloaded);
+            }
+            catch (Exception error) { await OdlMessage("Model Finder",error.GetBaseException().Message); }
+        }
     }
 
     private async Task ShowStudioModelBinding(string path, Document? document, LiveryProject? existing, OdlConnect? connect,

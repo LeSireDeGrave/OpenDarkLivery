@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
+using OpenDarkLivery.Candidate.Core;
 using OpenDarkLivery.Candidate.Services;
 using Xunit;
 
@@ -18,6 +19,7 @@ public sealed class VehicleUvAdaptationTests
         var result = VehicleUvAdaptation.Apply(sample.Source, sample.Mesh, sample.Atlas, sample.Plan);
         Assert.Equal(2, result.MappedIslands);
         Assert.Equal(2, result.TotalIslands);
+        Assert.Equal(2, result.ControlledIslands);
         Assert.Equal(1, result.Reflections);
         Assert.Equal(1, result.Seams);
         Assert.True(result.MaxSeamGap > 300);
@@ -48,6 +50,42 @@ public sealed class VehicleUvAdaptationTests
     }
 
     [Fact]
+    public void ReopensTheQualificationOfflineAndRejectsAnotherAtlas()
+    {
+        using var sample = new Fixture();
+        var result = VehicleUvAdaptation.Apply(sample.Source,sample.Mesh,sample.Atlas,sample.Plan);
+        var adapted = StudioModel.ReadAdaptation(result.Glb);
+        var mesh = adapted.Mesh(result.UvSet,0);
+        var key = sample.Atlas;
+        var project = new LiveryProject(key.Game,key.Vehicle,"Essai",key.Template,key.Width,key.Height,Guid.NewGuid(),null,null,true,[],
+            new("panneaux.glb",mesh.Sha256,true,result.UvSet,0),[],key.GuideHash,null,null);
+        var origin = WorkshopAsset.Read(sample.PathObj,"Géométrie de test");
+        var proof = new VehicleUvQualification(sample.Plan,result.ControlledIslands,result.TotalIslands,result.Reflections,
+            result.MaxDistortion,result.MaxCheckError,result.Seams,result.MaxSeamGap,false);
+        var folder = Directory.CreateDirectory(Path.Combine(sample.Folder,"bibliotheque")).FullName;
+        try
+        {
+            var catalog = new WorkshopCatalog(folder);
+            var file = Path.Combine(folder,"panneaux-adaptes.glb");
+            File.WriteAllBytes(file,result.Glb);
+            var pack = StudioModel.Read(file).Package();
+            catalog.SavePreparedModel(project,pack,origin,proof);
+            var disk = new WorkshopCatalog(folder);
+            var stored = Assert.IsType<PreparedVehicleModel>(disk.FindPreparedModel(project));
+            Assert.Equal(2,stored.UvQualification!.ControlledIslands);
+            Assert.Equal(sample.Plan.Encode(),stored.UvQualification.Plan.Encode());
+            Assert.Equal(mesh.Sha256,disk.LoadPreparedModel(stored).Mesh.Sha256);
+            var wrong = project with { GuideHash = new string('B',64) };
+            Assert.Null(disk.FindPreparedModel(wrong));
+            Assert.Throws<InvalidDataException>(() => catalog.SavePreparedModel(wrong,pack,origin,proof));
+            var lookalike = new WorkshopVehicle("iracing","Race","mazda-mx-5-cup-2010","Global Mazda MX-5 Cup");
+            Assert.Empty(VehicleModelFinder.ForVehicle(lookalike));
+            Assert.Single(VehicleModelFinder.ForVehicle(lookalike with { Id = WorkshopCatalog.IRacingMazdaId }));
+        }
+        finally { Directory.Delete(folder,recursive:true); }
+    }
+
+    [Fact]
     public void RejectsWrongReferenceAndInvalidLandmarksAndCanPreviewOneIsland()
     {
         using var sample = new Fixture();
@@ -69,6 +107,10 @@ public sealed class VehicleUvAdaptationTests
         var preview = VehicleUvAdaptation.Apply(sample.Source, sample.Mesh, sample.Atlas, sample.Plan with { Islands = [island] });
         Assert.Equal(1, preview.MappedIslands);
         Assert.Equal(2, StudioModel.ReadAdaptation(preview.Glb).Mesh(preview.UvSet, 0).Faces.Count(face => face.ActiveUv));
+        var repeatedCheck = island with { Landmarks = [..island.Landmarks.Take(3),island.Landmarks[0]] };
+        var duplicate = VehicleUvAdaptation.Apply(sample.Source,sample.Mesh,sample.Atlas,sample.Plan with { Islands = [repeatedCheck] });
+        Assert.Equal(0,duplicate.ControlledIslands);
+        Assert.Null(duplicate.MaxCheckError);
     }
 
     [Fact]
