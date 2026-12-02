@@ -19,7 +19,7 @@ internal static class AutoMeshSurfaceReconstruction
     internal static async Task<AutoMeshSurfaceRun> Compute(string executable, string work, string depthFolder,
         DenseFit fit, IReadOnlyList<DenseCapture> captures, IReadOnlyDictionary<string, DenseCamera> cameras,
         bool compare, string? open3dPython, string? toolsScript, IProgress<string>? progress, CancellationToken token,
-        bool preferDelaunay = false)
+        bool preferDelaunay = false, bool preferPivot = false)
     {
         var training = captures.Where(c => !c.Holdout && cameras.ContainsKey(c.Name))
             .Select(c => (Capture: c, Image: c.Name + ".png", Photo: Path.Combine(Path.GetDirectoryName(c.AnchorPath)!, AutoMeshColorStudy.FileName)))
@@ -98,7 +98,7 @@ internal static class AutoMeshSurfaceReconstruction
         var length = (data.Positions.Aggregate(Vector3.Max) - data.Positions.Aggregate(Vector3.Min)).Length() * fit.Frame.Scale;
         var target = Math.Clamp((int)Math.Ceiling(Math.Log2(length / .013)), 6, 12);
         var stages = new List<AutoMeshMeshingStage>();
-        if (compare || !preferDelaunay)
+        if (compare || !preferDelaunay && !preferPivot)
         {
             progress?.Report("COLMAP · reconstruction de la surface Poisson");
             var mesh = Path.Combine(work, "poisson.ply");
@@ -111,12 +111,12 @@ internal static class AutoMeshSurfaceReconstruction
             var delaunay = Path.Combine(work, "delaunay.ply");
             stages.Add(await Run(executable, work, "Delaunay", delaunay, token, "delaunay_mesher",
                 "--input_path", work, "--input_type", "dense", "--output_path", delaunay));
-            if (open3dPython != null && toolsScript != null)
-            {
-                var pivot = Path.Combine(work, "pivot.ply");
-                stages.Add(await Run(open3dPython, work, "Ball Pivoting", pivot, token, toolsScript, "pivot", output, pivot,
-                    fit.Frame.Scale.ToString("R", CultureInfo.InvariantCulture)));
-            }
+        }
+        if ((compare || preferPivot) && open3dPython != null && toolsScript != null)
+        {
+            var pivot = Path.Combine(work, "pivot.ply");
+            stages.Add(await Run(open3dPython, work, "Ball Pivoting", pivot, token, toolsScript, "pivot", output, pivot,
+                fit.Frame.Scale.ToString("R", CultureInfo.InvariantCulture)));
         }
         return new(work, cloud, stages.ToArray());
     }

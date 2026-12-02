@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace OpenDarkLivery.Candidate.Services;
 
-internal enum AutoMeshSurfaceMode { PoissonHybrid, DelaunayHybrid, PoissonTransfer, UvPanels, Reference005 }
+internal enum AutoMeshSurfaceMode { PoissonHybrid, DelaunayHybrid, PoissonTransfer, UvPanels, Reference005, Adaptive007, Raster007, PivotHybrid }
 
 internal static class AutoMeshSurfaceDelivery
 {
@@ -43,8 +43,14 @@ internal static class AutoMeshSurfaceDelivery
                     depth = await AutoMeshColmapStereo.Compute(stereoExecutable, Path.Combine(output, "colmap-mvs"), fit, fit.Surface,
                         captures, cameras, progress, token);
                 if (depth == null) throw new InvalidDataException("Importez des cartes de profondeur et de normales calibrées ou calculez la stéréo.");
+                var pivot = mode == AutoMeshSurfaceMode.PivotHybrid;
+                var python = pivot ? Environment.GetEnvironmentVariable("ODL_AUTOMESH_OPEN3D_PYTHON") : null;
+                var script = pivot ? Path.Combine(AppContext.BaseDirectory, "tools", "automesh_surface_tools.py") : null;
+                if (pivot && (string.IsNullOrWhiteSpace(python) || !File.Exists(script)))
+                    throw new InvalidDataException("Ball Pivoting requiert un interpréteur Open3D configuré avec ODL_AUTOMESH_OPEN3D_PYTHON.");
                 var reconstruction = await AutoMeshSurfaceReconstruction.Compute(executable, Path.Combine(output, "surfaces"), depth,
-                    fit, captures, cameras, false, null, null, progress, token, preferDelaunay: mode == AutoMeshSurfaceMode.DelaunayHybrid);
+                    fit, captures, cameras, false, python, script, progress, token, preferDelaunay: mode == AutoMeshSurfaceMode.DelaunayHybrid,
+                    preferPivot: pivot);
                 var stage = reconstruction.Meshes.Single();
                 surface = AutoMeshPly.Read(stage.Path, token).Surface(stage.Method, fit.Frame);
                 if (mode == AutoMeshSurfaceMode.PoissonTransfer)

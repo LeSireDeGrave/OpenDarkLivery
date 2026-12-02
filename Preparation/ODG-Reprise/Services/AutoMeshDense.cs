@@ -20,7 +20,10 @@ internal sealed record DenseReport(int Version, DenseTarget Target, string Camer
     int AcceptedPoints, int MeshedCells, int Triangles, int AmbiguousCells, int UnresolvedAmbiguousCells, int ApproximationTriangles,
     int ReferenceCells, double? PotentialSeamGapMedianMetres, int CorrectedSeamVertices, DenseDimensions ObservedDimensions,
     DenseViewMetrics[] Views);
-internal sealed record DenseFit(AutoMeshPart Surface, DensePoint?[] Points, DenseReport Report, DenseFrame Frame);
+internal enum DenseCellState : byte { Unseen, AmbiguousOnly, SingleRay, NoParallax, Inconsistent, Overlapping, Accepted, AcceptedConflict }
+internal sealed record DenseFit(AutoMeshPart Surface, DensePoint?[] Points, DenseReport Report, DenseFrame Frame,
+    DenseCellState[]? Cells = null);
+internal sealed record DenseReuse(DenseFit Fit, IReadOnlySet<int> ChangedCells);
 internal readonly record struct DensePoint(Vector3 Position, Vector3 Evidence, float Error);
 internal readonly record struct DenseFrame(Vector3 Origin, Vector3 Lateral, Vector3 Up, Vector3 Front, float Scale)
 {
@@ -42,7 +45,8 @@ internal static class AutoMeshDense
 
     internal static DenseFit Reconstruct(DenseTarget target, IReadOnlyList<DenseCapture> captures,
         IReadOnlyDictionary<string, DenseCamera> cameras, IReadOnlyList<DenseWheelMark> marks,
-        double wheelbase, string scaleSource, string cameraSource, IProgress<string>? progress, CancellationToken token)
+        double wheelbase, string scaleSource, string cameraSource, IProgress<string>? progress, CancellationToken token,
+        DenseReuse? reuse = null)
     {
         if (!(wheelbase > 0) || !double.IsFinite(wheelbase) || string.IsNullOrWhiteSpace(scaleSource))
             throw new InvalidDataException("Indiquez un empattement mesuré et sa source.");
@@ -58,55 +62,61 @@ internal static class AutoMeshDense
         var fitViews = valid.Where(c => !c.Holdout && c.Samples.Count > c.Ambiguous).ToArray();
         if (fitViews.Length < 2) throw new InvalidDataException("Des observations communes depuis des caméras distinctes sont requises.");
         var frame = Align(marks, cameras, fitViews, wheelbase, out var wheelError);
+        if (reuse?.Fit is not { Cells: not null } previous || previous.Frame != frame || previous.Report.Target != target)
+            reuse = null;
         var ambiguous = fitViews.SelectMany(c => c.Samples.Where(p => p.Value.Confidence <= 0).Select(p => p.Key)).ToHashSet();
-        var points = new DensePoint?[checked(target.Columns * target.Rows)];
-        var observed = 0;
-        var unresolved = 0;
-        var inconsistent = 0;
+        var points = reuse == null ? new DensePoint?[checked(target.Columns * target.Rows)] : (DensePoint?[])reuse.Fit.Points.Clone();
+        var cells = reuse == null ? new DenseCellState[points.Length] : (DenseCellState[])reuse.Fit.Cells!.Clone();
         progress?.Report("Fusion des cellules UV et triangulation multivue");
         Parallel.For(0, target.Rows, new ParallelOptions { CancellationToken = token }, () => new List<RaySample>(fitViews.Length),
             (row, _, rays) =>
             {
-                var localObserved = 0;
-                var localInconsistent = 0;
-                var localUnresolved = 0;
                 for (var x = 0; x < target.Columns; x++)
                 {
                     var id = row * target.Columns + x;
+                    if (reuse != null && (!reuse.ChangedCells.Contains(id) || points[id].HasValue)) continue;
+                    points[id] = null;
                     rays.Clear();
                     foreach (var capture in fitViews)
                         if (capture.Samples.TryGetValue(id, out var sample) && sample.Confidence > 0)
                             rays.Add(From(cameras[capture.Name], sample.Pixel, sample.Confidence));
                     var ambiguousInView = ambiguous.Contains(id);
-                    if (rays.Count > 0 || ambiguousInView) localObserved++;
                     if (rays.Count < 2)
                     {
-                        if (ambiguousInView) localUnresolved++;
+                        cells[id] = ambiguousInView ? DenseCellState.AmbiguousOnly
+                            : rays.Count == 1 ? DenseCellState.SingleRay : DenseCellState.Unseen;
+                        continue;
+                    }
+                    if (!HasParallax(rays))
+                    {
+                        cells[id] = DenseCellState.NoParallax;
                         continue;
                     }
                     var point = Triangulate(rays, out var conflict, rejectSecondGroup: ambiguousInView);
-                    if (conflict && !ambiguousInView) localInconsistent++;
                     if (point is not { } found)
                     {
-                        if (ambiguousInView || conflict) localUnresolved++;
+                        cells[id] = conflict ? DenseCellState.Overlapping : DenseCellState.Inconsistent;
                         continue;
                     }
                     var position = frame.Convert(found.Position);
                     points[id] = new(position, frame.Convert(found.Position + found.Evidence) - position, found.Error);
+                    cells[id] = conflict ? DenseCellState.AcceptedConflict : DenseCellState.Accepted;
                 }
-                Interlocked.Add(ref observed, localObserved);
-                Interlocked.Add(ref inconsistent, localInconsistent);
-                Interlocked.Add(ref unresolved, localUnresolved);
                 return rays;
             }, _ => { });
         progress?.Report("Maillage des cellules observées · normales et raccords UV");
         var surface = Mesh(target, points, fitViews, cameras, frame, token, out var seam, out var corrections, out var meshed);
         var views = captures.Select(capture => Measure(capture, cameras.GetValueOrDefault(capture.Name), points, frame)).ToArray();
         var bounds = surface.Points.Aggregate(Vector3.Max) - surface.Points.Aggregate(Vector3.Min);
+        var observed = cells.Count(state => state != DenseCellState.Unseen);
+        var inconsistent = Enumerable.Range(0, cells.Length)
+            .Count(i => (cells[i] is DenseCellState.Overlapping or DenseCellState.AcceptedConflict) && !ambiguous.Contains(i));
+        var unresolved = Enumerable.Range(0, cells.Length)
+            .Count(i => !points[i].HasValue && (ambiguous.Contains(i) || cells[i] == DenseCellState.Overlapping));
         var report = new DenseReport(1, target, cameraSource, scaleSource, wheelbase, frame.Scale, wheelError,
             observed, points.Count(p => p.HasValue), meshed, surface.Indices.Length / 3, ambiguous.Count + inconsistent, unresolved,
             0, target.Columns * target.Rows, seam, corrections, new(bounds.X, bounds.Y, bounds.Z), views);
-        return new(surface, points, report, frame);
+        return new(surface, points, report, frame, cells);
     }
 
     private static DenseFrame Align(IReadOnlyList<DenseWheelMark> marks, IReadOnlyDictionary<string, DenseCamera> cameras,

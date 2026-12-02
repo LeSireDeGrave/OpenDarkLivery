@@ -13,7 +13,7 @@ namespace OpenDarkLivery.Candidate.Services;
 internal sealed partial class StudioModel
 {
     internal static byte[] WriteAutoMesh(IReadOnlyList<AutoMeshPart> parts, string? attribution = null,
-        IReadOnlyDictionary<string, AutoMeshSurfaceInfo>? provenance = null)
+        IReadOnlyDictionary<string, AutoMeshSurfaceInfo>? provenance = null, bool compact = false)
     {
         var meshes = new JsonArray();
         var nodes = new JsonArray();
@@ -45,8 +45,9 @@ internal sealed partial class StudioModel
         foreach (var group in parts.GroupBy(part => part.Name, StringComparer.Ordinal))
         {
             var primitives = new JsonArray();
-            foreach (var part in group)
+            foreach (var original in group)
             {
+                var part = compact ? UseReferencedVertices(original) : original;
                 var minimum = part.Points.Aggregate(Vector3.Min);
                 var maximum = part.Points.Aggregate(Vector3.Max);
                 var position = Access(5126, part.Points.Length, "VEC3", checked(part.Points.Length * 12), 34962);
@@ -110,5 +111,27 @@ internal sealed partial class StudioModel
         static JsonObject Material(string name, float r, float g, float b, float metal, float rough) =>
             new() { ["name"] = name, ["doubleSided"] = true, ["pbrMetallicRoughness"] = new JsonObject
                 { ["baseColorFactor"] = new JsonArray(r,g,b,1), ["metallicFactor"] = metal, ["roughnessFactor"] = rough } };
+    }
+
+    private static AutoMeshPart UseReferencedVertices(AutoMeshPart part)
+    {
+        var remap = new Dictionary<uint,uint>();
+        var points = new List<Vector3>();
+        var normals = new List<Vector3>();
+        var uvs = part.Uvs != null ? new List<Vector2>() : null;
+        var indices = new uint[part.Indices.Length];
+        for (var i = 0; i < indices.Length; i++)
+        {
+            var old = part.Indices[i];
+            if (!remap.TryGetValue(old,out var index))
+            {
+                remap.Add(old,index = (uint)points.Count);
+                points.Add(part.Points[old]);
+                normals.Add(part.Normals[old]);
+                if (uvs != null) uvs.Add(part.Uvs![old]);
+            }
+            indices[i] = index;
+        }
+        return part with { Points = points.ToArray(), Normals = normals.ToArray(), Uvs = uvs?.ToArray(), Indices = indices };
     }
 }

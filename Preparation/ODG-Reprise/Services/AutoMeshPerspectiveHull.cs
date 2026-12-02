@@ -13,7 +13,7 @@ internal sealed record AutoMeshHullResult(AutoMeshPart Surface, double VoxelMetr
 
 internal static class AutoMeshPerspectiveHull
 {
-    private sealed record Mask(DenseCamera Camera, BitArray Pixels, int Left, int Top, int Right, int Bottom, string Name);
+    private sealed record Mask(DenseCamera Camera, BitArray Pixels, int Left, int Top, int Right, int Bottom, string Name, bool CloseUp);
     private readonly record struct Plane(Vector3 Normal, Vector3 Point)
     {
         internal float Distance(Vector3 position) => Vector3.Dot(Normal, position - Point);
@@ -47,7 +47,7 @@ internal static class AutoMeshPerspectiveHull
                 right = Math.Max(right, x + 1); bottom = Math.Max(bottom, y + 1);
             }
             if (right <= left || bottom <= top) throw new InvalidDataException($"Masque de silhouette vide : {capture.Name}.");
-            masks.Add(new(camera, pixels, left, top, right, bottom, capture.Name));
+            masks.Add(new(camera, pixels, left, top, right, bottom, capture.Name, capture.CloseUp));
         }
         if (masks.Count < 2) throw new InvalidDataException("Des masques de silhouette provenant de poses d’ajustement distinctes sont requis.");
 
@@ -58,6 +58,7 @@ internal static class AutoMeshPerspectiveHull
         foreach (var mask in masks)
         {
             token.ThrowIfCancellationRequested();
+            if (mask.CloseUp) continue;
             var camera = mask.Camera;
             var origin = frame.Convert(camera.Center);
             var interior = camera.Ray(new((mask.Left + mask.Right) / 2f, (mask.Top + mask.Bottom) / 2f));
@@ -100,7 +101,11 @@ internal static class AutoMeshPerspectiveHull
             foreach (var mask in masks)
             {
                 var camera = mask.Camera;
-                if (camera.Project(unscaled) is not { } p) return false;
+                if (camera.Project(unscaled) is not { } p)
+                {
+                    if (mask.CloseUp) continue;
+                    return false;
+                }
                 if (p.X < 0 || p.Y < 0 || p.X >= camera.Width || p.Y >= camera.Height) continue;
                 if (!mask.Pixels[(int)p.Y * camera.Width + (int)p.X]) return false;
             }

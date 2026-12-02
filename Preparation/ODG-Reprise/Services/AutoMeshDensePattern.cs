@@ -28,7 +28,7 @@ internal sealed record DenseTarget(string Game, string Vehicle, string GuideHash
 
 internal sealed record DenseObservation(Vector2 Pixel, float Confidence);
 internal sealed record DenseCapture(string Name, string AnchorPath, int Width, int Height,
-    IReadOnlyDictionary<int, DenseObservation> Samples, int Ambiguous, double Sharpness, bool Holdout);
+    IReadOnlyDictionary<int, DenseObservation> Samples, int Ambiguous, double Sharpness, bool Holdout, bool CloseUp = false);
 
 internal static class AutoMeshDensePattern
 {

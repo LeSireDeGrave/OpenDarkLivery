@@ -140,6 +140,46 @@ internal sealed class AutoMeshSurfaceIndex
         }
     }
 
+    internal (Vector3 Point, Vector3 Normal)? FirstHit(Vector3 eye, Vector3 direction, float maximum)
+    {
+        var best = maximum;
+        var found = -1;
+        Trace(_root);
+        return found < 0 ? null : (eye + direction * best, _normals[found]);
+
+        void Trace(Node node)
+        {
+            double first = 0, last = best;
+            for (var axis = 0; axis < 3; axis++)
+            {
+                var lo = node.Bounds.Low[axis] - eye[axis];
+                var hi = node.Bounds.High[axis] - eye[axis];
+                var d = direction[axis];
+                if (Math.Abs(d) < 1e-10)
+                {
+                    if (lo > 0 || hi < 0) return;
+                    continue;
+                }
+                first = Math.Max(first, Math.Min(lo / d, hi / d));
+                last = Math.Min(last, Math.Max(lo / d, hi / d));
+                if (last < first) return;
+            }
+            if (node.Left is { } left && node.Right is { } right)
+            {
+                Trace(left); Trace(right);
+                return;
+            }
+            for (var i = node.Start; i < node.Start + node.Count; i++)
+            {
+                var index = _order[i];
+                var f = _faces[index];
+                if (!WorkshopSurfacePicking.Intersect(eye, direction, f.A, f.B, f.C, out _, out var t) || t >= best) continue;
+                found = index;
+                best = t;
+            }
+        }
+    }
+
     private Node Build(int start, int count)
     {
         var min = new Vector3(float.PositiveInfinity);

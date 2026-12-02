@@ -334,9 +334,157 @@ public sealed class AutoMeshVehicleQualificationTests
             using (var stream = File.Create(odl)) OdlArchive.Write(stream, OdlGraphMapper.Capture(project));
             using var saved = File.OpenRead(odl);
             Assert.Equal(5, OdlArchive.Read(saved).Document.Livery?.Model?.ReconstructionVersion);
+            if (Environment.GetEnvironmentVariable("ODL_ADAPTIVE_BENCHMARK_BASE006") is { } base006)
+                RecordAdaptive(folder, base006, fit, cameras, depthFolder, current, comparison);
             if (surfaceExe != null && depthFolder != null)
                 await RecordSurfaceCandidates(folder, depthFolder, fit, cameras, actual, model);
             return (result, mesh);
+        }
+
+        void RecordAdaptive(string folder, string base006, DenseFit fit, IReadOnlyDictionary<string, DenseCamera> cameras,
+            string? depthFolder, DenseTriangle[] baseline005, DenseBenchmark[] baselineViews)
+        {
+            var caseName = Path.GetFileName(folder);
+            var prior = Directory.EnumerateDirectories(base006, name + "-*")
+                .Select(p => Path.Combine(p, caseName, "surfaces-006")).FirstOrDefault(Directory.Exists);
+            if (prior == null || fit.Report.CameraSource.Contains("SIFT", StringComparison.Ordinal)) return;
+            var destination = Directory.CreateDirectory(Path.Combine(folder, "adaptatif-007")).FullName;
+            var training = captures.ToList();
+            var allCameras = new Dictionary<string, DenseCamera>(cameras, StringComparer.OrdinalIgnoreCase);
+            var referenceFrame = new DenseFrame(origin, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, 1);
+            var assessment = new AutoMeshLossQualification(alignedGeometry, target,
+                cameras.Values.Select(c => referenceFrame.Convert(c.Center)).ToArray(),
+                Enumerable.Range(0, 8).SelectMany(a => new[] { -67, -29, 68 }.Select(e => referenceFrame.Convert(Camera(45 * a, e).Center))).ToArray(),
+                token);
+            var before = AutoMeshAdaptive.Run(target, training.ToArray(), allCameras, marks, wheelbase, scaleSource,
+                fit.Report.CameraSource, depthFolder, null, null, token);
+            var rounds = new List<object>();
+            var tested = new HashSet<(int, int, AutoMeshAim?)>();
+            var iteration = before;
+            for (var round = 1; round <= 2; round++) // Fixed observation budget for the reproducible comparison only.
+            {
+                var general = iteration.Report.Directions.Where(p => p.CloseUp == null && !tested.Contains((p.Azimuth,p.Elevation,p.CloseUp)))
+                    .Take(1).ToList();
+                var wide = iteration.Report.Directions.Where(p => p.CloseUp == null && !tested.Contains((p.Azimuth,p.Elevation,p.CloseUp))
+                        && general.All(chosen => chosen != p))
+                    .MaxBy(p => p.VisibleWeightedSquareMetres);
+                if (wide != null) general.Add(wide);
+                var close = iteration.Report.Directions.FirstOrDefault(p => p.CloseUp != null && !tested.Contains((p.Azimuth,p.Elevation,p.CloseUp)));
+                var selected = close != null ? general.Append(close).ToArray() : general.ToArray();
+                if (selected.Length == 0) break;
+                for (var i = 0; i < selected.Length; i++)
+                {
+                    var plan = selected[i];
+                    tested.Add((plan.Azimuth, plan.Elevation, plan.CloseUp));
+                    var id = $"adaptive-{round}-{i}";
+                    var closeTarget = plan.CloseUp?.Centre;
+                    var camera = closeTarget.HasValue
+                        ? Camera(plan.Azimuth, plan.Elevation, iteration.Input.Fit.Frame.Source(closeTarget.Value),
+                            plan.CloseUp!.DistanceMetres / iteration.Input.Fit.Frame.Scale)
+                        : Camera(plan.Azimuth, plan.Elevation);
+                    var location = Directory.CreateDirectory(AutoMeshDenseSession.PoseDirectory(kit, id)).FullName;
+                    Render(geometry, camera, frames, location, colors, false, token);
+                    var added = AutoMeshDensePattern.Read(location, target, false, token) with { CloseUp = plan.CloseUp != null };
+                    training.Add(added);
+                    allCameras.Add(id, camera);
+                }
+                iteration = AutoMeshAdaptive.Run(target, training.ToArray(), allCameras, marks, wheelbase, scaleSource,
+                    fit.Report.CameraSource, depthFolder, iteration, null, token);
+                Assert.True(iteration.Report.ReusedFrame);
+                var iterativeGeometry = StudioModel.ReadAdaptation(StudioModel.WriteAutoMesh([iteration.Input.Fit.Surface]))
+                    .GeometryForQualification(0, 0, 0).ToArray();
+                rounds.Add(new { Selected = selected, iteration.Report, Coverage = assessment.Mesh(iterativeGeometry, token) });
+            }
+            Assert.NotEmpty(rounds);
+            var adapted = iteration.Input.Fit;
+            Assert.All(Enumerable.Range(0,fit.Points.Length).Where(i => fit.Points[i].HasValue),
+                i => Assert.Equal(fit.Points[i],adapted.Points[i]));
+            var newHull = AutoMeshPerspectiveHull.Reconstruct(adapted, training, allCameras, .025f, token);
+            var adjusted = AutoMeshDepthFusion.Fuse(depthFolder, adapted, newHull, training, allCameras, token);
+            var merged = AutoMeshFusion.Fuse(adapted, newHull, training, allCameras, token, adjusted);
+            var raw = StudioModel.WriteAutoMesh(merged.Parts, meta.GetProperty("credit").GetString(), merged.Report.Surfaces, compact:true);
+            File.WriteAllBytes(Path.Combine(destination, "reconstruction-007-brute.glb"), raw);
+            var model = StudioModel.ReadAdaptation(raw);
+            var model007 = model.GeometryForQualification(0, 0, 0).ToArray();
+            const string glbName = "reconstruction-007.glb";
+            var file = Path.Combine(destination, glbName);
+            File.WriteAllBytes(file, model.Export(glbName, 0, 0, DrawLivery())[glbName]);
+            var textured = StudioModel.Read(file);
+            var paintIndex = Assert.Single(Enumerable.Range(0, textured.Materials.Count),
+                i => textured.Material(i).Image.HasValue && textured.Mesh(0, i).HasActiveUvs);
+            var texturedFaces = textured.GeometryForQualification(0, paintIndex, 0).ToArray();
+            Assert.Equal(model007.Select(t => (t.A,t.B,t.C)), texturedFaces.Select(t => (t.A,t.B,t.C)));
+            var model006 = StudioModel.Read(Path.Combine(prior, "poisson-hybride.glb")).GeometryForQualification(0, 0, 0).ToArray();
+            var dense006 = AutoMeshPly.Read(Path.Combine(prior, "fused.ply"), token).Positions.Select(fit.Frame.Convert).ToArray();
+            var meshed006 = AutoMeshPly.Read(Path.Combine(prior, "poisson.ply"), token).Surface("Poisson", fit.Frame);
+            var dense = assessment.Cloud(dense006, token);
+            var seeds = assessment.Cloud(fit.Points.OfType<DensePoint>().Select(p => p.Position).ToArray(), token);
+            var gained = assessment.Cloud(adapted.Points.OfType<DensePoint>().Select(p => p.Position).ToArray(), token);
+            var normalized = adapted with { Frame = referenceFrame };
+            var observed007 = StudioModel.ReadAdaptation(StudioModel.WriteAutoMesh([adapted.Surface]))
+                .GeometryForQualification(0, 0, 0).ToArray();
+            if (Environment.GetEnvironmentVariable("ODL_ADAPTIVE_BENCHMARK_WIRE") == "1")
+                RecordRasterWire(destination,adapted);
+            Assert.Equal(observed007.GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count()),
+                model007.Where(t => t.Ua.HasValue).GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count()), new GeometryMultisetComparer());
+            Write(Path.Combine(destination, "pertes-et-acquisition.json"), new
+            {
+                Before = before.Report, Rounds = rounds, After = iteration.Report,
+                ObservationsUv = new { Original = assessment.Uv(captures,fit,cameras,referenceFrame,token),
+                    Adaptive = assessment.Uv(training,adapted,allCameras,referenceFrame,token) },
+                Triangulated = new { Original = new { seeds.Coverage, seeds.Precision }, Adaptive = new { gained.Coverage, gained.Precision } },
+                Colmap006 = new { dense.Coverage, dense.Precision },
+                Unfused006 = assessment.Mesh(AutoMeshSurfaceIndex.Faces(meshed006).Select(t => new DenseTriangle(t.A,t.B,t.C,null,null,null)), token),
+                Unfused007 = assessment.Mesh(observed007, token),
+                Fused005 = assessment.Mesh(baseline005, token),
+                Fused006 = assessment.Mesh(model006, token), Fused007 = assessment.Mesh(model007, token),
+                Textured007 = assessment.Mesh(texturedFaces, token),
+                SurfacesPeintes005 = assessment.Mesh(baseline005.Where(t => t.Ua.HasValue), token),
+                SurfacesPeintes006 = assessment.Mesh(model006.Where(t => t.Ua.HasValue), token),
+                SurfacesPeintes007 = assessment.Mesh(texturedFaces.Where(t => t.Ua.HasValue), token),
+                merged.Report.FusedContinuity,
+                Controls = new { AutoMesh005 = baselineViews.Where(v => v.Independent),
+                    AutoMesh006 = AutoMeshDenseQualification.Compare("AutoMesh-006", model006, normalized, captures, truth, token).Where(v => v.Independent),
+                    AutoMesh007 = AutoMeshDenseQualification.Compare("AutoMesh-007", texturedFaces, normalized, captures, truth, token).Where(v => v.Independent) }
+            });
+            var mesh = textured.Mesh(0, paintIndex);
+            var document = MainWindow.BuildStudioModelDocument(mesh,
+                new(glbName, mesh.Sha256, true, 0, paintIndex, UseSourceTexture: true, DenseReconstruction: true,
+                    FusedReconstruction: true, ReconstructionVersion: 7), Atlas, Atlas);
+            document.Title = $"{meta.GetProperty("name").GetString()} · AutoMesh-007";
+            document.PortableModel = textured.Package();
+            using var stream = File.Create(Path.Combine(destination,"reconstruction-007.odl"));
+            OdlArchive.Write(stream, OdlGraphMapper.Capture(document));
+            CaptureReview(mesh, destination, "007");
+        }
+
+        void RecordRasterWire(string destination, DenseFit fit)
+        {
+            var file = Path.Combine(destination,"filaire-atlas.png");
+            using (var bitmap = new SKBitmap(Atlas,Atlas))
+            using (var canvas = new SKCanvas(bitmap))
+            using (var ink = new SKPaint { Color = SKColors.Black, StrokeWidth = 1.15f, IsAntialias = true })
+            {
+                canvas.Clear(SKColors.White);
+                foreach (var t in alignedGeometry.Where(t => t.Ua.HasValue))
+                {
+                    var a = t.Ua!.Value * Atlas; var b = t.Ub!.Value * Atlas; var c = t.Uc!.Value * Atlas;
+                    canvas.DrawLine(a.X,a.Y,b.X,b.Y,ink); canvas.DrawLine(b.X,b.Y,c.X,c.Y,ink); canvas.DrawLine(c.X,c.Y,a.X,a.Y,ink);
+                }
+                canvas.Flush();
+                using var png = bitmap.Encode(SKEncodedImageFormat.Png,100);
+                File.WriteAllBytes(file,png.ToArray());
+            }
+            var source = AutoMeshWireSource.Read(file);
+            var traced = AutoMeshRasterWire.Trace(source, source.Layers.Single(), AutoMeshWireInk.Dark, .42f, token);
+            var result = AutoMeshWirePanels.Fit(traced,fit,token);
+            Assert.True(result.Report.ClosedFaces > 0);
+            File.WriteAllText(Path.Combine(destination,"filaire.svg"),traced.Svg(),Encoding.UTF8);
+            File.WriteAllBytes(Path.Combine(destination,"panneaux-a-plat.glb"),StudioModel.WriteAutoMesh([result.Flat]));
+            if (result.Estimated is { } placed)
+                File.WriteAllBytes(Path.Combine(destination,"panneaux-deformes.glb"),StudioModel.WriteAutoMesh([placed],
+                    provenance: new Dictionary<string,AutoMeshSurfaceInfo> { [placed.Name] = AutoMeshWirePanels.EstimateEvidence("Filaire") }));
+            Write(Path.Combine(destination,"qualification-filaire.json"),result.Report);
         }
 
         async Task RecordSurfaceCandidates(string folder, string depthFolder, DenseFit fit,
@@ -578,12 +726,12 @@ public sealed class AutoMeshVehicleQualificationTests
         yield return ("controle-dessus", 45, 70, true);
     }
 
-    private static DenseCamera Camera(int angle, int elevation)
+    private static DenseCamera Camera(int angle, int elevation, Vector3? focus = null, float distance = 6.3f)
     {
         var azimuth = angle * MathF.PI / 180;
         var pitch = elevation * MathF.PI / 180;
-        var target = new Vector3(0, .74f, 0);
-        var center = target + 6.3f * new Vector3(MathF.Sin(azimuth) * MathF.Cos(pitch), MathF.Sin(pitch),
+        var target = focus ?? new Vector3(0, .74f, 0);
+        var center = target + distance * new Vector3(MathF.Sin(azimuth) * MathF.Cos(pitch), MathF.Sin(pitch),
             MathF.Cos(azimuth) * MathF.Cos(pitch));
         var forward = Vector3.Normalize(target - center);
         var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
@@ -602,6 +750,7 @@ public sealed class AutoMeshVehicleQualificationTests
         {
             token.ThrowIfCancellationRequested();
             var a = Project(t.A); var b = Project(t.B); var c = Project(t.C);
+            if (a.Rho <= 0 || b.Rho <= 0 || c.Rho <= 0) continue;
             var ab = b.Screen - a.Screen; var ac = c.Screen - a.Screen;
             var det = Cross(ab, ac);
             if (Math.Abs(det) < 1e-6f) continue;

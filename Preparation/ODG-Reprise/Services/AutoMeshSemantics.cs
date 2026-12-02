@@ -18,6 +18,12 @@ internal readonly record struct AutoMeshColorEvidence(int Views, int Dark, int R
 
 internal sealed class AutoMeshSemantics(Vector3 minimum, Vector3 maximum, float wheelbase)
 {
+    internal bool LikelyPaintable(Vector3 point, Vector3 normal)
+    {
+        var part = Classify(point, normal, false, default).Part;
+        return part is AutoMeshVehiclePart.Hood or AutoMeshVehiclePart.Roof or AutoMeshVehiclePart.Door or AutoMeshVehiclePart.Fender;
+    }
+
     internal AutoMeshPartLabel Classify(Vector3 p, Vector3 normal, bool observed, AutoMeshColorEvidence color)
     {
         var size = maximum - minimum;

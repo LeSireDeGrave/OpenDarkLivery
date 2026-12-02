@@ -2,6 +2,9 @@
 """Local Open3D worker for AutoMesh. Geometry uses the COLMAP world frame."""
 
 import argparse
+import array
+import json
+import math
 import sys
 from pathlib import Path
 
@@ -66,11 +69,69 @@ def pivot(source: Path, destination: Path, metres_per_unit: float) -> None:
     print(f"ODL_PEAK_RSS={peak_resident_bytes()}")
 
 
+def depth_filter(source: Path, destination: Path) -> None:
+    def depths(path: Path) -> tuple[tuple[int, ...], array.array]:
+        with path.open("rb") as stream:
+            parts = []
+            for _ in range(3):
+                digits = bytearray()
+                while (value := stream.read(1)) != b"&":
+                    if not value.isdigit() or len(digits) >= 10:
+                        raise ValueError(f"Invalid COLMAP depth header in {path.name}")
+                    digits.extend(value)
+                parts.append(int(digits))
+            width, height, channels = parts
+            if width <= 0 or height <= 0 or channels != 1:
+                raise ValueError(f"A single COLMAP depth channel is expected in {path.name}")
+            data = array.array("f")
+            data.fromfile(stream, width * height)
+            if stream.read(1):
+                raise ValueError(f"Trailing data in {path.name}")
+            if sys.byteorder != "little":
+                data.byteswap()
+        return tuple(parts), data
+
+    def supported(value: float) -> bool:
+        return value > 0 and math.isfinite(value)
+
+    views = []
+    for raw in sorted(source.glob("*.photometric.bin")):
+        name = raw.name.removesuffix(".photometric.bin")
+        filtered = source / f"{name}.geometric.bin"
+        if not filtered.is_file():
+            continue
+        layout, before = depths(raw)
+        filtered_layout, after = depths(filtered)
+        if layout != filtered_layout:
+            raise ValueError(f"Inconsistent before and after dimensions for {name}")
+        retained = discarded = added = 0
+        for a, b in zip(before, after):
+            if supported(a):
+                if supported(b):
+                    retained += 1
+                else:
+                    discarded += 1
+            elif supported(b):
+                added += 1
+        views.append(dict(View=name, Photometric=retained + discarded, Geometric=retained + added,
+                          SharedPixels=retained, RemovedPixels=discarded, NewPixels=added))
+    if not views:
+        raise ValueError("No matching photometric/geometric depth pairs.")
+    totals = {key: sum(view[key] for view in views) for key in views[0] if key != "View"}
+    destination.write_text(json.dumps(dict(Source=str(source), Totals=totals, Views=views), indent=2), encoding="utf-8")
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("method", choices=("pivot",))
-    cli.add_argument("source", type=Path)
-    cli.add_argument("destination", type=Path)
-    cli.add_argument("metres_per_unit", type=float)
+    modes = cli.add_subparsers(dest="method", required=True)
+    for method in ("pivot", "depth-filter"):
+        command = modes.add_parser(method)
+        command.add_argument("source", type=Path)
+        command.add_argument("destination", type=Path)
+        if method == "pivot":
+            command.add_argument("metres_per_unit", type=float)
     args = cli.parse_args()
-    pivot(args.source, args.destination, args.metres_per_unit)
+    if args.method == "pivot":
+        pivot(args.source, args.destination, args.metres_per_unit)
+    else:
+        depth_filter(args.source, args.destination)
