@@ -496,7 +496,7 @@ internal static partial class AutoMeshFusion
         return Enumerable.Range(0, part.Points.Length).Where(i => boundary.Contains(part.Points[i])).DistinctBy(i => part.Points[i]);
     }
 
-    private static AutoMeshContinuity Continuity(IReadOnlyList<AutoMeshPart> parts)
+    internal static AutoMeshContinuity Continuity(IReadOnlyList<AutoMeshPart> parts)
     {
         var (_, points, edges) = PhysicalEdges(parts);
         var naked = 0;

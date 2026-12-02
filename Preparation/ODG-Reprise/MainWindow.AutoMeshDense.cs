@@ -17,6 +17,7 @@ using Avalonia.Platform.Storage;
 using OpenDarkLivery.Candidate.Core;
 using OpenDarkLivery.Candidate.Core.Persistence;
 using OpenDarkLivery.Candidate.Services;
+using OpenDarkLivery.Candidate.Views;
 using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 
 namespace OpenDarkLivery.Candidate;
@@ -82,6 +83,7 @@ public partial class MainWindow
         var log = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 85 };
         CancellationTokenSource? job = null;
         string? completedReport = null;
+        string? completedCoverage = null;
         var consent = new CheckBox { Content = project.Game == "studio3d"
             ? "Je suis autorisé à utiliser le gabarit et les captures pour reconstruire ce véhicule."
             : "Les conditions du simulateur m’autorisent à utiliser ces captures pour reconstruire le véhicule." };
@@ -127,7 +129,12 @@ public partial class MainWindow
         var source = new TextBox { PlaceholderText = "Source de l'empattement", MinWidth = 400 };
         var useGpu = new CheckBox { Content = "GPU COLMAP" };
         var fixedLens = new CheckBox { Content = "Focale constante", IsChecked = true };
-        var exportHull = new CheckBox { IsChecked = true, Content = "Compléter les surfaces manquantes avec les silhouettes" };
+        var reconstruction = new ComboBox
+        {
+            ItemsSource = new[] { "006 · Poisson et panneaux mesurés", "006 · Delaunay et panneaux mesurés", "006 · Poisson et transfert UV contrôlé",
+                "006 · Panneaux UV", "005 · Enveloppe multivue" },
+            SelectedIndex = 0
+        };
         var hullSpacing = new TextBox { PlaceholderText = "Pas (mm)", Text = "25", Width = 90 };
         var computeStereo = new CheckBox { Content = "Calculer les profondeurs avec COLMAP GPU" };
         var preview = new Canvas { ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Black };
@@ -181,7 +188,8 @@ public partial class MainWindow
             Button("Maillage AutoMesh-002…", () => Baseline("AutoMesh-002")),
             Button("Importer un masque de silhouette…", ImportSilhouette),
             Button("Importer une référence couleur…", ImportColor)));
-        actions.Children.Add(Row(exportHull, hullSpacing));
+        actions.Children.Add(Row(reconstruction, Note("Pas d’enveloppe 005 (mm)"), hullSpacing));
+        actions.Children.Add(Note("Pour la reconstruction surfacique, importez les profondeurs et normales calibrées ou activez la stéréo. Les panneaux UV fonctionnent sur CPU."));
         actions.Children.Add(Row(computeStereo, Button("Choisir COLMAP pour la stéréo…", async () =>
         {
             var fileType = new FilePickerFileType("Exécutable COLMAP") { Patterns = OperatingSystem.IsWindows() ? ["*.exe"] : ["*"] };
@@ -244,8 +252,34 @@ public partial class MainWindow
             }
             else if (project.Game != "studio3d")
                 linked = await TryUsePreparedVehicleModel(document, project, openMixed: true, replaceExisting: true);
-            await OdlMessage("Reconstruction AutoMesh", linked ? completedReport
-                : completedReport + "\nMaillage enregistré dans la bibliothèque. L’association au Studio n’a pas abouti.");
+            var message = linked ? completedReport
+                : completedReport + "\nMaillage enregistré dans la bibliothèque. L’association au Studio n’a pas abouti.";
+            if (completedCoverage is { } map && File.Exists(map))
+            {
+                var report = LiveryDialog("Reconstruction AutoMesh", out var body);
+                var details = Note(message);
+                body.Children.Add(details);
+                body.Children.Add(LiveryRow(LiveryButton("Examiner la carte d’acquisition…", async () =>
+                {
+                    try
+                    {
+                        var mesh = await Task.Run(() => StudioModel.Read(map).Mesh(0, 8));
+                        var view = LiveryDialog("Carte d’acquisition AutoMesh", out var content);
+                        view.Width = 1000;
+                        view.Height = 720;
+                        var inspection = new LiveryPreviewControl(mesh, [], showroom: true) { Height = 535 };
+                        inspection.SetScene(new ShowroomScene(Exposure: .35f, Floor: false));
+                        view.Closed += (_, _) => inspection.Dispose();
+                        content.Children.Add(Note("Rouge · zones à documenter. Gris · observations cohérentes."));
+                        content.Children.Add(new Grid { Height = 535, Children = { inspection.AttachGpu(), inspection } });
+                        content.Children.Add(LiveryButton("Fermer", () => view.Close()));
+                        await view.ShowDialog(report);
+                    }
+                    catch (Exception ex) { details.Text = message + "\n" + ex.GetBaseException().Message; }
+                }), LiveryButton("Fermer", () => report.Close())));
+                await report.ShowDialog(this);
+            }
+            else await OdlMessage("Reconstruction AutoMesh", message);
         }
 
         static TextBlock Note(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
@@ -564,7 +598,8 @@ public partial class MainWindow
                 throw new InvalidDataException("Renseignez l'empattement en mètres et sa source.");
             if (cameraFolder == null && colmap == null)
                 throw new InvalidDataException("Choisissez COLMAP pour estimer les poses ou importez des caméras perspectives calibrées.");
-            var hull = exportHull.IsChecked == true;
+            var mode = (AutoMeshSurfaceMode)reconstruction.SelectedIndex;
+            var hull = mode == AutoMeshSurfaceMode.Reference005;
             var voxel = 0f;
             if (hull && ((!float.TryParse(hullSpacing.Text, CultureInfo.CurrentCulture, out voxel)
                 && !float.TryParse(hullSpacing.Text, CultureInfo.InvariantCulture, out voxel))
@@ -592,6 +627,7 @@ public partial class MainWindow
             var glb = await Task.Run(() => SaveDenseOutputs(output, fit, token), token);
             var fusionMessage = "";
             string? fusedPath = null;
+            var version = 3;
             if (hull)
             {
                 status.Text = "Calcul de l’enveloppe et raccord aux surfaces UV observées";
@@ -638,6 +674,14 @@ public partial class MainWindow
                         return (null, "\nFusion indisponible · " + ex.GetBaseException().Message);
                     }
                 }, token);
+                if (fusedPath != null) version = 5;
+            }
+            else
+            {
+                var computeDepth = computeStereo.IsChecked == true;
+                (fusedPath, fusionMessage) = await Task.Run(() => AutoMeshSurfaceDelivery.Build(mode, output,
+                    colmap, stereoExecutable, computeDepth, stereoFolder, fit, complete, cameras, progress, token), token);
+                version = 6;
             }
             if (fusedPath != null) glb = await File.ReadAllBytesAsync(fusedPath, token);
             status.Text = "Comparaison des projections avec les mêmes caméras";
@@ -652,7 +696,7 @@ public partial class MainWindow
                 var denseGeometry = StudioModel.Read(Path.Combine(output, "carrosserie-observee.glb")).GeometryForQualification(0, 0, 0).ToArray();
                 benchmarks.AddRange(AutoMeshDenseQualification.Compare("AutoMesh-003", denseGeometry, fit, complete, cameras, token));
                 if (fusedPath != null)
-                    benchmarks.AddRange(AutoMeshDenseQualification.Compare("AutoMesh-005",
+                    benchmarks.AddRange(AutoMeshDenseQualification.Compare($"AutoMesh-{version:000}",
                         StudioModel.Read(fusedPath).GeometryForQualification(0, 0, 0).ToArray(), fit, complete, cameras, token));
                 LiveryDelivery.Write(Path.Combine(output, "comparaison-modeles.json"),
                     JsonSerializer.SerializeToUtf8Bytes(benchmarks, new JsonSerializerOptions { WriteIndented = true }));
@@ -663,7 +707,7 @@ public partial class MainWindow
             log.Text = $"{report.AcceptedPoints:N0} points triangulés · {report.Triangles:N0} triangles · {report.UnresolvedAmbiguousCells:N0} cellules ambiguës écartées."
                 + $"\n{controls} vues de contrôle mesurées."
                 + (unregistered.Length == 0 ? "" : $"\nPoses sans caméra cohérente · {string.Join(", ", unregistered)}")
-                + fusionMessage
+                + (string.IsNullOrEmpty(fusionMessage) ? "" : "\n" + fusionMessage.TrimStart())
                 + $"\n{output}";
             if (document.Livery != project || !ReferenceEquals(_viewModel?.Document, document)) return;
             standalone = await Task.Run<(LiveryModel Binding, LiveryObjMesh Mesh, OdlAttachment Package)?>(() =>
@@ -673,9 +717,8 @@ public partial class MainWindow
                 var mesh = model.Mesh(0, 0);
                 if (!mesh.HasActiveUvs) throw new InvalidDataException("La reconstruction ne contient pas de surface UV peignable.");
                 var binding = new LiveryModel(Path.GetFileName(path), mesh.Sha256, true, 0, 0, DenseReconstruction: true,
-                    FusedReconstruction: fusedPath != null, ReconstructionVersion: fusedPath != null ? 5 : 3);
-                var asset = WorkshopAsset.Read(path, fusedPath != null ? "AutoMesh-005 · UV observés et géométrie complétée"
-                    : "AutoMesh-003 · surfaces et UV observés");
+                    FusedReconstruction: fusedPath != null, ReconstructionVersion: version);
+                var asset = WorkshopAsset.Read(path, $"AutoMesh-{version:000} · {mode}");
                 var package = model.Package();
                 if (project.Game == "studio3d")
                 {
@@ -686,6 +729,7 @@ public partial class MainWindow
                 return null;
             }, token);
             completedReport = log.Text;
+            completedCoverage = Path.Combine(output, "carte-acquisition.glb");
             closeAfterRestore = true;
             dialog.Close();
         }

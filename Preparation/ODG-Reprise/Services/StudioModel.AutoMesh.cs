@@ -76,6 +76,8 @@ internal sealed partial class StudioModel
                         ["odlVerifiedMaterial"] = surface.VerifiedMaterial
                     };
                     if (surface.VerifiedUv) evidence["odlObservedUvSet"] = 0;
+                    if (surface.Evidence == AutoMeshEvidence.TransferredUv) evidence["odlTransferredUvSet"] = 0;
+                    if (surface.Evidence == AutoMeshEvidence.PanelInterpolation) evidence["odlInterpolatedUvSet"] = 0;
                     primitive["extras"] = evidence;
                 }
                 primitives.Add(primitive);

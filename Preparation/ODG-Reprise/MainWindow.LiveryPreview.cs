@@ -230,7 +230,9 @@ public partial class MainWindow
         toolbar.Children.Add(LiveryRow(context, WorkshopSecondary(vehicle.DisplayCategory + " · " + LiveryGames.Get(project.Game).Name),
             toggle));
         if (project.Model?.FusedReconstruction == true)
-            toolbar.Children.Add(WorkshopSecondary($"AutoMesh-{Math.Max(4, project.Model.ReconstructionVersion):000} · UV observés et géométrie complétée"));
+            toolbar.Children.Add(WorkshopSecondary(project.Model.ReconstructionVersion >= 6
+                ? $"AutoMesh-{project.Model.ReconstructionVersion:000} · provenance des surfaces et des UV"
+                : $"AutoMesh-{Math.Max(4, project.Model.ReconstructionVersion):000} · UV observés et géométrie complétée"));
         else if (project.Model?.DenseReconstruction == true)
             toolbar.Children.Add(WorkshopSecondary("AutoMesh-003 · surfaces et UV observés"));
         else if (project.Model?.AutoMesh is { } autoMesh) toolbar.Children.Add(WorkshopSecondary(AutoMeshDescription(autoMesh.Fidelity)));
@@ -273,7 +275,8 @@ public partial class MainWindow
                         if (portable != null)
                             StudioModel.ReadBundle(portable, bytes => path = VehicleUvAdaptation.StoreGlb(bytes));
                         if (path == null) throw new InvalidDataException("Le GLB AutoMesh associé est indisponible.");
-                        var description = binding.FusedReconstruction ? $"AutoMesh-{Math.Max(4, binding.ReconstructionVersion):000} · UV observés et géométrie complétée"
+                        var description = binding.ReconstructionVersion >= 6 ? $"AutoMesh-{binding.ReconstructionVersion:000} · provenance des surfaces et des UV"
+                            : binding.FusedReconstruction ? $"AutoMesh-{Math.Max(4, binding.ReconstructionVersion):000} · UV observés et géométrie complétée"
                             : binding.DenseReconstruction ? "AutoMesh-003 · surfaces et UV observés"
                             : AutoMeshDescription(binding.AutoMesh!.Fidelity);
                         var asset = WorkshopAsset.Read(path, description);

@@ -18,7 +18,7 @@ internal sealed record AutoMeshDepthResult(AutoMeshHullResult Hull, bool[] Suppo
 
 internal static class AutoMeshDepthFusion
 {
-    private sealed record DepthView(DenseCamera Camera, int Width, int Height, float[] Values, Vector3 Center)
+    internal sealed record DepthView(DenseCamera Camera, int Width, int Height, float[] Values, Vector3 Center)
     {
         internal float Depth(float x, float y, float jump)
         {
@@ -187,7 +187,7 @@ internal static class AutoMeshDepthFusion
         return null;
     }
 
-    private static DepthView Read(string path, DenseCamera camera, DenseFrame frame)
+    internal static DepthView Read(string path, DenseCamera camera, DenseFrame frame)
     {
         using var stream = File.OpenRead(path);
         var width = Field(stream);

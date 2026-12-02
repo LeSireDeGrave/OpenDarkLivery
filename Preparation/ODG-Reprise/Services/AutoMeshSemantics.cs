@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace OpenDarkLivery.Candidate.Services;
 
-internal enum AutoMeshEvidence { ObservedUv, ReconstructedJoin, ApproximateEnvelope, MultiviewDepth }
+internal enum AutoMeshEvidence { ObservedUv, ReconstructedJoin, ApproximateEnvelope, MultiviewDepth, TransferredUv, ReconstructedSurface, PanelInterpolation }
 internal enum AutoMeshVehiclePart
 {
     Unknown, Hood, Roof, Door, Fender, Bumper, Window, Headlight, TailLight, Mirror, Wheel, Wing, Diffuser, AirIntake

@@ -44,7 +44,7 @@ internal sealed class AutoMeshSurfaceIndex
             yield return new(part.Points[part.Indices[i]], part.Points[part.Indices[i + 1]], part.Points[part.Indices[i + 2]]);
     }
 
-    internal Hit? Nearest(Vector3 point, float radius = float.PositiveInfinity, Vector3? normal = null)
+    internal Hit? Nearest(Vector3 point, float radius = float.PositiveInfinity, Vector3? normal = null, float minimumNormalDot = .12f)
     {
         var maximum = radius * radius;
         var nearest = Vector3.Zero;
@@ -65,7 +65,7 @@ internal sealed class AutoMeshSurfaceIndex
             for (var i = node.Start; i < node.Start + node.Count; i++)
             {
                 var which = _order[i];
-                if (normal is { } n && !(Vector3.Dot(n, _normals[which]) > .12f)) continue;
+                if (normal is { } n && !(Vector3.Dot(n, _normals[which]) > minimumNormalDot)) continue;
                 var p = Closest(_faces[which], point);
                 var distance = Vector3.DistanceSquared(p, point);
                 if (distance > maximum) continue;
@@ -103,6 +103,40 @@ internal sealed class AutoMeshSurfaceIndex
             const float edge = .00002f;
             return WorkshopSurfacePicking.Intersect(a, b - a, triangle.A, triangle.B, triangle.C, out var barycentric, out var t)
                 && t is > edge and < (1 - edge) && barycentric.X > edge && barycentric.Y > edge && barycentric.Z > edge;
+        }
+    }
+
+    internal bool Occludes(Vector3 eye, Vector3 point, float margin)
+    {
+        var ray = point - eye;
+        var limit = 1 - margin / ray.Length();
+        return limit > 0 && Visit(_root);
+
+        bool Visit(Node node)
+        {
+            double first = 0, last = limit;
+            for (var axis = 0; axis < 3; axis++)
+            {
+                var lo = node.Bounds.Low[axis] - eye[axis];
+                var hi = node.Bounds.High[axis] - eye[axis];
+                var d = ray[axis];
+                if (Math.Abs(d) < 1e-10)
+                {
+                    if (lo > 0 || hi < 0) return false;
+                    continue;
+                }
+                var a = lo / d; var b = hi / d;
+                first = Math.Max(first, Math.Min(a, b));
+                last = Math.Min(last, Math.Max(a, b));
+                if (last < first) return false;
+            }
+            if (node.Left is { } left && node.Right is { } right) return Visit(left) || Visit(right);
+            for (var i = node.Start; i < node.Start + node.Count; i++)
+            {
+                var f = _faces[_order[i]];
+                if (WorkshopSurfacePicking.Intersect(eye, ray, f.A, f.B, f.C, out _, out var t) && t < limit) return true;
+            }
+            return false;
         }
     }
 

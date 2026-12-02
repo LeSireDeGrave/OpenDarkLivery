@@ -60,7 +60,7 @@ internal static class VehicleUvAdaptation
             var island = original.Islands[i];
             if (!fits.TryGetValue(island, out var fit)) continue;
             var a = Destination(face.A); var b = Destination(face.B); var c = Destination(face.C);
-            if (Math.Abs(StudioModel.Cross(a, b, c)) <= 1e-12f)
+            if (!UsableTriangle(a, b, c))
                 throw new InvalidDataException($"L’îlot {island + 1} contient un triangle UV dégénéré après adaptation.");
             target.Add(face.SourceTriangle, new(island, a, b, c));
             Edge(face.A.Position, face.B.Position, a, b);
@@ -107,6 +107,9 @@ internal static class VehicleUvAdaptation
         finally { File.Delete(temp); }
         return path;
     }
+
+    internal static bool UsableTriangle(Vector2 a, Vector2 b, Vector2 c) =>
+        Math.Abs(StudioModel.Cross(a, b, c)) > 1e-12f;
 
     private static (Matrix3x2 Matrix, bool Mirrored, double Distortion, double? Check) Fit(VehicleUvLandmark[] points,
         UvProfileKey atlas)

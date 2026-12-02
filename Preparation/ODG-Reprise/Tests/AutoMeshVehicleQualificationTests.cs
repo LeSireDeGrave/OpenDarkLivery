@@ -37,6 +37,7 @@ public sealed class AutoMeshVehicleQualificationTests
         if (assets == null || output == null) return;
         if (Environment.GetEnvironmentVariable("ODL_DENSE_BENCHMARK_VEHICLE") is { } vehicle && vehicle != name) return;
         var stereo = Environment.GetEnvironmentVariable("ODL_DENSE_BENCHMARK_STEREO");
+        var surfaceExe = Environment.GetEnvironmentVariable("ODL_SURFACE_BENCHMARK_COLMAP");
         var reuse = Environment.GetEnvironmentVariable("ODL_DENSE_BENCHMARK_KNOWN_DEPTH");
         var advanced = Environment.GetEnvironmentVariable("ODL_DENSE_BENCHMARK_ADVANCED") == "1" || stereo != null || reuse != null;
         using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(24));
@@ -187,29 +188,30 @@ public sealed class AutoMeshVehicleQualificationTests
             Assert.Equal(fused.Length, StudioModel.ReadBundle(reopened.PortableModel!).GeometryForQualification(0, paintIndex, 0).Count());
             var beforeMesh = StudioModel.Read(Path.Combine(folder, "reconstruction-texturee.glb"));
             var beforeIndex = Enumerable.Range(0, beforeMesh.Materials.Count).Single(i => beforeMesh.Material(i).Image.HasValue);
-            CaptureReview(beforeMesh.Mesh(0, beforeIndex), "003");
-            CaptureReview(preview, "004");
+            CaptureReview(beforeMesh.Mesh(0, beforeIndex), folder, "003");
+            CaptureReview(preview, folder, "004");
             if (advanced)
             {
                 var (result, mesh005) = await RecordAdvanced(folder, exact, hull, cameras: truth, before, after, actual);
                 Assert.Equal(0, result.Report.FusedContinuity.NonManifoldEdges);
                 Assert.All(result.Parts, p => Assert.Equal(result.Report.Surfaces[p.Name].VerifiedUv, p.Uvs != null));
-                CaptureReview(mesh005, "005");
+                CaptureReview(mesh005, folder, "005");
             }
 
-            void CaptureReview(LiveryObjMesh mesh, string version)
+        }
+
+        void CaptureReview(LiveryObjMesh mesh, string folder, string version)
+        {
+            foreach (var (angle, suffix) in new[] { (-2.45f, "avant"), (.6f, "arriere") })
             {
-                foreach (var (angle, suffix) in new[] { (-2.45f, "avant"), (.6f, "arriere") })
-                {
-                    var frame = LiveryPreviewRenderer.Render(mesh, null, 0, 0, [],
-                        new(angle, -.24f, 2.15f, Vector2.Zero), LiveryPreviewMode.Paint, 1000, 650, token,
-                        scene: new ShowroomScene(Exposure: .45f, Floor: false), capture: true, opaque: true, filteredTextures: true);
-                    using var bitmap = new SKBitmap(1000, 650, SKColorType.Bgra8888, SKAlphaType.Unpremul);
-                    for (var y = 0; y < frame.Height; y++)
-                        System.Runtime.InteropServices.Marshal.Copy(frame.Pixels, y * frame.Width, bitmap.GetPixels() + y * bitmap.RowBytes, frame.Width);
-                    bitmap.NotifyPixelsChanged();
-                    File.WriteAllBytes(Path.Combine(folder, $"studio-{version}-{suffix}.png"), StudioMediaRenderer.Encode(bitmap, false));
-                }
+                var frame = LiveryPreviewRenderer.Render(mesh, null, 0, 0, [],
+                    new(angle, -.24f, 2.15f, Vector2.Zero), LiveryPreviewMode.Paint, 1000, 650, token,
+                    scene: new ShowroomScene(Exposure: .45f, Floor: false), capture: true, opaque: true, filteredTextures: true);
+                using var bitmap = new SKBitmap(1000, 650, SKColorType.Bgra8888, SKAlphaType.Unpremul);
+                for (var y = 0; y < frame.Height; y++)
+                    System.Runtime.InteropServices.Marshal.Copy(frame.Pixels, y * frame.Width, bitmap.GetPixels() + y * bitmap.RowBytes, frame.Width);
+                bitmap.NotifyPixelsChanged();
+                File.WriteAllBytes(Path.Combine(folder, $"studio-{version}-{suffix}.png"), StudioMediaRenderer.Encode(bitmap, false));
             }
         }
 
@@ -332,7 +334,115 @@ public sealed class AutoMeshVehicleQualificationTests
             using (var stream = File.Create(odl)) OdlArchive.Write(stream, OdlGraphMapper.Capture(project));
             using var saved = File.OpenRead(odl);
             Assert.Equal(5, OdlArchive.Read(saved).Document.Livery?.Model?.ReconstructionVersion);
+            if (surfaceExe != null && depthFolder != null)
+                await RecordSurfaceCandidates(folder, depthFolder, fit, cameras, actual, model);
             return (result, mesh);
+        }
+
+        async Task RecordSurfaceCandidates(string folder, string depthFolder, DenseFit fit,
+            IReadOnlyDictionary<string, DenseCamera> cameras, AutoMeshSurfaceIndex.Face[] actual, StudioModel previous)
+        {
+            var work = Directory.CreateDirectory(Path.Combine(folder, "surfaces-006")).FullName;
+            var stack = await AutoMeshSurfaceReconstruction.Compute(surfaceExe!, work, depthFolder, fit, captures, cameras,
+                compare: true, Environment.GetEnvironmentVariable("ODL_SURFACE_BENCHMARK_OPEN3D"),
+                Environment.GetEnvironmentVariable("ODL_SURFACE_BENCHMARK_SCRIPT"), null, token);
+            var expected = new AutoMeshSurfaceIndex(actual);
+            var cloud = AutoMeshPly.Read(stack.Cloud.Path, token);
+            var errors = cloud.Positions.Select(p => expected.Nearest(fit.Frame.Convert(p))!.Value.Distance * 1000).Order().ToArray();
+            var baseline = previous.GeometryForQualification(0, 0, 0).ToArray();
+            var all = new List<object>();
+            var projectionFrame = fit with { Frame = new(origin, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, 1) };
+            var panels = AutoMeshUvPanels.Build(fit, token);
+            File.WriteAllText(Path.Combine(work, "contours-uv.svg"), panels.SvgWire, Encoding.UTF8);
+            var panelFile = Path.Combine(work, "panneaux-uv.glb");
+            File.WriteAllBytes(panelFile, StudioModel.WriteAutoMesh(panels.Parts, provenance: panels.Provenance));
+            SaveAlternative(StudioModel.Read(panelFile), work, "reconstruction-006-panneaux");
+            all.Add(new
+            {
+                Method = "Panneaux UV", panels.Report, Continuity = AutoMeshFusion.Continuity(panels.Parts),
+                Views = AutoMeshDenseQualification.Compare("Panneaux UV", StudioModel.Read(panelFile).GeometryForQualification(0,0,0).ToArray(),
+                    projectionFrame, captures, truth, token),
+                ReferenceToMesh = AreaDistances(actual, new AutoMeshSurfaceIndex(panels.Parts.SelectMany(AutoMeshSurfaceIndex.Faces)), token)
+            });
+            foreach (var extr in stack.Meshes)
+            {
+                var elapsed = System.Diagnostics.Stopwatch.StartNew();
+                var surface = AutoMeshPly.Read(extr.Path, token).Surface(extr.Method, fit.Frame);
+                var transferred = AutoMeshSurfaceTransfer.Transfer(surface, fit, token);
+                var milliseconds = elapsed.Elapsed.TotalMilliseconds;
+                var exported = Path.ChangeExtension(extr.Path, "glb");
+                File.WriteAllBytes(exported, StudioModel.WriteAutoMesh(transferred.Parts,
+                    $"{meta.GetProperty("credit").GetString()}. AutoMesh-006, méthode {extr.Method}.", transferred.Provenance));
+                var model = StudioModel.Read(exported);
+                var geometry006 = model.GeometryForQualification(0, 0, 0).ToArray();
+                Assert.Equal(surface.Indices.Length / 3, geometry006.Length);
+                var viewResults = AutoMeshDenseQualification.Compare(extr.Method, geometry006, projectionFrame, captures, truth, token);
+                all.Add(new
+                {
+                    extr.Method, extr.Seconds, extr.PeakBytes, TransferMs = milliseconds, transferred.Transfer,
+                    Continuity = AutoMeshFusion.Continuity(transferred.Parts), Views = viewResults,
+                    ReferenceToMesh = AreaDistances(actual, new AutoMeshSurfaceIndex(AutoMeshSurfaceIndex.Faces(surface)), token),
+                    MeshToReference = AreaDistances(AutoMeshSurfaceIndex.Faces(surface), expected, token)
+                });
+                if (transferred.Transfer.TransferredTriangles > 0)
+                    SaveAlternative(model, work, "reconstruction-006-" + Path.GetFileNameWithoutExtension(extr.Path));
+                if (extr.Method is "Poisson" or "Delaunay")
+                {
+                    var hybrid = AutoMeshSurfaceTransfer.Compose(surface, fit, captures, cameras, token);
+                    var hybridFile = Path.Combine(work, Path.GetFileNameWithoutExtension(extr.Path) + "-hybride.glb");
+                    File.WriteAllBytes(hybridFile, StudioModel.WriteAutoMesh(hybrid.Parts, provenance: hybrid.Report.Surfaces));
+                    var hybridModel = StudioModel.Read(hybridFile);
+                    var triangles = hybridModel.GeometryForQualification(0, 0, 0).ToArray();
+                    all.Add(new { Method = extr.Method + " + mesures UV", Continuity = hybrid.Report.FusedContinuity,
+                        Views = AutoMeshDenseQualification.Compare(extr.Method + " + mesures UV", triangles, projectionFrame, captures, truth, token),
+                        ReferenceToMesh = AreaDistances(actual, new AutoMeshSurfaceIndex(hybrid.Parts.SelectMany(AutoMeshSurfaceIndex.Faces)), token) });
+                    SaveAlternative(hybridModel, work, "reconstruction-006-" + Path.GetFileNameWithoutExtension(hybridFile));
+                    if (extr.Method == "Poisson")
+                    {
+                        var runtime = Directory.CreateDirectory(Path.Combine(work, "studio-natif")).FullName;
+                        var delivery = await AutoMeshSurfaceDelivery.Build(AutoMeshSurfaceMode.PoissonHybrid, runtime,
+                            surfaceExe, null, false, depthFolder, fit, captures, cameras, new Progress<string>(), token);
+                        Assert.True(File.Exists(Path.Combine(runtime, "raccords.json")), delivery.Message);
+                        Assert.True(File.Exists(Path.Combine(runtime, "carte-acquisition.glb")), delivery.Message);
+                        var delivered = StudioModel.Read(delivery.Path).GeometryForQualification(0, 0, 0).ToArray();
+                        // Poisson is parallel. The invariant is the exact set of measured faces, regardless of remeshing order.
+                        var measured = StudioModel.ReadAdaptation(StudioModel.WriteAutoMesh([fit.Surface]))
+                            .GeometryForQualification(0, 0, 0).ToArray();
+                        Assert.True(delivered.Length > measured.Length);
+                        Assert.Equal(measured.GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count()),
+                            delivered.Where(t => t.Ua.HasValue).GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count()),
+                            new GeometryMultisetComparer());
+                    }
+                }
+            }
+            Write(Path.Combine(work, "comparaison-surfaces.json"), new
+            {
+                fit.Report.CameraSource, SourceMapDirectory = depthFolder, stack.Cloud, CloudPoints = errors.Length,
+                CloudMedianMillimetres = errors[errors.Length / 2], CloudP95Millimetres = errors[(int)(.95 * (errors.Length - 1))],
+                Baseline005 = AreaDistances(actual, new AutoMeshSurfaceIndex(baseline.Select(t => new AutoMeshSurfaceIndex.Face(t.A,t.B,t.C))), token),
+                Baseline005Views = AutoMeshDenseQualification.Compare("AutoMesh-005", baseline, projectionFrame, captures, truth, token),
+                Methods = all
+            });
+        }
+
+        void SaveAlternative(StudioModel model, string folder, string stem)
+        {
+            var glb = stem + ".glb";
+            var at = Path.Combine(folder, "studio-" + glb);
+            File.WriteAllBytes(at, model.Export(glb, 0, 0, DrawLivery())[glb]);
+            var textured = StudioModel.Read(at);
+            var active = Assert.Single(Enumerable.Range(0, textured.Materials.Count),
+                i => textured.Material(i).Image.HasValue && textured.Mesh(0, i).HasActiveUvs);
+            var mesh = textured.Mesh(0, active);
+            var document = MainWindow.BuildStudioModelDocument(mesh,
+                new(Path.GetFileName(at), mesh.Sha256, true, 0, active, UseSourceTexture: true, DenseReconstruction: true,
+                    FusedReconstruction: true, ReconstructionVersion: 6), Atlas, Atlas);
+            document.Title = $"{meta.GetProperty("name").GetString()} · AutoMesh-006";
+            document.PortableModel = textured.Package();
+            using var stream = File.Create(Path.Combine(folder, stem + ".odl"));
+            OdlArchive.Write(stream, OdlGraphMapper.Capture(document));
+            if (stem is "reconstruction-006-poisson-hybride" or "reconstruction-006-delaunay-hybride")
+                CaptureReview(mesh, folder, stem);
         }
 
         Vector3 Wheel(string key)
