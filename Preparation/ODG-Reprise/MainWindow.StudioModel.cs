@@ -71,7 +71,10 @@ public partial class MainWindow
         };
         body.Children.Add(choices);
         body.Children.Add(credit);
-        body.Children.Add(LiveryRow(import, LiveryButton("Fermer", () => dialog.Close())));
+        body.Children.Add(LiveryRow(import, LiveryButton("Chercher sur Sketchfab…", async () =>
+        {
+            if (await FindSketchfab(dialog) is { } asset) dialog.Close(asset);
+        }), LiveryButton("Fermer", () => dialog.Close())));
         body.Children.Add(status);
         Filter();
         return await dialog.ShowDialog<WorkshopAsset?>(owner ?? this);
