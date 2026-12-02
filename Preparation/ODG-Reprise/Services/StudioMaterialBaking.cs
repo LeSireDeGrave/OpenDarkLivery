@@ -10,9 +10,10 @@ namespace OpenDarkLivery.Candidate.Services;
 internal sealed record StudioMaterialMaps(byte[]? MetalRoughness, byte[]? Normal, byte[]? Occlusion, byte[]? Clearcoat, bool Alpha);
 
 internal sealed record StudioChannelPaint(int Width, int Height, IReadOnlyDictionary<StudioPaintChannel, ImagePixels> Layers,
-    IReadOnlyDictionary<StudioPaintChannel, StudioChannelNode> Nodes)
+    IReadOnlyDictionary<StudioPaintChannel, StudioChannelNode> Nodes, StudioMaterialGraph? Graph = null)
 {
-    internal bool Has(StudioPaintChannel channel) => Layers.ContainsKey(channel) || Nodes.ContainsKey(channel);
+    internal bool Has(StudioPaintChannel channel) => Layers.ContainsKey(channel) || Nodes.ContainsKey(channel)
+        || Graph?.Outputs.Any(output => output.Channel == channel) == true;
 }
 
 internal static class StudioMaterialBaking
@@ -38,6 +39,7 @@ internal static class StudioMaterialBaking
         var value = model.Material(selected.Value);
         var pbr = value.Pbr;
         var sourceImages = new Dictionary<int, ImagePixels?>();
+        var graph = paint.Graph is { Outputs.Length: > 0 } ? new StudioGraphSampler(paint.Graph) : null;
         var withMetal = paint.Has(StudioPaintChannel.Metallic) || paint.Has(StudioPaintChannel.Roughness);
         var withCoat = paint.Has(StudioPaintChannel.Clearcoat) || paint.Has(StudioPaintChannel.ClearcoatRoughness);
         var withAlpha = paint.Has(StudioPaintChannel.Alpha);
@@ -59,7 +61,17 @@ internal static class StudioMaterialBaking
 
         float Sample(StudioPaintChannel channel, int i, int component, float background)
         {
-            if (paint.Nodes.TryGetValue(channel, out var node))
+            var uGraph = (i % width + .5d) / width;
+            var vGraph = (i / width + .5d) / height;
+            if (graph?.Sample(channel, uGraph, vGraph) is { } graphValue)
+            {
+                background = graphValue;
+                if (channel == StudioPaintChannel.Normal)
+                    background = component == 2 ? 1 : .5f + .5f * (graphValue
+                        - (graph.Sample(channel, Math.Min(1, uGraph + (component == 0 ? 1d / width : 0)),
+                            Math.Min(1, vGraph + (component == 1 ? 1d / height : 0))) ?? graphValue));
+            }
+            else if (paint.Nodes.TryGetValue(channel, out var node))
             {
                 var (x, y) = (node.Scale * (i % width + .5d) / width, node.Scale * (i / width + .5d) / height);
                 var u = Math.Floor(x);

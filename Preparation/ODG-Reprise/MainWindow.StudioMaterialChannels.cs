@@ -18,7 +18,7 @@ public partial class MainWindow
         var profiles = (project.LayerSettings ?? []).Where(layer => layer.StudioChannel.HasValue && layer.Export != false)
             .GroupBy(layer => layer.StudioChannel!.Value).ToArray();
         var nodes = (project.StudioMaterialNodes ?? []).ToDictionary(node => node.Output);
-        if (profiles.Length == 0 && nodes.Count == 0) return null;
+        if (profiles.Length == 0 && nodes.Count == 0 && project.StudioGraph is not { Outputs.Length: > 0 }) return null;
         var layers = profiles.ToDictionary(group => group.Key, group =>
         {
             var ids = group.Select(settings => settings.Layer).ToHashSet();
@@ -26,7 +26,7 @@ public partial class MainWindow
                 includeLayer: layer => ids.Contains(layer.Id), respectLayerVisibility: false);
             return scene.ReadTexturePixels(width, height, new PixelRect(0, 0, width, height));
         });
-        return new(width, height, layers, nodes);
+        return new(width, height, layers, nodes, project.StudioGraph);
     }
 
     private async Task ShowStudioMaterialChannels(Document document, LiveryObjMesh mesh)
@@ -42,6 +42,10 @@ public partial class MainWindow
         var status = LiveryLabel("");
         var busy = false;
         body.Children.Add(LiveryLabel("Couleur de base · calques de décoration actuels"));
+        body.Children.Add(LiveryButton("Éditeur de nœuds…", async () =>
+        {
+            if (!busy) await ShowStudioMaterialGraph(document, dialog);
+        }));
         body.Children.Add(LiveryRow(LiveryLabel("Nœud source"), input, LiveryLabel("→ Canal de sortie"), output));
         body.Children.Add(LiveryRow(LiveryLabel("Valeur basse"), low, LiveryLabel("Valeur haute"), high, LiveryLabel("Répétitions UV"), repeat));
         body.Children.Add(LiveryLabel("Les calques raster du canal se composent sur la source. Les cartes sont prévues pour le rendu et l’export glTF."));

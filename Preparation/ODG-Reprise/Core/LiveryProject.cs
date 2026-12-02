@@ -132,7 +132,9 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     int UvPadding = 0,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    StudioChannelNode[]? StudioMaterialNodes = null)
+    StudioChannelNode[]? StudioMaterialNodes = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    StudioMaterialGraph? StudioGraph = null)
 {
     internal bool IsTechnical(Guid id) => id == GuideLayer || id == RegionLayer || id == ProtectedLayer
         || UvCoverage?.Layer == id || TemplateLayers?.Contains(id) == true;
@@ -155,6 +157,7 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
 
     internal void Validate()
     {
+        _ = StudioGraph?.Order();
         static bool Text(string? value) => value is { Length: <= 256 };
         static bool Hash(string? value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);
         bool ValidPaint(LiveryBasePaint? paint) => paint != null && paint.Layer != Guid.Empty && !IsTechnical(paint.Layer)
