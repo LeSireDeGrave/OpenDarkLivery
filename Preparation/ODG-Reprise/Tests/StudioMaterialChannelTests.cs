@@ -12,6 +12,25 @@ namespace OpenDarkLivery.Candidate.Tests;
 public sealed class StudioMaterialChannelTests
 {
     [Fact]
+    public void ClearcoatRespondsToIncidenceAndToTheColorOfItsLight()
+    {
+        var studio = new ShowroomScene(Fill:0,KeyColor:new Vector3(1,.17f,.08f));
+        var normal = Vector3.UnitZ;
+        var view = Vector3.Normalize(new Vector3(1,0,.2f));
+        var light = new Vector3(-view.X,0,view.Z);
+        var grazing = Film(view,light,studio,1) - Film(view,light,studio,0);
+        var frontal = Film(normal,normal,studio,1) - Film(normal,normal,studio,0);
+        Assert.True(grazing.X > frontal.X * 2);
+        Assert.True(grazing.X > 5*grazing.Y);
+        Assert.Equal(Film(view,light,studio with { Reflections = false },0),
+            Film(view,light,studio with { Reflections = false },1));
+        Assert.True(float.IsFinite(Film(normal,-normal,studio,1).LengthSquared()));
+
+        static Vector3 Film(Vector3 view,Vector3 light,ShowroomScene scene,float coat) =>
+            scene.Shade(Vector3.Zero,Vector3.UnitZ,view,light,Vector3.UnitY,0,.92f,1,default,coat,coatRoughness:.18f);
+    }
+
+    [Fact]
     public void ConnectedGraphBakesMultipleChannelsAndRejectsCycles()
     {
         var a = Guid.NewGuid();

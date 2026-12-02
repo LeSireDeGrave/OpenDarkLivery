@@ -29,17 +29,21 @@ internal sealed record ShowroomScene(ShowroomEnvironment Environment = ShowroomE
         };
         var (keyLight, keyGain) = Light(key, KeyDistance, point);
         var (fillLight, fillGain) = Light(fill, FillDistance, point);
-        var half = Vector3.Normalize(keyLight + view);
-        var nh = MathF.Max(0, Vector3.Dot(normal, half));
-        var fresnel = Vector3.Lerp(Vector3.Lerp(new(.04f), color, metal), Vector3.One,
-            MathF.Pow(1 - Math.Clamp(Vector3.Dot(normal, view), 0, 1), 5));
+        var half = keyLight + view;
+        var nh = half.LengthSquared() > 1e-8f ? MathF.Max(0, Vector3.Dot(normal, Vector3.Normalize(half))) : 0;
+        var grazing = MathF.Pow(1 - Math.Clamp(Vector3.Dot(normal, view), 0, 1), 5);
+        var fresnel = Vector3.Lerp(Vector3.Lerp(new(.04f), color, metal), Vector3.One, grazing);
         var gloss = MathF.Pow(nh, 2 + 120 * (1 - rough) * (1 - rough)) * (1 - .65f * rough);
         var ambient = Environment == ShowroomEnvironment.Outdoor ? .56f : .32f;
         var diffuse = (KeyColor ?? Vector3.One) * (.55f * Key * keyGain * MathF.Max(0, Vector3.Dot(normal, keyLight)))
             + (FillColor ?? Vector3.One) * (.23f * Fill * fillGain * MathF.Max(0, Vector3.Dot(normal, fillLight)));
+        coatRoughness = Math.Clamp(coatRoughness,0,1);
+        var film = Reflections ? Math.Clamp(coat,0,1) * (.04f + .96f*grazing) : 0;
         var coatSmoothness = 1 - coatRoughness;
-        var reflect = Reflections ? gloss * Key * keyGain * fresnel * (KeyColor ?? Vector3.One)
-            + new Vector3(coat * .24f * (1 - .65f * coatRoughness) * MathF.Pow(nh, 2 + 115 * coatSmoothness * coatSmoothness))
+        var lamp = Key * keyGain * (KeyColor ?? Vector3.One);
+        var reflect = Reflections ? gloss * fresnel * lamp : Vector3.Zero;
+        var clearcoat = film > 0
+            ? film * .70f * (1 - .65f * coatRoughness) * MathF.Pow(nh,2 + 115 * coatSmoothness * coatSmoothness) * lamp
             : Vector3.Zero;
         if (Hdri != null)
         {
@@ -50,11 +54,12 @@ internal sealed record ShowroomScene(ShowroomEnvironment Environment = ShowroomE
             {
                 var reflected = Vector3.Transform(Vector3.Reflect(-view, normal), rotation);
                 reflect += .17f * fresnel * lighting.Reflection(reflected, rough) / (1 + rough);
-                if (coat > 0) reflect += coat * .0068f * lighting.Reflection(reflected, coatRoughness);
+                if (film > 0) clearcoat += .17f * film * lighting.Reflection(reflected,coatRoughness) / (1 + coatRoughness);
             }
         }
         else diffuse += new Vector3(ambient * occlusion);
-        return Vector3.Clamp((color * diffuse * (1 - .25f * metal) + reflect + emission) * (WhiteGain ?? Vector3.One) * MathF.Pow(2, Exposure),
+        var substrate = color * diffuse * (1 - .25f * metal) + reflect;
+        return Vector3.Clamp((substrate * (1-film) + clearcoat + emission) * (WhiteGain ?? Vector3.One) * MathF.Pow(2, Exposure),
             Vector3.Zero, Vector3.One);
     }
 

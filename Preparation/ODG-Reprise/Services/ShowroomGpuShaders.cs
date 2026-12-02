@@ -245,8 +245,10 @@ internal static class ShowroomGpuShaders
                 lightGain.y *= pow(lightDistances.y / dist, 2.0);
             }
             vec3 view = vec3(0.0,0.0,-1.0);
-            float nh = max(0.0, dot(n, normalize(keyLight + view)));
-            vec3 fresnel = mix(mix(vec3(0.04), color.rgb, m), vec3(1.0), pow(1.0-clamp(dot(n,view),0.0,1.0),5.0));
+            vec3 halfVector = keyLight + view;
+            float nh = dot(halfVector,halfVector) > 1e-8 ? max(0.0, dot(n, normalize(halfVector))) : 0.0;
+            float grazing = pow(1.0-clamp(dot(n,view),0.0,1.0),5.0);
+            vec3 fresnel = mix(mix(vec3(0.04), color.rgb, m), vec3(1.0), grazing);
             float ambient = (environment == 2 ? 0.56 : 0.32) * occ;
             vec3 diffuse = 0.55 * lightGain.x * max(0.0,dot(n,keyLight)) * keyColor + 0.23 * lightGain.y * max(0.0,dot(n,fillLight)) * fillColor;
             float localCoat = coat;
@@ -254,19 +256,22 @@ internal static class ShowroomGpuShaders
             float localCoatRoughness = coatRoughness;
             if (hasCoatRoughness != 0) localCoatRoughness *= texture(coatRoughnessTex,
                 place(varnishRoughness, coatRoughnessPlacement, coatRoughnessSampling)).g;
-            vec3 reflection = reflections != 0 ? pow(nh,2.0+120.0*(1.0-r)*(1.0-r)) * (1.0-0.65*r) * lightGain.x * fresnel * keyColor
-                + vec3(localCoat * 0.24 * (1.0 - 0.65 * localCoatRoughness)
-                    * pow(nh, 2.0 + 115.0 * (1.0 - localCoatRoughness) * (1.0 - localCoatRoughness))) : vec3(0.0);
+            localCoatRoughness = clamp(localCoatRoughness,0.0,1.0);
+            float film = reflections != 0 ? clamp(localCoat,0.0,1.0) * (0.04+0.96*grazing) : 0.0;
+            vec3 lamp = lightGain.x * keyColor;
+            vec3 reflection = reflections != 0 ? pow(nh,2.0+120.0*(1.0-r)*(1.0-r)) * (1.0-0.65*r) * fresnel * lamp : vec3(0.0);
+            vec3 clearcoat = film > 0.0 ? film * 0.70 * (1.0 - 0.65 * localCoatRoughness)
+                * pow(nh, 2.0 + 115.0 * (1.0 - localCoatRoughness) * (1.0 - localCoatRoughness)) * lamp : vec3(0.0);
             if (hasHdri != 0) {
                 diffuse += ambient * environmentIrradiance(n);
                 if (reflections != 0) {
                     vec3 reflected = reflect(-view,n);
                     reflection += 0.17 * fresnel * environmentRadiance(reflected,r) / (1.0+r);
-                    if (localCoat > 0.0) reflection += localCoat * 0.0068 * environmentRadiance(reflected,localCoatRoughness);
+                    if (film > 0.0) clearcoat += 0.17 * film * environmentRadiance(reflected,localCoatRoughness) / (1.0+localCoatRoughness);
                 }
             } else diffuse += vec3(ambient);
             vec3 shaded = unlit != 0 && mode == 0 && finishMode == 0 ? color.rgb
-                : color.rgb*diffuse*(1.0-0.25*m)+reflection+emitted;
+                : (color.rgb*diffuse*(1.0-0.25*m)+reflection)*(1.0-film)+clearcoat+emitted;
             if (scenery != 0 && shadowEnabled != 0) {
                 float radius = length((modelPosition.xz - contactFootprint.xy) / contactFootprint.zw);
                 float footprint = 1.0 - smoothstep(0.64,1.28,radius);
