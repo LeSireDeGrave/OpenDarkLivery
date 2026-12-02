@@ -9,13 +9,13 @@ using System.Threading;
 namespace OpenDarkLivery.Candidate.Services;
 
 internal sealed record AutoMeshWireReport(int Charts, int ClosedFaces, int Junctions, int OpenEnds, int RejectedContours, int Anchors,
-    int AcceptedWholeFaces, int UnsupportedFaces, int OverlappingFaces, int Triangles, string GeometryEvidence);
+    int AcceptedWholeFaces, int UnsupportedFaces, int OverlappingFaces, int Triangles, string GeometryEvidence, int AnchoredSeamVertices = 0);
 internal sealed record AutoMeshWirePanelsResult(AutoMeshPart Flat, AutoMeshPart? Estimated, AutoMeshWireReport Report);
 
 internal static class AutoMeshWirePanels
 {
     private readonly record struct Anchor(Vector2 Pixel, Vector3 Position, Vector3 Evidence);
-    private readonly record struct Located(Vector3 Position, Vector3 Evidence);
+    private readonly record struct Located(Vector3 Position, Vector3 Evidence, bool Joined = false);
 
     internal static AutoMeshPart Flat(AutoMeshRasterWire wire)
     {
@@ -28,7 +28,7 @@ internal static class AutoMeshWirePanels
     internal static AutoMeshSurfaceInfo EstimateEvidence(string basis) => new(AutoMeshEvidence.PanelInterpolation, AutoMeshVehiclePart.Unknown,
         AutoMeshMaterialFamily.BodyPaint, 0, basis, false, false);
 
-    internal static AutoMeshWirePanelsResult Fit(AutoMeshRasterWire wire, DenseFit fit, CancellationToken token)
+    internal static AutoMeshWirePanelsResult Fit(AutoMeshRasterWire wire, DenseFit fit, CancellationToken token, bool alignSeams = false)
     {
         var target = fit.Report.Target;
         if (target.Width != wire.Width || target.Height != wire.Height)
@@ -77,6 +77,7 @@ internal static class AutoMeshWirePanels
             used++;
         }
         var measured = new AutoMeshSurfaceIndex(AutoMeshSurfaceIndex.Faces(fit.Surface));
+        var seams = alignSeams ? Boundaries(fit.Surface).ToLookup(i => SeamCell(fit.Surface.Points[i])) : null;
         var mapping = new Dictionary<(int Chart,int Vertex), Located?>();
         var outPositions = new List<Vector3>();
         var outUv = new List<Vector2>();
@@ -116,7 +117,8 @@ internal static class AutoMeshWirePanels
             outNormals.Select(n => n.LengthSquared() > 0 ? Vector3.Normalize(n) : Vector3.UnitY).ToArray(), outUv.ToArray(), outFaces.ToArray());
         return new(flat, estimated, new(wire.Faces.Select(f => f.Chart).Distinct().Count(), wire.Faces.Length, wire.Junctions.Length,
             wire.OpenEnds, wire.RejectedContours, used, placed, unsupported, overlapping, outFaces.Count / 3,
-            "Coordonnées UV du filaire. Position calculée sous contraintes UV/3D locales."));
+            "Coordonnées UV du filaire. Position calculée sous contraintes UV/3D locales.",
+            outIndices.Keys.Count(key => mapping[key]?.Joined == true)));
 
         Located? Get(int chart, int id)
         {
@@ -132,6 +134,22 @@ internal static class AutoMeshWirePanels
                     if (anchors.TryGetValue((chart,x+dx,y+dy), out var bucket)) near.AddRange(bucket);
                 var ordered = near.OrderBy(a => Vector2.DistanceSquared(a.Pixel,p)).Take(22).ToArray();
                 point = Deform(p,ordered,tile,target.CellSize);
+                if (seams != null && point is { } placed)
+                {
+                    var (gx,gy,gz) = SeamCell(placed.Position);
+                    var best = .0032f * .0032f;
+                    for (var dx = -1; dx <= 1; dx++)
+                    for (var dy = -1; dy <= 1; dy++)
+                    for (var dz = -1; dz <= 1; dz++)
+                    foreach (var vertex in seams[(gx+dx,gy+dy,gz+dz)])
+                    {
+                        var d = Vector3.DistanceSquared(placed.Position,fit.Surface.Points[vertex]);
+                        if (d >= best || Vector2.DistanceSquared(p,fit.Surface.Uvs![vertex]*size) < tile*tile
+                            || Vector3.Dot(Vector3.Normalize(placed.Evidence),fit.Surface.Normals[vertex]) < .47f) continue;
+                        best = d;
+                        point = placed with { Position = fit.Surface.Points[vertex], Joined = true };
+                    }
+                }
                 mapping.Add((chart,id),point);
             }
             return point;
@@ -149,6 +167,26 @@ internal static class AutoMeshWirePanels
             }
             outNormals[(int)id] += cross;
             outFaces.Add(id);
+        }
+    }
+
+    private static (int,int,int) SeamCell(Vector3 p) =>
+        ((int)MathF.Floor(p.X/.0032f),(int)MathF.Floor(p.Y/.0032f),(int)MathF.Floor(p.Z/.0032f));
+
+    private static IEnumerable<uint> Boundaries(AutoMeshPart part)
+    {
+        var edges = new Dictionary<(uint,uint),int>();
+        for (var i = 0; i < part.Indices.Length; i += 3)
+        {
+            var (a,b,c) = (part.Indices[i],part.Indices[i+1],part.Indices[i+2]);
+            Add(a,b); Add(b,c); Add(c,a);
+        }
+        return edges.Where(pair => pair.Value == 1).SelectMany(pair => new[] { pair.Key.Item1,pair.Key.Item2 }).Distinct();
+
+        void Add(uint a,uint b)
+        {
+            var key = a < b ? (a,b) : (b,a);
+            edges[key] = edges.GetValueOrDefault(key)+1;
         }
     }
 

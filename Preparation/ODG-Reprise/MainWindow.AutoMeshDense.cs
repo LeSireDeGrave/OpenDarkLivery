@@ -120,6 +120,7 @@ public partial class MainWindow
         AutoMeshIteration? iteration = null;
         AutoMeshRasterWire? wire = null;
         string? wireIdentity = null;
+        string? colmapCloud = null;
         string? currentMap = null;
 
         var frame = new ComboBox { MinWidth = 160 };
@@ -138,11 +139,14 @@ public partial class MainWindow
         {
             ItemsSource = new[] { "006 · Poisson et panneaux mesurés", "006 · Delaunay et panneaux mesurés", "006 · Poisson et transfert UV contrôlé",
                 "006 · Panneaux UV", "005 · Enveloppe multivue", "007 · Acquisition adaptative et fusion", "007 · Filaire raster déformé",
-                "006 · Ball Pivoting et panneaux mesurés" },
+                "006 · Ball Pivoting et panneaux mesurés", "008 · Hybride et profondeur IA locale" },
             SelectedIndex = (int)AutoMeshSurfaceMode.Adaptive007
         };
         var hullSpacing = new TextBox { PlaceholderText = "Pas (mm)", Text = "25", Width = 90 };
         var computeStereo = new CheckBox { Content = "Calculer les profondeurs avec COLMAP GPU" };
+        var localDepth = AutoMeshLocalDepth.Find();
+        var useAi = new CheckBox { Content = "Profondeur IA locale (008)", IsChecked = localDepth != null };
+        var aiCpu = new CheckBox { Content = "Inférence CPU" };
         var preview = new Canvas { ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Black };
         var orientation = Note("Parcourez l’avant, l’arrière, les deux côtés, le dessus et les trois-quarts à plusieurs hauteurs. Ajoutez des poses intermédiaires lorsque les zones UV voisines se recouvrent peu.");
         var fitButton = new Button { Content = "Reconstruire et ouvrir dans le Studio 3D" };
@@ -200,8 +204,19 @@ public partial class MainWindow
             Button("Maillage AutoMesh-002…", () => Baseline("AutoMesh-002")),
             Button("Importer un masque de silhouette…", ImportSilhouette),
             Button("Importer une référence couleur…", ImportColor)));
-        actions.Children.Add(Row(reconstruction, Note("Pas d’enveloppe 005 / 007 (mm)"), hullSpacing));
+        actions.Children.Add(Row(reconstruction, Note("Pas d’enveloppe (mm)"), hullSpacing));
         actions.Children.Add(Note("Pour la reconstruction surfacique, importez les profondeurs et normales calibrées ou activez la stéréo. Les panneaux UV fonctionnent sur CPU."));
+        actions.Children.Add(Row(useAi, aiCpu, Button("Importer un nuage COLMAP…", async () =>
+        {
+            if (await FilePicker("Nuage orienté dans le repère des caméras COLMAP", new("Nuage COLMAP PLY") { Patterns = ["*.ply"] }) is not { } path) return;
+            colmapCloud = path;
+            log.Text = "Nuage COLMAP · " + path;
+        }), Button("Retirer le nuage", () =>
+        {
+            colmapCloud = null;
+            log.Text = "Nuage retiré de la session.";
+            return Task.CompletedTask;
+        })));
         actions.Children.Add(Row(computeStereo, Button("Choisir COLMAP pour la stéréo…", async () =>
         {
             var fileType = new FilePickerFileType("Exécutable COLMAP") { Patterns = OperatingSystem.IsWindows() ? ["*.exe"] : ["*"] };
@@ -218,6 +233,7 @@ public partial class MainWindow
         }), Button("Retirer les profondeurs importées", () =>
         {
             stereoFolder = null;
+            colmapCloud = null;
             log.Text = "Profondeurs importées retirées.";
             return Task.CompletedTask;
         })));
@@ -429,7 +445,7 @@ public partial class MainWindow
                 LiveryDelivery.Write(Path.Combine(folder, "filaire-vectorise.svg"), Encoding.UTF8.GetBytes(traced.Svg()));
                 LiveryDelivery.Write(Path.Combine(folder, "panneaux-a-plat.glb"), StudioModel.WriteAutoMesh([flat], provenance: evidence));
                 var identity = WorkshopAsset.Read(path, "Filaire raster").Sha256;
-                Write007(Path.Combine(folder, "origine.json"), new { Source = Path.GetFileName(path), Sha256 = identity, Layer = layer.Name,
+                WriteDenseReport(Path.Combine(folder, "origine.json"), new { Source = Path.GetFileName(path), Sha256 = identity, Layer = layer.Name,
                     Polarity = traced.Ink, Contrast = contrast, Contours = traced.Faces.Length, traced.OpenEnds, traced.RejectedContours });
                 return (traced, folder, identity);
             }, token);
@@ -658,7 +674,8 @@ public partial class MainWindow
             if (cameraFolder == null && colmap == null)
                 throw new InvalidDataException("Choisissez COLMAP pour estimer les poses ou importez des caméras perspectives calibrées.");
             var mode = (AutoMeshSurfaceMode)reconstruction.SelectedIndex;
-            var hull = mode is AutoMeshSurfaceMode.Reference005 or AutoMeshSurfaceMode.Adaptive007;
+            var hybridMode = mode == AutoMeshSurfaceMode.Hybrid008;
+            var hull = mode is AutoMeshSurfaceMode.Reference005 or AutoMeshSurfaceMode.Adaptive007 or AutoMeshSurfaceMode.Hybrid008;
             if (finalize && mode == AutoMeshSurfaceMode.Raster007 && wire == null)
                 throw new InvalidDataException("Importez et vectorisez un filaire avant de reconstruire les panneaux raster.");
             var voxel = 0f;
@@ -674,7 +691,7 @@ public partial class MainWindow
                 throw new InvalidDataException("Des poses d’ajustement avec cellules UV décodées et recouvrantes sont nécessaires.");
             var output = Directory.CreateDirectory(Path.Combine(root!, LiveryDelivery.NewLiveryName("Reconstruction"))).FullName;
             var token = job!.Token;
-            var progress = new Progress<string>(message => status.Text = message);
+            IProgress<string> progress = new Progress<string>(message => status.Text = message);
             var useCameraGpu = useGpu.IsChecked == true;
             var sharedLens = fixedLens.IsChecked == true;
             var cameraSource = cameraFolder != null ? "COLMAP TXT importé · indépendance des caméras selon la provenance"
@@ -683,12 +700,12 @@ public partial class MainWindow
                 ? await Task.Run(() => AutoMeshDenseCameras.ReadColmap(imported), token)
                 : await Task.Run(() => AutoMeshDenseCameras.Estimate(colmap!, output, complete.Where(c => c.Samples.Count > c.Ambiguous).ToArray(),
                     useCameraGpu, sharedLens, progress, token), token);
-            var adaptive = !finalize || mode is AutoMeshSurfaceMode.Adaptive007 or AutoMeshSurfaceMode.Raster007;
+            var adaptive = !finalize || mode is AutoMeshSurfaceMode.Adaptive007 or AutoMeshSurfaceMode.Raster007 or AutoMeshSurfaceMode.Hybrid008;
             if (adaptive)
             {
                 iteration = await Task.Run(() => AutoMeshAdaptive.Run(kit!.Target, complete, cameras, state.Marks, state.Wheelbase,
                     state.ScaleSource, cameraSource, stereoFolder, iteration, progress, token), token);
-                Write007(Path.Combine(output, "acquisition-007.json"), iteration.Report);
+                WriteDenseReport(Path.Combine(output, "acquisition-007.json"), iteration.Report);
                 currentMap = Path.Combine(output, "carte-acquisition.glb");
                 LiveryDelivery.Write(currentMap, StudioModel.WriteAutoMesh(iteration.Map.Visualization,
                     provenance: new Dictionary<string, AutoMeshSurfaceInfo>()));
@@ -719,6 +736,8 @@ public partial class MainWindow
             {
                 status.Text = "Calcul de l’enveloppe et raccord aux surfaces UV observées";
                 var computeDepth = computeStereo.IsChecked == true;
+                var enableAi = useAi.IsChecked == true;
+                var forceCpu = aiCpu.IsChecked == true;
                 (fusedPath, fusionMessage) = await Task.Run(async () =>
                 {
                     try
@@ -744,13 +763,60 @@ public partial class MainWindow
                         }
                         var fusion = AutoMeshFusion.Fuse(fit, result, complete, cameras, token, depth);
                         var path = Path.Combine(output, "vehicule-fusionne.glb");
-                        LiveryDelivery.Write(path, StudioModel.WriteAutoMesh(fusion.Parts, provenance: fusion.Report.Surfaces, compact: adaptive));
+                        var parts = fusion.Parts;
+                        var provenance = fusion.Report.Surfaces;
+                        if (hybridMode)
+                        {
+                            AutoMeshDepthInference? inference = null;
+                            if (enableAi)
+                            {
+                                try
+                                {
+                                    if (localDepth == null) throw new InvalidDataException("Le moteur IA local est introuvable.");
+                                    progress.Report("Inférence locale des profondeurs couleur");
+                                    inference = await localDepth.Run(Path.Combine(output,"inference-008"),complete,cameras,token,cpu:forceCpu);
+                                }
+                                catch (Exception ex) when (ex is IOException or InvalidDataException or System.ComponentModel.Win32Exception)
+                                {
+                                    depthMessage += "\nIA locale indisponible · " + ex.GetBaseException().Message;
+                                }
+                            }
+                            try
+                            {
+                                AutoMeshPart? wireCandidate = null;
+                                if (wire != null)
+                                {
+                                    var estimate = AutoMeshWirePanels.Fit(wire,fit,token,alignSeams:true);
+                                    wireCandidate = estimate.Estimated;
+                                    WriteDenseReport(Path.Combine(output,"panneaux-008.json"),new { Sha256 = wireIdentity,estimate.Report });
+                                    if (wireCandidate != null)
+                                        LiveryDelivery.Write(Path.Combine(output,"panneaux-proposes.glb"),StudioModel.WriteAutoMesh([wireCandidate],
+                                            provenance:new Dictionary<string,AutoMeshSurfaceInfo> { [wireCandidate.Name] =
+                                                AutoMeshWirePanels.EstimateEvidence("Filaire déformé et coutures contraintes") },compact:true));
+                                }
+                                progress.Report("Validation de la profondeur et fusion locale des preuves");
+                                var hybrid = AutoMeshHybrid.Build(fusion,fit,complete,cameras,inference,depthPath,colmapCloud,wireCandidate,token);
+                                WriteDenseReport(Path.Combine(output,"hybride-008.json"),hybrid.Report);
+                                if (hybrid.Report.After.NonManifoldEdges <= hybrid.Report.Before.NonManifoldEdges)
+                                {
+                                    parts = hybrid.Parts;
+                                    provenance = hybrid.Provenance;
+                                    depthMessage += $"\n008 · {hybrid.Report.CloudTriangles:N0} triangles guidés par COLMAP et {hybrid.Report.AiTriangles:N0} par l’IA.";
+                                }
+                                else depthMessage += "\nLe contrôle des raccords conserve la fusion 007. Rapport · hybride-008.json.";
+                            }
+                            catch (Exception ex) when (ex is InvalidDataException or IOException)
+                            {
+                                depthMessage += "\nFusion 007 conservée · " + ex.GetBaseException().Message;
+                            }
+                        }
+                        LiveryDelivery.Write(path, StudioModel.WriteAutoMesh(parts, provenance: provenance, compact: adaptive));
                         LiveryDelivery.Write(Path.Combine(output, "fusion.json"), JsonSerializer.SerializeToUtf8Bytes(
                             new { result.FittingViews, fusion.Report }, new JsonSerializerOptions { WriteIndented = true,
                                 Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } }));
                         var missing = string.Join(", ", depth.Report.MissingAreaSquareMetres.OrderByDescending(x => x.Value)
                             .Select(x => $"{x.Key} ({x.Value:F1} m²)"));
-                        return ((string?)path, $"\nAutoMesh-005 · {fusion.Report.ObservedTriangles:N0} triangles UV observés, "
+                        return ((string?)path, $"\nFusion multivue · {fusion.Report.ObservedTriangles:N0} triangles UV observés, "
                             + $"{fusion.Report.DepthTriangles:N0} triangles par profondeur, {fusion.Report.ReconstructedTriangles:N0} triangles de raccord "
                             + $"et {fusion.Report.ApproximationTriangles:N0} triangles d’enveloppe."
                             + (missing.Length == 0 ? "" : "\nZones à documenter par vues supplémentaires · " + missing)
@@ -761,7 +827,7 @@ public partial class MainWindow
                         return (null, "\nFusion indisponible · " + ex.GetBaseException().Message);
                     }
                 }, token);
-                if (fusedPath != null) version = adaptive ? 7 : 5;
+                if (fusedPath != null) version = hybridMode ? 8 : adaptive ? 7 : 5;
                 else if (adaptive) version = 7;
             }
             else if (mode == AutoMeshSurfaceMode.Raster007)
@@ -783,7 +849,7 @@ public partial class MainWindow
                 fusedPath = Path.Combine(output, "panneaux-raster-3d.glb");
                 LiveryDelivery.Write(fusedPath, StudioModel.WriteAutoMesh(parts, provenance: provenance, compact: true));
                 LiveryDelivery.Write(Path.Combine(output, "filaire-vectorise.svg"), Encoding.UTF8.GetBytes(traced.Svg()));
-                Write007(Path.Combine(output, "panneaux-raster.json"), new { Sha256 = wireIdentity, fittedPanels.Report });
+                WriteDenseReport(Path.Combine(output, "panneaux-raster.json"), new { Sha256 = wireIdentity, fittedPanels.Report });
                 fusionMessage = $"{fittedPanels.Report.AcceptedWholeFaces:N0} faces entières issues du filaire placées · {fittedPanels.Report.UnsupportedFaces:N0} sans contraintes suffisantes.";
                 version = 7;
             }
@@ -846,7 +912,7 @@ public partial class MainWindow
         }
     }
 
-    private static void Write007<T>(string path, T value) => LiveryDelivery.Write(path, JsonSerializer.SerializeToUtf8Bytes(value,
+    private static void WriteDenseReport<T>(string path, T value) => LiveryDelivery.Write(path, JsonSerializer.SerializeToUtf8Bytes(value,
         new JsonSerializerOptions { WriteIndented = true, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } }));
 
     private static bool IsRedundant(DenseCapture a, DenseCapture b)

@@ -423,8 +423,9 @@ public sealed class AutoMeshVehicleQualificationTests
             var normalized = adapted with { Frame = referenceFrame };
             var observed007 = StudioModel.ReadAdaptation(StudioModel.WriteAutoMesh([adapted.Surface]))
                 .GeometryForQualification(0, 0, 0).ToArray();
+            AutoMeshPart? wire = null;
             if (Environment.GetEnvironmentVariable("ODL_ADAPTIVE_BENCHMARK_WIRE") == "1")
-                RecordRasterWire(destination,adapted);
+                wire = RecordRasterWire(destination,adapted);
             Assert.Equal(observed007.GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count()),
                 model007.Where(t => t.Ua.HasValue).GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count()), new GeometryMultisetComparer());
             Write(Path.Combine(destination, "pertes-et-acquisition.json"), new
@@ -456,9 +457,12 @@ public sealed class AutoMeshVehicleQualificationTests
             using var stream = File.Create(Path.Combine(destination,"reconstruction-007.odl"));
             OdlArchive.Write(stream, OdlGraphMapper.Capture(document));
             CaptureReview(mesh, destination, "007");
+            if (Environment.GetEnvironmentVariable("ODL_HYBRID_BENCHMARK_MAPS") is { } inferenceRoot)
+                RecordHybrid(destination,inferenceRoot,prior,adapted,normalized,training.ToArray(),allCameras,depthFolder,
+                    merged,observed007,assessment,wire);
         }
 
-        void RecordRasterWire(string destination, DenseFit fit)
+        AutoMeshPart? RecordRasterWire(string destination, DenseFit fit)
         {
             var file = Path.Combine(destination,"filaire-atlas.png");
             using (var bitmap = new SKBitmap(Atlas,Atlas))
@@ -477,7 +481,7 @@ public sealed class AutoMeshVehicleQualificationTests
             }
             var source = AutoMeshWireSource.Read(file);
             var traced = AutoMeshRasterWire.Trace(source, source.Layers.Single(), AutoMeshWireInk.Dark, .42f, token);
-            var result = AutoMeshWirePanels.Fit(traced,fit,token);
+            var result = AutoMeshWirePanels.Fit(traced,fit,token,alignSeams:Environment.GetEnvironmentVariable("ODL_HYBRID_BENCHMARK_MAPS") != null);
             Assert.True(result.Report.ClosedFaces > 0);
             File.WriteAllText(Path.Combine(destination,"filaire.svg"),traced.Svg(),Encoding.UTF8);
             File.WriteAllBytes(Path.Combine(destination,"panneaux-a-plat.glb"),StudioModel.WriteAutoMesh([result.Flat]));
@@ -485,6 +489,61 @@ public sealed class AutoMeshVehicleQualificationTests
                 File.WriteAllBytes(Path.Combine(destination,"panneaux-deformes.glb"),StudioModel.WriteAutoMesh([placed],
                     provenance: new Dictionary<string,AutoMeshSurfaceInfo> { [placed.Name] = AutoMeshWirePanels.EstimateEvidence("Filaire") }));
             Write(Path.Combine(destination,"qualification-filaire.json"),result.Report);
+            return result.Estimated;
+        }
+
+        void RecordHybrid(string destination,string inferenceRoot,string prior,DenseFit fit,DenseFit normalized,DenseCapture[] input,
+            IReadOnlyDictionary<string,DenseCamera> cameras,string? stereo,AutoMeshFusionResult baseline,DenseTriangle[] original,
+            AutoMeshLossQualification evaluation,AutoMeshPart? wire)
+        {
+            var source = Directory.EnumerateDirectories(inferenceRoot,name+"-*").Single();
+            var folder = Directory.CreateDirectory(Path.Combine(destination,"hybride-008")).FullName;
+            var cloud = Path.Combine(prior,"fused.ply");
+            var originalGeometry = StudioModel.ReadAdaptation(StudioModel.WriteAutoMesh(baseline.Parts,provenance:baseline.Report.Surfaces,compact:true))
+                .GeometryForQualification(0,0,0).ToArray();
+            var cases = new List<object>();
+            foreach (var alternative in new[] { "colmap","depth-anything","midas" })
+            {
+                var elapsed = System.Diagnostics.Stopwatch.StartNew();
+                var ai = alternative != "colmap" ? AutoMeshLocalDepth.Open(Path.Combine(source,alternative)) : null;
+                if (ai != null)
+                    foreach (var view in ai.Views)
+                    {
+                        var capture = input.Single(c => c.Name == view.Name);
+                        var path = Path.Combine(Path.GetDirectoryName(capture.AnchorPath)!,AutoMeshColorStudy.FileName);
+                        Assert.Equal(SHA256.HashData(File.ReadAllBytes(path)),SHA256.HashData(File.ReadAllBytes(view.Image)));
+                    }
+                var hybrid = AutoMeshHybrid.Build(baseline,fit,input,cameras,ai,stereo,cloud,wire,token);
+                var raw = StudioModel.WriteAutoMesh(hybrid.Parts,meta.GetProperty("credit").GetString(),hybrid.Provenance,compact:true);
+                File.WriteAllBytes(Path.Combine(folder,alternative+".glb"),raw);
+                var model = StudioModel.ReadAdaptation(raw);
+                var geometry008 = model.GeometryForQualification(0,0,0).ToArray();
+                Assert.Equal(original.GroupBy(t => t).ToDictionary(g => g.Key,g => g.Count()),
+                    geometry008.Where(t => t.Ua.HasValue).GroupBy(t => t).ToDictionary(g => g.Key,g => g.Count()),new GeometryMultisetComparer());
+                Assert.Equal(baseline.Report.FusedContinuity.NonManifoldEdges,hybrid.Report.After.NonManifoldEdges);
+                var controls = AutoMeshDenseQualification.Compare(alternative,geometry008,normalized,captures,truth,token)
+                    .Where(v => v.Independent).ToArray();
+                cases.Add(new { Alternative = alternative, hybrid.Report, FusionSeconds = elapsed.Elapsed.TotalSeconds,
+                    Whole = evaluation.Mesh(geometry008,token), Painted = evaluation.Mesh(geometry008.Where(t => t.Ua.HasValue),token),
+                    Controls = controls });
+                if (alternative != "depth-anything") continue;
+                const string glbName = "reconstruction-008.glb";
+                var glb = Path.Combine(folder,glbName);
+                File.WriteAllBytes(glb,model.Export(glbName,0,0,DrawLivery())[glbName]);
+                var painted = StudioModel.Read(glb);
+                var material = Assert.Single(Enumerable.Range(0,painted.Materials.Count),
+                    i => painted.Material(i).Image.HasValue && painted.Mesh(0,i).HasActiveUvs);
+                var mesh = painted.Mesh(0,material);
+                var project = MainWindow.BuildStudioModelDocument(mesh,new(glbName,mesh.Sha256,true,0,material,
+                    UseSourceTexture:true,DenseReconstruction:true,FusedReconstruction:true,ReconstructionVersion:8),Atlas,Atlas);
+                project.Title = $"{meta.GetProperty("name").GetString()} · AutoMesh-008";
+                project.PortableModel = painted.Package();
+                using var output = File.Create(Path.Combine(folder,"reconstruction-008.odl"));
+                OdlArchive.Write(output,OdlGraphMapper.Capture(project));
+                CaptureReview(mesh,folder,"008");
+            }
+            Write(Path.Combine(folder,"qualification-hybride.json"),new { Vehicle = name,
+                Baseline = evaluation.Mesh(originalGeometry,token),Cases = cases });
         }
 
         async Task RecordSurfaceCandidates(string folder, string depthFolder, DenseFit fit,
