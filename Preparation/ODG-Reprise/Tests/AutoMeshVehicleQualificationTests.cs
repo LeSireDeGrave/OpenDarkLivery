@@ -92,6 +92,27 @@ public sealed class AutoMeshVehicleQualificationTests
         Assert.InRange(exactErrors.MedianMillimetres, 0, 12);
         Assert.InRange(exactErrors.PaintedIoU, .50, 1);
         Assert.Equal(definitions.Count(p => p.Holdout), exact.Report.Views.Count(v => v.Holdout && v.RmsPixels != null));
+        if (Environment.GetEnvironmentVariable("ODL_DENSE_BENCHMARK_HULL") == "1")
+        {
+            var hull = AutoMeshPerspectiveHull.Reconstruct(exact, captures, truth, .025f, token);
+            Assert.Null(hull.Surface.Uvs);
+            Assert.Equal(definitions.Count(p => !p.Holdout), hull.FittingViews.Length);
+            Assert.DoesNotContain(hull.FittingViews, name => name.StartsWith("controle", StringComparison.Ordinal));
+            var folder = Path.Combine(root, "cameras-connues");
+            var hullPath = Path.Combine(folder, "enveloppe-approximative.glb");
+            File.WriteAllBytes(hullPath, StudioModel.WriteAutoMesh([hull.Surface],
+                $"{meta.GetProperty("credit").GetString()}. Enveloppe approximative calculée par AutoMesh depuis les silhouettes."));
+            var pose = StudioModel.Read(hullPath).GeometryForQualification(0, 0, 0).ToArray();
+            var evaluation = exact with { Frame = new(origin, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, 1) };
+            var measurements = AutoMeshDenseQualification.Compare("Enveloppe approximée", pose, evaluation, captures, truth, token);
+            var control = measurements.Where(m => m.Independent).ToArray();
+            Assert.Equal(4, control.Length);
+            Assert.InRange(control.Average(m => m.SilhouetteIoU!.Value), .8, 1);
+            Write(Path.Combine(folder, "enveloppe-approximative.json"), new
+            {
+                hull.VoxelMetres, hull.FittingViews, Triangles = hull.Surface.Indices.Length / 3, Views = measurements
+            });
+        }
 
         if (Environment.GetEnvironmentVariable("ODL_DENSE_BENCHMARK_COLMAP") is { } exe)
         {

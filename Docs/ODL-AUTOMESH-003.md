@@ -37,3 +37,9 @@ L’Executive Sedan et le Boxy Off-Roader sont deux véhicules originaux de vini
 Le banc rend les mires ODL depuis des perspectives connues, avec un éclairage fixe et un filtrage bilinéaire des textures. Il réserve quatre poses au contrôle. Il exécute deux fois le moteur, avec les caméras de rendu importées puis avec celles estimées par COLMAP. La reconstruction reçoit les PNG, les poses, l’empattement et les repères d’essieux. Le modèle source intervient dans la fabrication des images et dans les mesures de vérité terrain. Le rapport mesure l’écart 3D au point attendu à la même adresse UV, en écartant les centres de cellules sans géométrie de référence ou dont les UV se superposent. Il publie également les erreurs de pose et de focale.
 
 Les résultats comprennent les captures, le GLB original, le GLB de référence avec atlas, les rapports par pose, les maillages texturés et les projets ODL portables. La référence Porsche et la comparaison AutoMesh-001/002/003 sur le showroom LMU restent en attente d’une autorisation couvrant la reconstruction.
+
+### Enveloppe approximée depuis les silhouettes
+
+L’option **Exporter aussi une enveloppe approximée depuis les silhouettes** utilise les masques `silhouette.png` des vues d’ajustement calibrées. ODL borne le volume avec les cônes des caméras en perspective, puis retire les cellules contredites par un masque. Le pas est saisi en millimètres. Les vues réservées au contrôle servent uniquement au calcul du recouvrement.
+
+Le fichier `enveloppe-approximative.glb` est enregistré à côté de la carrosserie UV observée et possède son propre rapport. Il représente un volume compatible avec les masques. Les cavités, vitrages, pneus et autres pièces peuvent partager une même frontière apparente. La conformité des silhouettes ne mesure ni la fidélité des creux ni la reconnaissance sémantique des pièces. La bibliothèque et le Studio continuent à associer la carrosserie UV observée au projet.

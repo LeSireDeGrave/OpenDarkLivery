@@ -88,6 +88,8 @@ public partial class MainWindow
         var source = new TextBox { PlaceholderText = "Source de l'empattement", MinWidth = 400 };
         var useGpu = new CheckBox { Content = "GPU COLMAP" };
         var fixedLens = new CheckBox { Content = "Focale constante", IsChecked = true };
+        var exportHull = new CheckBox { Content = "Exporter aussi une enveloppe approximée depuis les silhouettes" };
+        var hullSpacing = new TextBox { PlaceholderText = "Pas (mm)", Text = "25", Width = 90 };
         var preview = new Canvas { ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Black };
         var orientation = Note("Parcourez l’avant, l’arrière, les deux côtés, le dessus et les trois-quarts à plusieurs hauteurs. Ajoutez des poses intermédiaires lorsque les zones UV voisines se recouvrent peu.");
         var fitButton = new Button { Content = "Reconstruire et ouvrir dans le Studio 3D" };
@@ -138,6 +140,7 @@ public partial class MainWindow
         actions.Children.Add(Row(Button("Maillage AutoMesh-001…", () => Baseline("AutoMesh-001")),
             Button("Maillage AutoMesh-002…", () => Baseline("AutoMesh-002")),
             Button("Importer un masque de silhouette…", ImportSilhouette)));
+        actions.Children.Add(Row(exportHull, hullSpacing));
         actions.IsEnabled = false;
         pose.SelectionChanged += (_, _) =>
         {
@@ -484,6 +487,12 @@ public partial class MainWindow
                 throw new InvalidDataException("Renseignez l'empattement en mètres et sa source.");
             if (cameraFolder == null && colmap == null)
                 throw new InvalidDataException("Choisissez COLMAP pour estimer les poses ou importez des caméras perspectives calibrées.");
+            var hull = exportHull.IsChecked == true;
+            var voxel = 0f;
+            if (hull && ((!float.TryParse(hullSpacing.Text, CultureInfo.CurrentCulture, out voxel)
+                && !float.TryParse(hullSpacing.Text, CultureInfo.InvariantCulture, out voxel))
+                || !float.IsFinite(voxel) || voxel <= 0))
+                throw new InvalidDataException("Indiquez un pas d’enveloppe positif en millimètres.");
             state = state with { Wheelbase = wheelbase, ScaleSource = source.Text.Trim() };
             SaveState();
             await Analyze();
@@ -504,6 +513,30 @@ public partial class MainWindow
             var fit = await Task.Run(() => AutoMeshDense.Reconstruct(kit!.Target, complete, cameras, state.Marks, state.Wheelbase,
                 state.ScaleSource, cameraSource, progress, token), token);
             var glb = await Task.Run(() => SaveDenseOutputs(output, fit, token), token);
+            var hullMessage = "";
+            if (hull)
+            {
+                status.Text = "Calcul de l’enveloppe approximée depuis les masques";
+                hullMessage = await Task.Run(() =>
+                {
+                    try
+                    {
+                        var result = AutoMeshPerspectiveHull.Reconstruct(fit, complete, cameras, voxel / 1000, token);
+                        var path = Path.Combine(output, "enveloppe-approximative.glb");
+                        LiveryDelivery.Write(path, StudioModel.WriteAutoMesh([result.Surface]));
+                        var geometry = StudioModel.Read(path).GeometryForQualification(0, 0, 0).ToArray();
+                        var benchmark = AutoMeshDenseQualification.Compare("Enveloppe approximée", geometry, fit, complete, cameras, token);
+                        LiveryDelivery.Write(Path.Combine(output, "enveloppe-approximative.json"), JsonSerializer.SerializeToUtf8Bytes(
+                            new { result.VoxelMetres, result.FittingViews, Triangles = result.Surface.Indices.Length / 3, Views = benchmark },
+                            new JsonSerializerOptions { WriteIndented = true }));
+                        return "\nEnveloppe approximée exportée séparément.";
+                    }
+                    catch (Exception ex) when (ex is InvalidDataException or IOException or OverflowException or RasterImportException)
+                    {
+                        return "\nEnveloppe indisponible · " + ex.GetBaseException().Message;
+                    }
+                }, token);
+            }
             status.Text = "Comparaison des projections avec les mêmes caméras";
             await Task.Run(() =>
             {
@@ -524,6 +557,7 @@ public partial class MainWindow
             log.Text = $"{report.AcceptedPoints:N0} points triangulés · {report.Triangles:N0} triangles · {report.UnresolvedAmbiguousCells:N0} cellules ambiguës écartées."
                 + $"\n{controls} vues de contrôle mesurées."
                 + (unregistered.Length == 0 ? "" : $"\nPoses sans caméra cohérente · {string.Join(", ", unregistered)}")
+                + hullMessage
                 + $"\n{output}";
             if (document.Livery != project || !ReferenceEquals(_viewModel?.Document, document)) return;
             await Task.Run(() =>
