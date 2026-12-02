@@ -13,7 +13,7 @@ using Xunit;
 namespace OpenDarkLivery.Candidate.Tests;
 
 [Collection("Avalonia controls")]
-public sealed class LiveryLocalRecipeTests(UiSmokeSession runtime) : IClassFixture<UiSmokeSession>
+public sealed class LiveryLocalRecipeTests(LiveryRecipeTestSession runtime) : IClassFixture<LiveryRecipeTestSession>
 {
     [Fact]
     public async Task WriteRallyRecipeFromOfficialBodyGuide()
@@ -25,7 +25,7 @@ public sealed class LiveryLocalRecipeTests(UiSmokeSession runtime) : IClassFixtu
         var profile = new AssettoCorsaRallyProfile();
         var (snapshot, paint) = await runtime.Session.Dispatch(() =>
         {
-            using var fixture = new UiSmokeWindow();
+            using var fixture = new LiveryRecipeTestWindow();
             var document = (Document)fixture.Model.Document;
             document.Title = "ODL Recette 306";
             const double mm = 25.4 / 96;
@@ -109,7 +109,7 @@ public sealed class LiveryLocalRecipeTests(UiSmokeSession runtime) : IClassFixtu
         var profile = new Automobilista2Profile();
         var (snapshot, paint) = await runtime.Session.Dispatch(() =>
         {
-            using var fixture = new UiSmokeWindow();
+            using var fixture = new LiveryRecipeTestWindow();
             var document = (Document)fixture.Model.Document;
             document.Title = "ODL Recette AMG GT3 Evo";
             const double mm = 25.4 / 96;

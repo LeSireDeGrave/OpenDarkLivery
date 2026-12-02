@@ -151,3 +151,30 @@ public sealed class AceEvoQualificationTests
 
     private static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
 }
+
+[Collection("Avalonia controls")]
+public sealed class AceEvoPackageRenderTests(LiveryRecipeTestSession runtime) : IClassFixture<LiveryRecipeTestSession>
+{
+    [Fact]
+    public async Task ExistingAtlasMatchesCurrentPreflightAtSameCoordinates()
+    {
+        var run = Environment.GetEnvironmentVariable("ODL_ACEVO_PACKAGE_RUN");
+        if (run == null) return;
+        var exported = Assert.Single(Directory.GetDirectories(run, "Porsche-Recette-27-*"));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        await runtime.Session.Dispatch(() =>
+        {
+            using var fixture = new LiveryRecipeTestWindow();
+            using var input = File.OpenRead(Path.Combine(run, "Porsche-Recette-27.odl"));
+            var document = OdlArchive.Read(input).Document;
+            var prepare = typeof(MainWindow).GetMethod("PrepareLiveryPaint", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            object?[] arguments = [document, document.Livery, LiveryGames.Get("acevo"), null, null, null];
+            Assert.Empty(Assert.IsType<List<string>>(prepare.Invoke(fixture.Window, arguments)));
+            var pixels = Assert.IsType<byte[]>(arguments[4]);
+            var archived = LiveryTextures.ReadPng(Path.Combine(exported, AceEvoTextures.Color)).CopyRgba();
+            Assert.Equal(archived.Length, pixels.Length);
+            Assert.True(archived.AsSpan().SequenceEqual(pixels), "Current preflight and packaged atlas differ.");
+            return true;
+        }, timeout.Token);
+    }
+}

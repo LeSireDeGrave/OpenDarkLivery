@@ -11,7 +11,7 @@ public sealed class RallyDelivery029Tests
     [Fact]
     public void UpdatesOneOwnedPackageAndRestoresOptionalMapsWithoutTouchingAnotherLivery()
     {
-        var root = TestOutput.WorkDirectory("rally-delivery");
+        var root = TestOutput.WorkDirectory("rally");
         var previous = Directory.CreateDirectory(Path.Combine(root, "Ancienne-recette")).FullName;
         var sibling = Path.Combine(previous, "livery.json");
         File.WriteAllText(sibling, "ancienne livrée");
