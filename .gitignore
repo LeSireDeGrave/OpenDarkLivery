@@ -27,6 +27,24 @@ artifacts/
 game-logos/
 /Private/
 /Exemples/
+AGENTS.md
+/.agents/
+/.codex/
+/.aws/
+
+# Templates, local geometry, model weights, and simulator exports.
+*.psd
+*.xcf
+*.tga
+*.dds
+*.glb
+*.gltf
+*.obj
+*.ply
+*.onnx
+*.onnx_data
+*.safetensors
+*.odluvmatch
 
 # User projects and temporary/recovery files created beside them.
 *.[oO][dD][lL]

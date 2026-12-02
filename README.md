@@ -4,12 +4,23 @@ OpenDarkLivery est un éditeur de livrées de course sous .NET 10 et Avalonia. L
 [candidate produit](Preparation/ODG-Reprise/OpenDarkLivery.Candidate.csproj) utilise
 le canvas et les outils vectoriels issus d’OpenDarkGrave.
 
-- Édition par calques et groupes, Vitrail, texte, images et courbes vectorielles.
-- Ouverture de projets `.odl` V1 et V2 et création de livrées `.odl` V3.
-- Placement sur guide UV, bibliothèque locale et aperçu 3D à partir d’un maillage
-  fourni par l’utilisateur.
-- Préflight, export et transfert local selon les formats pris en charge par
-  chaque profil de jeu.
+- Studio UV raster et vectoriel avec calques, profils UV et protections.
+- Ouverture de projets `.odl` V1 à V5. Le format d’écriture dépend des ressources incorporées.
+- [Import multicouche PSD et XCF](Docs/ODL-PSD-XCF-IMPORT-007.md) comme document libre ou template UV.
+- Atelier mixte 2D/3D avec navigation configurable, sélection liée, symétrie,
+  continuité graphique et peinture directe sur la carrosserie.
+- Showroom GPU avec repli CPU, Studio Photo & Vidéo, matériaux PBR et sculpture.
+- Bibliothèque automobile locale, import 3D, UV Match et recherche de modèles autorisés.
+  Sketchfab et l’échange ODL Connect avec Blender sont facultatifs.
+- Préflight, export et transfert local pour LMU, AMS2, Assetto Corsa EVO,
+  Assetto Corsa Rally et iRacing selon le profil et le véhicule.
+
+AutoMesh propose plusieurs méthodes expérimentales, de l’enveloppe multivue
+aux panneaux UV sous contraintes. Le mode 009 améliore la couverture peignable
+sur les références d’essai, avec une géométrie moins complète sur les zones non
+peintes. Les associations 3D sont qualifiées par véhicule et par gabarit.
+Le [registre fonctionnel](Docs/REGISTRE-FONCTIONNEL.md) précise les parcours
+opérationnels, les essais et les validations restantes.
 - Thèmes **Système**, **Clair** Rallye et **Sport** Racing.
 
 ## Compiler et lancer
@@ -41,6 +52,7 @@ Les sources, ressources du logiciel et données Git restent dans le dépôt. La
 restauration NuGet réutilise le cache historique ODL lorsqu’il est disponible.
 Les nouveaux paquets vont dans le cache E: commun aux projets ODL.
 
+[Historique](CHANGELOG.md) · [Feuille de route](Docs/FEUILLE-DE-ROUTE.md) ·
 [Architecture et prise en charge des jeux](Docs/ODL-ARCHITECTURE.md) ·
 [Contrat ODL V2](Preparation/ODG-Reprise/ODL-V2-CONTRAT.md) ·
 [Licences et notices](Docs/THIRD_PARTY_NOTICES.md)

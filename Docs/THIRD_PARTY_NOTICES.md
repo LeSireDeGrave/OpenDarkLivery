@@ -6,6 +6,21 @@ The Studio 3D contains modified C# and GLSL ports from ArmorPaint revision
 `f6b4bbe6fe6526a24308961884adb684a33f868f`. See the [source inventory](ODL-3D-ARMORPAINT-001.md)
 and the [original zlib notice](Licenses/ArmorPaint-license.md).
 
+## Optional tools and qualification assets
+
+| Component | Use and provenance |
+|---|---|
+| COLMAP | External structure-from-motion and stereo. COLMAP uses BSD-3-Clause and its binaries may include separately licensed dependencies. [COLMAP licence](https://github.com/colmap/colmap/blob/main/doc/license.rst) |
+| Open3D | External Poisson, Delaunay and Ball Pivoting comparisons. Open3D uses MIT. [Open3D licence](https://github.com/isl-org/Open3D/blob/main/LICENSE) |
+| Depth Anything V2 Small | Optional local inference. The Small checkpoint and the pinned ONNX conversion use Apache-2.0. Other checkpoints have separate terms. The model files remain in the local runtime. [Model sources and hashes](ODL-AUTOMESH-008.md), [upstream](https://github.com/DepthAnything/Depth-Anything-V2), [ONNX conversion](https://huggingface.co/onnx-community/depth-anything-v2-small-ONNX) |
+| ONNX Runtime and DirectML | Optional inference providers. The bundled local packages retain their upstream notices. [ONNX Runtime licence](https://github.com/microsoft/onnxruntime/blob/main/LICENSE), [provider documentation](https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html) |
+| FFmpeg and Blender | Optional external programs. FFmpeg licensing depends on the selected build and codec configuration. The ODL Connect extension carries its own licence text. [FFmpeg licensing](https://ffmpeg.org/legal.html), [Blender licensing](https://www.blender.org/about/license/), [ODL Connect](../Extensions/ODLConnect/LICENSE) |
+| Khronos Car Concept and vinish.dev automobiles | External qualification references with attribution. Model Finder retains source and licence metadata in the local library. [Car Concept licence](https://github.com/KhronosGroup/glTF-Sample-Assets/blob/main/Models/CarConcept/LICENSE.md), [vinish.dev catalogue](https://vinish.dev/free-3d-models/racing), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+Vehicle models and templates are obtained separately under their own author or
+publisher terms. The source repository contains the integration code and
+notices.
+
 ## Historical bootstrap runtime
 
 NuGet metadata inspected locally; no proprietary ODG package is included.

@@ -6,7 +6,7 @@ Les dimensions et le nombre de ressources doivent être déterminés par le form
 
 Le showroom utilise le moteur GPU lorsque le contexte graphique compatible est disponible. La voie logicielle conserve le rendu dans les environnements dépourvus de ce contexte.
 
-## Candidate produit ODL-PRODUIT-012
+## Candidate produit jusqu’au lot 009
 
 La candidate `Preparation/ODG-Reprise/OpenDarkLivery.Candidate.csproj` intègre
 la chaîne de création de livrées dans la fenêtre principale et le
@@ -19,7 +19,10 @@ flowchart LR
     Doc --> ODL[Archive ODL versionnée]
     Doc --> Raster[Rendu du canvas existant]
     Raster --> Texture[Composition sur la grille du template UV]
-    Texture --> Preview[Aperçu OBJ et sélection liée]
+    Texture --> Preview[Showroom GPU ou CPU et sélection liée]
+    Model[Modèle autorisé ou reconstruction AutoMesh] --> Match[Association par véhicule et gabarit]
+    Match --> Preview
+    Preview --> Doc
     Texture --> Profile[Préflight et adaptateur de jeu]
     Profile --> Transfer[Export ou transfert local avec restauration]
 ```
@@ -27,10 +30,12 @@ flowchart LR
 - **Projet et template.** Le format V3 conserve le graphe V2 et y ajoute le jeu,
   la voiture, la classe, les dimensions, les références des calques techniques,
   les zones, les variantes, le modèle et les réglages de sortie. Les projets
-  graphiques ordinaires s’écrivent toujours en V2. Un projet V1 doit être enregistré
-  sous un autre chemin. Les PNG techniques sont incorporés et associés à leurs
-  empreintes. Le V3 admet jusqu’à 256 Mio de ressources binaires décompressées,
-  sous réserve du budget mémoire du processus.
+  graphiques ordinaires utilisent V2 tant que leurs données le permettent.
+  V4 conserve notamment les calques importés, les retouches de peinture et les
+  rapports d’import. V5 incorpore notamment les modèles portables, les profils
+  UV et les sessions multi-atlas. Un projet V1 doit être enregistré sous un
+  autre chemin. Les données incorporées sont vérifiées par empreinte. Les
+  archives historiques conservent leurs contrôles de format.
 - **Coordonnées.** Le document garde ses unités en millimètres. La texture
   utilise le cadre de page et des pixels d’origine supérieure gauche. Les zones
   sont des rectangles en UV normalisés, avec association facultative au nom d’un
@@ -47,14 +52,24 @@ flowchart LR
   Une zone protégée exige une couverture opaque dans le masque fourni. La
   composition applique le fond, les niveaux RVB facultatifs puis le calque
   protégé. Le guide et les matériaux sont exclus de la texture de peinture.
-- **Aperçu 3D.** Le rendu CPU utilise `System.Numerics`, un tampon de profondeur,
-  l’interpolation UV en perspective et une `WriteableBitmap` Avalonia. Le rendu
-  du maillage est borné et exécuté hors du thread de l’éditeur. Aucun modèle
-  propriétaire n’est fourni. L’import attend un OBJ triangulé Y vertical, avec
-  UV dans l’atlas [0, 1]. La paire modèle/template est confirmée par l’utilisateur
-  et contrôlée par empreintes. Le modèle doit être resélectionné après réouverture.
-  La sélection 2D teinte l’emprise UV dans l’aperçu confirmé. Le clic 3D repère
-  une surface et la zone ou la décoration correspondante dans l’éditeur.
+- **Atelier mixte 2D/3D.** Le Studio importe OBJ, GLB et glTF. Le modèle et
+  l’atlas sélectionnés sont vérifiés par empreinte. La bibliothèque restaure
+  les associations préparées et V5 peut emporter le modèle avec le projet.
+  Le picking relie les îlots, objets et texels à la sélection 2D. Les opérations
+  de peinture et de continuité restent éditables dans le document.
+- **UV Match et bibliothèque.** La correspondance exacte de références 3D ou
+  les repères UV contrôlés alimentent une association liée à l’identité de la
+  voiture, à l’empreinte du guide et aux dimensions d’atlas. Les sources et
+  licences des modèles récupérés accompagnent leur stockage local.
+- **AutoMesh.** La chaîne expérimentale conserve les observations, les caméras,
+  les UV et la provenance des compléments. Les méthodes 005, 007, 008 et 009
+  restent accessibles. COLMAP, Open3D et l’inférence ONNX sont des composants
+  facultatifs des modes qui les utilisent. Le mode panneaux 009 s’exécute en
+  C# et utilise les mesures et le filaire à leur échelle.
+- **Présentation et auxiliaires.** Le Studio Photo & Vidéo partage le rendu
+  et la caméra du showroom. Le graphe PBR et les canaux peints sont évalués
+  avant la composition et l’export 3D. ODL Connect échange des paquets locaux
+  avec Blender lorsque l’extension est installée.
 - **Transfert.** L’adaptateur fixe les codecs, le nom des fichiers et la destination.
   Le transfert prépare les sorties dans un dossier temporaire local. Après
   confirmation, il contrôle à nouveau l’empreinte des cibles. Les fichiers déplacés
@@ -68,7 +83,7 @@ flowchart LR
 | Le Mans Ultimate | Import d’une peinture TGA et de sa carte de régions adjacente, puis export et transfert. Le réglage par défaut écrit les deux TGA non compressés. L’option showroom reprend le couple observé dans le dossier du jeu, soit peinture 32 bits RLE et régions 24 bits non compressées, origine en bas à gauche. Préparer séparément le calque de protection du template officiel. Le jeu gère le rechargement, les matériaux et l’envoi depuis le showroom. [Guide Studio 397](https://guide.lemansultimate.com/hc/en-gb/articles/13211180344719-How-to-Create-Upload-and-Manage-custom-liveries-in-Le-Mans-Ultimate) |
 | iRacing | Export TGA RLE pour pilote ou équipe, avec numéro personnalisé et canal alpha selon le template de 1024 ou 2048 pixels carrés. À l’export, ODL peut joindre `car_spec_<id>.tga` ou `car_spec_team_<id>.tga`. Il encode le métal en rouge, la rugosité en vert, le bleu en blanc et le masque de réflexion facultatif dans l’alpha. Le simulateur génère le fichier `.mip`. [Guide des peintures](https://support.iracing.com/support/solutions/articles/31000133480-how-do-i-custom-paint-my-iracing-cars-) · [Cartes de matériaux](https://support.iracing.com/support/solutions/articles/31000153524-paint-textures) |
 | Automobilista 2 | Export `BODY` de la Mercedes-AMG GT3 Evo en DDS BC1 avec mipmaps, en 4096 × 6144. L’installation met à jour l’entrée BODY du slot choisi dans le XML existant. ODL garde les autres entrées et le fichier DDS précédemment lié, et crée une sauvegarde restaurable. [Documentation Reiza](https://forum.reizastudios.com/threads/ams2-user-livery-overrides.14819/) |
-| Assetto Corsa EVO | Édition sur template importé et PNG intermédiaire avec alpha. La version 0.8 introduit les livrées externes et la 0.8.1 ajoute le lien dans la personnalisation de la voiture. L’export natif reste en attente d’un paquet de référence ou d’une spécification du format et des canaux. [Version 0.8](https://support.505games.com/hc/en/assetto-corsa-evo/articles/assetto-corsa-evo-0-8-update-steam-46) · [Version 0.8.1](https://support.505games.com/support/solutions/articles/150000230407-assetto-corsa-evo-patch-notes-0-8-1) |
+| Assetto Corsa EVO | Le parcours de livrée externe associe le gabarit à un véhicule du garage SavedCar. Il prépare puis installe ou met à jour le paquet local. La transaction a été testée en dossier isolé et la qualification dépend de l’identité de la voiture et du guide. [Version 0.8](https://support.505games.com/hc/en/assetto-corsa-evo/articles/assetto-corsa-evo-0-8-update-steam-46) · [Version 0.8.1](https://support.505games.com/support/solutions/articles/150000230407-assetto-corsa-evo-patch-notes-0-8-1) |
 | Assetto Corsa Rally | Carrosserie DDS BC3 avec alpha à 4096 × 4096, paramètres de peinture et icône 48 × 48. Le transfert peut joindre des DDS vérifiés pour le bandeau, la rugosité, le métal et le vernis. Les DDS annexes sont fournis par l’utilisateur à l’export. Le guide installé figure dans `acr/Content/LiveryTemplates/README.pdf`. |
 
 Les exemples et les tests de comparaison restent locaux. La paire TGA non
@@ -83,13 +98,8 @@ Préparer un motif asymétrique identifiable et relever séparément le résulta
 transfert, le chargement par le jeu et le rendu observé.
 
 - **LMU**. Utiliser le PSD officiel d’une voiture disponible et préparer la peinture,
-  la protection et les régions. Exporter les deux TGA non compressés. Dans un
-  contexte de recette où les deux noms réservés sont disponibles, placer les fichiers
-  dans `UserData/Liveries`. Ouvrir le showroom de la même voiture et vérifier
-  les deux aperçus sous **Fichiers de livrée**. Si la version du jeu présente
-  **Reload**, utiliser cette commande. Vérifier ensuite la peinture et deux
-  zones de matériau sous des éclairages différents.
-  **Upload** constitue une opération serveur distincte.
+  la protection et les régions. Suivre la procédure LMU ci-dessous pour le
+  transfert, la vérification en jeu et la restauration.
 - **AMS2**. Utiliser l’atlas BODY de la Mercedes-AMG GT3 Evo. Le build Steam
   `25391793` affiche les IDs 51 à 56 avec `-showLiveryIDs`. Le sélecteur
   affiche ces IDs et leurs noms issus du XML actif. Un exemple commenté dans
@@ -131,6 +141,46 @@ transfert, le chargement par le jeu et le rendu observé.
   documente les canaux. Exporter la peinture et sa carte spéculaire, les placer dans
   le dossier `paint` dédié à la voiture et recharger la peinture. Vérifier
   la création du `.mip` et comparer une zone métallique et une zone mate au soleil.
+
+#### Installer, réinstaller et restaurer une paire TGA dans LMU
+
+1. Relever le nom et la catégorie de la voiture dans le Showroom et vérifier
+   qu’ils correspondent au PSD officiel utilisé dans ODL. La Porsche 911 GT3 R
+   LMGT3 (`911GT3R_2024`, `Template_GT3_Porsche911LMGT3R*.psd`) et la Porsche 911
+   RSR-19 GTE (`Porsche_911RSR-19_2023`, `Template_GTE_PorscheRSR.psd`) utilisent
+   des templates distincts. L’export ODL affiche le véhicule et le template
+   associés. LMU applique les TGA partagés à la voiture sélectionnée dans le
+   Showroom. Relever
+   le chemin actif indiqué par LMU et confirmer les chemins complets de
+   `customskin.tga` et `customskin_region.tga` dans `UserData/Liveries`.
+2. Avant le premier transfert, fermer LMU normalement et vérifier que le jeu et
+   ses processus auxiliaires sont arrêtés. Copier les deux fichiers actifs vers
+   un nouveau dossier de sauvegarde hors du jeu. Consigner dans un manifeste les
+   chemins actifs et les SHA-256 d’origine. Vérifier les deux copies en calculant
+   leurs SHA-256. Garder cette sauvegarde pour toute réinstallation de la même
+   recette et vérifier à nouveau ses empreintes avant chaque transfert.
+3. Calculer les SHA-256 des deux exports ODL. Copier uniquement ces deux TGA
+   vers les chemins actifs et comparer les empreintes des destinations à celles
+   des exports. En cas de refus d’accès, relever le chemin, l’erreur, les
+   attributs et les droits. Arrêter la copie et garder la sauvegarde intacte. Si
+   une seule copie a réussi, garder LMU fermé jusqu’à la restauration vérifiée
+   des deux originaux.
+4. Ouvrir le Showroom sur la voiture identifiée. Vérifier les deux aperçus sous
+   **Fichiers de livrée** et le rendu sur la carrosserie sous plusieurs angles.
+   Pour un changement à chaud lorsque le jeu autorise la copie, utiliser
+   **Reload** si le bouton est disponible. Sinon, vérifier le rechargement
+   automatique en observant le changement sur la voiture. Capturer les mêmes
+   angles pour chaque variante. Une carte de régions uniformément noire permet
+   d’observer le matériau de base. La vérification des variations de matériaux
+   exige une carte de régions distinctes. La recette reste locale.
+5. À la fin de la recette ou après un échec, fermer LMU normalement si le jeu est
+   ouvert. Vérifier à nouveau les SHA-256 des sauvegardes, restaurer uniquement
+   les deux TGA et comparer leurs empreintes actives à celles du manifeste. Si
+   une empreinte diffère ou si l’accès est refusé, consigner l’état des deux
+   fichiers et garder LMU fermé. Relancer le jeu uniquement après avoir vérifié
+   les deux empreintes d’origine.
+
+Le rechargement automatique des deux TGA est documenté depuis la [version 1.1 de LMU](https://guide.lemansultimate.com/hc/en-gb/articles/13848723925263-V1-1-0-0-Change-notes).
 
 ### Continuité carrosserie et variantes
 
