@@ -63,8 +63,11 @@ internal sealed class WorkshopCatalog
     private sealed record Data(int Version, string? SearchDirectory, Dictionary<string, WorkshopResources> Vehicles,
         Dictionary<string, WorkshopAsset>? Models = null, string? ProjectDirectory = null,
         Dictionary<string, PreparedVehicleModel>? PreparedModels = null);
-    private readonly string _path = Path.Combine(CandidatePaths.DataDirectory, "workshop-catalog.json");
+    private readonly string _path;
     private readonly object _writeGate = new();
+
+    internal WorkshopCatalog(string? dataDirectory = null) =>
+        _path = Path.Combine(dataDirectory ?? CandidatePaths.DataDirectory,"workshop-catalog.json");
 
     internal static readonly WorkshopVehicle Corvette = new("lmu", "LMGT3", "Chevrolet Corvette Z06 LMGT3.R",
         "Chevrolet Corvette Z06 LMGT3.R · WEC", "Template_GT3_CorvetteZ06LMGT3", 4096, 4096);

@@ -134,7 +134,7 @@ public partial class MainWindow
     }
 
     private async Task ShowStudioModelBinding(string path, Document? document, LiveryProject? existing, OdlConnect? connect,
-        WorkshopAsset? downloaded = null)
+        WorkshopAsset? downloaded = null, int? suggestedUv = null)
     {
         var page = WorkshopPage();
         var title = existing == null ? "Créer depuis un modèle 3D" : "Associer un modèle 3D";
@@ -162,6 +162,8 @@ public partial class MainWindow
             if (preferred is { } selected && Array.IndexOf(maps, source.Material(selected).TextureUv) is var slot && slot >= 0
                 && source.HasUsableAtlas(maps[slot], selected))
                 map.SelectedIndex = slot;
+            if (suggestedUv is { } suggested && Array.IndexOf(maps,suggested) is var imported && imported >= 0)
+                map.SelectedIndex = imported;
             var texture = new CheckBox { Content = "Reprendre la texture couleur d’origine" };
             var generateSelections = new CheckBox { Content = "Créer les sélections dans le profil UV local", IsChecked = true };
             var match = new CheckBox { Content = "J’ai vérifié le calage, l’orientation et les surfaces sur le guide de la livrée" };
@@ -209,12 +211,39 @@ public partial class MainWindow
             });
             adapt.IsEnabled = false;
             adapt.IsVisible = verifiedGuide != null && existing is { Game: not "studio3d" } && connect == null;
+            var referenceMatch = WorkshopButton("UV Match · Atlas d’un modèle de référence…",async () =>
+            {
+                if (!Current() || authorize.IsChecked != true || connect != null) return;
+                if (await PickWorkshopFile("Modèle de référence autorisé avec atlas aligné",StudioModelFiles) is not { } target) return;
+                try
+                {
+                    page.IsEnabled = false;
+                    var matched = await Task.Run(() =>
+                    {
+                        var guide = StudioModel.Read(target);
+                        var referenceMaterial = guide.PreferredBodyMaterial() ?? Enumerable.Range(0,guide.Materials.Count)
+                            .MaxBy(i => guide.GeometryForQualification(guide.Material(i).TextureUv,i,0).Count(t => t.Ua.HasValue));
+                        var uv = guide.Material(referenceMaterial).TextureUv;
+                        var result = VehicleUvReferenceMatch.Apply(source,guide,uv,referenceMaterial,CancellationToken.None);
+                        var derived = VehicleUvAdaptation.StoreGlb(result.Glb);
+                        var credit = (downloaded?.Source ?? Path.GetFileName(path))
+                            + $" · UV Match référence {Path.GetFileName(target)} ({result.MatchedSourceFaces}/{result.ReferenceFaces} faces, {result.Ambiguous} ambiguïtés)";
+                        return (Derived:WorkshopAsset.Read(derived,credit),result.UvSet);
+                    });
+                    if (Current() && (document == null || document.Livery == existing))
+                        await ShowStudioModelBinding(matched.Derived.Path,document,existing,null,matched.Derived,matched.UvSet);
+                }
+                catch (Exception error) { if (Current()) diagnostics.Text = error.GetBaseException().Message; }
+                finally { page.IsEnabled = true; }
+            });
+            referenceMatch.IsVisible = source.IsGltf && connect == null;
+            referenceMatch.IsEnabled = false;
             page.Children.Add(WorkshopPanel(new StackPanel { Spacing = 9, Children =
             {
                 LiveryRow(LiveryLabel("Matériau à peindre"), material, LiveryLabel("Carte UV"), map),
                 existing == null ? LiveryRow(LiveryLabel("Largeur × hauteur (px)"), widthInput, heightInput, texture) : associations,
                 existing == null ? generateSelections : new Panel { IsVisible = false },
-                diagnostics, comparison, authorize, LiveryRow(create, adapt)
+                diagnostics, comparison, authorize, LiveryRow(create, adapt, referenceMatch)
             } }, 14));
             message.Text = string.Join("\n", source.Warnings);
             material.SelectionChanged += (_, _) =>
@@ -230,6 +259,7 @@ public partial class MainWindow
                 create.IsEnabled = authorize.IsChecked == true && ready != null;
                 adapt.IsEnabled = authorize.IsChecked == true && ready?.HasActiveUvs == true
                     && (material.SelectedItem as StudioMaterialChoice)?.Index.HasValue == true;
+                referenceMatch.IsEnabled = authorize.IsChecked == true;
             };
             await Analyze();
 
@@ -276,7 +306,7 @@ public partial class MainWindow
                             + (string.IsNullOrEmpty(analysis.FirstOverlap) ? "" : $" · {analysis.FirstOverlap}")
                             + ". Peindre cette partie de l’atlas affecte les surfaces qui la partagent."
                             : analysis.Overlapping == null ? "\nAnalyse de superposition interrompue au budget prévu." : "")
-                        + (analysis.Triangles == 0 ? "\nVisualisation disponible. Un dépliage UV dans Blender est nécessaire pour peindre ce matériau." : "")
+                        + (analysis.Triangles == 0 ? "\nVisualisation disponible. Sélectionnez un atlas ou associez un modèle de référence avec des UV." : "")
                         + (changedMap ? "\nLa carte choisie diffère de celle de la texture couleur d’origine." : "")
                         + (dimensions is { } size ? $"\nTexture couleur source {size.Width} × {size.Height}" : "")
                         + (dimensions is { } atlas && existing != null

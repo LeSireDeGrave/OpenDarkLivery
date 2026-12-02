@@ -13,7 +13,8 @@ internal static class VehicleModelDownload
 {
     private static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false });
 
-    internal static async Task<WorkshopAsset> GetAsync(string url, string sha256, string licence, CancellationToken cancellation)
+    internal static async Task<WorkshopAsset> GetAsync(string url, string sha256, string licence, CancellationToken cancellation,
+        string? downloadDirectory = null, HttpClient? transport = null)
     {
         if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
             || uri.UserInfo.Length != 0 || uri.Fragment.Length != 0)
@@ -21,7 +22,7 @@ internal static class VehicleModelDownload
         var digest = sha256.Trim().ToUpperInvariant();
         if (digest.Length != 64 || !digest.All(Uri.IsHexDigit) || string.IsNullOrWhiteSpace(licence))
             throw new InvalidDataException("Renseignez l’empreinte SHA‑256 et la licence ou l’autorisation du modèle.");
-        var folder = Path.Combine(CandidatePaths.DataDirectory, "vehicle-downloads");
+        var folder = downloadDirectory ?? Path.Combine(CandidatePaths.DataDirectory, "vehicle-downloads");
         Directory.CreateDirectory(folder);
         var target = Path.Combine(folder, digest + ".glb");
         var provenance = licence.Trim() + " · " + uri.GetLeftPart(UriPartial.Path);
@@ -33,7 +34,7 @@ internal static class VehicleModelDownload
         var pending = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".glb");
         try
         {
-            using var response = await Client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellation);
+            using var response = await (transport ?? Client).GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellation);
             if ((int)response.StatusCode is >= 300 and < 400)
                 throw new HttpRequestException("Le serveur redirige la requête. Utilisez l’adresse HTTPS finale du fichier.");
             response.EnsureSuccessStatusCode();

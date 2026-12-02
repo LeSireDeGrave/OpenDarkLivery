@@ -12,7 +12,7 @@ namespace OpenDarkLivery.Candidate.Services;
 internal sealed partial class StudioModel
 {
     internal (byte[] Bytes, int UvSet) ExportAdaptedUv(int originalUv,
-        IReadOnlyDictionary<int, AdaptedUvTriangle> adapted)
+        IReadOnlyDictionary<int, AdaptedUvTriangle> adapted, bool allowMissingOriginal = false)
     {
         if (_gltf == null || adapted.Count == 0) throw new InvalidDataException("L’adaptation exige un atlas glTF et au moins un îlot.");
         var root = _gltf.DeepClone().AsObject();
@@ -20,7 +20,7 @@ internal sealed partial class StudioModel
         var meshes = Array(root, "meshes");
         var views = EnsureArray(root, "bufferViews");
         var accessors = EnsureArray(root, "accessors");
-        var uvSet = checked(UvSets.Max() + 1);
+        var uvSet = checked(UvSets.DefaultIfEmpty(-1).Max() + 1);
         var affected = _primitiveOrigins.Where(origin => Enumerable.Range(origin.FirstTriangle, origin.Triangles)
             .Any(adapted.ContainsKey)).GroupBy(origin => origin.Node);
         using var buffer = new MemoryStream();
@@ -94,13 +94,32 @@ internal sealed partial class StudioModel
         {
             (primitive["extensions"] as JsonObject)?.Remove("KHR_draco_mesh_compression");
             var attributes = primitive["attributes"]!.AsObject();
-            var original = attributes[$"TEXCOORD_{originalUv}"] ?? throw new InvalidDataException("Carte UV source absente.");
+            var original = attributes[$"TEXCOORD_{originalUv}"];
+            if (original == null && !allowMissingOriginal) throw new InvalidDataException("Carte UV source absente.");
+            var blank = -1;
             for (var set = 0; set < uvSet; set++)
-                if (attributes[$"TEXCOORD_{set}"] == null) attributes[$"TEXCOORD_{set}"] = original.DeepClone();
+                if (attributes[$"TEXCOORD_{set}"] == null)
+                {
+                    if (original != null) attributes[$"TEXCOORD_{set}"] = original.DeepClone();
+                    else
+                    {
+                        if (blank < 0)
+                        {
+                            blank = NewAccessor(5126,coordinates.Length,"VEC2",checked(coordinates.Length*8),34962);
+                            foreach (var _ in coordinates) { writer.Write(0f); writer.Write(0f); }
+                        }
+                        attributes[$"TEXCOORD_{set}"] = blank;
+                    }
+                }
             attributes[$"TEXCOORD_{uvSet}"] = NewAccessor(5126, coordinates.Length, "VEC2", checked(coordinates.Length * 8), 34962);
             if (primitive["extras"] is JsonObject extras && (extras["odlObservedUvSet"] != null
                 || extras["odlTransferredUvSet"] != null || extras["odlInterpolatedUvSet"] != null))
                 extras["odlUvMatchSet"] = uvSet;
+            if (allowMissingOriginal)
+            {
+                if (primitive["extras"] is not JsonObject) primitive["extras"] = new JsonObject();
+                primitive["extras"]!["odlReferenceUvSet"] = uvSet;
+            }
             foreach (var point in coordinates) { writer.Write(point.X); writer.Write(point.Y); }
         }
 
