@@ -12,7 +12,7 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal sealed partial class StudioModel
 {
-    internal static byte[] WriteAutoMesh(IReadOnlyList<AutoMeshPart> parts)
+    internal static byte[] WriteAutoMesh(IReadOnlyList<AutoMeshPart> parts, string? attribution = null)
     {
         var meshes = new JsonArray();
         var nodes = new JsonArray();
@@ -58,9 +58,11 @@ internal sealed partial class StudioModel
             nodes.Add(new JsonObject { ["name"] = group.Key, ["mesh"] = meshes.Count });
             meshes.Add(new JsonObject { ["name"] = group.Key, ["primitives"] = primitives });
         }
+        var asset = new JsonObject { ["version"] = "2.0", ["generator"] = "OpenDarkLivery AutoMesh" };
+        if (!string.IsNullOrWhiteSpace(attribution)) asset["copyright"] = attribution;
         var root = new JsonObject
         {
-            ["asset"] = new JsonObject { ["version"] = "2.0", ["generator"] = "OpenDarkLivery AutoMesh" },
+            ["asset"] = asset,
             ["scene"] = 0, ["scenes"] = new JsonArray(new JsonObject { ["name"] = "AutoMesh", ["nodes"] = scene }),
             ["nodes"] = nodes, ["meshes"] = meshes, ["materials"] = materials, ["accessors"] = accessors,
             ["bufferViews"] = views, ["buffers"] = new JsonArray(new JsonObject { ["byteLength"] = buffer.Length })

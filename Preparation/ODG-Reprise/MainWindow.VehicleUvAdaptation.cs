@@ -148,7 +148,8 @@ public partial class MainWindow
                 report = report with { Views = report.Views.Select(view => view with
                     { Features = view.Features.Where(feature => feature.Unit != "UV").ToArray() }).ToArray() };
             var binding = new LiveryModel(Path.GetFileName(path), fittedMesh.Sha256, true, result.UvSet, material,
-                AutoMesh: project.Model?.AutoMesh, AutoMeshComparison: report);
+                AutoMesh: project.Model?.AutoMesh, AutoMeshComparison: report,
+                DenseReconstruction: project.Model?.DenseReconstruction == true);
             if (!fittedMesh.HasActiveUvs) throw new InvalidDataException("Le GLB adapté ne contient aucun triangle peignable.");
             _workshopCatalog.SavePreparedModel(project with { Model = binding }, package, origin);
         });

@@ -1,0 +1,361 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Core.Persistence;
+using OpenDarkLivery.Candidate.Services;
+using SkiaSharp;
+using Xunit;
+
+namespace OpenDarkLivery.Candidate.Tests;
+
+public sealed class AutoMeshVehicleQualificationTests
+{
+    private const int ImageWidth = 1100;
+    private const int ImageHeight = 760;
+    private const int Atlas = 1024;
+    private readonly record struct RenderPixel(float Depth, Vector2 Uv, bool CanPaint, byte Neutral);
+    private readonly record struct TexturePixel(int TopLeft, int TopRight, int BottomLeft, int BottomRight, float X, float Y);
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    [Theory]
+    [InlineData("executive-sedan")]
+    [InlineData("boxy-off-roader")]
+    public async Task ReconstructIndependentVehicleFromRenderedCalibrationOnly(string name)
+    {
+        var assets = Environment.GetEnvironmentVariable("ODL_DENSE_BENCHMARK_ASSETS");
+        var output = Environment.GetEnvironmentVariable("ODL_DENSE_BENCHMARK_OUTPUT");
+        if (assets == null || output == null) return;
+        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(9));
+        var token = limit.Token;
+        var root = Directory.CreateDirectory(Path.Combine(output, name + "-" + Guid.NewGuid().ToString("N")[..8])).FullName;
+        var original = Path.Combine(assets, name + ".glb");
+        var source = Path.Combine(assets, name + "-reference.glb");
+        using var metadata = JsonDocument.Parse(File.ReadAllBytes(Path.ChangeExtension(source, ".json")));
+        var meta = metadata.RootElement;
+        var material = meta.GetProperty("material").GetInt32();
+        File.Copy(original, Path.Combine(root, "original.glb"));
+        File.Copy(source, Path.Combine(root, "reference-atlas.glb"));
+        File.Copy(Path.ChangeExtension(source, ".json"), Path.Combine(root, "reference-atlas.json"));
+        var target = new DenseTarget("qualification", name, Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(source))), Atlas, Atlas, 4);
+        var kit = AutoMeshDensePattern.Export(root, target, token);
+        var frames = AutoMeshDensePattern.Frames(target).ToDictionary(frame => frame,
+            frame => File.ReadAllBytes(Path.Combine(kit, frame, "customskin.tga")));
+        var geometry = StudioModel.Read(source).GeometryForQualification(0, material, 0).ToArray();
+        var wheels = new Dictionary<DenseWheel, Vector3>
+        {
+            [DenseWheel.FrontLeft] = Wheel("Wheel_FL"), [DenseWheel.FrontRight] = Wheel("Wheel_FR"),
+            [DenseWheel.RearLeft] = Wheel("Wheel_RL"), [DenseWheel.RearRight] = Wheel("Wheel_RR")
+        };
+        var rear = (wheels[DenseWheel.RearLeft] + wheels[DenseWheel.RearRight]) / 2;
+        var front = (wheels[DenseWheel.FrontLeft] + wheels[DenseWheel.FrontRight]) / 2;
+        var origin = (front + rear) / 2;
+        var wheelbase = Vector3.Distance(front, rear);
+        var definitions = Poses().ToArray();
+        var truth = definitions.ToDictionary(p => p.Name, p => Camera(p.Azimuth, p.Elevation), StringComparer.OrdinalIgnoreCase);
+        var captures = new DenseCapture[definitions.Length];
+        Parallel.For(0, definitions.Length, new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = 4 }, i =>
+        {
+            var pose = definitions[i];
+            var directory = Directory.CreateDirectory(AutoMeshDenseSession.PoseDirectory(kit, pose.Name)).FullName;
+            Render(geometry, truth[pose.Name], frames, directory, token);
+            captures[i] = AutoMeshDensePattern.Read(directory, target, pose.Holdout, token);
+        });
+
+        var marks = definitions.Where(p => !p.Holdout).SelectMany(p =>
+        {
+            var camera = truth[p.Name];
+            return wheels.Where(w => Math.Abs(camera.Center.X) > .25f && Math.Sign(w.Value.X) == Math.Sign(camera.Center.X))
+                .Select(w => (w.Key, Point: camera.Project(w.Value)!.Value))
+                .Select(w => new DenseWheelMark(p.Name, w.Key, w.Point.X, w.Point.Y)).ToArray();
+        }).ToArray();
+        const string scaleSource = "Centres des roues du GLB indépendant · positions auteur";
+        Write(Path.Combine(kit, "session.json"), new DenseSession(definitions.Select(p => new DensePose(p.Name, p.Holdout)).ToArray(),
+            marks, wheelbase, scaleSource));
+        var calibration = Directory.CreateDirectory(Path.Combine(root, "cameras-verite")).FullName;
+        WriteCameras(calibration, truth);
+        truth = AutoMeshDenseCameras.ReadColmap(calibration);
+        var alignedGeometry = geometry.Select(t => t with { A = t.A - origin, B = t.B - origin, C = t.C - origin }).ToArray();
+        var (atlas, ambiguous) = AutoMeshDenseQualification.SampleAtlas(target, alignedGeometry, token);
+        var exact = AutoMeshDense.Reconstruct(target, captures, truth, marks, wheelbase, scaleSource, "Caméras de rendu connues", null, token);
+        var exactErrors = Record("cameras-connues", exact);
+        Assert.True(exact.Report.AcceptedPoints > 3000);
+        Assert.True(exact.Report.Triangles > 2500);
+        Assert.InRange(exactErrors.MedianMillimetres, 0, 12);
+        Assert.InRange(exactErrors.PaintedIoU, .50, 1);
+        Assert.Equal(definitions.Count(p => p.Holdout), exact.Report.Views.Count(v => v.Holdout && v.RmsPixels != null));
+
+        if (Environment.GetEnvironmentVariable("ODL_DENSE_BENCHMARK_COLMAP") is { } exe)
+        {
+            var colmap = Directory.CreateDirectory(Path.Combine(root, "estimation-colmap")).FullName;
+            var calibrated = await AutoMeshDenseCameras.Estimate(exe, colmap, captures, false, true, null, token);
+            var estimated = AutoMeshDense.Reconstruct(target, captures, calibrated, marks, wheelbase, scaleSource, "COLMAP SIFT CPU", null, token);
+            var estimatedErrors = Record("cameras-estimees", estimated);
+            var cameraChecks = calibrated.Select(pair =>
+            {
+                var mapped = estimated.Frame.Convert(pair.Value.Center);
+                var reference = truth[pair.Key].Center - origin;
+                return new { View = pair.Key, CenterErrorMetres = Vector3.Distance(mapped, reference),
+                    FocalErrorPixels = pair.Value.Fx - truth[pair.Key].Fx };
+            }).ToArray();
+            Write(Path.Combine(root, "erreurs-cameras-estimees.json"), cameraChecks);
+            Assert.True(estimated.Report.AcceptedPoints > 2500);
+            Assert.InRange(estimatedErrors.MedianMillimetres, 0, 20);
+            Assert.InRange(estimatedErrors.PaintedIoU, .50, 1);
+            Assert.Contains(estimated.Report.Views, v => v.Holdout && v.RmsPixels != null);
+        }
+
+        Vector3 Wheel(string key)
+        {
+            var p = meta.GetProperty("wheels").GetProperty(key);
+            return new(p[0].GetSingle(), p[1].GetSingle(), p[2].GetSingle());
+        }
+
+        (double MedianMillimetres, double PaintedIoU) Record(string method, DenseFit fit)
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(root, method)).FullName;
+            var parts = fit.Surface;
+            var rawMesh = Path.Combine(folder, "reconstruction.glb");
+            var attribution = $"{meta.GetProperty("credit").GetString()}. Maillage recalculé par AutoMesh-003 depuis des images de calibration. UV xatlas et livrée de qualification.";
+            File.WriteAllBytes(rawMesh, StudioModel.WriteAutoMesh([parts], attribution));
+            var model = StudioModel.Read(rawMesh);
+            Assert.True(model.Mesh(0, 0).HasActiveUvs);
+            var texture = DrawLivery();
+            File.WriteAllBytes(Path.Combine(folder, "livree-qualification.png"), texture);
+            var textured = model.Export("reconstruction-texturee.glb", 0, 0, texture)["reconstruction-texturee.glb"];
+            var texturedPath = Path.Combine(folder, "reconstruction-texturee.glb");
+            File.WriteAllBytes(texturedPath, textured);
+            var texturedModel = StudioModel.Read(texturedPath);
+            var paintedMaterial = Assert.Single(Enumerable.Range(0, texturedModel.Materials.Count),
+                index => texturedModel.Material(index).Image.HasValue && texturedModel.Mesh(0, index).HasActiveUvs);
+            var texturedMesh = texturedModel.Mesh(0, paintedMaterial);
+            var binding = new LiveryModel(Path.GetFileName(texturedPath), texturedMesh.Sha256, true, 0, paintedMaterial,
+                UseSourceTexture: true, DenseReconstruction: true);
+            var document = MainWindow.BuildStudioModelDocument(texturedMesh, binding, Atlas, Atlas);
+            document.Title = $"{meta.GetProperty("name").GetString()} · AutoMesh-003";
+            document.PortableModel = texturedModel.Package();
+            var documentPath = Path.Combine(folder, "reconstruction-texturee.odl");
+            using (var stream = File.Create(documentPath))
+                OdlArchive.Write(stream, OdlGraphMapper.Capture(document));
+            using (var stream = File.OpenRead(documentPath))
+            {
+                var reopened = OdlArchive.Read(stream).Document;
+                Assert.True(reopened.Livery?.Model?.DenseReconstruction);
+                Assert.True(StudioModel.ReadBundle(reopened.PortableModel!).Mesh(0, paintedMaterial).HasActiveUvs);
+            }
+            var projected = model.GeometryForQualification(0, 0, 0).ToArray();
+            var errors = fit.Points.Select((p, index) => p is { } sample && !ambiguous[index] && atlas[index] is { } known
+                ? (float?)Vector3.Distance(sample.Position, known) * 1000 : null).OfType<float>().Order().ToArray();
+            Assert.NotEmpty(errors);
+            var median = errors[errors.Length / 2];
+            var p95 = errors[(int)Math.Ceiling(.95 * errors.Length) - 1];
+            // Both reconstructions are projected through the original cameras in the same metric vehicle frame.
+            var evaluation = fit with { Frame = new(origin, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, 1) };
+            var measurements = AutoMeshDenseQualification.Compare("AutoMesh-003", projected, evaluation, captures, truth, token);
+            var paintedIoU = measurements.Where(m => m.Independent && m.PaintedSilhouetteIoU.HasValue)
+                .Select(m => m.PaintedSilhouetteIoU!.Value).DefaultIfEmpty(0).Average();
+            using (var points = new BinaryWriter(File.Create(Path.Combine(folder, "observations-uv.ply"))))
+            {
+                points.Write(Encoding.ASCII.GetBytes("ply\nformat binary_little_endian 1.0\n" +
+                    $"element vertex {fit.Report.AcceptedPoints}\nproperty float x\nproperty float y\nproperty float z\n" +
+                    "property float u\nproperty float v\nend_header\n"));
+                for (var i = 0; i < fit.Points.Length; i++)
+                {
+                    if (fit.Points[i] is not { } p) continue;
+                    var uv = target.Uv(i);
+                    points.Write(p.Position.X); points.Write(p.Position.Y); points.Write(p.Position.Z);
+                    points.Write(uv.X); points.Write(uv.Y);
+                }
+            }
+            Write(Path.Combine(folder, "mesures.json"), new
+            {
+                Vehicle = name, Credit = meta.GetProperty("credit").GetString(), ReferenceGeometryTriangles = geometry.Length,
+                ReferencePaintTriangles = geometry.Count(t => t.Ua.HasValue),
+                Capture = new { Width = ImageWidth, Height = ImageHeight, Filtering = "bilinear", Input = "rendered independent GLB" },
+                ReferenceNonAmbiguousAtlasCells = atlas.Where((p, i) => p.HasValue && !ambiguous[i]).Count(),
+                TestedAtlasCells = errors.Length, MedianMillimetres = median, P95Millimetres = p95,
+                RmsMillimetres = Math.Sqrt(errors.Average(e => (double)e * e)),
+                Reconstruction = fit.Report, Views = measurements
+            });
+            return (median, paintedIoU);
+        }
+    }
+
+    private static IEnumerable<(string Name, int Azimuth, int Elevation, bool Holdout)> Poses()
+    {
+        foreach (var angle in Enumerable.Range(0, 12).Select(i => i * 30)) yield return ($"bas-{angle:000}", angle, 10, false);
+        foreach (var angle in Enumerable.Range(0, 8).Select(i => i * 45 + 15)) yield return ($"milieu-{angle:000}", angle, 32, false);
+        foreach (var angle in Enumerable.Range(0, 5).Select(i => i * 72 + 10)) yield return ($"haut-{angle:000}", angle, 56, false);
+        yield return ("controle-avant", 13, 18, true);
+        yield return ("controle-arriere", 197, 15, true);
+        yield return ("controle-lateral", 277, 11, true);
+        yield return ("controle-dessus", 45, 70, true);
+    }
+
+    private static DenseCamera Camera(int angle, int elevation)
+    {
+        var azimuth = angle * MathF.PI / 180;
+        var pitch = elevation * MathF.PI / 180;
+        var target = new Vector3(0, .74f, 0);
+        var center = target + 6.3f * new Vector3(MathF.Sin(azimuth) * MathF.Cos(pitch), MathF.Sin(pitch),
+            MathF.Cos(azimuth) * MathF.Cos(pitch));
+        var forward = Vector3.Normalize(target - center);
+        var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
+        var down = Vector3.Cross(forward, right);
+        var rotation = Quaternion.CreateFromRotationMatrix(new(right.X, down.X, forward.X, 0,
+            right.Y, down.Y, forward.Y, 0, right.Z, down.Z, forward.Z, 0, 0, 0, 0, 1));
+        return new(ImageWidth, ImageHeight, 990, 990, ImageWidth / 2d, ImageHeight / 2d, rotation, Vector3.Transform(-center, rotation));
+    }
+
+    private static void Render(DenseTriangle[] geometry, DenseCamera camera, IReadOnlyDictionary<string, byte[]> frames,
+        string directory, CancellationToken token)
+    {
+        var pixels = new RenderPixel[ImageWidth * ImageHeight];
+        var light = Vector3.Normalize(new(.35f, .9f, .28f));
+        foreach (var t in geometry)
+        {
+            token.ThrowIfCancellationRequested();
+            var a = Project(t.A); var b = Project(t.B); var c = Project(t.C);
+            var ab = b.Screen - a.Screen; var ac = c.Screen - a.Screen;
+            var det = Cross(ab, ac);
+            if (Math.Abs(det) < 1e-6f) continue;
+            var left = Math.Clamp((int)MathF.Floor(MathF.Min(a.Screen.X, MathF.Min(b.Screen.X, c.Screen.X))), 0, ImageWidth - 1);
+            var right = Math.Clamp((int)MathF.Ceiling(MathF.Max(a.Screen.X, MathF.Max(b.Screen.X, c.Screen.X))), 0, ImageWidth - 1);
+            var top = Math.Clamp((int)MathF.Floor(MathF.Min(a.Screen.Y, MathF.Min(b.Screen.Y, c.Screen.Y))), 0, ImageHeight - 1);
+            var bottom = Math.Clamp((int)MathF.Ceiling(MathF.Max(a.Screen.Y, MathF.Max(b.Screen.Y, c.Screen.Y))), 0, ImageHeight - 1);
+            var normal = Vector3.Normalize(Vector3.Cross(t.B - t.A, t.C - t.A));
+            var lighting = (byte)Math.Clamp(128 + 80 * Math.Max(Vector3.Dot(normal, light), 0), 120, 209);
+            var anyPaint = t.Ua.HasValue && t.Ub.HasValue && t.Uc.HasValue;
+            var ua = t.Ua.GetValueOrDefault() * a.Rho;
+            var ub = t.Ub.GetValueOrDefault() * b.Rho;
+            var uc = t.Uc.GetValueOrDefault() * c.Rho;
+            for (var y = top; y <= bottom; y++)
+            for (var x = left; x <= right; x++)
+            {
+                var offset = new Vector2(x + .5f, y + .5f) - a.Screen;
+                var w1 = Cross(offset, ac) / det;
+                var w2 = Cross(ab, offset) / det;
+                var w0 = 1 - w1 - w2;
+                if (Math.Min(w0, Math.Min(w1, w2)) < 0) continue;
+                var rho = w0 * a.Rho + w1 * b.Rho + w2 * c.Rho;
+                var at = y * ImageWidth + x;
+                if (rho <= pixels[at].Depth) continue;
+                pixels[at] = new(rho, (w0 * ua + w1 * ub + w2 * uc) / rho, anyPaint, lighting);
+            }
+        }
+        var addresses = new TexturePixel[pixels.Length];
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            if (!pixels[i].CanPaint) continue;
+            var u = Math.Clamp(pixels[i].Uv.X * Atlas - .5f, 0, Atlas - 1);
+            var v = Math.Clamp(pixels[i].Uv.Y * Atlas - .5f, 0, Atlas - 1);
+            var x = (int)u;
+            var y = (int)v;
+            var x2 = Math.Min(x + 1, Atlas - 1);
+            var y2 = Math.Min(y + 1, Atlas - 1);
+            addresses[i] = new(18 + (y * Atlas + x) * 4, 18 + (y * Atlas + x2) * 4,
+                18 + (y2 * Atlas + x) * 4, 18 + (y2 * Atlas + x2) * 4, u - x, v - y);
+        }
+        using var image = new SKBitmap(ImageWidth, ImageHeight, SKColorType.Rgba8888, SKAlphaType.Opaque);
+        var rgba = image.GetPixelSpan();
+        foreach (var (name, texture) in frames)
+        {
+            token.ThrowIfCancellationRequested();
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                var p = pixels[i];
+                var at = i * 4;
+                if (p.CanPaint)
+                {
+                    var address = addresses[i];
+                    rgba[at] = (byte)(11 + p.Neutral * Sample(texture, address, 2) / 255);
+                    rgba[at + 1] = (byte)(13 + (p.Neutral - 6) * Sample(texture, address, 1) / 255);
+                    rgba[at + 2] = (byte)(15 + (p.Neutral - 9) * Sample(texture, address, 0) / 255);
+                }
+                else
+                {
+                    var grey = p.Depth > 0 ? (byte)(p.Neutral / 6) : (byte)68;
+                    rgba[at] = rgba[at + 1] = rgba[at + 2] = grey;
+                }
+                rgba[at + 3] = 255;
+            }
+            Save(name + ".png");
+        }
+        for (var i = 0; i < pixels.Length; i++)
+            rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = pixels[i].Depth > 0 ? (byte)255 : (byte)0;
+        Save("silhouette.png");
+        for (var i = 0; i < pixels.Length; i++)
+            rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = pixels[i].CanPaint ? (byte)255 : (byte)0;
+        Save("surface-peinte.png");
+
+        void Save(string name)
+        {
+            image.NotifyPixelsChanged();
+            using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var stream = File.Create(Path.Combine(directory, name));
+            png.SaveTo(stream);
+        }
+        (Vector2 Screen, float Rho) Project(Vector3 point)
+        {
+            var p = Vector3.Transform(point, camera.Rotation) + camera.Translation;
+            var inverse = 1 / p.Z;
+            return (new((float)(camera.Cx + camera.Fx * p.X * inverse), (float)(camera.Cy + camera.Fy * p.Y * inverse)), inverse);
+        }
+        static float Cross(Vector2 u, Vector2 v) => u.X * v.Y - u.Y * v.X;
+        static float Sample(byte[] texture, TexturePixel p, int channel)
+        {
+            var t = texture[p.TopLeft + channel];
+            var b = texture[p.BottomLeft + channel];
+            var top = t + (texture[p.TopRight + channel] - t) * p.X;
+            var bottom = b + (texture[p.BottomRight + channel] - b) * p.X;
+            return top + (bottom - top) * p.Y;
+        }
+    }
+
+    private static byte[] DrawLivery()
+    {
+        using var image = new SKBitmap(Atlas, Atlas);
+        using var canvas = new SKCanvas(image);
+        canvas.Clear(new SKColor(20, 42, 69));
+        using var paint = new SKPaint { Color = new SKColor(219, 80, 31), IsAntialias = true };
+        using var font = new SKFont(SKTypeface.Default, 52);
+        for (var row = 0; row < 8; row++)
+        for (var column = 0; column < 8; column++)
+        {
+            var x = column * 128f;
+            var y = row * 128f;
+            paint.Color = new(228, (byte)(140 - 13 * row), (byte)(28 + 20 * column));
+            canvas.DrawRect(x, y, 128, 16, paint);
+            paint.Color = new(245, 247, 252);
+            canvas.DrawText($"{(char)('A' + row)}{column}", x + 24, y + 78, SKTextAlign.Left, font, paint);
+        }
+        using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+        return png.ToArray();
+    }
+
+    private static void WriteCameras(string directory, IReadOnlyDictionary<string, DenseCamera> cameras)
+    {
+        var first = cameras.Values.First();
+        File.WriteAllText(Path.Combine(directory, "cameras.txt"),
+            FormattableString.Invariant($"1 PINHOLE {first.Width} {first.Height} {first.Fx} {first.Fy} {first.Cx} {first.Cy}\n"));
+        using var text = File.CreateText(Path.Combine(directory, "images.txt"));
+        var i = 0;
+        foreach (var (name, p) in cameras)
+        {
+            var q = p.Rotation;
+            var t = p.Translation;
+            text.WriteLine(FormattableString.Invariant($"{++i} {q.W:R} {q.X:R} {q.Y:R} {q.Z:R} {t.X:R} {t.Y:R} {t.Z:R} 1 {name}/ancre.png"));
+            text.WriteLine();
+        }
+    }
+
+    private static void Write<T>(string path, T data) => File.WriteAllBytes(path, JsonSerializer.SerializeToUtf8Bytes(data, Json));
+}

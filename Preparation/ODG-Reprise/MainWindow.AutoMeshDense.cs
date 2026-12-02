@@ -1,0 +1,580 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
+using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Services;
+using Ellipse = Avalonia.Controls.Shapes.Ellipse;
+
+namespace OpenDarkLivery.Candidate;
+
+public partial class MainWindow
+{
+    private const string PorscheWheelbaseSource = "Porsche Newsroom · 911 RSR (model year 2019) · https://newsroom.porsche.com/en_AU/motorsports/media-guide/race-cars/porsche-911-rsr.html";
+
+    private async Task ReconstructVehicle3DAsync(Document document, LiveryProject project)
+    {
+        if (_autoMeshBusy || !ReferenceEquals(document.Livery, project)) return;
+        _autoMeshBusy = true;
+        try { await ShowDenseAssistant(document, project); }
+        finally { _autoMeshBusy = false; }
+    }
+
+    private async Task ShowDenseAssistant(Document document, LiveryProject project)
+    {
+        var vehicle = WorkshopCatalog.Resolve(project.Game, project.VehicleClass, project.Vehicle);
+        var game = LiveryGames.Get(project.Game);
+        var isLmu = game is LeMansUltimateProfile;
+        var dialog = new Window
+        {
+            Title = "Reconstruire le véhicule en 3D", Width = 990, Height = 820,
+            MinWidth = 680, MinHeight = 570, WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
+        var main = new StackPanel { Margin = new Thickness(18), Spacing = 12 };
+        var actions = new StackPanel { Spacing = 8 };
+        var status = Note("Créez ou ouvrez un dossier de calibration pour le template du projet.");
+        var log = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 85 };
+        CancellationTokenSource? job = null;
+        string? completedReport = null;
+        var consent = new CheckBox { Content = "Les conditions du simulateur m’autorisent à utiliser ces captures pour reconstruire le véhicule." };
+        var resolution = new ComboBox { ItemsSource = new[] { "4 px · vues très rapprochées", "8 px · standard", "16 px · vues larges" }, SelectedIndex = 1 };
+        var makeKit = new Button { Content = "Générer la mire…" };
+        var openKit = new Button { Content = "Ouvrir une session…" };
+        var close = new Button { Content = "Fermer" };
+        close.Click += (_, _) => dialog.Close();
+        var cancel = new Button { Content = "Annuler le calcul", IsEnabled = false };
+        cancel.Click += (_, _) => job?.Cancel();
+
+        main.Children.Add(Note($"{game.Name} · {vehicle.Label} · {project.Template}"));
+        main.Children.Add(Row(resolution, makeKit, openKit, cancel, close));
+        main.Children.Add(status);
+        main.Children.Add(consent);
+        main.Children.Add(actions);
+        main.Children.Add(log);
+        dialog.Content = new ScrollViewer { Content = main };
+
+        string? root = null;
+        DenseKit? kit = null;
+        var state = new DenseSession([], [], vehicle.IsPorscheRsr && isLmu ? 2.513 : 0,
+            vehicle.IsPorscheRsr && isLmu ? PorscheWheelbaseSource : "");
+        var defaultState = state;
+        var gameRoot = game.DetectRoot();
+        string? cameraFolder = null;
+        var baselines = new Dictionary<string, string>(StringComparer.Ordinal);
+        string? colmap = AutoMeshDenseCameras.FindExecutable();
+        var captures = new Dictionary<string, DenseCapture>(StringComparer.OrdinalIgnoreCase);
+        Bitmap? image = null;
+
+        var frame = new ComboBox { MinWidth = 160 };
+        var pose = new ComboBox { MinWidth = 150 };
+        var poseName = new TextBox { PlaceholderText = "Nom de la pose", MinWidth = 185 };
+        var holdout = new CheckBox { Content = "Vue indépendante" };
+        var videoTime = new TextBox { PlaceholderText = "Temps vidéo (s)", MinWidth = 142 };
+        var wheel = new ComboBox { ItemsSource = Enum.GetValues<DenseWheel>().Select(AutoMeshDense.WheelLabel).ToArray(),
+            SelectedIndex = 0, MinWidth = 150 };
+        var width = new TextBox { PlaceholderText = "Empattement (m)", Width = 145 };
+        var source = new TextBox { PlaceholderText = "Source de l'empattement", MinWidth = 400 };
+        var useGpu = new CheckBox { Content = "GPU COLMAP" };
+        var fixedLens = new CheckBox { Content = "Focale constante", IsChecked = true };
+        var preview = new Canvas { ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Black };
+        var orientation = Note("Parcourez l’avant, l’arrière, les deux côtés, le dessus et les trois-quarts à plusieurs hauteurs. Ajoutez des poses intermédiaires lorsque les zones UV voisines se recouvrent peu.");
+        var fitButton = new Button { Content = "Reconstruire et ouvrir dans le Studio 3D" };
+        var installButton = new Button { Content = "Installer le TGA sélectionné" };
+        var restoreButton = new Button { Content = "Restaurer la livrée LMU" };
+        var closeAfterRestore = false;
+        Bind(makeKit, async () =>
+        {
+            if (await Folder("Où enregistrer la mire ?") is not { } parent) return;
+            var target = DenseTarget.For(project) with { CellSize = 4 << resolution.SelectedIndex };
+            await OpenKit(await Task.Run(() => AutoMeshDensePattern.Export(parent, target, job!.Token)));
+        });
+        Bind(openKit, async () =>
+        {
+            if (await Folder("Dossier contenant mire.json") is { } folder) await OpenKit(folder);
+        });
+        Bind(fitButton, Build);
+        Bind(installButton, Install);
+        Bind(restoreButton, Restore);
+        var film = Button("Extraire l’image vidéo…", ImportVideo);
+
+        actions.Children.Add(orientation);
+        if (isLmu)
+        {
+            actions.Children.Add(Row(frame, installButton, restoreButton, Button("Choisir LMU…", async () =>
+            {
+                if (await Folder("Racine Steam de Le Mans Ultimate") is { } directory)
+                {
+                    _ = game.Destination(directory, project);
+                    gameRoot = directory;
+                    status.Text = directory;
+                }
+            })));
+            actions.Children.Add(Note("Fermez LMU pour installer la première mire. Dans le showroom de cette voiture, utilisez Reload après chaque changement. Gardez la caméra fixe pendant toute la pose. Fermez LMU avant de restaurer."));
+        }
+        else
+        {
+            actions.Children.Add(frame);
+            actions.Children.Add(Note("Utilisez le mécanisme de livrée autorisé par le simulateur avec les images de cette mire et importez les captures."));
+        }
+        actions.Children.Add(Row(poseName, holdout, Button("Ajouter une pose", AddPose), pose, Button("Importer un dossier de pose…", ImportPose)));
+        actions.Children.Add(Row(Button("Importer une capture…", ImportImage), videoTime, film, Button("Analyser les vues", Analyze)));
+        actions.Children.Add(Note("Pour l’échelle et le repère du véhicule, cliquez sur le centre visible de chaque roue dans des poses d’ajustement distinctes."));
+        actions.Children.Add(Row(wheel, Button("Effacer ce repère", ClearMark), width, source));
+        actions.Children.Add(preview);
+        actions.Children.Add(Row(Button("Choisir COLMAP…", ChooseColmap), useGpu, fixedLens,
+            Button("Importer les caméras COLMAP…", ChooseCameras), fitButton));
+        actions.Children.Add(Row(Button("Maillage AutoMesh-001…", () => Baseline("AutoMesh-001")),
+            Button("Maillage AutoMesh-002…", () => Baseline("AutoMesh-002")),
+            Button("Importer un masque de silhouette…", ImportSilhouette)));
+        actions.IsEnabled = false;
+        pose.SelectionChanged += (_, _) =>
+        {
+            ShowPreview();
+            SuggestFrame();
+        };
+        frame.SelectionChanged += (_, _) => Refresh();
+        consent.IsCheckedChanged += (_, _) => Refresh();
+        preview.PointerPressed += (_, e) =>
+        {
+            if (image == null || SelectedPose() is not { Holdout: false } current || wheel.SelectedIndex < 0
+                || !e.GetCurrentPoint(preview).Properties.IsLeftButtonPressed || job != null) return;
+            var pixel = e.GetPosition(preview);
+            var mark = new DenseWheelMark(current.Name, (DenseWheel)wheel.SelectedIndex,
+                (float)(pixel.X * image.PixelSize.Width / preview.Width), (float)(pixel.Y * image.PixelSize.Height / preview.Height));
+            state = state with { Marks = [.. state.Marks.Where(m => m.View != current.Name || m.Wheel != mark.Wheel), mark] };
+            SaveState();
+            ShowMarks(current.Name);
+        };
+        dialog.Closing += (_, e) =>
+        {
+            if (closeAfterRestore) return;
+            if (job != null) { e.Cancel = true; return; }
+            if (root == null || !AutoMeshDenseSession.IsInstalled(root)) return;
+            e.Cancel = true;
+            _ = RestoreAndClose();
+        };
+        await dialog.ShowDialog(this);
+        image?.Dispose();
+        if (completedReport != null)
+        {
+            var linked = await TryUsePreparedVehicleModel(document, project, openMixed: true, replaceExisting: true);
+            await OdlMessage("Reconstruction AutoMesh-003", linked ? completedReport
+                : completedReport + "\nMaillage enregistré dans la bibliothèque. L’association au Studio n’a pas abouti.");
+        }
+
+        static TextBlock Note(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
+        static WrapPanel Row(params Control[] values)
+        {
+            var panel = new WrapPanel { Orientation = Orientation.Horizontal };
+            foreach (var value in values)
+            {
+                value.Margin = new Thickness(0, 0, 7, 5);
+                panel.Children.Add(value);
+            }
+            return panel;
+        }
+        Button Button(string label, Func<Task> work)
+        {
+            var button = new Button { Content = label };
+            Bind(button, work);
+            return button;
+        }
+        void Bind(Button button, Func<Task> work) => button.Click += async (_, _) => await Run(work);
+        async Task Run(Func<Task> work)
+        {
+            if (job != null) return;
+            using var running = new CancellationTokenSource();
+            job = running;
+            makeKit.IsEnabled = openKit.IsEnabled = actions.IsEnabled = close.IsEnabled = false;
+            cancel.IsEnabled = true;
+            try { await work(); }
+            catch (OperationCanceledException) { log.Text = "Calcul annulé."; }
+            catch (Exception ex) { log.Text = ex.GetBaseException().Message; }
+            finally
+            {
+                job = null;
+                actions.IsEnabled = root != null;
+                makeKit.IsEnabled = openKit.IsEnabled = close.IsEnabled = true;
+                cancel.IsEnabled = false;
+                Refresh();
+            }
+        }
+        async Task<string?> Folder(string title) =>
+            (await dialog.StorageProvider.OpenFolderPickerAsync(new() { Title = title })).FirstOrDefault()?.TryGetLocalPath();
+
+        async Task<string?> FilePicker(string title, FilePickerFileType filter) =>
+            (await dialog.StorageProvider.OpenFilePickerAsync(new() { Title = title, FileTypeFilter = [filter] }))
+                .FirstOrDefault()?.TryGetLocalPath();
+
+        void Refresh()
+        {
+            restoreButton.IsEnabled = root != null && isLmu && AutoMeshDenseSession.IsInstalled(root);
+            installButton.IsEnabled = consent.IsChecked == true && frame.SelectedItem is string;
+            fitButton.IsEnabled = consent.IsChecked == true && state.Poses.Length > 0;
+        }
+        void Permit()
+        {
+            if (consent.IsChecked != true) throw new InvalidDataException("Confirmez l’autorisation d’utiliser la méthode avec le simulateur choisi.");
+        }
+        async Task OpenKit(string folder)
+        {
+            if (root != null && AutoMeshDenseSession.IsInstalled(root))
+                throw new IOException("Restaurez la livrée temporaire avant de changer de session.");
+            var openedKit = await Task.Run(() => AutoMeshDenseSession.LoadKit(folder, project));
+            var openedState = AutoMeshDenseSession.Load(folder, defaultState.Wheelbase, defaultState.ScaleSource);
+            kit = openedKit;
+            state = openedState;
+            captures.Clear();
+            root = folder;
+            width.Text = state.Wheelbase > 0 ? state.Wheelbase.ToString(CultureInfo.CurrentCulture) : "";
+            source.Text = state.ScaleSource;
+            frame.ItemsSource = kit.Frames;
+            frame.SelectedIndex = 0;
+            RefreshPoses();
+            status.Text = folder;
+            log.Text = $"{kit.Frames.Length} images par pose. Placez les prises dans « captures » ou importez-les dans l'assistant.";
+        }
+        DensePose? SelectedPose() => pose.SelectedIndex >= 0 && pose.SelectedIndex < state.Poses.Length ? state.Poses[pose.SelectedIndex] : null;
+        void RefreshPoses(string? selected = null)
+        {
+            pose.ItemsSource = state.Poses.Select(p => p.Name + (p.Holdout ? " · contrôle" : "")).ToArray();
+            var index = Array.FindIndex(state.Poses, p => p.Name == selected);
+            pose.SelectedIndex = index >= 0 ? index : state.Poses.Length > 0 ? 0 : -1;
+            ShowPreview();
+            SuggestFrame();
+        }
+        void SaveState() => AutoMeshDenseSession.Save(root!, state);
+
+        Task AddPose()
+        {
+            var name = poseName.Text?.Trim() ?? "";
+            if (state.Poses.Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException("Une pose porte déjà ce nom.");
+            Directory.CreateDirectory(AutoMeshDenseSession.PoseDirectory(root!, name));
+            state = state with { Poses = [.. state.Poses, new(name, holdout.IsChecked == true)] };
+            SaveState();
+            RefreshPoses(name);
+            poseName.Text = "";
+            return Task.CompletedTask;
+        }
+        async Task ImportPose()
+        {
+            Permit();
+            if (await Folder("Dossier des images d'une pose") is not { } folder) return;
+            var name = string.IsNullOrWhiteSpace(poseName.Text) ? Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)) : poseName.Text.Trim();
+            var mandatory = kit!.Frames.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var files = Directory.EnumerateFiles(folder).Where(file => mandatory.Contains(Path.GetFileNameWithoutExtension(file))
+                && AutoMeshDensePattern.ImageExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase)).ToArray();
+            if (files.Length != mandatory.Count || files.Select(Path.GetFileNameWithoutExtension).Distinct(StringComparer.OrdinalIgnoreCase).Count() != mandatory.Count)
+                throw new IOException("Le dossier doit contenir exactement une image pour chaque nom indiqué dans CAPTURE.txt.");
+            poseName.Text = name;
+            await AddPose();
+            foreach (var file in files)
+            {
+                var target = Path.Combine(AutoMeshDenseSession.PoseDirectory(root!, name), Path.GetFileName(file));
+                if (!target.Equals(file, StringComparison.OrdinalIgnoreCase)) File.Copy(file, target, overwrite: false);
+            }
+            var mask = Path.Combine(folder, "silhouette.png");
+            var targetMask = Path.Combine(AutoMeshDenseSession.PoseDirectory(root!, name), "silhouette.png");
+            if (File.Exists(mask) && !targetMask.Equals(mask, StringComparison.OrdinalIgnoreCase))
+                File.Copy(mask, targetMask, overwrite: false);
+            ShowPreview();
+            SuggestFrame();
+        }
+        string FrameOutput(string extension)
+        {
+            if (SelectedPose() is not { } current || frame.SelectedItem is not string key)
+                throw new InvalidDataException("Sélectionnez une pose et une image de la mire.");
+            var directory = AutoMeshDenseSession.PoseDirectory(root!, current.Name);
+            if (FindImage(directory, key) is { } present)
+                throw new IOException($"Capture déjà présente : {present}");
+            captures.Remove(current.Name);
+            return Path.Combine(directory, key + extension);
+        }
+        async Task ImportImage()
+        {
+            Permit();
+            if (await FilePicker("Capture du showroom", new("Images") { Patterns = AutoMeshDensePattern.ImageExtensions.Select(e => "*" + e).ToArray() }) is not { } path)
+                return;
+            using (var validation = AutoMeshDensePattern.ReadBitmap(path)) { }
+            File.Copy(path, FrameOutput(Path.GetExtension(path)), overwrite: false);
+            ShowPreview();
+            SuggestFrame();
+        }
+        async Task ImportVideo()
+        {
+            Permit();
+            if (StudioVideoEncoder.FindExecutable() is not { } ffmpeg)
+                throw new InvalidDataException("FFmpeg est requis pour extraire une image vidéo. Vous pouvez aussi importer une séquence PNG.");
+            if ((!double.TryParse(videoTime.Text, CultureInfo.CurrentCulture, out var seconds)
+                && !double.TryParse(videoTime.Text, CultureInfo.InvariantCulture, out seconds))
+                || !double.IsFinite(seconds) || seconds < 0 || seconds >= TimeSpan.MaxValue.TotalSeconds)
+                throw new InvalidDataException("Indiquez le temps de l'image en secondes.");
+            if (await FilePicker("Vidéo du showroom", new("Vidéos") { Patterns = ["*.mp4", "*.mkv", "*.webm", "*.mov", "*.avi"] }) is not { } path)
+                return;
+            await AutoMeshDenseCameras.ExtractVideoFrame(ffmpeg, path, TimeSpan.FromSeconds(seconds), FrameOutput(".png"), job!.Token);
+            ShowPreview();
+            SuggestFrame();
+        }
+        static string? FindImage(string directory, string key) =>
+            Directory.Exists(directory) ? Directory.EnumerateFiles(directory).FirstOrDefault(file =>
+                Path.GetFileNameWithoutExtension(file).Equals(key, StringComparison.OrdinalIgnoreCase)
+                && AutoMeshDensePattern.ImageExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase)) : null;
+
+        void SuggestFrame()
+        {
+            if (root == null || kit == null || SelectedPose() is not { } current) return;
+            var directory = AutoMeshDenseSession.PoseDirectory(root, current.Name);
+            frame.SelectedItem = kit.Frames.FirstOrDefault(key => FindImage(directory, key) == null) ?? kit.Frames[0];
+            var complete = kit.Frames.Count(key => FindImage(directory, key) != null);
+            status.Text = $"{root}\n{current.Name} · {complete}/{kit.Frames.Length} images · " +
+                (current.Holdout ? "contrôle indépendant" : "ajustement");
+        }
+        void ShowPreview()
+        {
+            preview.Children.Clear();
+            image?.Dispose();
+            image = null;
+            preview.IsVisible = false;
+            if (root == null || SelectedPose() is not { } current
+                || FindImage(AutoMeshDenseSession.PoseDirectory(root, current.Name), "ancre") is not { } path) return;
+            try { image = new Bitmap(path); }
+            catch (Exception ex) { log.Text = ex.GetBaseException().Message; return; }
+            var scale = Math.Min(820d / image.PixelSize.Width, 390d / image.PixelSize.Height);
+            preview.Width = image.PixelSize.Width * scale;
+            preview.Height = image.PixelSize.Height * scale;
+            preview.Children.Add(new Image { Source = image, Width = preview.Width, Height = preview.Height, Stretch = Stretch.Fill });
+            preview.IsVisible = true;
+            ShowMarks(current.Name);
+        }
+        void ShowMarks(string name)
+        {
+            if (image == null) return;
+            while (preview.Children.Count > 1) preview.Children.RemoveAt(preview.Children.Count - 1);
+            foreach (var mark in state.Marks.Where(m => m.View == name))
+            {
+                var indicator = new Ellipse { Width = 12, Height = 12, StrokeThickness = 2,
+                    Stroke = mark.Wheel is DenseWheel.RearLeft or DenseWheel.RearRight ? Brushes.Gold : Brushes.Cyan, IsHitTestVisible = false };
+                Canvas.SetLeft(indicator, mark.X / image.PixelSize.Width * preview.Width - 6);
+                Canvas.SetTop(indicator, mark.Y / image.PixelSize.Height * preview.Height - 6);
+                ToolTip.SetTip(indicator, AutoMeshDense.WheelLabel(mark.Wheel));
+                preview.Children.Add(indicator);
+            }
+        }
+        Task ClearMark()
+        {
+            if (SelectedPose() is { } current)
+            {
+                state = state with { Marks = state.Marks.Where(m => m.View != current.Name || m.Wheel != (DenseWheel)wheel.SelectedIndex).ToArray() };
+                SaveState();
+                ShowMarks(current.Name);
+            }
+            return Task.CompletedTask;
+        }
+        async Task Install()
+        {
+            Permit();
+            if (frame.SelectedItem is not string selected || gameRoot == null)
+                throw new InvalidDataException("Choisissez une installation LMU et le TGA de calibration à afficher.");
+            await Task.Run(() => AutoMeshDenseSession.InstallFrame(root!, gameRoot, project, kit!, selected));
+            log.Text = $"{selected} installé. Utilisez Reload et capturez cette image sans déplacer la caméra.";
+        }
+        async Task Restore()
+        {
+            await Task.Run(() => AutoMeshDenseSession.Restore(root!, project));
+            log.Text = "Les fichiers d'origine ont été restaurés et vérifiés.";
+        }
+        async Task RestoreAndClose()
+        {
+            await Run(Restore);
+            if (!AutoMeshDenseSession.IsInstalled(root!))
+            {
+                closeAfterRestore = true;
+                dialog.Close();
+            }
+        }
+        async Task ChooseColmap()
+        {
+            if (await FilePicker("Exécutable COLMAP", new("Exécutable COLMAP") { Patterns = ["colmap.exe", "colmap"] }) is not { } path)
+                return;
+            colmap = path;
+            cameraFolder = null;
+            log.Text = path;
+        }
+        async Task ChooseCameras()
+        {
+            if (await Folder("Dossier COLMAP TXT contenant cameras.txt et images.txt") is not { } folder) return;
+            var values = await Task.Run(() => AutoMeshDenseCameras.ReadColmap(folder));
+            cameraFolder = folder;
+            log.Text = $"{values.Count} poses importées. Les noms d'images doivent correspondre à ceux des dossiers de poses.";
+        }
+        async Task Baseline(string name)
+        {
+            if (await FilePicker($"Maillage métrique {name} de ce véhicule", new("Modèle AutoMesh") { Patterns = ["*.glb"] }) is not { } path)
+                return;
+            baselines[name] = path;
+            log.Text = string.Join("\n", baselines.Select(pair => $"{pair.Key} · {pair.Value}"));
+        }
+        async Task ImportSilhouette()
+        {
+            Permit();
+            if (SelectedPose() is not { } current) throw new InvalidDataException("Sélectionnez une pose.");
+            if (await FilePicker("Masque de la silhouette, véhicule blanc sur fond noir", new("Masque PNG") { Patterns = ["*.png"] }) is not { } path)
+                return;
+            var directory = AutoMeshDenseSession.PoseDirectory(root!, current.Name);
+            using var mask = AutoMeshDensePattern.ReadBitmap(path);
+            if (FindImage(directory, "ancre") is not { } anchor)
+                throw new InvalidDataException("Importez d'abord l'ancre de cette pose.");
+            using var reference = AutoMeshDensePattern.ReadBitmap(anchor);
+            if ((reference.Width, reference.Height) != (mask.Width, mask.Height))
+                throw new InvalidDataException("Le masque et l'ancre doivent avoir la même résolution.");
+            File.Copy(path, Path.Combine(directory, "silhouette.png"), overwrite: false);
+            log.Text = $"Masque importé · {current.Name}";
+        }
+        async Task Analyze()
+        {
+            Permit();
+            captures.Clear();
+            var token = job!.Token;
+            var unreadable = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in state.Poses)
+            {
+                status.Text = $"Décodage de {item.Name}";
+                try
+                {
+                    captures.Add(item.Name, await Task.Run(() => AutoMeshDensePattern.Read(
+                        AutoMeshDenseSession.PoseDirectory(root!, item.Name), kit!.Target, item.Holdout, token), token));
+                }
+                catch (Exception ex) when (ex is IOException or InvalidDataException) { unreadable[item.Name] = ex.Message; }
+            }
+            var known = captures.Values.ToArray();
+            var typicalSharpness = known.Where(item => item.Sharpness > 0).Select(item => item.Sharpness).Order().ToArray();
+            var medianSharpness = typicalSharpness.Length == 0 ? 0 : typicalSharpness[typicalSharpness.Length / 2];
+            var lines = state.Poses.Select(item =>
+            {
+                if (!captures.TryGetValue(item.Name, out var c)) return $"{item.Name} · {unreadable[item.Name]}";
+                var duplicates = known.Where(other => other.Name != c.Name && other.Width == c.Width && other.Height == c.Height)
+                    .Any(other => IsRedundant(c, other));
+                return $"{c.Name} · {c.Samples.Count - c.Ambiguous:N0} cellules · {c.Ambiguous:N0} ambiguës · netteté {c.Sharpness:F0}" +
+                    (c.Sharpness < .35 * medianSharpness || c.Sharpness < 12 ? " · flou possible" : "") +
+                    (duplicates ? " · pose redondante" : "");
+            }).ToArray();
+            log.Text = string.Join("\n", lines);
+            status.Text = $"{root}\n{known.Length} séries décodées sur {state.Poses.Length}.";
+        }
+        async Task Build()
+        {
+            Permit();
+            if (root != null && AutoMeshDenseSession.IsInstalled(root)) await Restore();
+            if ((!double.TryParse(width.Text, CultureInfo.CurrentCulture, out var wheelbase)
+                && !double.TryParse(width.Text, CultureInfo.InvariantCulture, out wheelbase))
+                || !double.IsFinite(wheelbase) || wheelbase <= 0 || string.IsNullOrWhiteSpace(source.Text))
+                throw new InvalidDataException("Renseignez l'empattement en mètres et sa source.");
+            if (cameraFolder == null && colmap == null)
+                throw new InvalidDataException("Choisissez COLMAP pour estimer les poses ou importez des caméras perspectives calibrées.");
+            state = state with { Wheelbase = wheelbase, ScaleSource = source.Text.Trim() };
+            SaveState();
+            await Analyze();
+            var complete = captures.Values.ToArray();
+            if (complete.Count(c => !c.Holdout && c.Samples.Count > c.Ambiguous) < 2)
+                throw new InvalidDataException("Des poses d’ajustement avec cellules UV décodées et recouvrantes sont nécessaires.");
+            var output = Directory.CreateDirectory(Path.Combine(root!, LiveryDelivery.NewLiveryName("Reconstruction"))).FullName;
+            var token = job!.Token;
+            var progress = new Progress<string>(message => status.Text = message);
+            var useCameraGpu = useGpu.IsChecked == true;
+            var sharedLens = fixedLens.IsChecked == true;
+            var cameraSource = cameraFolder != null ? "COLMAP TXT importé · indépendance des caméras selon la provenance"
+                : "COLMAP SIFT · ajustement séparé et localisation des vues de contrôle";
+            var cameras = cameraFolder is { } imported
+                ? await Task.Run(() => AutoMeshDenseCameras.ReadColmap(imported), token)
+                : await Task.Run(() => AutoMeshDenseCameras.Estimate(colmap!, output, complete.Where(c => c.Samples.Count > c.Ambiguous).ToArray(),
+                    useCameraGpu, sharedLens, progress, token), token);
+            var fit = await Task.Run(() => AutoMeshDense.Reconstruct(kit!.Target, complete, cameras, state.Marks, state.Wheelbase,
+                state.ScaleSource, cameraSource, progress, token), token);
+            var glb = await Task.Run(() => SaveDenseOutputs(output, fit, token), token);
+            status.Text = "Comparaison des projections avec les mêmes caméras";
+            await Task.Run(() =>
+            {
+                var benchmarks = new List<DenseBenchmark>();
+                foreach (var (name, candidate) in baselines)
+                {
+                    var comparison = StudioModel.Read(candidate).GeometryForQualification(0, 0, AutoMesh.Porsche.TireRadius).ToArray();
+                    benchmarks.AddRange(AutoMeshDenseQualification.Compare(name, comparison, fit, complete, cameras, token));
+                }
+                var denseGeometry = StudioModel.Read(Path.Combine(output, "carrosserie-observee.glb")).GeometryForQualification(0, 0, 0).ToArray();
+                benchmarks.AddRange(AutoMeshDenseQualification.Compare("AutoMesh-003", denseGeometry, fit, complete, cameras, token));
+                LiveryDelivery.Write(Path.Combine(output, "comparaison-modeles.json"),
+                    JsonSerializer.SerializeToUtf8Bytes(benchmarks, new JsonSerializerOptions { WriteIndented = true }));
+            }, token);
+            var report = fit.Report;
+            var controls = report.Views.Count(v => v.Holdout && v.RmsPixels.HasValue);
+            var unregistered = report.Views.Where(v => !v.AzimuthDegrees.HasValue).Select(v => v.View).ToArray();
+            log.Text = $"{report.AcceptedPoints:N0} points triangulés · {report.Triangles:N0} triangles · {report.UnresolvedAmbiguousCells:N0} cellules ambiguës écartées."
+                + $"\n{controls} vues de contrôle mesurées."
+                + (unregistered.Length == 0 ? "" : $"\nPoses sans caméra cohérente · {string.Join(", ", unregistered)}")
+                + $"\n{output}";
+            if (document.Livery != project || !ReferenceEquals(_viewModel?.Document, document)) return;
+            await Task.Run(() =>
+            {
+                var path = VehicleUvAdaptation.StoreGlb(glb);
+                var model = StudioModel.Read(path);
+                var mesh = model.Mesh(0, 0);
+                if (!mesh.HasActiveUvs) throw new InvalidDataException("La reconstruction ne contient pas de surface UV peignable.");
+                var binding = new LiveryModel(Path.GetFileName(path), mesh.Sha256, true, 0, 0, DenseReconstruction: true);
+                _workshopCatalog.SavePreparedModel(project with { Model = binding }, model.Package(),
+                    WorkshopAsset.Read(path, "AutoMesh-003 · surfaces et UV observés"));
+            }, token);
+            completedReport = log.Text;
+            closeAfterRestore = true;
+            dialog.Close();
+        }
+    }
+
+    private static bool IsRedundant(DenseCapture a, DenseCapture b)
+    {
+        var common = 0;
+        var near = 0;
+        foreach (var (id, sample) in a.Samples)
+        {
+            if (sample.Confidence <= 0 || !b.Samples.TryGetValue(id, out var other) || other.Confidence <= 0) continue;
+            common++;
+            if (System.Numerics.Vector2.DistanceSquared(sample.Pixel, other.Pixel) <= 4) near++;
+        }
+        return common >= 12 && common > .6 * Math.Min(a.Samples.Count, b.Samples.Count) && near > common * .85;
+    }
+
+    private static byte[] SaveDenseOutputs(string output, DenseFit fit, CancellationToken token)
+    {
+        var glb = StudioModel.WriteAutoMesh([fit.Surface]);
+        LiveryDelivery.Write(Path.Combine(output, "carrosserie-observee.glb"), glb);
+        using (var ply = new BinaryWriter(File.Create(Path.Combine(output, "observations-uv.ply"))))
+        {
+            ply.Write(Encoding.ASCII.GetBytes("ply\nformat binary_little_endian 1.0\n" +
+                $"element vertex {fit.Report.AcceptedPoints}\nproperty float x\nproperty float y\nproperty float z\n" +
+                "property float u\nproperty float v\nproperty float reprojection_error_px\nend_header\n"));
+            for (var i = 0; i < fit.Points.Length; i++)
+            {
+                if ((i & 4095) == 0) token.ThrowIfCancellationRequested();
+                if (fit.Points[i] is not { } point) continue;
+                var uv = fit.Report.Target.Uv(i);
+                ply.Write(point.Position.X); ply.Write(point.Position.Y); ply.Write(point.Position.Z);
+                ply.Write(uv.X); ply.Write(uv.Y); ply.Write(point.Error);
+            }
+        }
+        LiveryDelivery.Write(Path.Combine(output, "qualification.json"),
+            JsonSerializer.SerializeToUtf8Bytes(fit.Report, new JsonSerializerOptions { WriteIndented = true }));
+        return glb;
+    }
+}
