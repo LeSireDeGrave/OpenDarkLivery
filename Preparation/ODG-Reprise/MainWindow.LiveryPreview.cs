@@ -472,6 +472,8 @@ public partial class MainWindow
         if (mesh.Source != null)
         {
             var export = new StackPanel { Spacing = 6, Children = { LiveryButton("Exporter le modèle 3D…", async () => await Export(false)) } };
+            if (mesh.Source.CanSculpt && (!model.DenseReconstruction || model.FusedReconstruction))
+                actions.Children.Add(LiveryButton("Sculpter la surface…", async () => await ShowStudioSculpt(document, project, mesh)));
             if (FindBlender() != null)
                 export.Children.Add(LiveryButton("Ouvrir dans Blender…", async () => await Export(true)));
             if (mesh.HasActiveUvs)
@@ -700,7 +702,7 @@ public partial class MainWindow
         UpdateLiveryBinding(document, updated, name, null, null);
 
     private static void UpdateLiveryBinding(Document document, LiveryProject updated, string name,
-        OdlAttachment? embedded, BlenderLink? blenderLink, bool keepUvProfile = false)
+        OdlAttachment? embedded, BlenderLink? blenderLink, bool keepUvProfile = false, StudioAtlases? replacementAtlases = null)
     {
         var previous = document.Livery;
         if (previous == updated && embedded == null) return;
@@ -708,6 +710,7 @@ public partial class MainWindow
         var bundle = document.PortableModel;
         var profile = document.EmbeddedUvProfile;
         var link = document.BlenderLink;
+        var atlases = document.StudioAtlases;
         var sameBinding = previous?.Model?.Sha256 == updated.Model?.Sha256 && previous?.GuideHash == updated.GuideHash;
         var preserveInitialUv = previous is { Model: null }
             && (updated.Model?.AutoMesh != null || updated.Model?.DenseReconstruction == true)
@@ -722,11 +725,13 @@ public partial class MainWindow
                 document.BlenderLink = null;
             }
             if (embedded != null) { document.PortableModel = embedded; document.BlenderLink = blenderLink; }
+            if (replacementAtlases != null) document.StudioAtlases = replacementAtlases;
         }, () =>
         {
             document.Livery = previous;
             if (!sameBinding) document.EmbeddedUvProfile = profile;
             if (!sameBinding || embedded != null) { document.PortableModel = bundle; document.BlenderLink = link; }
+            if (replacementAtlases != null) document.StudioAtlases = atlases;
         }));
     }
 }

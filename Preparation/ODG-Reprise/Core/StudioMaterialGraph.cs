@@ -6,7 +6,7 @@ using System.Linq;
 
 namespace OpenDarkLivery.Candidate.Core;
 
-internal enum StudioNodeKind { Constant, Checker, Carbon, Wave, Multiply, Blend, Invert }
+internal enum StudioNodeKind { Constant, Checker, Carbon, Wave, Multiply, Blend, Invert, Grain }
 
 internal sealed record StudioGraphNode(Guid Id, StudioNodeKind Kind, double Low = 0, double High = 1, double Scale = 16,
     Guid? A = null, Guid? B = null, Guid? Mask = null)

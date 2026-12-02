@@ -61,10 +61,11 @@ internal static class StudioMaterialBaking
 
         float Sample(StudioPaintChannel channel, int i, int component, float background)
         {
-            var uGraph = (i % width + .5d) / width;
-            var vGraph = (i / width + .5d) / height;
-            if (graph?.Sample(channel, uGraph, vGraph) is { } graphValue)
+            if (graph?.Has(channel) == true)
             {
+                var uGraph = (i % width + .5d) / width;
+                var vGraph = (i / width + .5d) / height;
+                var graphValue = graph.Sample(channel,uGraph,vGraph)!.Value;
                 background = graphValue;
                 if (channel == StudioPaintChannel.Normal)
                     background = component == 2 ? 1 : .5f + .5f * (graphValue

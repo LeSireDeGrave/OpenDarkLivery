@@ -54,10 +54,13 @@ internal sealed class StudioGraphSampler
         return (float)_values[slot];
     }
 
+    internal bool Has(StudioPaintChannel channel) => _outputs.ContainsKey(channel);
+
     private double Value(int i, double fallback) => i >= 0 ? _values[i] : fallback;
 
     private static double Pattern(StudioGraphNode node, double u, double v)
     {
+        if (node.Kind == StudioNodeKind.Constant) return node.Low;
         var x = node.Scale * u;
         var y = node.Scale * v;
         var column = Math.Floor(x);
@@ -68,8 +71,27 @@ internal sealed class StudioGraphSampler
             StudioNodeKind.Carbon => (column % 4 - row % 4 + 4) % 4 < 2
                 ? .5 + .45 * Math.Cos(Math.Tau * (x - column)) : .5 - .45 * Math.Cos(Math.Tau * (y - row)),
             StudioNodeKind.Wave => .5 + .5 * Math.Sin(Math.Tau * (x % 1)),
+            StudioNodeKind.Grain => Grain(column,row,x-column,y-row),
             _ => 0
         };
         return double.Lerp(node.Low, node.High, phase);
+    }
+
+    private static double Grain(double x,double y,double u,double v)
+    {
+        var wx = u*u*(3-2*u);
+        var wy = v*v*(3-2*v);
+        return double.Lerp(double.Lerp(Hash(x,y),Hash(x+1,y),wx),double.Lerp(Hash(x,y+1),Hash(x+1,y+1),wx),wy);
+
+        static double Hash(double x,double y)
+        {
+            unchecked
+            {
+                var h = (uint)(long)(x % 4294967296d) * 0x9E3779B1u ^ (uint)(long)(y % 4294967296d) * 0x85EBCA77u;
+                h = (h ^ h >> 16) * 0x7FEB352Du;
+                h = (h ^ h >> 15) * 0x846CA68Bu;
+                return (h ^ h >> 16) / (double)uint.MaxValue;
+            }
+        }
     }
 }

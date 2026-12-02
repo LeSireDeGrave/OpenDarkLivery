@@ -17,7 +17,7 @@ internal sealed partial class StudioModel
     private int[] _gltfImages = [];
     private readonly List<PrimitiveOrigin> _primitiveOrigins = [];
     private sealed record PrimitiveOrigin(int Node, int Primitive, int FirstVertex, int Vertices,
-        int FirstTriangle, int Triangles, bool Mirrored);
+        int FirstTriangle, int Triangles, bool Mirrored, Matrix4x4 Transform);
 
     private void ReadGltf(string path, byte[] bytes)
     {
@@ -231,7 +231,7 @@ internal sealed partial class StudioModel
                 AddTriangle(new(a, b, c, name, group, material));
         }
         _primitiveOrigins.Add(new(node, primitiveIndex, firstVertex, position.Count, firstTriangle,
-            _triangles.Count - firstTriangle, mirror));
+            _triangles.Count - firstTriangle, mirror, transform));
         return;
 
         ModelCorner Vertex(int index)
