@@ -239,11 +239,39 @@ public partial class MainWindow
         resources.Children.Add(LiveryRow(
             WorkshopButton("Cadrer l'UV", () => { if (_workshopLayout == 1) SetWorkshopLayout(2); FitWorkshopPage((Document)_viewModel!.Document); }),
             WorkshopButton("Ressources UV", () => DockShell.ShowPanel("workshop-resources"))));
+        if (project.Game != "studio3d" && !string.IsNullOrWhiteSpace(project.GuideHash))
+            resources.Children.Add(LiveryButton("Exporter une enveloppe multivue…", async () => await ExportAutoMeshEnvelopeAsync(project)));
         if (AutoMesh.Supports(project) && _viewModel?.Document is Document calibrationDocument
             && (project.Model == null || project.Model.AutoMesh != null))
             resources.Children.Add(LiveryRow(
                 LiveryButton("Exporter la mire de calibration UV…", async () => await ExportAutoMeshCalibrationAsync(project)),
-                LiveryButton("Affiner avec des vues calibrées…", async () => await RefineAutoMeshAsync(calibrationDocument, project))));
+                LiveryButton("Affiner avec des vues calibrées…", async () => await RefineAutoMeshAsync(calibrationDocument, project)),
+                LiveryButton("Reconstruire depuis des silhouettes…", async () => await ReconstructAutoMeshAsync(calibrationDocument, project))));
+        if (project.Model?.AutoMeshComparison is { } comparison)
+            toolbar.Children.Add(LiveryButton("Comparer les silhouettes…", async () => await ShowAutoMeshComparisonAsync(comparison)));
+        if (project.Model is { AutoMesh: not null } binding && _liveryMesh?.Source is { } fitted
+            && _viewModel?.Document is Document fittedDocument)
+            resources.Children.Add(LiveryButton("Ajuster les raccords UV…", async () =>
+            {
+                try
+                {
+                    var portable = fittedDocument.PortableModel;
+                    var origin = await Task.Run(() =>
+                    {
+                        var path = fitted.SourcePath;
+                        if (portable != null)
+                            StudioModel.ReadBundle(portable, bytes => path = VehicleUvAdaptation.StoreGlb(bytes));
+                        if (path == null) throw new InvalidDataException("Le GLB AutoMesh associé est indisponible.");
+                        var asset = WorkshopAsset.Read(path,AutoMeshDescription(binding.AutoMesh!.Fidelity));
+                        if (asset.Sha256 != fitted.FileSha256)
+                            throw new InvalidDataException("Le GLB AutoMesh a changé depuis l’association au projet.");
+                        return asset;
+                    });
+                    if (fittedDocument.Livery != project) return;
+                    await AdaptVehicleModel(fittedDocument, project, fitted, binding.UvSet ?? 0, binding.Material ?? 0, origin);
+                }
+                catch (Exception error) { await OdlMessage("Ajustement UV", error.GetBaseException().Message); }
+            }));
         if (!model)
         {
             var recovery = LiveryRow(WorkshopSecondary((vehicle.IsPorscheRsr

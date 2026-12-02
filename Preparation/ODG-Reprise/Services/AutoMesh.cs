@@ -9,13 +9,13 @@ using OpenDarkLivery.Candidate.Core;
 namespace OpenDarkLivery.Candidate.Services;
 
 internal enum AutoMeshStyle { GT, Prototype, Monoplace, Rallye, Tourisme }
-internal enum AutoMeshFidelity { Parametric, ReferenceRefined, VerifiedUv }
+internal enum AutoMeshFidelity { Parametric, ReferenceRefined, VerifiedUv, MultiView }
 internal sealed record AutoMeshProfile(int Version, AutoMeshStyle Style, float Length, float FrontWidth, float RearWidth,
     float Wheelbase, float RoofHeight, float TireRadius, int Samples, AutoMeshFidelity Fidelity = AutoMeshFidelity.Parametric,
     float FrontRoof = .22f, float RearRoof = -.61f);
 internal sealed record AutoMeshPart(string Name, int Material, Vector3[] Points, Vector3[] Normals, Vector2[]? Uvs, uint[] Indices);
 internal sealed record AutoMeshBuild(byte[] Glb, AutoMeshProfile Profile, AutoMeshIslandReport[] Islands, int Triangles, string GuideHash,
-    string MaskHash, int ProfileSelections);
+    string MaskHash, int ProfileSelections, AutoMeshMultiViewReport? MultiView = null, byte[]? Envelope = null);
 
 internal static class AutoMesh
 {
@@ -36,7 +36,8 @@ internal static class AutoMesh
         return mask;
     }
 
-    internal static AutoMeshBuild Generate(ImagePixels guide, ImagePixels mask, AutoMeshProfile settings, WorkshopUvProfile? selections)
+    internal static AutoMeshBuild Generate(ImagePixels guide, ImagePixels mask, AutoMeshProfile settings, WorkshopUvProfile? selections,
+        AutoMeshMultiViewInput? multiView = null, string? referencesFolder = null)
     {
         if (guide.ContentKey != PorscheGuideHash || (guide.Width, guide.Height) != (mask.Width, mask.Height))
             throw new InvalidDataException("Le profil AutoMesh Porsche attend le filaire et le masque du PSD GTE 4096 × 4096.");
@@ -131,8 +132,14 @@ internal static class AutoMesh
         }
         for (var i = -3; i <= 3; i++) Box("Ailette de diffuseur", carbon, new(i*.19f,.160f,-nose+.11f), new(.018f,.15f,.45f));
         Box("Plancher", carbon, new(0,.194f,0), new(1.62f,.035f,settings.Length-.28f));
-        return new(StudioModel.WriteAutoMesh(parts), settings, atlas.Report.ToArray(), parts.Sum(part => part.Indices.Length / 3),
-            guide.ContentKey, mask.ContentKey, atlas.UsedSelections);
+        var reconstruction = multiView == null ? null : AutoMeshMultiView.Refine(parts, multiView, referencesFolder ?? "",
+            guide.ContentKey, settings.Length / settings.Samples);
+        IReadOnlyList<AutoMeshPart> output = reconstruction?.Parts ?? (IReadOnlyList<AutoMeshPart>)parts;
+        var effective = settings with { Fidelity = reconstruction != null ? AutoMeshFidelity.MultiView
+            : settings.Fidelity == AutoMeshFidelity.MultiView ? AutoMeshFidelity.Parametric : settings.Fidelity };
+        return new(StudioModel.WriteAutoMesh(output), effective, atlas.Report.ToArray(), output.Sum(part => part.Indices.Length / 3),
+            guide.ContentKey, mask.ContentKey, atlas.UsedSelections, reconstruction?.Report,
+            reconstruction?.Envelope is { } envelope ? StudioModel.WriteAutoMesh([envelope]) : null);
 
         float HalfWidth(float z)
         {

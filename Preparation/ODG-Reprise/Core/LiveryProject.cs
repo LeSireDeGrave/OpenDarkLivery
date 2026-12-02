@@ -17,7 +17,9 @@ internal sealed record LiveryModel(string Path, string Sha256, bool UvConfirmed,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     bool UseSourceTexture = false,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    AutoMeshProfile? AutoMesh = null);
+    AutoMeshProfile? AutoMesh = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    AutoMeshMultiViewReport? AutoMeshComparison = null);
 internal sealed record LiveryVariant(string Name, string Driver, string Number, string Country, string Sponsor, string Category,
     Guid? CustomLayer = null);
 internal sealed record IRacingPaint(bool Team, bool CustomNumber, bool Alpha);

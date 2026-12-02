@@ -3,6 +3,8 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -47,9 +49,31 @@ public sealed partial class StudioModelTests
         var guide = LiveryTextures.ArtworkGuide(document, project)!;
         Assert.Equal((4096, 4096), (guide.Width, guide.Height));
         var layers = document.Layers.Select(layer => layer.Id).ToArray();
-        var button = await Until(() => window.GetVisualDescendants().OfType<Button>()
-            .FirstOrDefault(item => Equals(item.Content, "Générer la Porsche 3D")));
-        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var multiView = File.Exists(Path.Combine(output, "references.json"));
+        var expectedFidelity = multiView ? AutoMeshFidelity.MultiView : AutoMeshFidelity.Parametric;
+        if (multiView)
+        {
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            options.Converters.Add(new JsonStringEnumConverter());
+            var input = JsonSerializer.Deserialize<AutoMeshMultiViewInput>(File.ReadAllText(Path.Combine(output, "references.json")), options)!;
+            var result = Assert.IsType<AutoMeshBuild>(await window.GenerateAutoMeshAsync(document, project, AutoMesh.Porsche, input, output));
+            Assert.Contains(result.MultiView!.Views, view => view.Holdout);
+            Assert.Contains(result.MultiView.Views, view => !view.Holdout && view.RefinedIoU > view.InitialIoU);
+            await File.WriteAllTextAsync(Path.Combine(output, "comparaison.json"), JsonSerializer.Serialize(result.MultiView,
+                new JsonSerializerOptions { WriteIndented = true }));
+            if (result.Envelope is { } envelope)
+            {
+                var envelopePath = Path.Combine(output,"Porsche-Enveloppe-Multivue.glb");
+                await File.WriteAllBytesAsync(envelopePath,envelope);
+                Assert.False(StudioModel.Read(envelopePath).Mesh(0,null).HasActiveUvs);
+            }
+        }
+        else
+        {
+            var button = await Until(() => window.GetVisualDescendants().OfType<Button>()
+                .FirstOrDefault(item => Equals(item.Content, "Générer la Porsche 3D")));
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
         var preview = await Until(() => Member("_activeWorkshop3d") as LiveryPreviewControl);
         var mesh = Assert.IsType<LiveryObjMesh>(Member("_liveryMesh"));
         Assert.True(mesh.HasActiveUvs);
@@ -59,7 +83,7 @@ public sealed partial class StudioModelTests
         Assert.Contains(mesh.Faces, face => !face.ActiveUv && face.Surface == "Bande de roulement");
         Assert.Equal(layers, document.Layers.Select(layer => layer.Id));
         Assert.Equal(project.GuideHash, document.Livery!.GuideHash);
-        Assert.Equal(AutoMeshFidelity.Parametric, document.Livery.Model!.AutoMesh!.Fidelity);
+        Assert.Equal(expectedFidelity, document.Livery.Model!.AutoMesh!.Fidelity);
         Assert.NotNull(document.PortableModel);
         Assert.True(original.Matches());
         Assert.True(official.Matches());
@@ -71,6 +95,17 @@ public sealed partial class StudioModelTests
         preview.SetView(MathF.PI + .6f + MathF.PI, -.24f);
         var rear = (Task<byte[]>)Call("CaptureWorkshopPhoto", document, mesh, preview, null, 1600, 1000, false, false)!;
         await File.WriteAllBytesAsync(Path.Combine(output, "Porsche-AutoMesh-arriere.png"), await rear);
+        if (multiView)
+        {
+            foreach (var (name, yaw, pitch) in new (string, float, float)[] {
+                ("face", MathF.PI, 0), ("dos", 0, 0), ("gauche", MathF.PI/2, 0),
+                ("droite", -MathF.PI/2, 0), ("dessus", MathF.PI, -MathF.PI/2) })
+            {
+                preview.SetView(yaw, pitch);
+                var view = (Task<byte[]>)Call("CaptureWorkshopPhoto", document, mesh, preview, null, 1600, 1000, false, false)!;
+                await File.WriteAllBytesAsync(Path.Combine(output, $"Porsche-AutoMesh-{name}.png"), await view);
+            }
+        }
         preview.SetView(MathF.PI + .60f, -.26f);
         await Dispatcher.UIThread.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
         CaptureNativeClient(window, Path.Combine(output, "Porsche-AutoMesh-atelier.png"));
@@ -114,10 +149,19 @@ public sealed partial class StudioModelTests
         var files = await Task.Run(() => AutoMeshCalibration.Target(document.Livery!));
         LiveryDelivery.VerifyExport(LiveryDelivery.Export(calibration, files), files);
         await (Task)Call("OpenOdlProjectAsync", delivery)!;
-        Assert.Equal(AutoMeshFidelity.Parametric, document.Livery!.Model!.AutoMesh!.Fidelity);
+        Assert.Equal(expectedFidelity, document.Livery!.Model!.AutoMesh!.Fidelity);
+        if (multiView)
+        {
+            var adapted = await Until(() => window.GetLogicalDescendants().OfType<Button>()
+                .FirstOrDefault(item => Equals(item.Content,"Ajuster les raccords UV…")));
+            Assert.NotNull(adapted);
+            byte[]? extracted = null;
+            var source = StudioModel.ReadBundle(document.PortableModel!,bytes => extracted = bytes);
+            Assert.Equal(source.FileSha256,Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(extracted!)));
+        }
         await (Task)Call("OpenOdlProjectAsync", sourcePath)!;
         var reused = await Until(() => document.Livery?.Model);
-        Assert.Equal(AutoMeshFidelity.Parametric, reused.AutoMesh!.Fidelity);
+        Assert.Equal(expectedFidelity, reused.AutoMesh!.Fidelity);
         Assert.Equal(layers, document.Layers.Select(layer => layer.Id));
         Assert.True(original.Matches());
         Assert.True(official.Matches());

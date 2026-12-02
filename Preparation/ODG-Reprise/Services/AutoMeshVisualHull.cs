@@ -1,0 +1,97 @@
+﻿// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using System.Threading;
+using OpenDarkLivery.Candidate.Core;
+
+namespace OpenDarkLivery.Candidate.Services;
+
+internal static class AutoMeshVisualHull
+{
+    internal static AutoMeshPart Reconstruct(Vector3 minimum, Vector3 maximum, float spacing, Func<Vector3,bool> inside,
+        CancellationToken stop)
+    {
+        if (!float.IsFinite(minimum.LengthSquared()) || !float.IsFinite(maximum.LengthSquared())
+            || minDimension(maximum-minimum) <= 0 || !float.IsFinite(spacing) || spacing <= 0)
+            throw new InvalidDataException("Le volume borné ou le pas du maillage multivue est invalide.");
+        var span = (maximum-minimum)/spacing;
+        var width = checked((int)MathF.Ceiling(span.X)+3);
+        var height = checked((int)MathF.Ceiling(span.Y)+3);
+        var depth = checked((int)MathF.Ceiling(span.Z)+3);
+        var count = checked(width*height*depth);
+        using var budget = RasterMemoryBudget.Reserve(checked(count*60L));
+        var volume = new bool[count];
+        var vertices = new int[count];
+        Array.Fill(vertices,-1);
+        var positions = new List<Vector3>();
+        var indices = new List<uint>();
+        var origin = minimum-new Vector3(spacing);
+        for (var z=1;z<depth-1;z++)
+        {
+            stop.ThrowIfCancellationRequested();
+            for (var y=1;y<height-1;y++)
+            for (var x=1;x<width-1;x++)
+                volume[Grid(x,y,z)] = inside(origin + spacing*new Vector3(x,y,z));
+        }
+        var offsets = new[] { 0,1,width,width+1,width*height,width*height+1,width*(height+1),width*(height+1)+1 };
+        var corners = Enumerable.Range(0,8).Select(i => new Vector3(i&1,(i>>1)&1,(i>>2)&1)).ToArray();
+        for (var z=0;z<depth-1;z++)
+        {
+            stop.ThrowIfCancellationRequested();
+            for (var y=0;y<height-1;y++)
+            for (var x=0;x<width-1;x++)
+            {
+                var cell = Grid(x,y,z);
+                var midpoint = Vector3.Zero;
+                var crossings = 0;
+                for (var i=0;i<8;i++)
+                for (var axis=1;axis<=4;axis*=2)
+                {
+                    if ((i&axis)!=0 || volume[cell+offsets[i]]==volume[cell+offsets[i|axis]]) continue;
+                    midpoint += .5f*(corners[i]+corners[i|axis]);
+                    crossings++;
+                }
+                if (crossings == 0) continue;
+                vertices[cell] = positions.Count;
+                positions.Add(origin + spacing*(new Vector3(x,y,z)+midpoint/crossings));
+                // Dual faces wrap each crossed edge. Their winding points from solid to air.
+                if (y>0 && z>0 && volume[cell]!=volume[cell+1])
+                    Quad(cell,cell-width,cell-width-width*height,cell-width*height);
+                if (x>0 && z>0 && volume[cell]!=volume[cell+width])
+                    Quad(cell,cell-width*height,cell-width*height-1,cell-1);
+                if (x>0 && y>0 && volume[cell]!=volume[cell+width*height])
+                    Quad(cell,cell-1,cell-1-width,cell-width);
+            }
+        }
+        if (indices.Count == 0)
+            throw new InvalidDataException("Les silhouettes d’ajustement ne délimitent aucun volume commun. Vérifiez leur échelle et leur alignement.");
+        var normals = new Vector3[positions.Count];
+        for (var i=0;i<indices.Count;i+=3)
+        {
+            var a=(int)indices[i];
+            var b=(int)indices[i+1];
+            var c=(int)indices[i+2];
+            var normal=Vector3.Cross(positions[b]-positions[a],positions[c]-positions[a]);
+            normals[a]+=normal;
+            normals[b]+=normal;
+            normals[c]+=normal;
+        }
+        for (var i=0;i<normals.Length;i++)
+            normals[i]=normals[i].LengthSquared()>1e-16f ? Vector3.Normalize(normals[i]) : Vector3.UnitY;
+        return new("Enveloppe issue des silhouettes",0,positions.ToArray(),normals,null,indices.ToArray());
+
+        int Grid(int x,int y,int z) => (z*height+y)*width+x;
+        static float minDimension(Vector3 size) => Math.Min(size.X,Math.Min(size.Y,size.Z));
+        void Quad(int a,int b,int c,int d)
+        {
+            if (vertices[b]<0 || vertices[c]<0 || vertices[d]<0) return;
+            if (!volume[a]) (b,d)=(d,b);
+            var (i,j,k,l)=((uint)vertices[a],(uint)vertices[b],(uint)vertices[c],(uint)vertices[d]);
+            indices.Add(i); indices.Add(j); indices.Add(k);
+            indices.Add(i); indices.Add(k); indices.Add(l);
+        }
+    }
+}

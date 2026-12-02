@@ -103,29 +103,40 @@ internal static class AutoMeshCalibration
         using var paint = new SKPaint { IsAntialias = true };
         using var font = new SKFont(SKTypeface.Default,width/90f);
         var marks = new List<object>();
-        const int steps = 16;
+        const int steps = AutoMeshUvMarker.Grid;
         for (var y=0;y<steps;y++)
         for (var x=0;x<steps;x++)
         {
-            var u=(x+.5f)/steps;
-            var v=(y+.5f)/steps;
+            var code = y*steps+x;
+            var uv = AutoMeshUvMarker.Coordinates(code);
+            var (u,v) = (uv.X,uv.Y);
             var rect=new SKRect(width*x/(float)steps,height*y/(float)steps,width*(x+1)/(float)steps,height*(y+1)/(float)steps);
             paint.Color = ((x+y)&1)==0 ? new SKColor(14,86,127) : new SKColor(167,74,35);
             canvas.DrawRect(rect,paint);
+            var size = Math.Min(width,height)/(float)steps/2;
+            var cell = size/AutoMeshUvMarker.Cells;
+            var left = u*width-size/2;
+            var top = v*height-size/2;
+            paint.IsAntialias = false;
             paint.Color = SKColors.White;
-            paint.StrokeWidth = Math.Max(1f,width/1200f);
-            var arm = width/130f;
-            canvas.DrawLine(u*width-arm,v*height,u*width+arm,v*height,paint);
-            canvas.DrawLine(u*width,v*height-arm,u*width,v*height+arm,paint);
+            canvas.DrawRect(left-cell,top-cell,size+2*cell,size+2*cell,paint);
+            for (var row=0; row<AutoMeshUvMarker.Cells; row++)
+            for (var column=0; column<AutoMeshUvMarker.Cells; column++)
+            {
+                paint.Color = AutoMeshUvMarker.IsLight(code,column,row) ? SKColors.White : SKColors.Black;
+                canvas.DrawRect(left+column*cell,top+row*cell,cell,cell,paint);
+            }
+            paint.IsAntialias = true;
+            paint.Color = SKColors.White;
             var id=$"{(char)('A'+y)}{x+1:00}";
             canvas.DrawText(id,rect.Left+width/150f,rect.Top+height/70f,SKTextAlign.Left,font,paint);
-            marks.Add(new { id,u,v });
+            marks.Add(new { id,code,u,v });
         }
         canvas.Flush();
         return new Dictionary<string, byte[]>
         {
             ["customskin.tga"] = LiveryTextures.Tga(width,height,bitmap.GetPixelSpan(),rle:false),
-            ["reperes-uv.json"] = JsonSerializer.SerializeToUtf8Bytes(new { version=1, project.Game, project.Vehicle, project.GuideHash, marks },
+            ["reperes-uv.json"] = JsonSerializer.SerializeToUtf8Bytes(new { version=2, project.Game, project.Vehicle, project.GuideHash, marks },
                 new JsonSerializerOptions { WriteIndented=true })
         };
     }

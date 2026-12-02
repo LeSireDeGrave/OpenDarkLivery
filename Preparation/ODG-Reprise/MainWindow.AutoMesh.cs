@@ -13,7 +13,8 @@ public partial class MainWindow
 {
     private bool _autoMeshBusy;
 
-    internal async Task<AutoMeshBuild?> GenerateAutoMeshAsync(Document document, LiveryProject project, AutoMeshProfile profile)
+    internal async Task<AutoMeshBuild?> GenerateAutoMeshAsync(Document document, LiveryProject project, AutoMeshProfile profile,
+        AutoMeshMultiViewInput? multiView = null, string? referenceFolder = null)
     {
         if (_autoMeshBusy || !AutoMesh.Supports(project) || !ReferenceEquals(document.Livery, project)) return null;
         if (LiveryTextures.ArtworkGuide(document, project) is not { } guide)
@@ -34,7 +35,7 @@ public partial class MainWindow
                     selected = WorkshopUvProfile.Read(stream, key, decode: false);
                 }
                 else if (File.Exists(location)) selected = WorkshopUvProfile.Read(location, key);
-                return AutoMesh.Generate(guide, mask, profile, selected);
+                return AutoMesh.Generate(guide, mask, profile, selected, multiView, referenceFolder);
             });
             if (!ReferenceEquals(document.Livery, project)) return null;
             await Task.Run(() =>
@@ -43,8 +44,9 @@ public partial class MainWindow
                 var source = StudioModel.Read(path);
                 var mesh = source.Mesh(0, 0);
                 if (!mesh.HasActiveUvs) throw new InvalidDataException("AutoMesh n’a trouvé aucune surface de carrosserie peignable.");
-                var model = new LiveryModel(Path.GetFileName(path), mesh.Sha256, true, 0, 0, AutoMesh: result.Profile);
-                var provenance = WorkshopAsset.Read(path, "ODL AutoMesh · géométrie paramétrique générée localement · RSR-19");
+                var model = new LiveryModel(Path.GetFileName(path), mesh.Sha256, true, 0, 0, AutoMesh: result.Profile,
+                    AutoMeshComparison: result.MultiView);
+                var provenance = WorkshopAsset.Read(path, AutoMeshDescription(result.Profile.Fidelity));
                 _workshopCatalog.SavePreparedModel(project with { Model = model }, source.Package(), provenance);
             });
             if (!ReferenceEquals(document.Livery, project)) return null;
@@ -63,8 +65,63 @@ public partial class MainWindow
     {
         AutoMeshFidelity.ReferenceRefined => "AutoMesh · volumes affinés par références",
         AutoMeshFidelity.VerifiedUv => "AutoMesh · correspondances UV vérifiées",
+        AutoMeshFidelity.MultiView => "AutoMesh · silhouettes multivues · UV à vérifier",
         _ => "AutoMesh · géométrie et affectations UV paramétriques"
     };
+
+    private async Task ReconstructAutoMeshAsync(Document document, LiveryProject project)
+    {
+        try
+        {
+            if (await PickAutoMeshReferencesAsync() is not { } path) return;
+            var input = await Task.Run(() => ReadAutoMeshReferences(path));
+            if (await GenerateAutoMeshAsync(document, project, project.Model?.AutoMesh ?? AutoMesh.Porsche,
+                    input, Path.GetDirectoryName(path)) is { MultiView: { } report })
+                await ShowAutoMeshComparisonAsync(report);
+        }
+        catch (Exception error) { await OdlMessage("Reconstruction multivue", error.GetBaseException().Message); }
+    }
+
+    private async Task ExportAutoMeshEnvelopeAsync(LiveryProject project)
+    {
+        try
+        {
+            if (await PickAutoMeshReferencesAsync() is not { } path) return;
+            var bytes = await Task.Run(() =>
+            {
+                var input = ReadAutoMeshReferences(path);
+                var mesh = AutoMeshMultiView.Reconstruct(input, Path.GetDirectoryName(path)!, project.GuideHash);
+                return StudioModel.WriteAutoMesh([mesh]);
+            });
+            var file = await StorageProvider.SaveFilePickerAsync(new()
+            {
+                Title = "Exporter l’enveloppe multivue",
+                SuggestedFileName = "Enveloppe-AutoMesh.glb",
+                DefaultExtension = "glb",
+                FileTypeChoices = [new("Scène glTF binaire") { Patterns = ["*.glb"] }]
+            });
+            if (file?.TryGetLocalPath() is { } output) await File.WriteAllBytesAsync(output, bytes);
+        }
+        catch (Exception error) { await OdlMessage("Enveloppe multivue", error.GetBaseException().Message); }
+    }
+
+    private Task<string?> PickAutoMeshReferencesAsync() =>
+        PickWorkshopFile("Profil de reconstruction multivue", new FilePickerFileType("Profil AutoMesh multivue")
+        { Patterns = ["*.json"] });
+
+    private static AutoMeshMultiViewInput ReadAutoMeshReferences(string path)
+    {
+        using var stream = File.OpenRead(path);
+        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        options.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+        return JsonSerializer.Deserialize<AutoMeshMultiViewInput>(stream, options)
+            ?? throw new InvalidDataException("Profil multivue vide.");
+    }
+
+    private Task ShowAutoMeshComparisonAsync(AutoMeshMultiViewReport report) =>
+        OdlMessage("Comparaison des silhouettes",
+            report.Provenance + "\n\n" + string.Join("\n", System.Linq.Enumerable.Select(report.Views, view =>
+                $"{view.View} ({(view.Holdout ? "contrôle" : "ajustement")}) · {view.InitialIoU:P1} → {view.RefinedIoU:P1}")));
 
     private async Task RefineAutoMeshAsync(Document document, LiveryProject project)
     {

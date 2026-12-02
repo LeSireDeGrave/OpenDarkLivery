@@ -65,7 +65,7 @@ internal sealed partial class StudioModel
         return new(buffer.ToArray());
     }
 
-    internal static StudioModel ReadBundle(OdlAttachment bundle)
+    internal static StudioModel ReadBundle(OdlAttachment bundle, Action<byte[]>? retainRootGlb = null)
     {
         using var input = new BinaryReader(new MemoryStream(bundle.Bytes, writable: false), Encoding.UTF8);
         if (input.ReadString() != "ODL-MODEL-1") throw new InvalidDataException("Signature du modèle incorporé invalide.");
@@ -90,6 +90,12 @@ internal sealed partial class StudioModel
         return ReadCore(path, new StudioModel(path, files), result =>
         {
             if (result._files.Count != files.Count) throw new InvalidDataException("Ressource du modèle incorporé inutilisée.");
+            if (retainRootGlb != null)
+            {
+                if (files.Count != 1 || !string.Equals(Path.GetExtension(root),".glb",StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Cette opération attend un GLB autonome incorporé.");
+                retainRootGlb(files[root]);
+            }
         });
     }
 

@@ -61,7 +61,7 @@ internal sealed partial class StudioModel
         var root = new JsonObject
         {
             ["asset"] = new JsonObject { ["version"] = "2.0", ["generator"] = "OpenDarkLivery AutoMesh" },
-            ["scene"] = 0, ["scenes"] = new JsonArray(new JsonObject { ["name"] = "AutoMesh Porsche RSR-19", ["nodes"] = scene }),
+            ["scene"] = 0, ["scenes"] = new JsonArray(new JsonObject { ["name"] = "AutoMesh", ["nodes"] = scene }),
             ["nodes"] = nodes, ["meshes"] = meshes, ["materials"] = materials, ["accessors"] = accessors,
             ["bufferViews"] = views, ["buffers"] = new JsonArray(new JsonObject { ["byteLength"] = buffer.Length })
         };
