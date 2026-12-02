@@ -98,9 +98,19 @@ internal sealed record LiveryRasterLayer(int Width, int Height, RasterBlend Blen
 
 internal sealed record LiveryUvCoverage(Guid Layer, string GuideHash, string PixelsHash);
 
+internal enum StudioPaintChannel { Metallic = 1, Roughness, Normal, Clearcoat, ClearcoatRoughness, Occlusion, Alpha }
+internal enum StudioProceduralSource { None, Constant, Checker, Carbon }
+internal sealed record StudioChannelNode(StudioPaintChannel Output, StudioProceduralSource Source, double Low, double High, double Scale)
+{
+    internal bool IsValid => Enum.IsDefined(Output) && Enum.IsDefined(Source) && Source != StudioProceduralSource.None
+        && Low is >= 0 and <= 1 && High is >= 0 and <= 1 && double.IsFinite(Scale) && Scale > 0;
+}
+
 internal sealed record LiveryLayerSettings(Guid Layer, double Opacity = 1, bool? Export = null, string? Group = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    LiveryRasterLayer? Raster = null);
+    LiveryRasterLayer? Raster = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    StudioPaintChannel? StudioChannel = null);
 
 internal sealed record LiveryProject(string Game, string Vehicle, string VehicleClass, string Template, int Width, int Height,
     Guid GuideLayer, Guid? RegionLayer, Guid? ProtectedLayer, bool LevelsPrepared,
@@ -120,13 +130,16 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     LiveryUvCoverage? UvCoverage = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    int UvPadding = 0)
+    int UvPadding = 0,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    StudioChannelNode[]? StudioMaterialNodes = null)
 {
     internal bool IsTechnical(Guid id) => id == GuideLayer || id == RegionLayer || id == ProtectedLayer
         || UvCoverage?.Layer == id || TemplateLayers?.Contains(id) == true;
-    internal bool IsVariantLayer(Guid id) => Variants.Any(variant => variant.CustomLayer == id);
+    internal bool IsVariantLayer(Guid id) => Variants?.Any(variant => variant?.CustomLayer == id) == true;
     internal bool IsPaintLayer(Guid id) => Paint?.Layer == id || PaintCopies?.Any(copy => copy.Layer == id) == true;
     internal bool IsRasterLayer(Guid id) => LayerSettings?.Any(settings => settings.Layer == id && settings.Raster != null) == true;
+    internal bool IsStudioChannel(Guid id) => LayerSettings?.Any(settings => settings.Layer == id && settings.StudioChannel.HasValue) == true;
 
     internal LiveryLayerSettings Settings(ILayer layer) =>
         LayerSettings?.FirstOrDefault(settings => settings.Layer == layer.Id) ?? new(layer.Id);
@@ -137,7 +150,8 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
         LayerSettings?.FirstOrDefault(settings => settings.Layer == layer.Id)?.Export ?? layer.IsVisible;
 
     internal bool IncludesPaintLayer(ILayer layer, LiveryVariant? variant) =>
-        !IsTechnical(layer.Id) && (variant?.CustomLayer == layer.Id || (IsExportVisible(layer) && !IsVariantLayer(layer.Id)));
+        !IsTechnical(layer.Id) && !IsStudioChannel(layer.Id)
+        && (variant?.CustomLayer == layer.Id || (IsExportVisible(layer) && !IsVariantLayer(layer.Id)));
 
     internal void Validate()
     {
@@ -167,12 +181,16 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
             || (AceEvo != null && (Game != "acevo" || !AceEvo.IsValid(GuideHash)))
             || (Paint != null && !ValidPaint(Paint))
             || UvPadding is < 0 or > 32
+            || (StudioMaterialNodes is { } nodes && (nodes.Any(node => node is not { IsValid: true })
+                || nodes.Select(node => node.Output).Distinct().Count() != nodes.Length))
             || (UvCoverage is { } coverage && (coverage.Layer == Guid.Empty || coverage.Layer == GuideLayer
                 || coverage.Layer == RegionLayer || coverage.Layer == ProtectedLayer || TemplateLayers?.Contains(coverage.Layer) == true
                 || !Hash(coverage.GuideHash) || !Hash(coverage.PixelsHash)))
             || (LayerSettings is { } settings && (settings.Any(item => item == null || item.Layer == Guid.Empty || IsTechnical(item.Layer)
                     || !double.IsFinite(item.Opacity) || item.Opacity is < 0 or > 1 || item.Raster is { IsValid: false }
                     || item.Raster != null && IsPaintLayer(item.Layer)
+                    || item.StudioChannel is { } channel && (!Enum.IsDefined(channel) || item.Raster == null
+                        || IsPaintLayer(item.Layer) || IsVariantLayer(item.Layer))
                     || item.Group is { } group && (group.Length > 80 || string.IsNullOrWhiteSpace(group)))
                 || settings.Select(item => item.Layer).Distinct().Count() != settings.Length))
             || (PaintCopies is { } copies && (Paint == null || copies.Length > 8 || copies.Any(copy => !ValidPaint(copy))

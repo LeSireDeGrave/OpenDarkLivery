@@ -449,12 +449,14 @@ public partial class MainWindow
             LiveryTextures.TechnicalImage(document, project.ProtectedLayer, project.ProtectedHash), project.Width,
             project.Height, variant, preserveAlpha: StudioModelPreservesAlpha(mesh, project)) : null;
         var otherAtlases = CaptureOtherStudioAtlases(document, source);
+        var pbrExport = !Path.GetExtension(path).Equals(".obj", StringComparison.OrdinalIgnoreCase);
+        var channels = pbrExport && paint != null ? CaptureStudioChannels(document, project, project.Width, project.Height) : null;
         return Task.Run(() =>
         {
-            var paints = otherAtlases.Select(atlas => new ModelPaint(atlas.Uv, atlas.Material,
-                LiveryTextures.EncodePng(atlas.Width, atlas.Height, atlas.Pixels))).ToList();
-            if (paint != null) paints.Add(new(model.UvSet ?? 0, model.Material,
-                LiveryTextures.EncodePng(project.Width, project.Height, paint)));
+            var paints = otherAtlases.Select(atlas => StudioMaterialBaking.Bake(atlas.Pixels, atlas.Width, atlas.Height,
+                atlas.Uv, atlas.Material, source, pbrExport ? atlas.Channels : null)).ToList();
+            if (paint != null) paints.Add(StudioMaterialBaking.Bake(paint, project.Width, project.Height,
+                model.UvSet ?? 0, model.Material, source, channels));
             var name = Path.GetFileName(path);
             var files = source.Export(name, paints.ToArray());
             var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;

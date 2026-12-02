@@ -106,7 +106,9 @@ internal sealed partial class StudioModel
                 Math.Clamp(F(ext?["KHR_materials_clearcoat"]?["clearcoatFactor"]), 0, 1),
                 ext?["KHR_materials_unlit"] != null,
                 Math.Clamp(F(ext?["KHR_materials_clearcoat"]?["clearcoatRoughnessFactor"]), 0, 1),
-                material["extras"] is JsonObject extras && S(extras["odlProceduralFinish"]) == "carbon");
+                material["extras"] is JsonObject extras && S(extras["odlProceduralFinish"]) == "carbon",
+                Binding(ext?["KHR_materials_clearcoat"]?["clearcoatTexture"]),
+                Binding(ext?["KHR_materials_clearcoat"]?["clearcoatRoughnessTexture"]));
             var transmission = Math.Clamp(F(material["extensions"]?["KHR_materials_transmission"]?["transmissionFactor"]), 0, 1);
             var alphaMode = S(material["alphaMode"], "OPAQUE");
             if (transmission > 0 && alphaMode == "OPAQUE")

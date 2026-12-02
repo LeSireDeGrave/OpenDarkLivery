@@ -131,6 +131,8 @@ internal static class LiveryPreviewRenderer
             var normalMap = Map(pbr?.Normal);
             var aoMap = Map(pbr?.Occlusion);
             var emissiveMap = Map(pbr?.Emissive);
+            var coatMap = Map(pbr?.Coat);
+            var coatRoughnessMap = Map(pbr?.CoatRoughness);
             var tangent = Vector3.Zero;
             var handedness = 1f;
             if (normalMap is { } mapped)
@@ -229,10 +231,11 @@ internal static class LiveryPreviewRenderer
                             ? Vector3.Clamp(rgb * (tintedFinish.WhiteGain ?? Vector3.One) * MathF.Pow(2, tintedFinish.Exposure), Vector3.Zero, Vector3.One)
                             : tintedFinish.Shade(rgb, pixelNormal, -Vector3.UnitZ, key, fill,
                                 Math.Clamp(material.Metallic * mr.Z, 0, 1), Math.Clamp(material.Roughness * mr.Y, 0, 1),
-                                Math.Clamp(occlusion, 0, 1), emission, pbr?.Clearcoat ?? 0,
+                                Math.Clamp(occlusion, 0, 1), emission, (pbr?.Clearcoat ?? 0) * (coatMap?.Sample(wa, wb, wc, weight).X ?? 1),
                                 tintedFinish.KeyDistance > 0 || tintedFinish.FillDistance > 0
                                     ? (positions[face.A.Position] * wa + positions[face.B.Position] * wb + positions[face.C.Position] * wc) / weight
-                                    : default, environmentRotation, pbr?.ClearcoatRoughness ?? .15f);
+                                    : default, environmentRotation, (pbr?.ClearcoatRoughness ?? .15f)
+                                        * (coatRoughnessMap?.Sample(wa, wb, wc, weight).Y ?? 1));
                     }
                     if (scene?.Shadow == true && mesh.ContactShadow is { } contact && mesh.IsScenery(face.Material))
                         shaded *= contact.At((mesh.Positions[face.A.Position] * wa + mesh.Positions[face.B.Position] * wb

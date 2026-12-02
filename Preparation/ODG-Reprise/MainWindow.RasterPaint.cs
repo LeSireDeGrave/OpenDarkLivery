@@ -484,12 +484,13 @@ public partial class MainWindow
     private static LiveryProject WithRasterSettings(LiveryProject project, LiveryLayerSettings settings) =>
         project with { LayerSettings = [.. (project.LayerSettings ?? []).Where(entry => entry.Layer != settings.Layer), settings] };
 
-    private void AddRasterLayer()
+    private void AddRasterLayer(StudioPaintChannel? channel = null)
     {
         if (_viewModel?.Document is not Document { Livery: { } project } document || IsFinalArtworkPreview) return;
         var layer = NewRasterLayer(document);
+        if (channel is { } material) layer.Name = "PBR · " + StudioMaterialBaking.Name(material);
         var size = RasterSize(project);
-        var settings = new LiveryLayerSettings(layer.Id, Raster: new(size.Width, size.Height));
+        var settings = new LiveryLayerSettings(layer.Id, Raster: new(size.Width, size.Height), StudioChannel: channel);
         var updated = WithRasterSettings(project, settings);
         document.History.Push(new LiveryEdit("Créer un calque raster", () =>
         {

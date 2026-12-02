@@ -303,6 +303,9 @@ public partial class MainWindow
         }
         else if (_viewModel?.Document is not Document { StudioAtlases: not null })
             resources.Children.Add(LiveryRow(LiveryButton("Remplacer le modèle 3D…", () => OnLiveryPreview(null, new RoutedEventArgs()))));
+        if (project.Model is { Material: >= 0 } && _liveryMesh is { HasActiveUvs: true } pbrMesh
+            && _viewModel?.Document is Document pbrDocument)
+            resources.Children.Add(LiveryButton("Canaux de matériau PBR…", async () => await ShowStudioMaterialChannels(pbrDocument, pbrMesh)));
         if (project.Model is { UvSet: not null } && _viewModel?.Document is Document modelDocument)
         {
             var portable = modelDocument.PortableModel != null;

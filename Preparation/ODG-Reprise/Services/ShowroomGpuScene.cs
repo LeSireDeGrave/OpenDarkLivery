@@ -16,7 +16,8 @@ internal sealed record GpuShowroomFrame(LiveryCamera Camera, ShowroomScene Scene
 
 [StructLayout(LayoutKind.Sequential)]
 internal readonly record struct GpuShowroomVertex(Vector3 Position, Vector3 Normal, Vector2 Paint, Vector2 Base,
-    Vector2 Metal, Vector2 NormalUv, Vector2 Ao, Vector2 Emission, Vector3 Corner, float Island, float Surface);
+    Vector2 Metal, Vector2 NormalUv, Vector2 Ao, Vector2 Emission, Vector3 Corner, float Island, float Surface,
+    Vector2 Coat, Vector2 CoatRoughness);
 internal sealed record GpuBatch(int Material, bool Painted, int First, int Count, Vector3 Center);
 internal sealed record GpuShowroomMesh(GpuShowroomVertex[] Vertices, int[] Indices, GpuBatch[] Batches,
     IReadOnlyDictionary<string, int> Surfaces)
@@ -61,9 +62,11 @@ internal sealed record GpuShowroomMesh(GpuShowroomVertex[] Vertices, int[] Indic
                 var normals = Map(pbr?.Normal);
                 var ao = Map(pbr?.Occlusion);
                 var emissive = Map(pbr?.Emissive);
-                Add(face.A, a, Vector3.UnitX, paint?.A, metal.A, normals.A, ao.A, emissive.A);
-                Add(face.B, b, Vector3.UnitY, paint?.B, metal.B, normals.B, ao.B, emissive.B);
-                Add(face.C, c, Vector3.UnitZ, paint?.C, metal.C, normals.C, ao.C, emissive.C);
+                var coat = Map(pbr?.Coat);
+                var coatRoughness = Map(pbr?.CoatRoughness);
+                Add(face.A, a, Vector3.UnitX, paint?.A, metal.A, normals.A, ao.A, emissive.A, coat.A, coatRoughness.A);
+                Add(face.B, b, Vector3.UnitY, paint?.B, metal.B, normals.B, ao.B, emissive.B, coat.B, coatRoughness.B);
+                Add(face.C, c, Vector3.UnitZ, paint?.C, metal.C, normals.C, ao.C, emissive.C, coat.C, coatRoughness.C);
                 center += a + b + c;
 
                 (Vector2 A, Vector2 B, Vector2 C) Map(ModelPbrMap? binding)
@@ -72,11 +75,11 @@ internal sealed record GpuShowroomMesh(GpuShowroomVertex[] Vertices, int[] Indic
                     return uv;
                 }
                 void Add(MeshCorner corner, Vector3 position, Vector3 barycentric, Vector2? secondary,
-                    Vector2 metallic, Vector2 normalMap, Vector2 occlusion, Vector2 emission)
+                    Vector2 metallic, Vector2 normalMap, Vector2 occlusion, Vector2 emission, Vector2 coatUv, Vector2 coatRoughnessUv)
                 {
                     var vertex = new GpuShowroomVertex(position, corner.Normal >= 0 && source != null ? source.Normal(corner.Normal) : normal,
                         secondary ?? mesh.Uvs[corner.Uv], corner.MaterialUv >= 0 ? mesh.Uvs[corner.MaterialUv] : mesh.Uvs[corner.Uv],
-                        metallic, normalMap, occlusion, emission, barycentric, mesh.Islands[index], surface);
+                        metallic, normalMap, occlusion, emission, barycentric, mesh.Islands[index], surface, coatUv, coatRoughnessUv);
                     if (!unique.TryGetValue(vertex, out var id))
                     {
                         id = vertices.Count;

@@ -15,6 +15,8 @@ internal static class ShowroomGpuShaders
         layout(location=8) in vec3 corner;
         layout(location=9) in float island;
         layout(location=10) in float surface;
+        layout(location=11) in vec2 coatUv;
+        layout(location=12) in vec2 coatRoughnessUv;
 
         uniform mat4 rotation;
         uniform vec2 projectionScale;
@@ -35,6 +37,8 @@ internal static class ShowroomGpuShaders
         out vec2 bump;
         out vec2 ao;
         out vec2 emission;
+        out vec2 varnish;
+        out vec2 varnishRoughness;
         out vec3 bary;
         flat out float islandId;
         flat out float surfaceId;
@@ -58,6 +62,7 @@ internal static class ShowroomGpuShaders
             vertexNormal = (rotation * vec4(normal, 0.0)).xyz;
             paint = paintUv; base = baseUv; metal = metalUv; bump = normalUv;
             ao = aoUv; emission = emissionUv; bary = corner; islandId = island; surfaceId = surface;
+            varnish = coatUv; varnishRoughness = coatRoughnessUv;
         }
         """;
 
@@ -71,6 +76,8 @@ internal static class ShowroomGpuShaders
         in vec2 bump;
         in vec2 ao;
         in vec2 emission;
+        in vec2 varnish;
+        in vec2 varnishRoughness;
         in vec3 bary;
         flat in float islandId;
         flat in float surfaceId;
@@ -78,6 +85,7 @@ internal static class ShowroomGpuShaders
 
         uniform int background, environment, mode, finishMode, painted, hasPaint, hasBase, alphaMode, unlit, proceduralCarbon;
         uniform int hasMetal, hasNormal, hasAo, hasEmission, hasOpacity, hasHdri, hasBackdrop, hasSelection, showHover;
+        uniform int hasCoat, hasCoatRoughness;
         uniform int hasIslands;
         uniform int reflections, floorEnabled, shadowEnabled;
         uniform int scenery;
@@ -93,7 +101,10 @@ internal static class ShowroomGpuShaders
         uniform float hdrMaxLod;
         uniform vec4 basePlacement, metalPlacement, normalPlacement, aoPlacement, emissionPlacement;
         uniform vec3 baseSampling, metalSampling, normalSampling, aoSampling, emissionSampling;
+        uniform vec4 coatPlacement, coatRoughnessPlacement;
+        uniform vec3 coatSampling, coatRoughnessSampling;
         uniform sampler2D paintTex, baseTex, metalTex, normalTex, aoTex, emissionTex, opacityTex, hdriTex, selectionTex, islandsTex;
+        uniform sampler2D coatTex, coatRoughnessTex;
         uniform vec2 islandsSize;
 
         vec3 linearColor(vec3 color) {
@@ -238,15 +249,20 @@ internal static class ShowroomGpuShaders
             vec3 fresnel = mix(mix(vec3(0.04), color.rgb, m), vec3(1.0), pow(1.0-clamp(dot(n,view),0.0,1.0),5.0));
             float ambient = (environment == 2 ? 0.56 : 0.32) * occ;
             vec3 diffuse = 0.55 * lightGain.x * max(0.0,dot(n,keyLight)) * keyColor + 0.23 * lightGain.y * max(0.0,dot(n,fillLight)) * fillColor;
+            float localCoat = coat;
+            if (hasCoat != 0) localCoat *= texture(coatTex, place(varnish, coatPlacement, coatSampling)).r;
+            float localCoatRoughness = coatRoughness;
+            if (hasCoatRoughness != 0) localCoatRoughness *= texture(coatRoughnessTex,
+                place(varnishRoughness, coatRoughnessPlacement, coatRoughnessSampling)).g;
             vec3 reflection = reflections != 0 ? pow(nh,2.0+120.0*(1.0-r)*(1.0-r)) * (1.0-0.65*r) * lightGain.x * fresnel * keyColor
-                + vec3(coat * 0.24 * (1.0 - 0.65 * coatRoughness)
-                    * pow(nh, 2.0 + 115.0 * (1.0 - coatRoughness) * (1.0 - coatRoughness))) : vec3(0.0);
+                + vec3(localCoat * 0.24 * (1.0 - 0.65 * localCoatRoughness)
+                    * pow(nh, 2.0 + 115.0 * (1.0 - localCoatRoughness) * (1.0 - localCoatRoughness))) : vec3(0.0);
             if (hasHdri != 0) {
                 diffuse += ambient * environmentIrradiance(n);
                 if (reflections != 0) {
                     vec3 reflected = reflect(-view,n);
                     reflection += 0.17 * fresnel * environmentRadiance(reflected,r) / (1.0+r);
-                    if (coat > 0.0) reflection += coat * 0.0068 * environmentRadiance(reflected,coatRoughness);
+                    if (localCoat > 0.0) reflection += localCoat * 0.0068 * environmentRadiance(reflected,localCoatRoughness);
                 }
             } else diffuse += vec3(ambient);
             vec3 shaded = unlit != 0 && mode == 0 && finishMode == 0 ? color.rgb

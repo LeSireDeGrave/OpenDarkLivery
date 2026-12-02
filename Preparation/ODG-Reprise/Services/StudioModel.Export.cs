@@ -12,7 +12,7 @@ using SkiaSharp;
 
 namespace OpenDarkLivery.Candidate.Services;
 
-internal sealed record ModelPaint(int Uv, int? Material, byte[] Png);
+internal sealed record ModelPaint(int Uv, int? Material, byte[] Png, StudioMaterialMaps? Maps = null);
 
 internal sealed partial class StudioModel
 {
@@ -174,6 +174,10 @@ internal sealed partial class StudioModel
         {
             var uv = paint.Uv;
             var texture = AddTexture(root, data, new("image/png", paint.Png));
+            var metal = Texture(paint.Maps?.MetalRoughness);
+            var normal = Texture(paint.Maps?.Normal);
+            var occlusion = Texture(paint.Maps?.Occlusion);
+            var clearcoat = Texture(paint.Maps?.Clearcoat);
             var materials = EnsureArray(root, "materials");
             var primitives = Array(root, "meshes").SelectMany(mesh => Array(mesh, "primitives")).OfType<JsonObject>();
             foreach (var group in primitives.Where(p => Paints(I(p["material"], -1)) && p["attributes"]?[$"TEXCOORD_{uv}"] != null)
@@ -200,11 +204,40 @@ internal sealed partial class StudioModel
                 {
                     var textures = EnsureArray(root, "textures");
                     selectedTexture = textures.Count;
-                    textures.Add(new JsonObject { ["source"] = data.Count - 1, ["sampler"] = oldSampler });
+                    textures.Add(new JsonObject { ["source"] = I(textures[texture]?["source"]), ["sampler"] = oldSampler });
                 }
                 pbr["baseColorFactor"] = new JsonArray(1, 1, 1, oldAlpha);
                 pbr["baseColorTexture"] = new JsonObject { ["index"] = selectedTexture, ["texCoord"] = uv };
+                if (paint.Maps?.Alpha == true)
+                {
+                    material["alphaMode"] = "BLEND";
+                    pbr["baseColorFactor"]![3] = 1;
+                }
+                if (metal is { } mr)
+                {
+                    pbr["metallicRoughnessTexture"] = Slot(mr);
+                    pbr["metallicFactor"] = 1;
+                    pbr["roughnessFactor"] = 1;
+                }
+                if (normal is { } n) material["normalTexture"] = Slot(n);
+                if (occlusion is { } ao) material["occlusionTexture"] = Slot(ao);
+                if ((metal ?? normal ?? occlusion ?? clearcoat).HasValue && material["extensions"] is JsonObject materialModes)
+                    materialModes.Remove("KHR_materials_unlit");
+                if (clearcoat is { } coat)
+                {
+                    const string extension = "KHR_materials_clearcoat";
+                    var used = EnsureArray(root, "extensionsUsed");
+                    if (!used.Any(item => S(item) == extension)) used.Add(extension);
+                    if (material["extensions"] is not JsonObject extensions) material["extensions"] = extensions = new();
+                    if (extensions[extension] is not JsonObject varnish) extensions[extension] = varnish = new();
+                    varnish["clearcoatFactor"] = 1;
+                    varnish["clearcoatRoughnessFactor"] = 1;
+                    varnish["clearcoatTexture"] = Slot(coat);
+                    varnish["clearcoatRoughnessTexture"] = Slot(coat);
+                }
             }
+            int? Texture(byte[]? png) => png == null ? null : AddTexture(root, data, new("image/png", png));
+            JsonObject Slot(int index) => new() { ["index"] = index, ["texCoord"] = uv };
         }
 
         var files = new Dictionary<string, byte[]>();

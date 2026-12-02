@@ -752,7 +752,8 @@ public partial class MainWindow
         var paintLayer = BasePaint.Pixels(document, project) != null ? project.Paint?.Layer : null;
         var scene = RasterExportScene.Capture(document, RasterExportScope.Document, [], null, copy => CreateShapeControl(copy, RenderText),
             includeLayer: layer => matchWorkingVisibility
-                ? layer.IsVisible && (layer.Id == paintLayer || ArtworkLayerRoles.ForLayer(document, layer) == ArtworkLayerRole.Decoration)
+                ? layer.IsVisible && !project.IsStudioChannel(layer.Id)
+                    && (layer.Id == paintLayer || ArtworkLayerRoles.ForLayer(document, layer) == ArtworkLayerRole.Decoration)
                 : (layer.Id == paintLayer && project.IsExportVisible(layer)) || ArtworkLayerRoles.IncludesPaintLayer(document, project, layer, variant),
             respectLayerVisibility: false, rootShapes: rootShapes,
             includeShape: (layer, shape) => layer.Id == paintLayer || ArtworkLayerRoles.ForShape(document, layer, shape) == ArtworkLayerRole.Decoration,

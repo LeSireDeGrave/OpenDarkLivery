@@ -105,7 +105,7 @@ public partial class MainWindow
             _artworkIsolation = WorkshopButton("Isoler", ToggleArtworkIsolation);
             _artworkIsolation.IsVisible = false;
             _studioLayerActions!.Children.Add(_artworkIsolation);
-            _studioLayerActions.Children.Add(WorkshopButton("+ Raster", AddRasterLayer));
+            _studioLayerActions.Children.Add(WorkshopButton("+ Raster", () => AddRasterLayer()));
             _groupStudioLayers = WorkshopButton("Grouper", () => GroupStudioLayers(false));
             _ungroupStudioLayers = WorkshopButton("Dégrouper", () => GroupStudioLayers(true));
             _groupStudioLayers.IsVisible = _ungroupStudioLayers.IsVisible = false;

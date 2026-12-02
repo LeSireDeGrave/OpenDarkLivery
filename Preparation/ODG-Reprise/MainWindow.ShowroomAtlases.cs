@@ -257,7 +257,8 @@ public partial class MainWindow
                     LiveryTextures.TechnicalImage(materialDocument, project.ProtectedLayer, project.ProtectedHash),
                     width, height, null, preserveAlpha: alpha, applyUvPadding: preview == null,
                     previewArea: preview != null ? new Avalonia.PixelRect(0, 0, width, height) : null);
-                return new(material, model.UvSet!.Value, width, height, pixels);
+                return new(material, model.UvSet!.Value, width, height, pixels,
+                    Channels: preview == null ? CaptureStudioChannels(materialDocument, project, width, height) : null);
             }
         }
         return skins.ToArray();

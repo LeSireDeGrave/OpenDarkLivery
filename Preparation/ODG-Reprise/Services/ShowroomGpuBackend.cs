@@ -67,7 +67,7 @@ internal sealed unsafe class ShowroomGpuBackend : IDisposable
             _ebo = gl.GenBuffer();
             gl.UseProgram(_program);
             var samplers = new[] { "paintTex", "baseTex", "metalTex", "normalTex", "aoTex", "emissionTex",
-                "opacityTex", "hdriTex", "selectionTex", "islandsTex" };
+                "opacityTex", "hdriTex", "selectionTex", "islandsTex", "coatTex", "coatRoughnessTex" };
             for (var unit = 0; unit < samplers.Length; unit++) I(samplers[unit], unit);
             Check("initialisation OpenGL");
         }
@@ -303,6 +303,8 @@ internal sealed unsafe class ShowroomGpuBackend : IDisposable
         BindMap("Normal", "normal", pbr?.Normal, 3);
         BindMap("Ao", "ao", pbr?.Occlusion, 4);
         BindMap("Emission", "emission", pbr?.Emissive, 5);
+        BindMap("Coat", "coat", pbr?.Coat, 10);
+        BindMap("CoatRoughness", "coatRoughness", pbr?.CoatRoughness, 11);
         _gl.DrawElements(GL_TRIANGLES, batch.Count, GL_UNSIGNED_INT, (nint)(batch.First * sizeof(int)));
 
         bool Image(int? id, int unit)
@@ -435,7 +437,7 @@ internal sealed unsafe class ShowroomGpuBackend : IDisposable
             _gl.BufferData(ArrayBuffer, (nint)(value.Vertices.LongLength * stride), (nint)vertices, StaticDraw);
         fixed (int* indices = value.Indices)
             _gl.BufferData(ElementBuffer, (nint)(value.Indices.LongLength * sizeof(int)), (nint)indices, StaticDraw);
-        int[] widths = [3, 3, 2, 2, 2, 2, 2, 2, 3, 1, 1];
+        int[] widths = [3, 3, 2, 2, 2, 2, 2, 2, 3, 1, 1, 2, 2];
         var offset = 0;
         for (var slot = 0; slot < widths.Length; slot++)
         {
