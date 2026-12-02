@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+
+namespace OpenDarkLivery.Candidate.Services;
+
+internal sealed class AutoMeshSurfaceIndex
+{
+    internal readonly record struct Face(Vector3 A, Vector3 B, Vector3 C)
+    {
+        internal Vector3 Center => (A + B + C) / 3;
+        internal Vector3 Normal => Vector3.Normalize(Vector3.Cross(B - A, C - A));
+    }
+
+    internal readonly record struct Hit(Vector3 Point, float Distance, int Triangle);
+    private readonly record struct Bounds(Vector3 Low, Vector3 High)
+    {
+        internal float DistanceSquared(Vector3 point)
+        {
+            var delta = point - Vector3.Clamp(point, Low, High);
+            return delta.LengthSquared();
+        }
+    }
+    private sealed record Node(Bounds Bounds, int Start, int Count, Node? Left = null, Node? Right = null);
+    private readonly Face[] _faces;
+    private readonly Vector3[] _normals;
+    private readonly int[] _order;
+    private readonly Node _root;
+
+    internal AutoMeshSurfaceIndex(IEnumerable<Face> faces)
+    {
+        _faces = faces.ToArray();
+        if (_faces.Length == 0) throw new ArgumentException("Surface triangulée vide.", nameof(faces));
+        _normals = _faces.Select(face => face.Normal).ToArray();
+        _order = Enumerable.Range(0, _faces.Length).ToArray();
+        _root = Build(0, _faces.Length);
+    }
+
+    internal static IEnumerable<Face> Faces(AutoMeshPart part)
+    {
+        for (var i = 0; i < part.Indices.Length; i += 3)
+            yield return new(part.Points[part.Indices[i]], part.Points[part.Indices[i + 1]], part.Points[part.Indices[i + 2]]);
+    }
+
+    internal Hit? Nearest(Vector3 point, float radius = float.PositiveInfinity, Vector3? normal = null)
+    {
+        var maximum = radius * radius;
+        var nearest = Vector3.Zero;
+        var id = -1;
+        Visit(_root);
+        return id < 0 ? null : new(nearest, MathF.Sqrt(maximum), id);
+
+        void Visit(Node node)
+        {
+            if (node.Bounds.DistanceSquared(point) > maximum) return;
+            if (node.Left is { } left && node.Right is { } right)
+            {
+                if (left.Bounds.DistanceSquared(point) > right.Bounds.DistanceSquared(point)) (left, right) = (right, left);
+                Visit(left);
+                Visit(right);
+                return;
+            }
+            for (var i = node.Start; i < node.Start + node.Count; i++)
+            {
+                var which = _order[i];
+                if (normal is { } n && !(Vector3.Dot(n, _normals[which]) > .12f)) continue;
+                var p = Closest(_faces[which], point);
+                var distance = Vector3.DistanceSquared(p, point);
+                if (distance > maximum) continue;
+                id = which;
+                maximum = distance;
+                nearest = p;
+            }
+        }
+    }
+
+    private Node Build(int start, int count)
+    {
+        var min = new Vector3(float.PositiveInfinity);
+        var max = new Vector3(float.NegativeInfinity);
+        for (var i = start; i < start + count; i++)
+        {
+            var f = _faces[_order[i]];
+            min = Vector3.Min(min, Vector3.Min(f.A, Vector3.Min(f.B, f.C)));
+            max = Vector3.Max(max, Vector3.Max(f.A, Vector3.Max(f.B, f.C)));
+        }
+        var bounds = new Bounds(min, max);
+        if (count <= 12) return new(bounds, start, count);
+        var extent = max - min;
+        var axis = extent.X >= Math.Max(extent.Y, extent.Z) ? 0 : extent.Y >= extent.Z ? 1 : 2;
+        Array.Sort(_order, start, count, Comparer<int>.Create((x, y) => _faces[x].Center[axis].CompareTo(_faces[y].Center[axis])));
+        var middle = count / 2;
+        return new(bounds, start, count, Build(start, middle), Build(start + middle, count - middle));
+    }
+
+    private static Vector3 Closest(Face face, Vector3 p)
+    {
+        var ab = face.B - face.A;
+        var ac = face.C - face.A;
+        var ap = p - face.A;
+        var d1 = Vector3.Dot(ab, ap);
+        var d2 = Vector3.Dot(ac, ap);
+        if (d1 <= 0 && d2 <= 0) return face.A;
+        var bp = p - face.B;
+        var d3 = Vector3.Dot(ab, bp);
+        var d4 = Vector3.Dot(ac, bp);
+        if (d3 >= 0 && d4 <= d3) return face.B;
+        var vc = d1 * d4 - d3 * d2;
+        if (vc <= 0 && d1 >= 0 && d3 <= 0) return face.A + ab * (d1 / (d1 - d3));
+        var cp = p - face.C;
+        var d5 = Vector3.Dot(ab, cp);
+        var d6 = Vector3.Dot(ac, cp);
+        if (d6 >= 0 && d5 <= d6) return face.C;
+        var vb = d5 * d2 - d1 * d6;
+        if (vb <= 0 && d2 >= 0 && d6 <= 0) return face.A + ac * (d2 / (d2 - d6));
+        var va = d3 * d6 - d5 * d4;
+        if (va <= 0 && d4 >= d3 && d5 >= d6)
+            return face.B + (face.C - face.B) * ((d4 - d3) / (d4 - d3 + d5 - d6));
+        var total = va + vb + vc;
+        return total == 0 ? face.A : face.A + (ab * vb + ac * vc) / total;
+    }
+}

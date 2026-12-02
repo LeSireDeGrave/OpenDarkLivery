@@ -103,7 +103,10 @@ internal sealed partial class StudioModel
                 Binding(material["occlusionTexture"], F(material["occlusionTexture"]?["strength"], 1)),
                 Binding(material["emissiveTexture"]), new Vector3(emission[0], emission[1], emission[2])
                     * F(ext?["KHR_materials_emissive_strength"]?["emissiveStrength"], 1),
-                F(ext?["KHR_materials_clearcoat"]?["clearcoatFactor"]), ext?["KHR_materials_unlit"] != null);
+                Math.Clamp(F(ext?["KHR_materials_clearcoat"]?["clearcoatFactor"]), 0, 1),
+                ext?["KHR_materials_unlit"] != null,
+                Math.Clamp(F(ext?["KHR_materials_clearcoat"]?["clearcoatRoughnessFactor"]), 0, 1),
+                material["extras"] is JsonObject extras && S(extras["odlProceduralFinish"]) == "carbon");
             var transmission = Math.Clamp(F(material["extensions"]?["KHR_materials_transmission"]?["transmissionFactor"]), 0, 1);
             var alphaMode = S(material["alphaMode"], "OPAQUE");
             if (transmission > 0 && alphaMode == "OPAQUE")
@@ -267,7 +270,7 @@ internal sealed partial class StudioModel
         var type = dimensions == 1 ? "SCALAR" : $"VEC{dimensions}";
         if (S(access["type"]) != type) throw new InvalidDataException($"Attribut glTF attendu · {type}");
         var count = I(access["count"], -1);
-        if (count is < 1 or > 600_000) throw new InvalidDataException("Nombre de valeurs glTF invalide.");
+        if (count < 1 || count > System.Array.MaxLength) throw new InvalidDataException("Nombre de valeurs glTF invalide.");
         var component = I(access["componentType"]);
         var data = access["bufferView"] != null ? View(I(access["bufferView"])) : default;
         var result = new ModelAccessor(data.Data, data.Stride, I(access["byteOffset"]), component,
@@ -282,6 +285,7 @@ internal sealed partial class StudioModel
                 I(indexes["componentType"]), 1, size, false);
             result.Sparse = new(View(I(values["bufferView"], -1)).Data, 0, I(values["byteOffset"]),
                 component, dimensions, size, result.Normalized);
+            RasterMemoryBudget.Ensure(checked(32L * size));
             result.SparseOffsets = new(size);
             for (var i = 0; i < size; i++)
             {

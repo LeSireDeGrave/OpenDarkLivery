@@ -148,6 +148,12 @@ internal static class LiveryPreviewRenderer
             var edgeA = 1.2f * Vector2.Distance(b.Screen, c.Screen) / Math.Abs(area);
             var edgeB = 1.2f * Vector2.Distance(c.Screen, a.Screen) / Math.Abs(area);
             var edgeC = 1.2f * Vector2.Distance(a.Screen, b.Screen) / Math.Abs(area);
+            var carbon = tintedFinish?.Finish == ShowroomFinish.Carbon
+                || pbr?.ProceduralCarbon == true && tintedFinish?.Finish == ShowroomFinish.Original;
+            var (modelA, modelB, modelC) = (mesh.Positions[face.A.Position], mesh.Positions[face.B.Position], mesh.Positions[face.C.Position]);
+            var carbonNormal = carbon ? Vector3.Normalize(Vector3.Cross(modelB - modelA, modelC - modelA)) : default;
+            var carbonFootprint = carbon ? Math.Max(Vector3.Distance(modelA, modelB) / Math.Max(.5f, Vector2.Distance(a.Screen, b.Screen)),
+                Vector3.Distance(modelA, modelC) / Math.Max(.5f, Vector2.Distance(a.Screen, c.Screen))) : 0;
             for (var y = top; y <= bottom; y++)
             {
             if ((y & 31) == 0) token.ThrowIfCancellationRequested();
@@ -216,12 +222,9 @@ internal static class LiveryPreviewRenderer
                                 if (perturbation.LengthSquared() > 1e-8f) pixelNormal = Vector3.Normalize(perturbation);
                             }
                         }
-                        if (tintedFinish.Finish == ShowroomFinish.Carbon)
-                        {
-                            var u = (int)MathF.Floor(uv.X * 320);
-                            var v = (int)MathF.Floor(uv.Y * 320);
-                            rgb *= ((u + v / 2) & 3) < 2 ? .26f : .52f;
-                        }
+                        if (carbon && float.IsFinite(carbonNormal.X))
+                            rgb *= ShowroomScene.CarbonWeave((wa * a.Weight * modelA + wb * b.Weight * modelB
+                                + wc * c.Weight * modelC) / weight, carbonNormal, carbonFootprint);
                         shaded = pbr?.Unlit == true && tintedFinish.Finish == ShowroomFinish.Original
                             ? Vector3.Clamp(rgb * (tintedFinish.WhiteGain ?? Vector3.One) * MathF.Pow(2, tintedFinish.Exposure), Vector3.Zero, Vector3.One)
                             : tintedFinish.Shade(rgb, pixelNormal, -Vector3.UnitZ, key, fill,
@@ -229,7 +232,7 @@ internal static class LiveryPreviewRenderer
                                 Math.Clamp(occlusion, 0, 1), emission, pbr?.Clearcoat ?? 0,
                                 tintedFinish.KeyDistance > 0 || tintedFinish.FillDistance > 0
                                     ? (positions[face.A.Position] * wa + positions[face.B.Position] * wb + positions[face.C.Position] * wc) / weight
-                                    : default, environmentRotation);
+                                    : default, environmentRotation, pbr?.ClearcoatRoughness ?? .15f);
                     }
                     if (scene?.Shadow == true && mesh.ContactShadow is { } contact && mesh.IsScenery(face.Material))
                         shaded *= contact.At((mesh.Positions[face.A.Position] * wa + mesh.Positions[face.B.Position] * wb

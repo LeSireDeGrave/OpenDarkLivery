@@ -88,7 +88,7 @@ internal static class AutoMeshPerspectiveHull
             throw new InvalidDataException("Les silhouettes ne bornent pas le volume. Ajoutez des vues recouvrantes prises de directions opposées.");
         var min = vertices.Aggregate(Vector3.Min);
         var max = vertices.Aggregate(Vector3.Max);
-        var hull = AutoMeshVisualHull.Reconstruct(min, max, spacing, Inside, token) with
+        var hull = AutoMeshVisualHull.Reconstruct(min, max, spacing, Inside, token, manifoldContour: true) with
         {
             Name = "Enveloppe approximée · silhouettes perspectives"
         };

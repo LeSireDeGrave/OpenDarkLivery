@@ -37,7 +37,8 @@ internal sealed record ModelTexturePlacement(Vector2 Offset, Vector2 Scale, floa
 }
 internal sealed record ModelPbrMap(int Image, int Uv, ModelTexturePlacement Placement, float Strength = 1);
 internal sealed record ModelPbr(ModelPbrMap? MetalRoughness, ModelPbrMap? Normal, ModelPbrMap? Occlusion,
-    ModelPbrMap? Emissive, Vector3 Emission, float Clearcoat, bool Unlit);
+    ModelPbrMap? Emissive, Vector3 Emission, float Clearcoat, bool Unlit, float ClearcoatRoughness = .15f,
+    bool ProceduralCarbon = false);
 internal sealed record ModelMaterial(string Name, Vector4 Color, float Metallic, float Roughness,
     string Alpha, float Cutoff, int? Image, int TextureUv = 0, ModelTexturePlacement? Placement = null,
     int? OpacityImage = null, ModelPbr? Pbr = null);

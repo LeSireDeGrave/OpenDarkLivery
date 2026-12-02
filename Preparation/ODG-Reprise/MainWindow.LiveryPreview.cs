@@ -229,7 +229,9 @@ public partial class MainWindow
             resources.IsVisible = _workshopResourceControlsExpanded = toggle.IsChecked == true;
         toolbar.Children.Add(LiveryRow(context, WorkshopSecondary(vehicle.DisplayCategory + " · " + LiveryGames.Get(project.Game).Name),
             toggle));
-        if (project.Model?.DenseReconstruction == true)
+        if (project.Model?.FusedReconstruction == true)
+            toolbar.Children.Add(WorkshopSecondary("AutoMesh-004 · UV observés et géométrie complétée"));
+        else if (project.Model?.DenseReconstruction == true)
             toolbar.Children.Add(WorkshopSecondary("AutoMesh-003 · surfaces et UV observés"));
         else if (project.Model?.AutoMesh is { } autoMesh) toolbar.Children.Add(WorkshopSecondary(AutoMeshDescription(autoMesh.Fidelity)));
         else if (!model && project.Model == null && AutoMesh.Supports(project) && _viewModel?.Document is Document autoDocument)
@@ -242,11 +244,9 @@ public partial class MainWindow
             WorkshopButton("Cadrer l'UV", () => { if (_workshopLayout == 1) SetWorkshopLayout(2); FitWorkshopPage((Document)_viewModel!.Document); }),
             WorkshopButton("Ressources UV", () => DockShell.ShowPanel("workshop-resources"))));
         if (project.Game != "studio3d" && !string.IsNullOrWhiteSpace(project.GuideHash))
-        {
             resources.Children.Add(LiveryButton("Exporter une enveloppe multivue…", async () => await ExportAutoMeshEnvelopeAsync(project)));
-            if (_viewModel?.Document is Document denseDocument)
-                resources.Children.Add(LiveryButton("Reconstruire le véhicule en 3D", async () => await ReconstructVehicle3DAsync(denseDocument, project)));
-        }
+        if (!string.IsNullOrWhiteSpace(project.GuideHash) && _viewModel?.Document is Document { StudioAtlases: null } denseDocument)
+            resources.Children.Add(LiveryButton("Reconstruire le véhicule en 3D", async () => await ReconstructVehicle3DAsync(denseDocument, project)));
         if (AutoMesh.Supports(project) && _viewModel?.Document is Document calibrationDocument
             && (project.Model == null || project.Model.AutoMesh != null))
             resources.Children.Add(LiveryRow(
@@ -269,7 +269,8 @@ public partial class MainWindow
                         if (portable != null)
                             StudioModel.ReadBundle(portable, bytes => path = VehicleUvAdaptation.StoreGlb(bytes));
                         if (path == null) throw new InvalidDataException("Le GLB AutoMesh associé est indisponible.");
-                        var description = binding.DenseReconstruction ? "AutoMesh-003 · surfaces et UV observés"
+                        var description = binding.FusedReconstruction ? "AutoMesh-004 · UV observés et géométrie complétée"
+                            : binding.DenseReconstruction ? "AutoMesh-003 · surfaces et UV observés"
                             : AutoMeshDescription(binding.AutoMesh!.Fidelity);
                         var asset = WorkshopAsset.Read(path, description);
                         if (asset.Sha256 != fitted.FileSha256)

@@ -292,6 +292,8 @@ internal sealed unsafe class ShowroomGpuBackend : IDisposable
         F("aoStrength", pbr?.Occlusion?.Strength ?? 1);
         V("emissionFactor", pbr?.Emission ?? Vector3.Zero);
         F("coat", pbr?.Clearcoat ?? 0);
+        F("coatRoughness", pbr?.ClearcoatRoughness ?? .15f);
+        I("proceduralCarbon", pbr?.ProceduralCarbon == true ? 1 : 0);
         I("unlit", pbr?.Unlit == true ? 1 : 0);
         I("finishMode", isActive ? (int)frame.Scene.Finish : 0);
         I("showHover", frame.Hover is { } hover && hover.Material == batch.Material ? 1 : 0);

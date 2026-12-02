@@ -76,7 +76,7 @@ internal static class ShowroomGpuShaders
         flat in float surfaceId;
         out vec4 outputColor;
 
-        uniform int background, environment, mode, finishMode, painted, hasPaint, hasBase, alphaMode, unlit;
+        uniform int background, environment, mode, finishMode, painted, hasPaint, hasBase, alphaMode, unlit, proceduralCarbon;
         uniform int hasMetal, hasNormal, hasAo, hasEmission, hasOpacity, hasHdri, hasBackdrop, hasSelection, showHover;
         uniform int hasIslands;
         uniform int reflections, floorEnabled, shadowEnabled;
@@ -85,7 +85,7 @@ internal static class ShowroomGpuShaders
         uniform float contactGround;
         uniform vec4 baseColor, selectionBox;
         uniform vec3 emissionFactor;
-        uniform float cutoff, metallic, roughness, normalStrength, aoStrength, coat, exposure, lightAngle, hoverIsland, hoverSurface;
+        uniform float cutoff, metallic, roughness, normalStrength, aoStrength, coat, coatRoughness, exposure, lightAngle, hoverIsland, hoverSurface;
         uniform vec2 lights, backgroundAspect, lightDistances;
         uniform vec3 keyDirection, fillDirection, keyColor, fillColor, whiteGain;
         uniform mat4 rotation;
@@ -102,6 +102,11 @@ internal static class ShowroomGpuShaders
         vec3 displayColor(vec3 color) {
             color = clamp(color, 0.0, 1.0);
             return mix(color * 12.92, pow(color, vec3(1.0 / 2.4)) * 1.055 - 0.055, step(vec3(0.0031308), color));
+        }
+        float carbonWeave(vec2 p) {
+            p *= 145.0;
+            bool thread = mod(floor(p.x) - floor(p.y), 4.0) < 2.0;
+            return (thread ? 1.0 : -1.0) * (0.55 + 0.45 * cos(6.283185 * (thread ? p.x : p.y)));
         }
         float wrapUv(float v, float modeValue) {
             if (modeValue == 33071.0) return clamp(v, 0.0, 1.0);
@@ -198,7 +203,14 @@ internal static class ShowroomGpuShaders
             if (finishMode == 2) { m = 0.0; r = 0.55; }
             if (finishMode == 3) { m = 0.0; r = 0.15; }
             if (finishMode == 4) { m = 0.82; r = 0.25; }
-            if (finishMode == 5) { m = 0.13; r = 0.35; color.rgb *= mix(0.26, 0.52, step(2.0, mod(floor(paint.x * 320.0)+floor(paint.y*160.0),4.0))); }
+            if (finishMode == 5) { m = 0.13; r = 0.35; }
+            if (finishMode == 5 || (finishMode == 0 && proceduralCarbon != 0)) {
+                vec3 axis = transpose(mat3(rotation)) * n;
+                float footprint = max(length(dFdx(modelPosition)), length(dFdy(modelPosition)));
+                float strength = 1.0 - clamp((footprint * 145.0 - 0.2) / 0.8, 0.0, 1.0);
+                float weave = dot(axis * axis, vec3(carbonWeave(modelPosition.yz), carbonWeave(modelPosition.xz), carbonWeave(modelPosition.xy)));
+                color.rgb *= 0.74 + 0.23 * strength * weave;
+            }
             if (finishMode == 6) { m = 0.0; r = 0.09; }
             m = clamp(m, 0.0, 1.0); r = clamp(r, 0.0, 1.0);
             float occ = hasAo != 0 && mode == 0
@@ -227,13 +239,14 @@ internal static class ShowroomGpuShaders
             float ambient = (environment == 2 ? 0.56 : 0.32) * occ;
             vec3 diffuse = 0.55 * lightGain.x * max(0.0,dot(n,keyLight)) * keyColor + 0.23 * lightGain.y * max(0.0,dot(n,fillLight)) * fillColor;
             vec3 reflection = reflections != 0 ? pow(nh,2.0+120.0*(1.0-r)*(1.0-r)) * (1.0-0.65*r) * lightGain.x * fresnel * keyColor
-                + vec3(coat * 0.24 * pow(nh,85.0)) : vec3(0.0);
+                + vec3(coat * 0.24 * (1.0 - 0.65 * coatRoughness)
+                    * pow(nh, 2.0 + 115.0 * (1.0 - coatRoughness) * (1.0 - coatRoughness))) : vec3(0.0);
             if (hasHdri != 0) {
                 diffuse += ambient * environmentIrradiance(n);
                 if (reflections != 0) {
                     vec3 reflected = reflect(-view,n);
                     reflection += 0.17 * fresnel * environmentRadiance(reflected,r) / (1.0+r);
-                    if (coat > 0.0) reflection += coat * 0.0068 * environmentRadiance(reflected,0.15);
+                    if (coat > 0.0) reflection += coat * 0.0068 * environmentRadiance(reflected,coatRoughness);
                 }
             } else diffuse += vec3(ambient);
             vec3 shaded = unlit != 0 && mode == 0 && finishMode == 0 ? color.rgb

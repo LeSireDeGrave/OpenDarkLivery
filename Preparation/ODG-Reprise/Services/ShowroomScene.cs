@@ -18,7 +18,7 @@ internal sealed record ShowroomScene(ShowroomEnvironment Environment = ShowroomE
 {
     internal Vector3 Shade(Vector3 color, Vector3 normal, Vector3 view, Vector3 key, Vector3 fill,
         float metallic, float roughness, float occlusion, Vector3 emission, float coat, Vector3 point = default,
-        Quaternion? environmentRotation = null)
+        Quaternion? environmentRotation = null, float coatRoughness = .15f)
     {
         var (metal, rough) = Finish switch
         {
@@ -37,7 +37,10 @@ internal sealed record ShowroomScene(ShowroomEnvironment Environment = ShowroomE
         var ambient = Environment == ShowroomEnvironment.Outdoor ? .56f : .32f;
         var diffuse = (KeyColor ?? Vector3.One) * (.55f * Key * keyGain * MathF.Max(0, Vector3.Dot(normal, keyLight)))
             + (FillColor ?? Vector3.One) * (.23f * Fill * fillGain * MathF.Max(0, Vector3.Dot(normal, fillLight)));
-        var reflect = Reflections ? gloss * Key * keyGain * fresnel * (KeyColor ?? Vector3.One) + new Vector3(coat * .24f * MathF.Pow(nh, 85)) : Vector3.Zero;
+        var coatSmoothness = 1 - coatRoughness;
+        var reflect = Reflections ? gloss * Key * keyGain * fresnel * (KeyColor ?? Vector3.One)
+            + new Vector3(coat * .24f * (1 - .65f * coatRoughness) * MathF.Pow(nh, 2 + 115 * coatSmoothness * coatSmoothness))
+            : Vector3.Zero;
         if (Hdri != null)
         {
             var rotation = environmentRotation ?? Quaternion.Identity;
@@ -47,12 +50,29 @@ internal sealed record ShowroomScene(ShowroomEnvironment Environment = ShowroomE
             {
                 var reflected = Vector3.Transform(Vector3.Reflect(-view, normal), rotation);
                 reflect += .17f * fresnel * lighting.Reflection(reflected, rough) / (1 + rough);
-                if (coat > 0) reflect += coat * .0068f * lighting.Reflection(reflected, .15f);
+                if (coat > 0) reflect += coat * .0068f * lighting.Reflection(reflected, coatRoughness);
             }
         }
         else diffuse += new Vector3(ambient * occlusion);
         return Vector3.Clamp((color * diffuse * (1 - .25f * metal) + reflect + emission) * (WhiteGain ?? Vector3.One) * MathF.Pow(2, Exposure),
             Vector3.Zero, Vector3.One);
+    }
+
+    internal static float CarbonWeave(Vector3 point, Vector3 normal, float footprint)
+    {
+        var blend = Vector3.Abs(normal);
+        blend *= blend;
+        var strength = 1 - Math.Clamp((footprint * 145 - .2f) / .8f, 0, 1);
+        var weave = Vector3.Dot(blend, new(Weave(point.Y, point.Z), Weave(point.X, point.Z), Weave(point.X, point.Y)));
+        return .74f + .23f * strength * weave;
+
+        static float Weave(float u, float v)
+        {
+            var x = (int)MathF.Floor(u * 145);
+            var y = (int)MathF.Floor(v * 145);
+            var thread = ((x - y) & 3) < 2;
+            return (thread ? 1f : -1f) * (.55f + .45f * MathF.Cos(MathF.Tau * 145 * (thread ? u : v)));
+        }
     }
 
     private static (Vector3 Direction, float Gain) Light(Vector3 direction, float radius, Vector3 point)

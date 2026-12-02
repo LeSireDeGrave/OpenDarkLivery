@@ -43,6 +43,56 @@ public partial class MainWindow
     private Task ShowStudioModel(string path, Document? document, LiveryProject? existing) =>
         ShowStudioModelBinding(path, document, existing, null);
 
+    private async Task<WorkshopAsset?> FindVehicleModel(Window? owner = null)
+    {
+        var dialog = LiveryDialog("Model Finder · véhicules sous licence", out var body);
+        var query = LiveryField(body, "Rechercher par nom ou type de véhicule", "");
+        var choices = new ListBox { MinHeight = 120, MaxHeight = 250 };
+        var credit = LiveryLabel("");
+        var status = LiveryLabel("");
+        var import = new Button { Content = "Télécharger le GLB vérifié" };
+        using var cancellation = new CancellationTokenSource();
+        dialog.Closed += (_, _) => cancellation.Cancel();
+        query.TextChanged += (_, _) => Filter();
+        choices.SelectionChanged += (_, _) => Update();
+        import.Click += async (_, _) =>
+        {
+            if (choices.SelectedItem is not VehicleModelEntry item) return;
+            query.IsEnabled = choices.IsEnabled = import.IsEnabled = false;
+            status.Text = "Téléchargement et vérification SHA-256…";
+            try
+            {
+                var asset = await VehicleModelDownload.GetAsync(item.DownloadUrl, item.Sha256, item.Credit, cancellation.Token);
+                if (!cancellation.IsCancellationRequested) dialog.Close(asset);
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+            catch (Exception error) { status.Text = error.Message; }
+            finally { query.IsEnabled = choices.IsEnabled = true; Update(); }
+        };
+        body.Children.Add(choices);
+        body.Children.Add(credit);
+        body.Children.Add(LiveryRow(import, LiveryButton("Fermer", () => dialog.Close())));
+        body.Children.Add(status);
+        Filter();
+        return await dialog.ShowDialog<WorkshopAsset?>(owner ?? this);
+
+        void Filter()
+        {
+            var matches = VehicleModelFinder.Search(query.Text);
+            choices.ItemsSource = matches;
+            choices.SelectedIndex = matches.Count == 0 ? -1 : 0;
+            status.Text = matches.Count == 0 ? "Aucun modèle correspondant dans le catalogue local." : "";
+            Update();
+        }
+
+        void Update()
+        {
+            var item = choices.SelectedItem as VehicleModelEntry;
+            credit.Text = item?.Credit ?? "";
+            import.IsEnabled = choices.IsEnabled && item != null;
+        }
+    }
+
     private async Task DownloadAndAssociateVehicle(Document document, LiveryProject project)
     {
         var dialog = LiveryDialog("Récupérer un modèle 3D autorisé", out var body);
@@ -68,7 +118,13 @@ public partial class MainWindow
             catch (Exception error) { status.Text = error.Message; }
             finally { transfer.IsEnabled = true; }
         };
-        body.Children.Add(LiveryRow(transfer, LiveryButton("Annuler", () => dialog.Close())));
+        var finder = new Button { Content = "Model Finder…" };
+        finder.Click += async (_, _) =>
+        {
+            if (await FindVehicleModel(dialog) is { } asset && document.Livery == project && !cancellation.IsCancellationRequested)
+                dialog.Close(asset);
+        };
+        body.Children.Add(LiveryRow(transfer, finder, LiveryButton("Annuler", () => dialog.Close())));
         body.Children.Add(status);
         if (await dialog.ShowDialog<WorkshopAsset?>(this) is { } downloaded && document.Livery == project)
             await ShowStudioModelBinding(downloaded.Path, document, project, null, downloaded);

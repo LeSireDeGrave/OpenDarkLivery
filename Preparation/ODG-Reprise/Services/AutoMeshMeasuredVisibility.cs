@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using System.Threading;
+using OpenDarkLivery.Candidate.Core;
+
+namespace OpenDarkLivery.Candidate.Services;
+
+internal sealed class AutoMeshMeasuredVisibility(DenseFrame frame, IDisposable memory) : IDisposable
+{
+    private const int PixelStep = 3;
+    private sealed record View(DenseCamera Camera, Vector3 Center, int Width, int Height, float[] Depth);
+    private readonly List<View> _views = [];
+    internal int Views => _views.Count;
+
+    internal static AutoMeshMeasuredVisibility Raster(DenseFit fit, IReadOnlyList<DenseCapture> captures,
+        IReadOnlyDictionary<string, DenseCamera> cameras, CancellationToken token)
+    {
+        var usable = captures.Where(c => !c.Holdout && c.Samples.Count > c.Ambiguous && cameras.ContainsKey(c.Name))
+            .Select(c => (Capture: c, Camera: cameras[c.Name], Width: (c.Width + PixelStep - 1) / PixelStep,
+                Height: (c.Height + PixelStep - 1) / PixelStep)).ToArray();
+        var result = new AutoMeshMeasuredVisibility(fit.Frame,
+            RasterMemoryBudget.Reserve(usable.Sum(x => 5L * x.Width * x.Height)));
+        try
+        {
+            var faces = AutoMeshSurfaceIndex.Faces(fit.Surface).ToArray();
+            foreach (var (capture, camera, width, height) in usable)
+            {
+                token.ThrowIfCancellationRequested();
+                if ((capture.Width, capture.Height) != (camera.Width, camera.Height)) continue;
+                var support = new bool[checked(width * height)];
+                foreach (var sample in capture.Samples.Values)
+                {
+                    if (sample.Confidence <= 0) continue;
+                    var x = (int)(sample.Pixel.X / PixelStep);
+                    var y = (int)(sample.Pixel.Y / PixelStep);
+                    for (var v = Math.Max(0, y - 1); v <= Math.Min(height - 1, y + 1); v++)
+                    for (var u = Math.Max(0, x - 1); u <= Math.Min(width - 1, x + 1); u++)
+                        support[v * width + u] = true;
+                }
+                var depth = new float[support.Length];
+                var center = fit.Frame.Convert(camera.Center);
+                foreach (var t in faces)
+                {
+                    if (Vector3.Dot(t.Normal, center - t.Center) <= 0
+                        || Project(fit.Frame, camera, t.A) is not { } a || Project(fit.Frame, camera, t.B) is not { } b
+                        || Project(fit.Frame, camera, t.C) is not { } c) continue;
+                    AutoMeshDenseQualification.Raster(a.Pixel, b.Pixel, c.Pixel, width, height, (x, y, u, v, w) =>
+                    {
+                        var i = y * width + x;
+                        if (support[i]) depth[i] = Math.Max(depth[i], a.Inverse * u + b.Inverse * v + c.Inverse * w);
+                    });
+                }
+                result._views.Add(new(camera, center, width, height, depth));
+            }
+            return result;
+        }
+        catch
+        {
+            result.Dispose();
+            throw;
+        }
+    }
+
+    internal bool Conflicts(Vector3 point, Vector3 normal, float spacing)
+    {
+        Vector3? first = null;
+        foreach (var view in _views)
+        {
+            var look = Vector3.Normalize(view.Center - point);
+            if (Vector3.Dot(look, normal) < .20f || first is { } previous && Vector3.Dot(previous, look) > .9848f
+                || Project(frame, view.Camera, point) is not { } p)
+                continue;
+            var x = (int)MathF.Floor(p.Pixel.X);
+            var y = (int)MathF.Floor(p.Pixel.Y);
+            if ((uint)x >= view.Width || (uint)y >= view.Height) continue;
+            var depth = view.Depth[y * view.Width + x];
+            if (depth <= 0) continue;
+            var gap = (1 / depth - 1 / p.Inverse) * frame.Scale;
+            if (gap < .2f * spacing || gap > Math.Max(.15f, 7 * spacing)) continue;
+            if (first.HasValue) return true;
+            first = look;
+        }
+        return false;
+    }
+
+    private static (Vector2 Pixel, float Inverse)? Project(DenseFrame frame, DenseCamera camera, Vector3 point)
+    {
+        var p = Vector3.Transform(frame.Source(point), camera.Rotation) + camera.Translation;
+        return p.Z > 1e-6f
+            ? (new((float)(camera.Fx * p.X / p.Z + camera.Cx) / PixelStep,
+                (float)(camera.Fy * p.Y / p.Z + camera.Cy) / PixelStep), 1 / p.Z)
+            : null;
+    }
+
+    public void Dispose() => memory.Dispose();
+}

@@ -8,7 +8,7 @@ using System.Threading;
 
 namespace OpenDarkLivery.Candidate.Services;
 
-internal readonly record struct DenseTriangle(Vector3 A, Vector3 B, Vector3 C, Vector2? Ua, Vector2? Ub, Vector2? Uc);
+internal readonly record struct DenseTriangle(Vector3 A, Vector3 B, Vector3 C, Vector2? Ua, Vector2? Ub, Vector2? Uc, int Material = -1);
 internal sealed record DenseBenchmark(string Model, string View, bool Independent, double? SilhouetteIoU, double? PaintedSilhouetteIoU,
     int ObservedUvCells, int UvCellsOnMesh, int VisibleUvCells, double? GraphicRmsPixels, double? MedianAtlasPixels,
     double? MedianDecorationScale, double? MirroredFraction);
@@ -21,7 +21,7 @@ internal sealed partial class StudioModel
         foreach (var face in _triangles)
         {
             yield return new(_positions[face.A.Position] - axle, _positions[face.B.Position] - axle, _positions[face.C.Position] - axle,
-                Uv(face, face.A), Uv(face, face.B), Uv(face, face.C));
+                Uv(face, face.A), Uv(face, face.B), Uv(face, face.C), face.Material);
         }
         Vector2? Uv(ModelTriangle face, ModelCorner corner) =>
             face.Material == material && uvSet < corner.Maps.Length && corner.Maps[uvSet] > 0 ? _uvs[corner.Maps[uvSet]] : null;
@@ -159,7 +159,7 @@ internal static class AutoMeshDenseQualification
         return values[values.Count / 2];
     }
 
-    private static void Raster(Vector2 a, Vector2 b, Vector2 c, int width, int height,
+    internal static void Raster(Vector2 a, Vector2 b, Vector2 c, int width, int height,
         Action<int, int, float, float, float> set, bool boundsOnly = false)
     {
         var left = (int)Math.Clamp(MathF.Floor(MathF.Min(a.X, MathF.Min(b.X, c.X))), 0, width - 1);

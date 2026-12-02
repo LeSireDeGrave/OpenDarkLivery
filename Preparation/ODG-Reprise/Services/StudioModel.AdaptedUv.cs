@@ -98,6 +98,8 @@ internal sealed partial class StudioModel
             for (var set = 0; set < uvSet; set++)
                 if (attributes[$"TEXCOORD_{set}"] == null) attributes[$"TEXCOORD_{set}"] = original.DeepClone();
             attributes[$"TEXCOORD_{uvSet}"] = NewAccessor(5126, coordinates.Length, "VEC2", checked(coordinates.Length * 8), 34962);
+            if (primitive["extras"] is JsonObject extras && extras["odlObservedUvSet"] != null)
+                extras["odlUvMatchSet"] = uvSet;
             foreach (var point in coordinates) { writer.Write(point.X); writer.Write(point.Y); }
         }
 

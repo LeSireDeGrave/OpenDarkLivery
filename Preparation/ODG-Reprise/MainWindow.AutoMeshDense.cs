@@ -15,6 +15,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Core.Persistence;
 using OpenDarkLivery.Candidate.Services;
 using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 
@@ -23,6 +24,39 @@ namespace OpenDarkLivery.Candidate;
 public partial class MainWindow
 {
     private const string PorscheWheelbaseSource = "Porsche Newsroom · 911 RSR (model year 2019) · https://newsroom.porsche.com/en_AU/motorsports/media-guide/race-cars/porsche-911-rsr.html";
+
+    private async Task ReconstructFromStandaloneUv()
+    {
+        if (await PickWorkshopFile("Choisir le gabarit UV", new("Gabarit PNG") { Patterns = ["*.png"] }) is not { } path)
+            return;
+        try
+        {
+            var guide = await Task.Run(() =>
+            {
+                using var image = AutoMeshDensePattern.ReadBitmap(path);
+                return ImagePixels.FromRgba(image.Width, image.Height, image.GetPixelSpan().ToArray()).Compact();
+            });
+            if (!await ConfirmDiscardChangesAsync()) return;
+            var title = Path.GetFileNameWithoutExtension(path);
+            if (title.Length > 240) title = title[..240];
+            var prepared = new Document { Title = title, PageBounds = new(0, 0, guide.WidthMm, guide.HeightMm) };
+            prepared.ActiveLayer.Name = "Décoration";
+            var layer = AddTechnicalImage(prepared, guide, "Gabarit UV source", true);
+            prepared.Layers.Move(prepared.Layers.IndexOf(layer), 0);
+            var project = new LiveryProject("studio3d", guide.ContentKey, "Modèle local", title, guide.Width, guide.Height,
+                layer.Id, null, null, true, [], null, [], guide.ContentKey, null, null);
+            project.Validate();
+            prepared.Livery = project;
+            var current = (Document)_viewModel!.Document;
+            OdlSession.Reset();
+            current.AdoptOdl(prepared, null);
+            current.History.InvalidateSavePoint();
+            current.NotifyModified();
+            RefreshOpenedDocument();
+            if (current.Livery is { } design) await ReconstructVehicle3DAsync(current, design);
+        }
+        catch (Exception ex) { await OdlMessage("Gabarit UV", ex.GetBaseException().Message); }
+    }
 
     private async Task ReconstructVehicle3DAsync(Document document, LiveryProject project)
     {
@@ -48,7 +82,9 @@ public partial class MainWindow
         var log = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 85 };
         CancellationTokenSource? job = null;
         string? completedReport = null;
-        var consent = new CheckBox { Content = "Les conditions du simulateur m’autorisent à utiliser ces captures pour reconstruire le véhicule." };
+        var consent = new CheckBox { Content = project.Game == "studio3d"
+            ? "Je suis autorisé à utiliser le gabarit et les captures pour reconstruire ce véhicule."
+            : "Les conditions du simulateur m’autorisent à utiliser ces captures pour reconstruire le véhicule." };
         var resolution = new ComboBox { ItemsSource = new[] { "4 px · vues très rapprochées", "8 px · standard", "16 px · vues larges" }, SelectedIndex = 1 };
         var makeKit = new Button { Content = "Générer la mire…" };
         var openKit = new Button { Content = "Ouvrir une session…" };
@@ -66,6 +102,7 @@ public partial class MainWindow
         dialog.Content = new ScrollViewer { Content = main };
 
         string? root = null;
+        (LiveryModel Binding, LiveryObjMesh Mesh, OdlAttachment Package)? standalone = null;
         DenseKit? kit = null;
         var state = new DenseSession([], [], vehicle.IsPorscheRsr && isLmu ? 2.513 : 0,
             vehicle.IsPorscheRsr && isLmu ? PorscheWheelbaseSource : "");
@@ -88,7 +125,7 @@ public partial class MainWindow
         var source = new TextBox { PlaceholderText = "Source de l'empattement", MinWidth = 400 };
         var useGpu = new CheckBox { Content = "GPU COLMAP" };
         var fixedLens = new CheckBox { Content = "Focale constante", IsChecked = true };
-        var exportHull = new CheckBox { Content = "Exporter aussi une enveloppe approximée depuis les silhouettes" };
+        var exportHull = new CheckBox { IsChecked = true, Content = "Compléter les surfaces manquantes avec les silhouettes" };
         var hullSpacing = new TextBox { PlaceholderText = "Pas (mm)", Text = "25", Width = 90 };
         var preview = new Canvas { ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Black };
         var orientation = Note("Parcourez l’avant, l’arrière, les deux côtés, le dessus et les trois-quarts à plusieurs hauteurs. Ajoutez des poses intermédiaires lorsque les zones UV voisines se recouvrent peu.");
@@ -139,7 +176,8 @@ public partial class MainWindow
             Button("Importer les caméras COLMAP…", ChooseCameras), fitButton));
         actions.Children.Add(Row(Button("Maillage AutoMesh-001…", () => Baseline("AutoMesh-001")),
             Button("Maillage AutoMesh-002…", () => Baseline("AutoMesh-002")),
-            Button("Importer un masque de silhouette…", ImportSilhouette)));
+            Button("Importer un masque de silhouette…", ImportSilhouette),
+            Button("Importer une référence couleur…", ImportColor)));
         actions.Children.Add(Row(exportHull, hullSpacing));
         actions.IsEnabled = false;
         pose.SelectionChanged += (_, _) =>
@@ -172,8 +210,19 @@ public partial class MainWindow
         image?.Dispose();
         if (completedReport != null)
         {
-            var linked = await TryUsePreparedVehicleModel(document, project, openMixed: true, replaceExisting: true);
-            await OdlMessage("Reconstruction AutoMesh-003", linked ? completedReport
+            var linked = false;
+            if (standalone is { } saved && document.Livery == project && ReferenceEquals(_viewModel?.Document, document))
+            {
+                var updated = project with { Model = saved.Binding };
+                UpdateLiveryBinding(document, updated, "Associer la reconstruction 3D", saved.Package, null);
+                _liveryMesh = saved.Mesh;
+                _liveryMeshDocument = document.OdlId;
+                OpenWorkshopPreview(document, updated, saved.Mesh, 2);
+                linked = true;
+            }
+            else if (project.Game != "studio3d")
+                linked = await TryUsePreparedVehicleModel(document, project, openMixed: true, replaceExisting: true);
+            await OdlMessage("Reconstruction AutoMesh", linked ? completedReport
                 : completedReport + "\nMaillage enregistré dans la bibliothèque. L’association au Studio n’a pas abouti.");
         }
 
@@ -229,7 +278,7 @@ public partial class MainWindow
         }
         void Permit()
         {
-            if (consent.IsChecked != true) throw new InvalidDataException("Confirmez l’autorisation d’utiliser la méthode avec le simulateur choisi.");
+            if (consent.IsChecked != true) throw new InvalidDataException("Confirmez l’autorisation d’utiliser le gabarit et les captures.");
         }
         async Task OpenKit(string folder)
         {
@@ -289,10 +338,13 @@ public partial class MainWindow
                 var target = Path.Combine(AutoMeshDenseSession.PoseDirectory(root!, name), Path.GetFileName(file));
                 if (!target.Equals(file, StringComparison.OrdinalIgnoreCase)) File.Copy(file, target, overwrite: false);
             }
-            var mask = Path.Combine(folder, "silhouette.png");
-            var targetMask = Path.Combine(AutoMeshDenseSession.PoseDirectory(root!, name), "silhouette.png");
-            if (File.Exists(mask) && !targetMask.Equals(mask, StringComparison.OrdinalIgnoreCase))
-                File.Copy(mask, targetMask, overwrite: false);
+            foreach (var extra in new[] { "silhouette.png", AutoMeshColorStudy.FileName })
+            {
+                var input = Path.Combine(folder, extra);
+                var target = Path.Combine(AutoMeshDenseSession.PoseDirectory(root!, name), extra);
+                if (File.Exists(input) && !target.Equals(input, StringComparison.OrdinalIgnoreCase))
+                    File.Copy(input, target, overwrite: false);
+            }
             ShowPreview();
             SuggestFrame();
         }
@@ -430,11 +482,13 @@ public partial class MainWindow
             baselines[name] = path;
             log.Text = string.Join("\n", baselines.Select(pair => $"{pair.Key} · {pair.Value}"));
         }
-        async Task ImportSilhouette()
+        Task ImportSilhouette() => ImportPoseReference("silhouette.png", "Masque de la silhouette, véhicule blanc sur fond noir");
+        Task ImportColor() => ImportPoseReference(AutoMeshColorStudy.FileName, "Capture couleur avec la même caméra que l’ancre");
+        async Task ImportPoseReference(string fileName, string title)
         {
             Permit();
             if (SelectedPose() is not { } current) throw new InvalidDataException("Sélectionnez une pose.");
-            if (await FilePicker("Masque de la silhouette, véhicule blanc sur fond noir", new("Masque PNG") { Patterns = ["*.png"] }) is not { } path)
+            if (await FilePicker(title, new("Image PNG") { Patterns = ["*.png"] }) is not { } path)
                 return;
             var directory = AutoMeshDenseSession.PoseDirectory(root!, current.Name);
             using var mask = AutoMeshDensePattern.ReadBitmap(path);
@@ -442,9 +496,9 @@ public partial class MainWindow
                 throw new InvalidDataException("Importez d'abord l'ancre de cette pose.");
             using var reference = AutoMeshDensePattern.ReadBitmap(anchor);
             if ((reference.Width, reference.Height) != (mask.Width, mask.Height))
-                throw new InvalidDataException("Le masque et l'ancre doivent avoir la même résolution.");
-            File.Copy(path, Path.Combine(directory, "silhouette.png"), overwrite: false);
-            log.Text = $"Masque importé · {current.Name}";
+                throw new InvalidDataException("L’image et l'ancre doivent avoir la même résolution.");
+            File.Copy(path, Path.Combine(directory, fileName), overwrite: false);
+            log.Text = $"Image importée · {current.Name} · {fileName}";
         }
         async Task Analyze()
         {
@@ -513,30 +567,32 @@ public partial class MainWindow
             var fit = await Task.Run(() => AutoMeshDense.Reconstruct(kit!.Target, complete, cameras, state.Marks, state.Wheelbase,
                 state.ScaleSource, cameraSource, progress, token), token);
             var glb = await Task.Run(() => SaveDenseOutputs(output, fit, token), token);
-            var hullMessage = "";
+            var fusionMessage = "";
+            string? fusedPath = null;
             if (hull)
             {
-                status.Text = "Calcul de l’enveloppe approximée depuis les masques";
-                hullMessage = await Task.Run(() =>
+                status.Text = "Calcul de l’enveloppe et raccord aux surfaces UV observées";
+                (fusedPath, fusionMessage) = await Task.Run(() =>
                 {
                     try
                     {
                         var result = AutoMeshPerspectiveHull.Reconstruct(fit, complete, cameras, voxel / 1000, token);
-                        var path = Path.Combine(output, "enveloppe-approximative.glb");
-                        LiveryDelivery.Write(path, StudioModel.WriteAutoMesh([result.Surface]));
-                        var geometry = StudioModel.Read(path).GeometryForQualification(0, 0, 0).ToArray();
-                        var benchmark = AutoMeshDenseQualification.Compare("Enveloppe approximée", geometry, fit, complete, cameras, token);
-                        LiveryDelivery.Write(Path.Combine(output, "enveloppe-approximative.json"), JsonSerializer.SerializeToUtf8Bytes(
-                            new { result.VoxelMetres, result.FittingViews, Triangles = result.Surface.Indices.Length / 3, Views = benchmark },
-                            new JsonSerializerOptions { WriteIndented = true }));
-                        return "\nEnveloppe approximée exportée séparément.";
+                        var fusion = AutoMeshFusion.Fuse(fit, result, complete, cameras, token);
+                        var path = Path.Combine(output, "vehicule-fusionne.glb");
+                        LiveryDelivery.Write(path, StudioModel.WriteAutoMesh(fusion.Parts, provenance: fusion.Report.Surfaces));
+                        LiveryDelivery.Write(Path.Combine(output, "fusion.json"), JsonSerializer.SerializeToUtf8Bytes(
+                            new { result.FittingViews, fusion.Report }, new JsonSerializerOptions { WriteIndented = true,
+                                Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } }));
+                        return ((string?)path, $"\nAutoMesh-004 · {fusion.Report.ObservedTriangles:N0} triangles UV observés, "
+                            + $"{fusion.Report.ReconstructedTriangles:N0} triangles de raccord et {fusion.Report.ApproximationTriangles:N0} triangles d’enveloppe.");
                     }
                     catch (Exception ex) when (ex is InvalidDataException or IOException or OverflowException or RasterImportException)
                     {
-                        return "\nEnveloppe indisponible · " + ex.GetBaseException().Message;
+                        return (null, "\nFusion indisponible · " + ex.GetBaseException().Message);
                     }
                 }, token);
             }
+            if (fusedPath != null) glb = await File.ReadAllBytesAsync(fusedPath, token);
             status.Text = "Comparaison des projections avec les mêmes caméras";
             await Task.Run(() =>
             {
@@ -548,6 +604,9 @@ public partial class MainWindow
                 }
                 var denseGeometry = StudioModel.Read(Path.Combine(output, "carrosserie-observee.glb")).GeometryForQualification(0, 0, 0).ToArray();
                 benchmarks.AddRange(AutoMeshDenseQualification.Compare("AutoMesh-003", denseGeometry, fit, complete, cameras, token));
+                if (fusedPath != null)
+                    benchmarks.AddRange(AutoMeshDenseQualification.Compare("AutoMesh-004",
+                        StudioModel.Read(fusedPath).GeometryForQualification(0, 0, 0).ToArray(), fit, complete, cameras, token));
                 LiveryDelivery.Write(Path.Combine(output, "comparaison-modeles.json"),
                     JsonSerializer.SerializeToUtf8Bytes(benchmarks, new JsonSerializerOptions { WriteIndented = true }));
             }, token);
@@ -557,18 +616,27 @@ public partial class MainWindow
             log.Text = $"{report.AcceptedPoints:N0} points triangulés · {report.Triangles:N0} triangles · {report.UnresolvedAmbiguousCells:N0} cellules ambiguës écartées."
                 + $"\n{controls} vues de contrôle mesurées."
                 + (unregistered.Length == 0 ? "" : $"\nPoses sans caméra cohérente · {string.Join(", ", unregistered)}")
-                + hullMessage
+                + fusionMessage
                 + $"\n{output}";
             if (document.Livery != project || !ReferenceEquals(_viewModel?.Document, document)) return;
-            await Task.Run(() =>
+            standalone = await Task.Run<(LiveryModel Binding, LiveryObjMesh Mesh, OdlAttachment Package)?>(() =>
             {
                 var path = VehicleUvAdaptation.StoreGlb(glb);
                 var model = StudioModel.Read(path);
                 var mesh = model.Mesh(0, 0);
                 if (!mesh.HasActiveUvs) throw new InvalidDataException("La reconstruction ne contient pas de surface UV peignable.");
-                var binding = new LiveryModel(Path.GetFileName(path), mesh.Sha256, true, 0, 0, DenseReconstruction: true);
-                _workshopCatalog.SavePreparedModel(project with { Model = binding }, model.Package(),
-                    WorkshopAsset.Read(path, "AutoMesh-003 · surfaces et UV observés"));
+                var binding = new LiveryModel(Path.GetFileName(path), mesh.Sha256, true, 0, 0, DenseReconstruction: true,
+                    FusedReconstruction: fusedPath != null);
+                var asset = WorkshopAsset.Read(path, fusedPath != null ? "AutoMesh-004 · UV observés et géométrie complétée"
+                    : "AutoMesh-003 · surfaces et UV observés");
+                var package = model.Package();
+                if (project.Game == "studio3d")
+                {
+                    _workshopCatalog.SaveModel(project with { Model = binding }, asset);
+                    return (binding, mesh, package);
+                }
+                _workshopCatalog.SavePreparedModel(project with { Model = binding }, package, asset);
+                return null;
             }, token);
             completedReport = log.Text;
             closeAfterRestore = true;

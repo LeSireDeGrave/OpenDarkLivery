@@ -162,6 +162,12 @@ public partial class MainWindow
             "import", async () => await OpenWorkshopPicker()));
         main.Children.Add(cards);
         main.Children.Add(WorkshopButton("Créer depuis un modèle 3D", async () => await ChooseStudioModel()));
+        main.Children.Add(WorkshopButton("Reconstruire depuis un gabarit UV", async () => await ReconstructFromStandaloneUv()));
+        main.Children.Add(WorkshopButton("Rechercher un modèle 3D sous licence", async () =>
+        {
+            if (await FindVehicleModel() is { } asset)
+                await ShowStudioModelBinding(asset.Path, null, null, null, asset);
+        }));
         main.Children.Add(WorkshopButton("Importer depuis Blender · ODL Connect", async () => await ShowConnectAsync()));
         main.Children.Add(WorkshopButton("Créer depuis un PSD ou XCF", async () =>
         {

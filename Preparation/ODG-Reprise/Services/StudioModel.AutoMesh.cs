@@ -12,7 +12,8 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal sealed partial class StudioModel
 {
-    internal static byte[] WriteAutoMesh(IReadOnlyList<AutoMeshPart> parts, string? attribution = null)
+    internal static byte[] WriteAutoMesh(IReadOnlyList<AutoMeshPart> parts, string? attribution = null,
+        IReadOnlyDictionary<string, AutoMeshSurfaceInfo>? provenance = null)
     {
         var meshes = new JsonArray();
         var nodes = new JsonArray();
@@ -28,6 +29,17 @@ internal sealed partial class StudioModel
             Material("Frein", .18f,.18f,.19f,.67f,.55f),
             Material("Optique avant", .52f,.65f,.77f,.60f,.17f),
             Material("Feu rouge", .48f,.009f,.018f,.31f,.23f));
+        if (provenance != null)
+        {
+            materials[1]!["extras"] = new JsonObject { ["odlProceduralFinish"] = "carbon" };
+            materials.Add(Material("Carrosserie estimée", .36f,.39f,.42f,.18f,.43f));
+            materials.Add(Material("Plastique estimé", .055f,.061f,.067f,.03f,.67f));
+            var glass = Material("Vitrage estimé", .027f,.051f,.074f,.15f,.23f);
+            glass["alphaMode"] = "BLEND";
+            glass["pbrMetallicRoughness"]!["baseColorFactor"] = new JsonArray(.027f,.051f,.074f,.78f);
+            materials.Add(glass);
+            materials.Add(Material("Raccord géométrique", .34f,.37f,.40f,.16f,.48f));
+        }
         using var buffer = new MemoryStream();
         using var writer = new BinaryWriter(buffer);
         foreach (var group in parts.GroupBy(part => part.Name, StringComparer.Ordinal))
@@ -52,7 +64,20 @@ internal sealed partial class StudioModel
                 }
                 var indices = Access(5125, part.Indices.Length, "SCALAR", checked(part.Indices.Length * 4), 34963);
                 foreach (var index in part.Indices) writer.Write(index);
-                primitives.Add(new JsonObject { ["attributes"] = attrs, ["indices"] = indices, ["material"] = part.Material });
+                var primitive = new JsonObject { ["attributes"] = attrs, ["indices"] = indices, ["material"] = part.Material };
+                if (provenance != null && provenance.TryGetValue(part.Name, out var surface))
+                {
+                    var evidence = new JsonObject
+                    {
+                        ["odlEvidence"] = surface.Evidence.ToString(), ["odlVehiclePart"] = surface.Part.ToString(),
+                        ["odlMaterialFamily"] = surface.MaterialFamily.ToString(), ["odlConfidence"] = surface.Confidence,
+                        ["odlRecognitionBasis"] = surface.Indicator, ["odlVerifiedUv"] = surface.VerifiedUv,
+                        ["odlVerifiedMaterial"] = surface.VerifiedMaterial
+                    };
+                    if (surface.VerifiedUv) evidence["odlObservedUvSet"] = 0;
+                    primitive["extras"] = evidence;
+                }
+                primitives.Add(primitive);
             }
             scene.Add(nodes.Count);
             nodes.Add(new JsonObject { ["name"] = group.Key, ["mesh"] = meshes.Count });
