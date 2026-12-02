@@ -29,9 +29,10 @@ internal static class SketchfabModelFinder
     private static readonly Uri Api = new("https://api.sketchfab.com/v3/");
     private static string Cache => Path.Combine(CandidatePaths.DataDirectory, "vehicle-downloads", "sketchfab");
 
-    internal static async Task<SketchfabResults> Search(string query, Uri? next, CancellationToken token)
+    internal static async Task<SketchfabResults> Search(string query, Uri? next, CancellationToken token, bool vehicles = false)
     {
-        var uri = next ?? new(Api, "search?type=models&downloadable=true&q=" + Uri.EscapeDataString(query) + "&source=OpenDarkLivery");
+        var category = vehicles ? "&categories=cars-vehicles" : "";
+        var uri = next ?? new(Api, "search?type=models&downloadable=true&q=" + Uri.EscapeDataString(query) + category + "&source=OpenDarkLivery");
         var page = await ApiGet(uri, null, token);
         var records = (page["results"] as JsonArray ?? []).Select(Parse).OfType<SketchfabModel>().ToArray();
         return new(records, Uri.TryCreate(Value(page["next"]), UriKind.Absolute, out var link) && ApiUri(link) ? link : null);
@@ -90,13 +91,32 @@ internal static class SketchfabModelFinder
             || licence.Host != "creativecommons.org" || !AllowsAdaptation(licence))
             throw new InvalidDataException("Le parcours d’adaptation exige une licence Creative Commons qui autorise la modification.");
         var delivery = await ApiGet(new(Api, $"models/{model.Id}/download"), oauth, token);
-        var link = Value(delivery["glb"]?["url"]) ?? Value(delivery["gltf"]?["url"]);
-        if (!Uri.TryCreate(link, UriKind.Absolute, out var url) || !DownloadUri(url))
+        var alternatives = new[] { Value(delivery["glb"]?["url"]), Value(delivery["gltf"]?["url"]) }
+            .Select(link => Uri.TryCreate(link, UriKind.Absolute, out var url) && DownloadUri(url) ? url : null)
+            .OfType<Uri>().Distinct().ToArray();
+        if (alternatives.Length == 0)
             throw new InvalidDataException("Sketchfab n’a fourni aucun lien de téléchargement GLB ou glTF valide.");
 
         Directory.CreateDirectory(Cache);
-        var staging = Directory.CreateTempSubdirectory("odl-sketchfab-").FullName;
-        try
+        Exception? failure = null;
+        foreach (var address in alternatives)
+        {
+            try { return await Receive(address); }
+            catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or EndOfStreamException or JsonException)
+            {
+                failure = ex;
+            }
+        }
+        throw new InvalidDataException("Aucune des versions GLB ou glTF livrées par Sketchfab n’a pu être importée.", failure);
+
+        async Task<WorkshopAsset> Receive(Uri url)
+        {
+            var staging = Directory.CreateTempSubdirectory("odl-sketchfab-").FullName;
+            try { return await Stage(staging, url); }
+            finally { Directory.Delete(staging, recursive: true); }
+        }
+
+        async Task<WorkshopAsset> Stage(string staging, Uri url)
         {
             var file = Path.Combine(staging, "delivery.bin");
             using (var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token))
@@ -151,7 +171,6 @@ internal static class SketchfabModelFinder
             }
             finally { File.Delete(pending); File.Delete(receipt); }
         }
-        finally { Directory.Delete(staging, recursive: true); }
     }
 
     private static async Task<JsonNode> ApiGet(Uri uri, string? token, CancellationToken cancel)
