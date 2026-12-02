@@ -38,5 +38,14 @@ public sealed class StudioSculptTests
         Assert.True(result[1].C.Z > original[1].C.Z);
         Assert.Equal(original.Select(t => (t.Ua,t.Ub,t.Uc)),result.Select(t => (t.Ua,t.Ub,t.Uc)));
         Assert.Null(model.Sculpt([new([new(0,a)],StudioSculptTool.Lower,.2f,.5f)],CancellationToken.None));
+
+        var raised = StudioModel.ReadAdaptation(draught.Bytes);
+        var flattened = raised.Sculpt([new([new(0,new(.72f,.08f,0))],StudioSculptTool.Flatten,2.4f,.7f)],CancellationToken.None);
+        Assert.NotNull(flattened);
+        var after = StudioModel.ReadAdaptation(flattened.Bytes).GeometryForQualification(0,0,0).ToArray();
+        Assert.Equal(original[0],after[0]);
+        Assert.Equal(b,after[1].A);
+        Assert.InRange(after[1].C.Z,0,result[1].C.Z-.001f);
+        Assert.Equal(original.Select(t => (t.Ua,t.Ub,t.Uc)),after.Select(t => (t.Ua,t.Ub,t.Uc)));
     }
 }

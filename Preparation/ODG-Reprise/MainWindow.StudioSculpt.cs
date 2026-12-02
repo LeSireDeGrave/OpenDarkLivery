@@ -26,7 +26,7 @@ public partial class MainWindow
         dialog.Height = 800;
         var scene = new ShowroomScene(Exposure: .45f, Floor: false, Finish: ShowroomFinish.Satin);
         var view = new Grid { Height = 535 };
-        var tools = new ComboBox { ItemsSource = new[] { "Lisser", "Relever", "Creuser" }, SelectedIndex = 0 };
+        var tools = new ComboBox { ItemsSource = new[] { "Lisser", "Relever", "Creuser", "Aplanir" }, SelectedIndex = 0 };
         var radius = new NumericUpDown { Minimum = .1m, Maximum = decimal.MaxValue, Value = 50, Width = 95 };
         var intensity = new Slider { Minimum = .01, Maximum = 1, Value = .35, Width = 130 };
         var status = LiveryLabel("");

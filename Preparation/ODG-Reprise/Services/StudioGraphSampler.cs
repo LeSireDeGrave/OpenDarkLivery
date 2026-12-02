@@ -46,6 +46,7 @@ internal sealed class StudioGraphSampler
                     StudioNodeKind.Multiply => Value(a, node.Low) * Value(b, node.High),
                     StudioNodeKind.Blend => double.Lerp(Value(a, node.Low), Value(b, node.High), Value(mask, .5)),
                     StudioNodeKind.Invert => 1 - Value(a, node.Low),
+                    StudioNodeKind.Levels => SmoothLevels(Value(a, node.Low),node.Low,node.High),
                     _ => Pattern(node, u, v)
                 };
             }
@@ -57,6 +58,12 @@ internal sealed class StudioGraphSampler
     internal bool Has(StudioPaintChannel channel) => _outputs.ContainsKey(channel);
 
     private double Value(int i, double fallback) => i >= 0 ? _values[i] : fallback;
+
+    private static double SmoothLevels(double value, double low, double high)
+    {
+        var t = Math.Clamp((value-low)/(high-low),0,1);
+        return t*t*(3-2*t);
+    }
 
     private static double Pattern(StudioGraphNode node, double u, double v)
     {

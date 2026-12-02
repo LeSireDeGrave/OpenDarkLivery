@@ -10,7 +10,7 @@ using OpenDarkLivery.Candidate.Core;
 
 namespace OpenDarkLivery.Candidate.Services;
 
-internal enum StudioSculptTool { Smooth, Raise, Lower }
+internal enum StudioSculptTool { Smooth, Raise, Lower, Flatten }
 internal readonly record struct StudioSculptDab(int Face, Vector3 Position);
 internal sealed record StudioSculptStroke(StudioSculptDab[] Dabs, StudioSculptTool Tool, float Radius, float Strength);
 internal sealed record StudioSculptResult(byte[] Bytes, int Vertices);
@@ -59,14 +59,27 @@ internal sealed partial class StudioModel
                 for (var i = 0; i < o.Vertices; i++) locked[welded[o.FirstVertex+i]] = true;
         }
         var changed = new HashSet<int>();
+        var distance = new Dictionary<int,float>();
+        var open = new PriorityQueue<int,float>();
+        var updates = new List<(int Index,Vector3 Position)>();
         foreach (var (dabs,tool,radius,strength) in strokes)
         foreach (var dab in dabs)
         {
             token.ThrowIfCancellationRequested();
             if ((uint)dab.Face >= _triangles.Count || !float.IsFinite(dab.Position.LengthSquared())) continue;
             var face = _triangles[dab.Face];
-            var distance = new Dictionary<int,float>();
-            var open = new PriorityQueue<int,float>();
+            var plane = Vector3.Zero;
+            if (tool == StudioSculptTool.Flatten)
+            {
+                var a = positions[welded[face.A.Position]];
+                var b = positions[welded[face.B.Position]];
+                var c = positions[welded[face.C.Position]];
+                plane = Vector3.Cross(b-a,c-a);
+                if (plane.LengthSquared() <= 1e-14f) continue;
+                plane = Vector3.Normalize(plane);
+            }
+            distance.Clear();
+            open.Clear();
             foreach (var v in new[] { face.A,face.B,face.C })
                 Offer(welded[v.Position],Vector3.Distance(dab.Position,positions[welded[v.Position]]));
             while (open.TryDequeue(out var i,out var cost))
@@ -74,7 +87,7 @@ internal sealed partial class StudioModel
                 if (cost != distance[i] || neighbours[i] == null) continue;
                 foreach (var j in neighbours[i]!) Offer(j,cost+Vector3.Distance(positions[i],positions[j]));
             }
-            var updates = new List<(int Index,Vector3 Position)>();
+            updates.Clear();
             foreach (var (i,cost) in distance)
             {
                 if (locked[i] || neighbours[i] is not { Count: > 0 } links || normals[i].LengthSquared() < 1e-14f) continue;
@@ -86,6 +99,12 @@ internal sealed partial class StudioModel
                 {
                     var mean = links.Aggregate(Vector3.Zero,(sum,j) => sum + positions[j]) / links.Count;
                     change = n * (Vector3.Dot(mean-positions[i],n)*weight);
+                }
+                else if (tool == StudioSculptTool.Flatten)
+                {
+                    if (Vector3.Dot(n,plane) < .45f) continue;
+                    var relief = Vector3.Dot(dab.Position-positions[i],plane);
+                    change = plane * (Math.Clamp(relief,-.25f*radius,.25f*radius)*weight);
                 }
                 else change = n * (radius * .15f * weight * (tool == StudioSculptTool.Raise ? 1 : -1));
                 if (change.LengthSquared() > 1e-14f) updates.Add((i,positions[i]+change));

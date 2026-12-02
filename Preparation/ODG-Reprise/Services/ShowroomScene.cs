@@ -63,6 +63,9 @@ internal sealed record ShowroomScene(ShowroomEnvironment Environment = ShowroomE
             Vector3.Zero, Vector3.One);
     }
 
+    internal static float GlassOpacity(Vector3 normal, bool reflections) =>
+        .32f + (reflections ? .60f * MathF.Pow(1 - Math.Clamp(-normal.Z,0,1),5) : 0);
+
     internal static float CarbonWeave(Vector3 point, Vector3 normal, float footprint)
     {
         var blend = Vector3.Abs(normal);

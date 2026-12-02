@@ -25,7 +25,7 @@ public partial class MainWindow
         var dialog = LiveryDialog("Graphe de matériau PBR", out var body);
         dialog.Width = 930;
         dialog.Height = 730;
-        var kinds = new[] { "Constante", "Damier", "Tissage carbone", "Onde", "Multiplier", "Mélanger", "Inverser", "Micrograin" };
+        var kinds = new[] { "Constante", "Damier", "Tissage carbone", "Onde", "Multiplier", "Mélanger", "Inverser", "Micrograin", "Niveaux du masque" };
         var type = new ComboBox { ItemsSource = kinds, SelectedIndex = 0, MinWidth = 160 };
         var channels = Enum.GetValues<StudioPaintChannel>();
         var channel = new ComboBox { ItemsSource = channels.Select(StudioMaterialBaking.Name).ToArray(), SelectedIndex = 0 };

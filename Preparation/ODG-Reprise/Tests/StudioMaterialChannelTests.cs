@@ -12,6 +12,30 @@ namespace OpenDarkLivery.Candidate.Tests;
 public sealed class StudioMaterialChannelTests
 {
     [Fact]
+    public void GlassKeepsFrontTransparencyAndReflectsAtGrazingIncidence()
+    {
+        Assert.Equal(.32f,ShowroomScene.GlassOpacity(-Vector3.UnitZ,true));
+        Assert.InRange(ShowroomScene.GlassOpacity(Vector3.UnitX,true),.91f,.93f);
+        Assert.Equal(.32f,ShowroomScene.GlassOpacity(Vector3.UnitX,false));
+    }
+
+    [Fact]
+    public void MaskLevelsRemapConnectedValuesForMultipleChannels()
+    {
+        var input = new StudioGraphNode(Guid.NewGuid(),StudioNodeKind.Checker,.25,.5,2);
+        var levels = new StudioGraphNode(Guid.NewGuid(),StudioNodeKind.Levels,.25,.75,A:input.Id);
+        var graph = new StudioMaterialGraph([levels,input], [new(StudioPaintChannel.Roughness,levels.Id),
+            new(StudioPaintChannel.Clearcoat,levels.Id)]);
+        var sampler = new StudioGraphSampler(graph);
+        Assert.Equal(0f,sampler.Sample(StudioPaintChannel.Roughness,.1,.1));
+        Assert.Equal(.5f,sampler.Sample(StudioPaintChannel.Clearcoat,.6,.1));
+        Assert.Throws<System.IO.InvalidDataException>(() => new StudioGraphSampler(graph with
+        {
+            Nodes = [levels with { High = levels.Low },input]
+        }));
+    }
+
+    [Fact]
     public void ClearcoatRespondsToIncidenceAndToTheColorOfItsLight()
     {
         var studio = new ShowroomScene(Fill:0,KeyColor:new Vector3(1,.17f,.08f));

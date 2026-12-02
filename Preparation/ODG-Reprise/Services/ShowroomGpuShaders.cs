@@ -188,7 +188,6 @@ internal static class ShowroomGpuShaders
             if (hasOpacity != 0 && mode == 0) color.a *= texture(opacityTex, sourceUv).r;
             if (alphaMode == 1 && color.a < cutoff) discard;
             if (alphaMode != 2) color.a = 1.0;
-            if (finishMode == 6) color.a *= 0.32;
             if (color.a < 0.001) discard;
             vec3 n = normalize(vertexNormal);
             if (n.z > 0.0) n = -n;
@@ -248,6 +247,7 @@ internal static class ShowroomGpuShaders
             vec3 halfVector = keyLight + view;
             float nh = dot(halfVector,halfVector) > 1e-8 ? max(0.0, dot(n, normalize(halfVector))) : 0.0;
             float grazing = pow(1.0-clamp(dot(n,view),0.0,1.0),5.0);
+            if (finishMode == 6 && mode != 5) color.a *= 0.32 + (reflections != 0 ? 0.60 * grazing : 0.0);
             vec3 fresnel = mix(mix(vec3(0.04), color.rgb, m), vec3(1.0), grazing);
             float ambient = (environment == 2 ? 0.56 : 0.32) * occ;
             vec3 diffuse = 0.55 * lightGain.x * max(0.0,dot(n,keyLight)) * keyColor + 0.23 * lightGain.y * max(0.0,dot(n,fillLight)) * fillColor;

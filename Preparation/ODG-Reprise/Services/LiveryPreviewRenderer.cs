@@ -244,7 +244,8 @@ internal static class LiveryPreviewRenderer
                     if (material.Alpha == "BLEND" || glass && face.ActiveUv)
                     {
                         var behind = pixels[at];
-                        alpha = Math.Clamp(glass && face.ActiveUv ? color.W * .32f : color.W, 0, 1);
+                        alpha = Math.Clamp(glass && face.ActiveUv
+                            ? color.W * ShowroomScene.GlassOpacity(pixelNormal,scene!.Reflections) : color.W, 0, 1);
                         var under = (uint)behind >> 24;
                         var combined = alpha + under / 255f * (1 - alpha);
                         shaded = Vector3.Lerp(new(Linear[(behind >> 16) & 255], Linear[(behind >> 8) & 255],
