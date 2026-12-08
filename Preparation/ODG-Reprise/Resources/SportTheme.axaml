@@ -62,6 +62,7 @@
     <SolidColorBrush x:Key="SplitButtonBackgroundPointerOver" Color="#34383E" />
     <SolidColorBrush x:Key="SelectionBackground" Color="#96000D" />
     <SolidColorBrush x:Key="LayerSelectionBackground" Color="#70323F" />
+    <SolidColorBrush x:Key="LayerRowBackground" Color="#292326" />
     <SolidColorBrush x:Key="SelectedToolBackground" Color="#D00016" />
     <SolidColorBrush x:Key="SelectedToolInkBrush" Color="#FFF8F7" />
     <StaticResource x:Key="ShellSelectedTabInkBrush" ResourceKey="PrimaryTextBrush" />

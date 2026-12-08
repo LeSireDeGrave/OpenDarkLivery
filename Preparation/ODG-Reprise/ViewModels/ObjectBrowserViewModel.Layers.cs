@@ -22,6 +22,14 @@ public sealed partial class ObjectBrowserViewModel
     internal void InvertVisibility() =>
         ChangeVisibility("Inverser les visibilités", _document.Layers, layer => !layer.IsVisible, remember: true);
 
+    internal void SetTabVisibility(bool visible) =>
+        ChangeVisibility(visible ? "Afficher l’onglet actif" : "Masquer l’onglet actif",
+            LayersForTab(_document.Layers), _ => visible, remember: true);
+
+    internal void InvertTabVisibility() =>
+        ChangeVisibility("Inverser les visibilités de l’onglet actif", LayersForTab(_document.Layers),
+            layer => !layer.IsVisible, remember: true);
+
     internal void ShowLayers(IEnumerable<ILayer> layers) =>
         ChangeVisibility("Afficher les calques", layers, _ => true);
 
@@ -59,7 +67,7 @@ public sealed partial class ObjectBrowserViewModel
             After: desired(layer), Export: layer.ExportVisibility)).Where(change => change.Before != change.After).ToArray();
         if (changes.Length == 0 && !restore) return;
         var last = _previousVisibility;
-        var saved = restore ? null : remember ? last ?? _document.Layers.ToDictionary(layer => layer.Id, layer => layer.IsVisible) : last;
+        var saved = restore ? null : remember ? _document.Layers.ToDictionary(layer => layer.Id, layer => layer.IsVisible) : last;
         var active = _document.ActiveLayerId;
         Apply(true, saved, active);
         var activeAfter = _document.ActiveLayerId;
@@ -205,15 +213,7 @@ public sealed partial class ObjectBrowserViewModel
     internal bool CanReorder(ILayer source, ILayer target) => source != target && SameSection(source, target)
         && (FolderOf(source) == FolderOf(target) || CanGroup(source) && CanGroup(target));
 
-    private bool SameSection(ILayer first, ILayer second) =>
-        !HasLiverySections || FullLayerStructure || Section(first) == Section(second);
-
-    private int Section(ILayer layer) => ArtworkLayerRoles.ForLayer((Document)_document, layer) switch
-    {
-        ArtworkLayerRole.Decoration => 0,
-        ArtworkLayerRole.BasePaint or ArtworkLayerRole.UvReference or ArtworkLayerRole.Material => 1,
-        _ => 2
-    };
+    private bool SameSection(ILayer first, ILayer second) => !IsVehicleLayer(first) && !IsVehicleLayer(second);
 
     internal bool CanMoveLayers(ILayer[] selection, bool up) => !PlanLayerMove(selection, up).SequenceEqual(_document.Layers);
 

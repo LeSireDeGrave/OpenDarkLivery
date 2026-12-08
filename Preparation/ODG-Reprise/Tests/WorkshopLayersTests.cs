@@ -8,7 +8,9 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -69,8 +71,15 @@ public sealed class WorkshopLayersTests
             Assert.True(guide.IsLocked);
             Assert.Equal(baseline, Export(false));
             Assert.False(workspace.SequenceEqual(Export(true)));
+            browser.RestoreVisibility();
+            Assert.False(material.IsVisible);
+            Assert.False(mask.IsVisible);
+            Assert.True(guide.IsVisible);
             browser.InvertVisibility();
-            Assert.All(document.Layers, layer => Assert.True(layer.IsVisible));
+            Assert.True(material.IsVisible);
+            Assert.True(mask.IsVisible);
+            Assert.False(guide.IsVisible);
+            browser.RestoreVisibility();
             browser.IsolateLayers([decoration, raster]);
             Assert.Equal(new ILayer[] { decoration, raster }, document.Layers.Where(layer => layer.IsVisible));
             browser.RestoreVisibility();
@@ -92,7 +101,16 @@ public sealed class WorkshopLayersTests
             browser.SetTreeExpanded(false);
             Assert.DoesNotContain(browser.Rows, row => row is ObjectBrowserLayerRowViewModel);
             browser.SetTreeExpanded(true);
-            Assert.Contains(browser.Rows, row => row is ObjectBrowserLayerRowViewModel layer && layer.Layer == mask);
+            Assert.Equal(new ILayer[] { decoration, raster }, Rows());
+            browser.SetTechnicalOnly(true);
+            Assert.Equal(new ILayer[] { guide, material, mask }, Rows());
+            browser.SetTabVisibility(true);
+            Assert.All(Rows(), layer => Assert.True(layer.IsVisible));
+            Assert.True(decoration.IsVisible);
+            Assert.Equal(baseline, Export(false));
+            browser.RestoreVisibility();
+            browser.SetTechnicalOnly(false);
+            Assert.Equal(new ILayer[] { decoration, raster }, Rows());
             browser.ReorderLayer(raster, decoration, insertAfter: false);
             Assert.True(document.Layers.IndexOf(raster) < document.Layers.IndexOf(decoration));
             document.History.Undo();
@@ -111,6 +129,7 @@ public sealed class WorkshopLayersTests
 
             byte[] Export(bool working) => fixture.Window.CaptureLiveryPaint(document, document.Livery!, null, 32, 32,
                 preserveAlpha: true, matchWorkingVisibility: working);
+            ILayer[] Rows() => browser.Rows.OfType<ObjectBrowserLayerRowViewModel>().Select(row => row.Layer).ToArray();
         }, timeout.Token);
     }
 
@@ -152,15 +171,28 @@ public sealed class WorkshopLayersTests
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var app = (App)Application.Current!;
         window.WindowState = WindowState.Normal;
-        window.Width = 1500;
-        window.Height = 880;
+        var scale = window.RenderScaling;
+        window.Width = 3440 / scale;
+        window.Height = 1440 / scale;
         window.OdlConfirmForTests = (_, _) => Task.FromResult(true);
         window.OdlMessageForTests = (title, error) => throw new InvalidOperationException(title + " — " + error);
         Assert.NotEqual(IntPtr.Zero, window.TryGetPlatformHandle()!.Handle);
+        app.ThemeService.SetMode(ThemeMode.Sport);
+        typeof(MainWindow).GetMethod("ShowWorkshopHome", flags)!.Invoke(window, null);
+        await Layout();
+        File.WriteAllText(Path.Combine(output, "format-captures.txt"),
+            $"Écran principal Windows : {window.Screens.Primary?.Bounds}.\nClient natif rendu : {CaptureSize()} pixels.\n");
+        Assert.False(window.FindControl<Menu>("MainMenu")!.IsVisible);
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), label => label.IsEffectivelyVisible && label.Text == "OpenDarkLivery");
+        Capture("accueil-complet.png");
+        Assert.True(window.ClientSize.Width > 0 && window.ClientSize.Height > 0);
         await (Task)typeof(MainWindow).GetMethod("OpenOdlProjectAsync", flags)!.Invoke(window, [path])!;
         typeof(MainWindow).GetMethod("ShowStudioCreation", flags, null, Type.EmptyTypes, null)!.Invoke(window, null);
         var browser = window.FindControl<ObjectBrowserControl>("ObjectBrowserView")!;
         var list = browser.FindControl<ListBox>("ObjectBrowserList")!;
+        var tabs = browser.FindControl<TabStrip>("LayerTabs")!;
+        Assert.Equal(new[] { "Mes calques", "Calques du véhicule" }, tabs.Items.OfType<TabStripItem>().Select(item => item.Content));
+        tabs.SelectedIndex = 0;
         var viewModel = Assert.IsType<ObjectBrowserViewModel>(browser.DataContext);
         viewModel.SetTreeExpanded(true);
         var document = (Document)viewModel.Document;
@@ -189,37 +221,65 @@ public sealed class WorkshopLayersTests
             app.ThemeService.SetMode(mode);
             if (mode == ThemeMode.System) app.RequestedThemeVariant = ThemeVariant.Dark;
             await Layout();
-            var (layers, properties) = Panels();
-            Assert.True(layers.X < properties.X);
-            Assert.Equal(layers.Y, properties.Y, 0);
-            Assert.Contains(browser.GetVisualDescendants().OfType<ListBoxItem>(), row => row.Bounds.Height is >= 23 and <= 27);
+            AssertVerticalPanels();
+            Assert.Contains(browser.GetVisualDescendants().OfType<ListBoxItem>(), row => row.Bounds.Height >= 40);
             Assert.DoesNotContain(list.GetVisualDescendants().OfType<TextBox>(), editor => editor.IsEffectivelyVisible);
             Capture($"calques-{mode.ToString().ToLowerInvariant()}.png");
         }
-
-        typeof(MainWindow).GetMethod("SetStudioInspectorVisibility", flags)!.Invoke(window, ["objects", false]);
-        await Layout();
-        Assert.False(browser.IsEffectivelyVisible);
-        typeof(MainWindow).GetMethod("SetStudioInspectorVisibility", flags)!.Invoke(window, ["objects", true]);
-        typeof(MainWindow).GetMethod("SetStudioInspectorVisibility", flags)!.Invoke(window, ["properties", false]);
-        await Layout();
-        Assert.True(browser.IsEffectivelyVisible);
-        Assert.False(window.FindControl<ShapePropertiesControl>("ShapePropertiesView")!.IsEffectivelyVisible);
-        typeof(MainWindow).GetMethod("SetStudioInspectorVisibility", flags)!.Invoke(window, ["properties", true]);
-        window.Width = 930;
         app.ThemeService.SetMode(ThemeMode.Sport);
         await Layout();
-        var (top, bottom) = Panels();
-        Assert.Equal(top.X, bottom.X, 0);
-        Assert.True(top.Y < bottom.Y);
-        Capture("calques-sport-fenetre-etroite.png");
+        Assert.All(list.Items.OfType<ObjectBrowserLayerRowViewModel>(), row => Assert.False(viewModel.IsVehicleLayer(row.Layer)));
+        Capture("atelier-mes-calques.png");
 
-        (Avalonia.Point Layers, Avalonia.Point Properties) Panels()
+        tabs.SelectedIndex = 1;
+        await Layout();
+        Assert.NotEmpty(list.Items.OfType<ObjectBrowserLayerRowViewModel>());
+        Assert.All(list.Items.OfType<ObjectBrowserLayerRowViewModel>(), row => Assert.True(viewModel.IsVehicleLayer(row.Layer)));
+        var guide = document.Layers.Single(layer => layer.Id == document.Livery!.GuideLayer);
+        Assert.True(guide.IsLocked);
+        list.SelectedItem = list.Items.OfType<ObjectBrowserLayerRowViewModel>().Single(row => row.Layer == guide);
+        await Layout();
+        AssertVerticalPanels();
+        Capture("atelier-calques-du-vehicule.png");
+
+        var before = document.Layers.Select(layer => layer.IsVisible).ToArray();
+        var baseline = Export();
+        browser.FindControl<Button>("HideAllLayersButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Layout();
+        Assert.All(document.Layers, layer => Assert.False(layer.IsVisible));
+        Assert.True(guide.IsLocked);
+        Assert.Equal(baseline, Export());
+        AssertVerticalPanels();
+        Capture("atelier-tout-masquer.png");
+
+        browser.FindControl<Button>("RestoreVisibilityButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Layout();
+        Assert.Equal(before, document.Layers.Select(layer => layer.IsVisible));
+        Assert.Equal(baseline, Export());
+        Assert.Equal(1, tabs.SelectedIndex);
+        AssertVerticalPanels();
+        Capture("atelier-visibilite-restauree.png");
+
+        window.Width = 930;
+        window.Height = 880;
+        await Layout();
+        AssertVerticalPanels();
+        Capture("atelier-fenetre-etroite.png");
+
+        void AssertVerticalPanels()
         {
             var hosts = window.GetVisualDescendants().OfType<ContentControl>().ToArray();
-            return (hosts.Single(host => host.Name == "StudioLayers").TranslatePoint(default, window)!.Value,
-                hosts.Single(host => host.Name == "StudioProperties").TranslatePoint(default, window)!.Value);
+            var layers = hosts.Single(host => host.Name == "StudioLayers");
+            var properties = hosts.Single(host => host.Name == "StudioProperties");
+            var top = layers.TranslatePoint(default, window)!.Value;
+            var bottom = properties.TranslatePoint(default, window)!.Value;
+            Assert.Equal(top.X, bottom.X, 0);
+            Assert.Equal(layers.Bounds.Width, properties.Bounds.Width, 0);
+            Assert.True(top.Y < bottom.Y);
         }
+
+        byte[] Export() => window.CaptureLiveryPaint(document, document.Livery!, null, document.Livery!.Width, document.Livery.Height,
+            preserveAlpha: true);
 
         async Task Layout()
         {
@@ -230,11 +290,12 @@ public sealed class WorkshopLayersTests
 
         void Capture(string name)
         {
-            var scale = window.RenderScaling;
-            using var image = new RenderTargetBitmap(new PixelSize((int)Math.Ceiling(window.ClientSize.Width * scale),
-                (int)Math.Ceiling(window.ClientSize.Height * scale)), new Vector(96 * scale, 96 * scale));
+            var scaling = window.RenderScaling;
+            using var image = new RenderTargetBitmap(CaptureSize(), new Vector(96 * scaling, 96 * scaling));
             image.Render(window);
             image.Save(Path.Combine(output, name), PngBitmapEncoderOptions.Default);
         }
+
+        PixelSize CaptureSize() => PixelSize.FromSize(window.ClientSize, window.RenderScaling);
     }
 }

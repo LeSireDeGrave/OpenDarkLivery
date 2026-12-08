@@ -14,7 +14,6 @@ using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using OpenDarkLivery.Candidate.Services;
 using OpenDarkLivery.Candidate.Views;
 using Xunit;
 
@@ -34,7 +33,7 @@ public sealed class WorkshopHomeTests
             var window = fixture.Window;
             var app = Assert.IsAssignableFrom<App>(Application.Current);
             typeof(MainWindow).GetMethod("ShowWorkshopHome", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, null);
-            window.Height = 500;
+            window.Height = 900;
             var menu = window.FindControl<Menu>("MainMenu")!;
             foreach (var variant in new[] { ThemeVariant.Light, App.SportTheme, ThemeVariant.Dark })
             {
@@ -47,18 +46,24 @@ public sealed class WorkshopHomeTests
                     Assert.Equal(variant, window.ActualThemeVariant);
                     var rail = window.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("workshop-rail"));
                     Assert.Contains(rail.GetVisualDescendants().OfType<Button>(), b => AutomationProperties.GetName(b) == "Accueil");
-                    var canvas = window.GetVisualDescendants().OfType<ScrollViewer>().Single(v => v.Classes.Contains("workshop-home-canvas"));
+                    var canvas = window.GetVisualDescendants().OfType<ScrollViewer>()
+                        .Single(v => v.Content is StackPanel page && page.Children.OfType<Border>().Any(b => b.Classes.Contains("workshop-hero")));
                     Assert.InRange(canvas.Extent.Width, 1, canvas.Viewport.Width + 1);
-                    var panel = Assert.IsType<Border>(canvas.Content);
-                    var guide = panel.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("workshop-home-guide"));
-                    var guideBottom = guide.TranslatePoint(new Point(0, guide.Bounds.Height), panel)!.Value.Y;
-                    Assert.InRange(panel.Bounds.Height - guideBottom, 11, 13);
                     var main = Cards("workshop-home-main", "Créer pour une voiture", "Créer un design libre", "Ouvrir un projet .odl");
+                    var descriptions = new[] { "Partez du gabarit d’un véhicule et des ressources disponibles.",
+                        "Dessinez un motif vectoriel que vous pourrez appliquer à une voiture.", "Reprenez une livrée ou un design existant." };
+                    foreach (var (card, description) in main.Zip(descriptions))
+                    {
+                        Assert.Equal(140, card.MinHeight);
+                        Assert.Equal(new Thickness(18, 14), card.Padding);
+                        Assert.Contains(card.GetVisualDescendants().OfType<TextBlock>(), label => label.Text == description && label.FontSize == 16);
+                        Assert.Contains(card.GetVisualDescendants().OfType<TextBlock>(), label => label.Text == AutomationProperties.GetName(card) && label.FontSize == 22);
+                    }
                     var advanced = Cards("workshop-home-advanced", "Importer un modèle 3D", "AutoMesh", "Model Finder", "ODL Connect", "Importer un gabarit");
                     Assert.Equal(new[] { "OBJ, GLB, glTF", "Reconstruire en 3D", "Banques de modèles", "Import Blender", "PSD / XCF" },
                         advanced.Select(AutomationProperties.GetHelpText));
-                    Assert.Equal(SemanticThemeResource.GetBrush(window, "WorkshopHomePrimary"), main[0].Background);
-                    Assert.Equal(SemanticThemeResource.GetBrush(window, "WorkshopHomeCard"), advanced[0].Background);
+                    Assert.Equal(width == 640 ? 2 : 1, advanced.Select(card => card.Bounds.Y).Distinct().Count());
+                    Assert.All(advanced, card => Assert.InRange(Math.Abs(card.Bounds.Width - advanced[0].Bounds.Width), 0, 1));
                     var steps = Row("workshop-home-steps");
                     var labels = steps.Children.OfType<TextBlock>().ToArray();
                     Assert.Equal(new[] { "1. Jeu", "2. Catégorie", "3. Voiture", "4. Ressources", "5. Atelier" }, labels.Select(label => label.Text));
@@ -99,7 +104,7 @@ public sealed class WorkshopHomeTests
 
             Point Corner(Button card) => card.TranslatePoint(new Point(card.Bounds.Width - 5, card.Bounds.Height - 5), window)!.Value;
 
-            Grid Row(string style) => window.GetVisualDescendants().OfType<Grid>().Single(grid => grid.Classes.Contains(style));
+            Panel Row(string style) => window.GetVisualDescendants().OfType<Panel>().Single(panel => panel.Classes.Contains(style));
 
             Button[] Cards(string style, params string[] names)
             {
@@ -108,14 +113,10 @@ public sealed class WorkshopHomeTests
                 Assert.Equal(names, cards.Select(AutomationProperties.GetName));
                 Assert.All(cards, card =>
                 {
-                    Assert.Equal(cards[0].Bounds.Y, card.Bounds.Y);
                     Assert.Equal(cards[0].Bounds.Height, card.Bounds.Height);
-                    Assert.InRange(Math.Abs(card.Bounds.Width - cards[0].Bounds.Width), 0, 1);
                     Assert.NotNull(card.GetVisualDescendants().OfType<OpenDarkIcon>().Single().Data);
+                    Assert.InRange(card.Bounds.Right, 1, row.Bounds.Width + 1);
                 });
-                for (var i = 1; i < cards.Length; i++)
-                    Assert.InRange(cards[i].Bounds.X - cards[i - 1].Bounds.Right, 7, 9);
-                Assert.InRange(cards[^1].Bounds.Right, row.Bounds.Width - 1, row.Bounds.Width + 1);
                 return cards;
             }
         }, timeout.Token);

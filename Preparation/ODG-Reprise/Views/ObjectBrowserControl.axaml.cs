@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
@@ -72,7 +73,7 @@ public partial class ObjectBrowserControl : UserControl
     {
         _creationTabs.IsVisible = enabled;
         _compactProperties.DataContext = properties;
-        SelectLayerTab(technical: false);
+        if (enabled) SelectLayerTab(technical: false);
     }
 
     private void OnCreationLayersTab(object? sender, RoutedEventArgs e) => SelectLayerTab(technical: false);
@@ -184,6 +185,7 @@ public partial class ObjectBrowserControl : UserControl
         {
             _browser.RowsRebuilding += RememberLayerSelection;
             _browser.RowsRebuilt += RestoreBrowserSelection;
+            _browser.SetTechnicalOnly(this.FindControl<TabStrip>("LayerTabs")?.SelectedIndex == 1);
         }
         UpdateLayerActions();
     }
@@ -236,6 +238,9 @@ public partial class ObjectBrowserControl : UserControl
         if (e.Source is Visual source && source.GetSelfAndVisualAncestors().TakeWhile(item => item != _objectBrowserList).Any(item => item is Button or TextBox))
             return;
         _draggedRow = FindRow<ObjectBrowserRowViewModel>(e.Source);
+        if (_draggedRow is ObjectBrowserShapeRowViewModel { IsVehicleResource: true } ||
+            _draggedRow is ObjectBrowserLayerRowViewModel layer && _browser?.IsVehicleLayer(layer.Layer) == true)
+            _draggedRow = null;
         _dragPress = e;
         _dragStart = e.GetPosition(_objectBrowserList); _dragStarted = false;
     }
@@ -321,7 +326,12 @@ public partial class ObjectBrowserControl : UserControl
     private void OnHideClick(object? sender, RoutedEventArgs e) =>
         HideRequested?.Invoke(this, e);
 
-    private void OnNewLayerClick(object? sender, RoutedEventArgs e) { (DataContext as ObjectBrowserViewModel)?.CreateLayer(); e.Handled = true; }
+    private void OnNewLayerClick(object? sender, RoutedEventArgs e)
+    {
+        SelectPersonalLayers();
+        _browser?.CreateLayer();
+        e.Handled = true;
+    }
     private void OnActivateLayerClick(object? sender, RoutedEventArgs e) { if (Layer(sender) is { } layer) (DataContext as ObjectBrowserViewModel)?.SetActiveLayer(layer); e.Handled = true; }
     private void OnLayerVisibilityClick(object? sender, RoutedEventArgs e) { if (Layer(sender) is { } layer) (DataContext as ObjectBrowserViewModel)?.ToggleLayerVisibility(layer); e.Handled = true; }
     private void OnLayerLockClick(object? sender, RoutedEventArgs e) { if (Layer(sender) is { } layer) (DataContext as ObjectBrowserViewModel)?.ToggleLayerLocked(layer); e.Handled = true; }
@@ -366,7 +376,7 @@ public partial class ObjectBrowserControl : UserControl
 
     private void OnLockClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: ObjectBrowserShapeRowViewModel row } && DataContext is ObjectBrowserViewModel vm)
+        if (sender is Button { DataContext: ObjectBrowserShapeRowViewModel { CanChangeLock: true } row } && DataContext is ObjectBrowserViewModel vm)
             vm.ToggleLocked(row.Shape);
         e.Handled = true;
     }

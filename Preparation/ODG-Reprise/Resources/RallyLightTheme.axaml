@@ -65,6 +65,7 @@
     <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="PressedBackground" />
     <SolidColorBrush x:Key="SelectionBackground" Color="#F2D2D5" />
     <SolidColorBrush x:Key="LayerSelectionBackground" Color="#EBDDE1" />
+    <StaticResource x:Key="LayerRowBackground" ResourceKey="PanelBackgroundAlt" />
     <StaticResource x:Key="TextControlSelectionHighlightColor" ResourceKey="SelectionBackground" />
     <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="SelectionBackground" />
     <StaticResource x:Key="TabItemHeaderBackgroundSelected" ResourceKey="SelectionBackground" />

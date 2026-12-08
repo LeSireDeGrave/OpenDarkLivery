@@ -652,8 +652,9 @@ public partial class MainWindow : Window
         if (_isSynchronizingObjectBrowserSelection || _objectBrowser == null || ObjectBrowserView == null)
             return;
 
-        var selectedShapes = (ObjectBrowserView.SelectedItems ?? Array.Empty<object>())
-            .OfType<ObjectBrowserShapeRowViewModel>()
+        var objectRows = (ObjectBrowserView.SelectedItems ?? Array.Empty<object>())
+            .OfType<ObjectBrowserShapeRowViewModel>().ToArray();
+        var selectedShapes = objectRows.Where(row => !row.IsVehicleResource)
             .Select(row => ResolveGroupSelectionTarget(row.Shape))
             .Distinct()
             .ToList();
@@ -665,6 +666,10 @@ public partial class MainWindow : Window
         if (selectedLayer == null && selectedShapes.Count == 0 &&
             (ObjectBrowserView.SelectedItems ?? Array.Empty<object>()).OfType<ObjectBrowserLayerGroup>().LastOrDefault() is { } folder)
             ShowStudioGroupProperties(folder);
+        else if (selectedLayer == null && selectedShapes.Count == 0 &&
+            objectRows.LastOrDefault(row => row.IsVehicleResource) is { } reference &&
+            _viewModel?.Document is Document vehicle)
+            ShowStudioVehicleResourceProperties(vehicle, reference);
         if (selectedLayer != null && (_viewModel?.Document as Document)?.Livery is { } paintProject
             && paintProject.IsPaintLayer(selectedLayer.Id))
         {

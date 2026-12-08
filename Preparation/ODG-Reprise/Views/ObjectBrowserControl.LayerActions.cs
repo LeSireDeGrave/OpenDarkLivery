@@ -3,6 +3,7 @@ using System;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -44,15 +45,41 @@ public partial class ObjectBrowserControl
     private void OnShowAll(object? sender, RoutedEventArgs e) => _browser?.SetAllVisible(true);
     private void OnHideAll(object? sender, RoutedEventArgs e) => _browser?.SetAllVisible(false);
     private void OnInvertLayers(object? sender, RoutedEventArgs e) => _browser?.InvertVisibility();
+    private void OnShowActiveTab(object? sender, RoutedEventArgs e) => _browser?.SetTabVisibility(true);
+    private void OnHideActiveTab(object? sender, RoutedEventArgs e) => _browser?.SetTabVisibility(false);
+    private void OnInvertActiveTab(object? sender, RoutedEventArgs e) => _browser?.InvertTabVisibility();
     private void OnIsolateLayers(object? sender, RoutedEventArgs e) => _browser?.IsolateLayers(SelectedLayers());
     private void OnRestoreVisibility(object? sender, RoutedEventArgs e) => _browser?.RestoreVisibility();
     private void OnExpandTree(object? sender, RoutedEventArgs e) => _browser?.SetTreeExpanded(true);
     private void OnCollapseTree(object? sender, RoutedEventArgs e) => _browser?.SetTreeExpanded(false);
-    private void OnNewGroup(object? sender, RoutedEventArgs e) => _browser?.CreateFolder(SelectedLayers());
+    private void OnNewGroup(object? sender, RoutedEventArgs e)
+    {
+        var selection = SelectedLayers();
+        SelectPersonalLayers();
+        _browser?.CreateFolder(selection);
+    }
+
+    private void OnLayerTabChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not TabStrip tabs || !ReferenceEquals(e.Source, tabs) || _browser == null) return;
+        _objectBrowserList.Selection.Clear();
+        _browser.SetTechnicalOnly(tabs.SelectedIndex == 1);
+    }
+
+    private void SelectPersonalLayers() => this.FindControl<TabStrip>("LayerTabs")!.SelectedIndex = 0;
+
     internal Action? CreateRasterLayerRequested { get; set; }
     internal Action? CreateBasePaintRequested { get; set; }
-    private void OnCreateRasterLayer(object? sender, RoutedEventArgs e) => CreateRasterLayerRequested?.Invoke();
-    private void OnCreateBasePaint(object? sender, RoutedEventArgs e) => CreateBasePaintRequested?.Invoke();
+    private void OnCreateRasterLayer(object? sender, RoutedEventArgs e)
+    {
+        SelectPersonalLayers();
+        CreateRasterLayerRequested?.Invoke();
+    }
+    private void OnCreateBasePaint(object? sender, RoutedEventArgs e)
+    {
+        SelectPersonalLayers();
+        CreateBasePaintRequested?.Invoke();
+    }
 
     private void OnGroupVisibility(object? sender, RoutedEventArgs e)
     {
@@ -104,9 +131,9 @@ public partial class ObjectBrowserControl
         if (editor == null || label == null || editor.IsVisible) return;
         editor.Text = row switch
         {
-            ObjectBrowserLayerRowViewModel layer => layer.Layer.Name,
+            ObjectBrowserLayerRowViewModel layer when !browser.IsVehicleLayer(layer.Layer) => layer.Layer.Name,
             ObjectBrowserLayerGroup { IsSystem: false } group => group.Name,
-            ObjectBrowserShapeRowViewModel { Shape.IsLocked: false, Layer.IsLocked: false } shape => shape.Shape.Name,
+            ObjectBrowserShapeRowViewModel { Shape.IsLocked: false, Layer.IsLocked: false, IsVehicleResource: false } shape => shape.Shape.Name,
             _ => null
         };
         if (editor.Text == null) return;
@@ -150,20 +177,23 @@ public partial class ObjectBrowserControl
         if (SelectedItems?.Contains(row) != true) _objectBrowserList.SelectedItem = row;
         LayerContextMenu?.Close();
         var menu = new ContextMenu();
-        if (row is not ObjectBrowserLayerGroup { IsSystem: true })
+        if (row is not ObjectBrowserLayerGroup { IsSystem: true } &&
+            row is not ObjectBrowserShapeRowViewModel { IsVehicleResource: true } &&
+            (row is not ObjectBrowserRowViewModel browserRow || !browser.IsVehicleLayer(browserRow.Layer)))
             Add("Renommer · F2", () => Avalonia.Threading.Dispatcher.UIThread.Post(() => BeginRename(row)));
         if (row is ObjectBrowserLayerRowViewModel layerRow)
         {
             var layer = layerRow.Layer;
             var project = (browser.Document as Document)?.Livery;
-            Add("Dupliquer", () => Duplicate(layer), project?.IsTechnical(layer.Id) != true);
-            Add("Supprimer", () => DeleteLayerRequested?.Invoke(this, new(layer)), project?.IsTechnical(layer.Id) != true);
+            var editable = !browser.IsVehicleLayer(layer);
+            Add("Dupliquer", () => Duplicate(layer), editable);
+            Add("Supprimer", () => DeleteLayerRequested?.Invoke(this, new(layer)), editable);
             Add("Monter la sélection", () => browser.MoveLayers(ExplicitLayerSelection(), true), browser.CanMoveLayers(ExplicitLayerSelection(), true));
             Add("Descendre la sélection", () => browser.MoveLayers(ExplicitLayerSelection(), false), browser.CanMoveLayers(ExplicitLayerSelection(), false));
-            Add("Définir comme calque actif", () => browser.SetActiveLayer(layer), ActiveLayerNavigation.IsValidCreationDestination(layer));
-            Add(layer.IsLocked ? "Déverrouiller" : "Verrouiller", () => browser.ToggleLayerLocked(layer));
+            Add("Définir comme calque actif", () => browser.SetActiveLayer(layer), editable && ActiveLayerNavigation.IsValidCreationDestination(layer));
+            Add(layer.IsLocked ? "Déverrouiller" : "Verrouiller", () => browser.ToggleLayerLocked(layer), editable);
             Add("Afficher ou masquer la sélection", () => browser.ToggleVisibility(SelectedLayers()));
-            Add("Grouper la sélection", () => browser.CreateFolder(SelectedLayers()));
+            Add("Grouper la sélection", () => browser.CreateFolder(SelectedLayers()), editable);
             Add("Dégrouper la sélection", () => browser.Ungroup(SelectedLayers()), SelectedLayers().Any(item => browser.FolderOf(item) != null));
             if (project?.IsRasterLayer(layer.Id) == true)
             {
@@ -185,12 +215,12 @@ public partial class ObjectBrowserControl
         }
         else if (row is ObjectBrowserShapeRowViewModel shape)
         {
-            Add("Dupliquer", () => EditSelectedObjects?.Invoke(true));
-            Add("Supprimer", () => EditSelectedObjects?.Invoke(false));
+            Add("Dupliquer", () => EditSelectedObjects?.Invoke(true), !shape.IsVehicleResource);
+            Add("Supprimer", () => EditSelectedObjects?.Invoke(false), !shape.IsVehicleResource);
             Add(shape.Shape.IsVisible ? "Masquer l’objet" : "Afficher l’objet", () => browser.ToggleVisibility(shape.Shape));
-            Add(shape.Shape.IsLocked ? "Déverrouiller" : "Verrouiller", () => browser.ToggleLocked(shape.Shape));
-            Add("Déplacer vers le calque précédent", () => browser.MoveShapeToAdjacentLayer(shape.Shape, -1), shape.CanMoveToPreviousLayer);
-            Add("Déplacer vers le calque suivant", () => browser.MoveShapeToAdjacentLayer(shape.Shape, 1), shape.CanMoveToNextLayer);
+            Add(shape.Shape.IsLocked ? "Déverrouiller" : "Verrouiller", () => browser.ToggleLocked(shape.Shape), shape.CanChangeLock);
+            Add("Déplacer vers le calque précédent", () => browser.MoveShapeToAdjacentLayer(shape.Shape, -1), !shape.IsVehicleResource && shape.CanMoveToPreviousLayer);
+            Add("Déplacer vers le calque suivant", () => browser.MoveShapeToAdjacentLayer(shape.Shape, 1), !shape.IsVehicleResource && shape.CanMoveToNextLayer);
             if (shape.Shape is IGroupShape objectGroup)
                 Add(shape.IsExpanded ? "Réduire le groupe" : "Développer le groupe", () => browser.ToggleGroup(objectGroup));
             if (shape.Shape is LinkedCloneShape clone) Add("Sélectionner la source", () => SelectCloneSourceRequested?.Invoke(clone.Source));

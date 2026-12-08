@@ -62,6 +62,7 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
     {
         using var performance=OpenDarkLivery.Candidate.Core.InteractionPerformance.Measure("ObjectBrowser.DocumentStateChanged");
         if (_refreshDepth > 0) { _statePending = true; return; }
+        PropertyChanged?.Invoke(this, new(nameof(HasLiverySections)));
         PropertyChanged?.Invoke(this, new(nameof(CanCreateBasePaint)));
         var settings = (_document as Document)?.Livery?.LayerSettings;
         if (!ReferenceEquals(settings, _lastLayerSettings))
@@ -105,9 +106,7 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
         ToggleLayerGroup(TechnicalFolder);
     }
 
-    internal bool LayerIsExpandable(ILayer layer) => layer.Shapes.Count > 0
-        && (_document as Document)?.Livery?.IsRasterLayer(layer.Id) != true
-        && (_document as Document)?.Livery?.IsPaintLayer(layer.Id) != true;
+    internal bool LayerIsExpandable(ILayer layer) => VisibleChildren(layer).Any();
 
     internal bool LayerIsExpanded(ILayer layer) => !HasLiverySections || FullLayerStructure
         ? !_expandedLayers.Contains(layer.Id)
@@ -139,6 +138,23 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
         RebuildRows();
     }
 
+    internal bool ShowsVehicleLayers => HasLiverySections && _technicalOnly;
+
+    internal bool IsVehicleLayer(ILayer layer) => _document is Document { Livery: not null } document &&
+        !ArtworkLayerRoles.IsCreationLayer(document, layer);
+
+    private IEnumerable<ILayer> LayersForTab(IEnumerable<ILayer> layers) =>
+        layers.Where(layer => IsVehicleLayer(layer) == ShowsVehicleLayers);
+
+    private IEnumerable<IShape> VisibleChildren(ILayer layer)
+    {
+        if (_document is not Document { Livery: { } project } document) return layer.Shapes;
+        if (project.IsRasterLayer(layer.Id) || project.IsPaintLayer(layer.Id)) return [];
+        if (IsVehicleLayer(layer))
+            return layer.Shapes.Count == 1 && layer.Shapes[0] is ImageShape { IsLocked: true } ? [] : layer.Shapes;
+        return layer.Shapes.Where(shape => ArtworkLayerRoles.ForShape(document, layer, shape) == ArtworkLayerRole.Decoration);
+    }
+
     public int TotalObjectCount
     {
         get => _totalObjectCount;
@@ -155,6 +171,7 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
 
     public bool SetActiveLayer(ILayer layer)
     {
+        if (IsVehicleLayer(layer)) return false;
         if (!ActiveLayerNavigation.TryActivate(_document, layer)) return false;
         foreach (var row in Rows.OfType<ObjectBrowserLayerRowViewModel>()) row.Refresh();
         return true;
@@ -210,6 +227,7 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
         => ChangeVisibility("Modifier la visibilité du calque", [layer], item => !item.IsVisible);
     public void ToggleLayerLocked(ILayer layer)
     {
+        if (IsVehicleLayer(layer)) return;
         var previous = layer.IsLocked; var activeBefore = _document.ActiveLayerId;
         layer.IsLocked = !layer.IsLocked;
         if (ReferenceEquals(layer, _document.ActiveLayer) && !ActiveLayerNavigation.IsValidCreationDestination(layer))
@@ -343,27 +361,17 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
                     ArtworkLayerRoles.IsCreationLayer(livery, layer))
                     CreationLayers.Add(new ObjectBrowserLayerRowViewModel(layer, _document, this));
             }
-            if (HasLiverySections && !FullLayerStructure && _document is Document artwork && _technicalOnly)
+            if (ShowsVehicleLayers && _document is Document vehicle)
             {
-                foreach (var layer in layers.Where(layer => !ArtworkLayerRoles.IsCreationLayer(artwork, layer)))
-                    AddLayerRows(layer);
-            }
-            else if (HasLiverySections && !FullLayerStructure && _document is Document project)
-            {
-                var decoration = layers.Where(layer => ArtworkLayerRoles.ForLayer(project, layer) == ArtworkLayerRole.Decoration).ToArray();
-                var vehicle = layers.Where(layer => ArtworkLayerRoles.ForLayer(project, layer) is
-                    ArtworkLayerRole.BasePaint or ArtworkLayerRole.UvReference or ArtworkLayerRole.Material).ToArray();
-                var technical = layers.Except(decoration).Except(vehicle).ToArray();
-                AddSystemFolder(DecorationFolder, "Mes calques", decoration, () => AddFolders(decoration, project, 1));
-                AddSystemFolder(VehicleFolder, "Calques du véhicule", vehicle.Concat(technical).ToArray(), () =>
+                foreach (var layer in layers)
                 {
-                    foreach (var layer in vehicle) AddLayerRows(layer, depth: 1);
-                    AddSystemFolder(TechnicalFolder, "Références techniques", technical,
-                        () => { foreach (var layer in technical) AddLayerRows(layer, depth: 2); }, depth: 1);
-                });
+                    if (IsVehicleLayer(layer)) AddLayerRows(layer);
+                    else if (vehicle.LayeredSource != null)
+                        foreach (var shape in FrontFirst(layer.Shapes)) AddVehicleReference(vehicle, layer, shape);
+                }
             }
             else
-                AddFolders(layers, null, 0);
+                AddFolders(LayersForTab(layers).ToArray(), HasLiverySections ? (Document)_document : null, 0);
 
             TotalObjectCount = HasLiverySections && !FullLayerStructure && _document is Document liveryDoc
                 ? liveryDoc.Layers.Where(layer => liveryDoc.Livery?.IsRasterLayer(layer.Id) != true
@@ -378,9 +386,8 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
     private void AddLayerRows(ILayer layer, Document? decorationOnly = null, int depth = 0)
     {
         Rows.Add(new ObjectBrowserLayerRowViewModel(layer, _document, this, depth));
-        if ((_document as Document)?.Livery?.IsRasterLayer(layer.Id) == true) return;
-        if (LayerIsExpandable(layer) && !LayerIsExpanded(layer)) return;
-        foreach (var shape in FrontFirst(layer.Shapes)) AddShapeRow(layer, shape, depth, decorationOnly);
+        if (!LayerIsExpanded(layer)) return;
+        foreach (var shape in FrontFirst(VisibleChildren(layer))) AddShapeRow(layer, shape, depth, decorationOnly);
     }
 
     private void AddShapeRow(ILayer layer, IShape shape, int depth, Document? decorationOnly)
@@ -397,6 +404,17 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
         _shapeRows.Add(shape, row);
         if (shape is not IGroupShape children || _collapsedGroups.Contains(children.Id)) return;
         foreach (var child in FrontFirst(children.Children)) AddShapeRow(layer, child, depth + 1, decorationOnly);
+    }
+
+    private void AddVehicleReference(Document vehicle, ILayer layer, IShape shape)
+    {
+        if (ArtworkLayerRoles.ForShape(vehicle, layer, shape) != ArtworkLayerRole.Decoration)
+        {
+            AddShapeRow(layer, shape, 0, null);
+            return;
+        }
+        if (shape is IGroupShape group)
+            foreach (var child in FrontFirst(group.Children)) AddVehicleReference(vehicle, layer, child);
     }
 
     private IEnumerable<IShape> FrontFirst(IEnumerable<IShape> shapes) =>
@@ -538,6 +556,7 @@ public sealed class ObjectBrowserLayerRowViewModel : ObjectBrowserRowViewModel
     public string VisibilityIcon => Layer.IsVisible ? "visible" : "hidden";
     public string LockIcon => Layer.IsLocked ? "locked" : "unlocked";
     public bool LockedState => Layer.IsLocked;
+    public bool CanChangeLock => _owner?.IsVehicleLayer(Layer) != true;
     public bool ActiveState => _document?.ActiveLayerId == Layer.Id;
     public string LockGlyph => Layer.IsLocked ? "🔒" : "🔓";
     public string ActiveGlyph => _document?.ActiveLayerId == Layer.Id ? "●" : "○";
@@ -604,6 +623,9 @@ public sealed class ObjectBrowserShapeRowViewModel : ObjectBrowserRowViewModel
     public bool IsGroup => Shape is IGroupShape;
     public bool IsLinkedClone => Shape is LinkedCloneShape;
     public bool HasExpansionAction => IsGroup || IsLinkedClone;
+    public bool IsVehicleResource => _document is Document { Livery: not null } vehicle &&
+        ArtworkLayerRoles.ForShape(vehicle, Layer, Shape) is not (ArtworkLayerRole.Decoration or ArtworkLayerRole.BasePaint);
+    public bool CanChangeLock => !IsVehicleResource;
     public bool IsExpanded { get; }
     public bool CanMoveToPreviousLayer => CanMove(-1);
     public bool CanMoveToNextLayer => CanMove(1);

@@ -66,9 +66,6 @@ public partial class MainWindow
     {
         target.StudioLayersVisible = source.StudioLayersVisible;
         target.StudioPropertiesVisible = source.StudioPropertiesVisible;
-        target.StudioInspectorsStacked = source.StudioInspectorsStacked;
-        target.StudioLayersWidth = source.StudioLayersWidth;
-        target.StudioPropertiesWidth = source.StudioPropertiesWidth;
         target.StudioInspectorStackShare = source.StudioInspectorStackShare;
         target.StudioInspectorStackWidth = source.StudioInspectorStackWidth;
     }
@@ -288,10 +285,6 @@ public partial class MainWindow
         {
             AddInspector("Calques", "objects", layout.StudioLayersVisible);
             AddInspector("Propriétés", "properties", layout.StudioPropertiesVisible);
-            var stacked = new MenuItem { Header = "Empiler Calques et Propriétés", ToggleType = MenuItemToggleType.CheckBox,
-                IsChecked = layout.StudioInspectorsStacked };
-            stacked.Click += (_, _) => { layout.StudioInspectorsStacked = !layout.StudioInspectorsStacked; ApplyStudioInspectorPreferences(); };
-            WorkspacePanelsMenu.Items.Add(stacked);
             WorkspacePanelsMenu.Items.Add(new Separator());
         }
         foreach(var panel in DockShell.Panels)

@@ -23,11 +23,11 @@ public partial class MainWindow
     private Grid? _studioLayerPanel;
     private GridSplitter? _studioPanelSplitter, _studioWidthSplitter;
     private bool _studioPanelsMounted;
-    private bool _studioPanelsStacked;
     private ContentControl? _studioLayers, _studioProperties;
     private ILayer? _studioSelectedLayer;
     private ComboBox? _studioLayerOutput;
     private NumericUpDown? _studioLayerOpacity;
+    private Slider? _studioLayerOpacitySlider;
     private ComboBox? _studioRasterBlend;
     private Control? _studioRasterMaskActions;
     private TextBlock? _studioRasterMaskStatus;
@@ -39,6 +39,7 @@ public partial class MainWindow
         _studioSelectedLayer = layer;
         _studioLayerOutput = null;
         _studioLayerOpacity = null;
+        _studioLayerOpacitySlider = null;
         _studioRasterBlend = null;
         _studioRasterMaskActions = null;
         _studioRasterMaskStatus = null;
@@ -53,6 +54,7 @@ public partial class MainWindow
         title.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(nameof(ILayer.Name)) { Source = layer });
         body.Children.Add(title);
         body.Children.Add(WorkshopSecondary(project?.IsRasterLayer(layer.Id) == true ? "Peinture raster" : ArtworkLayerRoles.Label(role)));
+        Control? exportOptions = null;
         if (role is ArtworkLayerRole.Decoration or ArtworkLayerRole.BasePaint && project?.IsVariantLayer(layer.Id) != true
             && project?.IsStudioChannel(layer.Id) != true)
         {
@@ -69,24 +71,61 @@ public partial class MainWindow
                     UpdateSettings(current, current.Settings(layer) with { Export = include }, "Contribution du calque à l’export");
                 else _objectBrowser?.SetLayerExport(layer, include);
             };
-            body.Children.Add(WorkshopSecondary("Participation à l’export"));
-            body.Children.Add(_studioLayerOutput);
+            exportOptions = new StackPanel
+            {
+                Spacing = 4,
+                Children = { WorkshopSecondary("Participation à l’export"), _studioLayerOutput }
+            };
         }
         if (role == ArtworkLayerRole.Decoration && project != null && !project.IsStudioChannel(layer.Id))
         {
-            _studioLayerOpacity = new NumericUpDown { Minimum = 0, Maximum = 100, Increment = 5, FormatString = "0" };
-            Avalonia.Automation.AutomationProperties.SetName(_studioLayerOpacity, "Opacité du calque (%)");
-            _studioLayerOpacity.ValueChanged += (_, _) =>
+            var value = new NumericUpDown { Minimum = 0, Maximum = 100, Increment = 1, FormatString = "0'%'", ShowButtonSpinner = false };
+            var slider = new Slider { Minimum = 0, Maximum = 100, SmallChange = 1, LargeChange = 5 };
+            _studioLayerOpacity = value;
+            _studioLayerOpacitySlider = slider;
+            Avalonia.Automation.AutomationProperties.SetName(value, "Opacité du calque (%)");
+            Avalonia.Automation.AutomationProperties.SetName(slider, "Opacité du calque");
+            var pointerEdit = false;
+            var syncing = false;
+            value.ValueChanged += (_, _) =>
             {
-                if (!_refreshingStudioLayer && _studioLayerOpacity?.Value is { } value && document.Livery is { } current
-                    && !layer.IsLocked)
-                    UpdateSettings(current, current.Settings(layer) with { Opacity = (double)value / 100 }, "Opacité du calque");
+                if (_refreshingStudioLayer || syncing || value.Value is not { } percent) return;
+                syncing = true;
+                slider.Value = (double)percent;
+                syncing = false;
+                SaveOpacity((double)percent);
             };
-            body.Children.Add(LiveryRow(WorkshopSecondary("Opacité (%)"), _studioLayerOpacity));
+            slider.ValueChanged += (_, _) =>
+            {
+                if (_refreshingStudioLayer || syncing) return;
+                syncing = true;
+                value.Value = (decimal)Math.Round(slider.Value);
+                syncing = false;
+                if (!pointerEdit) SaveOpacity(slider.Value);
+            };
+            slider.AddHandler(Avalonia.Input.InputElement.PointerPressedEvent,
+                (_, e) => pointerEdit = e.GetCurrentPoint(slider).Properties.IsLeftButtonPressed, RoutingStrategies.Tunnel);
+            slider.AddHandler(Avalonia.Input.InputElement.PointerReleasedEvent, (_, _) =>
+            {
+                if (!pointerEdit) return;
+                pointerEdit = false;
+                SaveOpacity(slider.Value);
+            }, RoutingStrategies.Bubble, handledEventsToo: true);
+            var opacityTitle = new Grid { ColumnDefinitions = new("*,Auto"), Children = { WorkshopSecondary("Opacité"), value } };
+            Grid.SetColumn(value, 1);
+            body.Children.Add(opacityTitle);
+            body.Children.Add(slider);
+
+            void SaveOpacity(double percent)
+            {
+                if (!layer.IsLocked && document.Livery is { } current)
+                    UpdateSettings(current, current.Settings(layer) with { Opacity = Math.Round(percent) / 100 }, "Opacité du calque");
+            }
         }
         if (project?.IsRasterLayer(layer.Id) == true)
         {
-            _studioRasterBlend = new ComboBox { ItemsSource = new[] { "Normal", "Produit", "Écran", "Incrustation", "Obscurcir", "Éclaircir" } };
+            _studioRasterBlend = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch,
+                ItemsSource = new[] { "Normal", "Produit", "Écran", "Incrustation", "Obscurcir", "Éclaircir" } };
             Avalonia.Automation.AutomationProperties.SetName(_studioRasterBlend, "Mode de fusion raster");
             _studioRasterBlend.SelectionChanged += (_, _) =>
             {
@@ -94,7 +133,8 @@ public partial class MainWindow
                     && document.Livery is { } current && current.Settings(layer) is { Raster: { } raster } settings)
                     UpdateSettings(current, settings with { Raster = raster with { Blend = (RasterBlend)_studioRasterBlend.SelectedIndex } }, "Fusion du calque raster");
             };
-            body.Children.Add(LiveryRow(WorkshopSecondary("Fusion"), _studioRasterBlend));
+            body.Children.Add(WorkshopSecondary("Mode de fusion"));
+            body.Children.Add(_studioRasterBlend);
             _studioRasterMaskStatus = WorkshopSecondary("");
             _studioRemoveMask = LiveryButton("Retirer", () => ApplyRasterLayerMask(document, layer, true));
             _studioRasterMaskActions = new StackPanel
@@ -109,6 +149,7 @@ public partial class MainWindow
             };
             body.Children.Add(_studioRasterMaskActions);
         }
+        if (exportOptions != null) body.Children.Add(exportOptions);
         host.Content = body;
         RefreshStudioLayerProperties(document);
 
@@ -140,6 +181,11 @@ public partial class MainWindow
             {
                 _studioLayerOpacity.Value = (decimal)settings.Opacity * 100;
                 _studioLayerOpacity.IsEnabled = !layer.IsLocked;
+            }
+            if (_studioLayerOpacitySlider != null && settings != null)
+            {
+                _studioLayerOpacitySlider.Value = settings.Opacity * 100;
+                _studioLayerOpacitySlider.IsEnabled = !layer.IsLocked;
             }
             if (_studioRasterBlend != null && settings?.Raster is { } raster)
             {
@@ -174,6 +220,27 @@ public partial class MainWindow
         };
     }
 
+    private void ShowStudioVehicleResourceProperties(Document vehicle, ViewModels.ObjectBrowserShapeRowViewModel row)
+    {
+        ShapePropertiesView.FindControl<StackPanel>("ObjectPropertySections")!.IsVisible = false;
+        var host = ShapePropertiesView.FindControl<ContentControl>("StudioLayerPropertiesHost")!;
+        host.Content = new StackPanel
+        {
+            Spacing = 7,
+            Children =
+            {
+                WorkshopHeading(row.Shape.Name, 15),
+                WorkshopSecondary(ArtworkLayerRoles.Label(ArtworkLayerRoles.ForShape(vehicle, row.Layer, row.Shape)))
+            }
+        };
+        _isApplyingObjectBrowserSelection = true;
+        try { _selectionService.DeselectAll(); }
+        finally { _isApplyingObjectBrowserSelection = false; }
+        _selectedShapes.Clear();
+        UpdateSelectionUI();
+        RedrawShapes();
+    }
+
     private Control CreateStudioFrame(Control canvas)
     {
         _studioLayers = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
@@ -181,11 +248,14 @@ public partial class MainWindow
         var layers = new Grid { Children = { _studioLayers } };
         _studioLayerPanel = layers;
         _studioPanelSplitter = InspectorSplitter();
+        _studioPanelSplitter.ResizeDirection = GridResizeDirection.Rows;
         _studioWidthSplitter = InspectorSplitter();
         _studioWidthSplitter.ResizeDirection = GridResizeDirection.Columns;
         _studioWidthSplitter.IsVisible = false;
-        _studioInspector = new Grid { Name = "StudioInspector", IsVisible = false,
+        _studioInspector = new Grid { Name = "StudioInspector", IsVisible = false, RowDefinitions = new("*,5,*"),
             Children = { layers, _studioPanelSplitter, _studioProperties } };
+        Grid.SetRow(_studioPanelSplitter, 1);
+        Grid.SetRow(_studioProperties, 2);
         _studioLayers.Name = "StudioLayers";
         _studioProperties.Name = "StudioProperties";
         foreach (var panel in new Control[] { layers, _studioProperties })
@@ -220,55 +290,33 @@ public partial class MainWindow
         var properties = _studioPanelsMounted && layout.StudioPropertiesVisible;
         var both = layers && properties;
         var width = _studioFrame.Bounds.Width;
-        _studioPanelsStacked = both && (layout.StudioInspectorsStacked || width is > 0 and < 1020);
+        var desired = layout.StudioInspectorStackWidth ?? WorkspaceLayout.DefaultStudioInspectorWidth;
         _studioInspector.IsVisible = _studioWidthSplitter.IsVisible = layers || properties;
         _studioLayerPanel.IsVisible = layers;
         _studioProperties.IsVisible = properties;
         _studioPanelSplitter.IsVisible = both;
         _studioFrame.ColumnDefinitions[2].Width = new GridLength(layers || properties ? 5 : 0);
-        var desired = both && !_studioPanelsStacked ? layout.StudioLayersWidth + layout.StudioPropertiesWidth + 5 :
-            layers && properties ? layout.StudioInspectorStackWidth ?? Math.Max(layout.StudioLayersWidth, layout.StudioPropertiesWidth) :
-            layers ? layout.StudioLayersWidth : layout.StudioPropertiesWidth;
         _studioFrame.ColumnDefinitions[3].Width = new GridLength(layers || properties
-            ? Math.Min(desired, width > 0 ? Math.Max(190, width - (both && !_studioPanelsStacked ? 410 : 280)) : desired) : 0);
+            ? Math.Min(desired, width > 0 ? Math.Max(240, width - 280) : desired) : 0);
 
-        _studioInspector.ColumnDefinitions.Clear();
-        _studioInspector.RowDefinitions.Clear();
-        foreach (var child in _studioInspector.Children) { Grid.SetColumn(child, 0); Grid.SetRow(child, 0); }
-        if (_studioPanelsStacked)
-        {
-            _studioInspector.RowDefinitions.Add(new(new GridLength(layout.StudioInspectorStackShare, GridUnitType.Star)) { MinHeight = 110 });
-            _studioInspector.RowDefinitions.Add(new(new GridLength(5)));
-            _studioInspector.RowDefinitions.Add(new(new GridLength(1 - layout.StudioInspectorStackShare, GridUnitType.Star)) { MinHeight = 110 });
-            _studioPanelSplitter.ResizeDirection = GridResizeDirection.Rows;
-            Grid.SetRow(_studioPanelSplitter, 1);
-            Grid.SetRow(_studioProperties, 2);
-        }
-        else if (both)
-        {
-            _studioInspector.ColumnDefinitions.Add(new(new GridLength(layout.StudioLayersWidth, GridUnitType.Star)) { MinWidth = 155 });
-            _studioInspector.ColumnDefinitions.Add(new(new GridLength(5)));
-            _studioInspector.ColumnDefinitions.Add(new(new GridLength(layout.StudioPropertiesWidth, GridUnitType.Star)) { MinWidth = 190 });
-            _studioPanelSplitter.ResizeDirection = GridResizeDirection.Columns;
-            Grid.SetColumn(_studioPanelSplitter, 1);
-            Grid.SetColumn(_studioProperties, 2);
-        }
+        _studioInspector.RowDefinitions[0].Height = layers
+            ? new GridLength(layout.StudioInspectorStackShare, GridUnitType.Star) : new GridLength(0);
+        _studioInspector.RowDefinitions[0].MinHeight = layers ? 110 : 0;
+        _studioInspector.RowDefinitions[1].Height = new GridLength(both ? 5 : 0);
+        _studioInspector.RowDefinitions[2].Height = properties
+            ? new GridLength(1 - layout.StudioInspectorStackShare, GridUnitType.Star) : new GridLength(0);
+        _studioInspector.RowDefinitions[2].MinHeight = properties ? 110 : 0;
     }
 
     private void SaveInspectorDimensions(bool widthChange)
     {
         if (_freeWorkshopLayout is not { } layout || _studioLayerPanel == null || _studioProperties == null
-            || _studioInspector == null) return;
-        if (_studioPanelsStacked && !widthChange)
+            || _studioInspector == null || !_studioInspector.IsVisible) return;
+        if (widthChange) layout.StudioInspectorStackWidth = _studioInspector.Bounds.Width;
+        else
         {
             var height = _studioLayerPanel.Bounds.Height + _studioProperties.Bounds.Height;
             if (height > 0) layout.StudioInspectorStackShare = Math.Clamp(_studioLayerPanel.Bounds.Height / height, .18, .82);
-        }
-        else if (_studioPanelsStacked) layout.StudioInspectorStackWidth = _studioInspector.Bounds.Width;
-        else
-        {
-            if (layout.StudioLayersVisible) layout.StudioLayersWidth = Math.Max(155, _studioLayerPanel.Bounds.Width);
-            if (layout.StudioPropertiesVisible) layout.StudioPropertiesWidth = Math.Max(190, _studioProperties.Bounds.Width);
         }
         _layoutSaveTimer.Stop();
         _layoutSaveTimer.Start();
