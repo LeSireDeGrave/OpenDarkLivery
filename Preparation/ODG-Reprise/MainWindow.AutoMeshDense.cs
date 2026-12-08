@@ -146,7 +146,7 @@ public partial class MainWindow
                 "006 · Ball Pivoting et panneaux mesurés", "008 · Hybride et profondeur IA locale", "009 · Panneaux UV sous contraintes",
                 "010 · Panneaux UV et surfaces non peintes", "011 · Pièces calibrées et cotes automobiles",
                 "012 · Pièces calibrées et courbures locales", "014 · Courbes directrices et panneaux paramétriques",
-                "015 · Contrôle et nettoyage des compléments" },
+                "015 · Contrôle et nettoyage des compléments", "016 · Reconstruction indépendante du pare-brise" },
             SelectedIndex = (int)AutoMeshSurfaceMode.Adaptive007
         };
         var hullSpacing = new TextBox { PlaceholderText = "Pas (mm)", Text = "25", Width = 90 };
@@ -721,7 +721,7 @@ public partial class MainWindow
             var mode = (AutoMeshSurfaceMode)reconstruction.SelectedIndex;
             var hybridMode = mode == AutoMeshSurfaceMode.Hybrid008;
             var vehicleForm = mode is AutoMeshSurfaceMode.VehicleForm011 or AutoMeshSurfaceMode.VehicleForm012
-                or AutoMeshSurfaceMode.Parametric014 or AutoMeshSurfaceMode.Cleanup015;
+                or AutoMeshSurfaceMode.Parametric014 or AutoMeshSurfaceMode.Cleanup015 or AutoMeshSurfaceMode.Windscreen016;
             var hybridPanels = mode == AutoMeshSurfaceMode.PanelsAndSurfaces010 || vehicleForm;
             var hull = mode is AutoMeshSurfaceMode.Reference005 or AutoMeshSurfaceMode.Adaptive007 or AutoMeshSurfaceMode.Hybrid008;
             if (finalize && (mode is AutoMeshSurfaceMode.Raster007 or AutoMeshSurfaceMode.Panels009 || hybridPanels) && wire == null)
@@ -937,7 +937,7 @@ public partial class MainWindow
                             fusionMessage += accepted > 0
                                 ? $"\n{formVersion:000} · {accepted:N0} surfaces de pièces guidées par les cotes ou les contours calibrés."
                                 : "\n010 conservé. Ajoutez des cotes ou des contours complémentaires pour le mode 011.";
-                            if (mode == AutoMeshSurfaceMode.Cleanup015)
+                            if (mode is AutoMeshSurfaceMode.Cleanup015 or AutoMeshSurfaceMode.Windscreen016)
                             {
                                 status.Text = "Nettoyage des compléments et contrôle des surfaces peintes";
                                 var sourceParts = accepted > 0 ? refined.Parts : combined.Parts;
@@ -958,6 +958,28 @@ public partial class MainWindow
                                     fusedPath = path;
                                     version = 15;
                                     fusionMessage += $"\n015 · {removed:N0} faces parasites retirées, {normals:N0} normales corrigées.";
+                                }
+                                if (mode == AutoMeshSurfaceMode.Windscreen016)
+                                {
+                                    status.Text = "Construction et contrôle indépendant du pare-brise";
+                                    var glass = await Task.Run(() => AutoMeshWindscreen.Build(fit, complete, cameras,
+                                        cleanup.Parts.Where(part => part.Uvs != null || cleanup.Evidence[part.Name].VerifiedUv).ToArray(),
+                                        cleanup.Parts.FirstOrDefault(part => cleanup.Evidence[part.Name].Part == AutoMeshVehiclePart.Windscreen
+                                            && cleanup.Evidence[part.Name].Evidence == AutoMeshEvidence.SegmentedComponent),
+                                        voxel / 1000, token), token);
+                                    WriteDenseReport(Path.Combine(output, "pare-brise-016.json"), glass.Report);
+                                    if (glass.Accepted && glass.Candidate is { } pane)
+                                    {
+                                        var assembled = await Task.Run(() => AutoMeshWindscreen.Assemble(cleanup.Parts,
+                                            cleanup.Evidence, pane, voxel / 1000, token), token);
+                                        var path = Path.Combine(output, "vehicule-pare-brise-016.glb");
+                                        LiveryDelivery.Write(path, StudioModel.WriteAutoMesh(assembled.Parts,
+                                            provenance: assembled.Evidence, compact: true));
+                                        fusedPath = path;
+                                        version = 16;
+                                        fusionMessage += $"\n016 · Pare-brise remplacé. {assembled.Removed:N0} anciennes faces retirées.";
+                                    }
+                                    else fusionMessage += $"\n{version:000} conservé · {glass.Report.Reason}";
                                 }
                             }
                             if (mode == AutoMeshSurfaceMode.Parametric014)

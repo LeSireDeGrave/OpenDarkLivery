@@ -139,10 +139,12 @@ public sealed class AutoMeshVehicleQualificationTests
         Assert.InRange(exactErrors.MedianMillimetres, 0, 12);
         Assert.InRange(exactErrors.PaintedIoU, .50, 1);
         Assert.Equal(definitions.Count(p => p.Holdout), exact.Report.Views.Count(v => v.Holdout && v.RmsPixels != null));
-        var cleanupBenchmark = Environment.GetEnvironmentVariable("ODL_CLEANUP_BENCHMARK") == "1";
+        var windscreenBenchmark = Environment.GetEnvironmentVariable("ODL_WINDSCREEN_BENCHMARK") == "1";
+        var cleanupBenchmark = windscreenBenchmark || Environment.GetEnvironmentVariable("ODL_CLEANUP_BENCHMARK") == "1";
         if (cleanupBenchmark || Environment.GetEnvironmentVariable("ODL_PARAMETRIC_BENCHMARK") == "1")
         {
-            var destination = Directory.CreateDirectory(Path.Combine(root, cleanupBenchmark ? "maillage-015" : "forme-014")).FullName;
+            var destination = Directory.CreateDirectory(Path.Combine(root, windscreenBenchmark ? "pare-brise-016"
+                : cleanupBenchmark ? "maillage-015" : "forme-014")).FullName;
             var normalized = exact with { Frame = new(origin, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, 1) };
             var assessment = new AutoMeshLossQualification(alignedGeometry, target,
                 truth.Values.Select(camera => normalized.Frame.Convert(camera.Center)).ToArray(),
@@ -665,7 +667,8 @@ public sealed class AutoMeshVehicleQualificationTests
                     && MathF.Abs(t.A.X + t.B.X + t.C.X) / 3 < .62f).ToArray()
             };
             foreach (var (part, annotatedFaces) in annotations)
-            foreach (var capture in input.Where(capture => !capture.Holdout && !capture.CloseUp))
+            foreach (var capture in input.Where(capture => !capture.CloseUp
+                && (!capture.Holdout || windscreenBenchmark && part == AutoMeshVehiclePart.Windscreen)))
             {
                 using var mask = FormView(annotatedFaces, cameras[capture.Name], Vector3.Zero, mask: true, token);
                 var path = Path.Combine(Path.GetDirectoryName(capture.AnchorPath)!, AutoMeshForm.MaskName(part));
@@ -750,6 +753,43 @@ public sealed class AutoMeshVehicleQualificationTests
                 File.WriteAllBytes(Path.Combine(folder, "gris-015.glb"),
                     StudioModel.WriteAutoMesh(repairs.Parts, credit, repairs.Evidence, compact: true, neutralDiagnostic: true));
                 SaveProject(corrected, "015");
+                DenseTriangle[]? geometry016 = null;
+                var accepted016 = false;
+                if (windscreenBenchmark)
+                {
+                    var earlier = repairs.Parts.Single(part => repairs.Evidence[part.Name].Part == AutoMeshVehiclePart.Windscreen
+                        && repairs.Evidence[part.Name].Evidence == AutoMeshEvidence.SegmentedComponent);
+                    var result = AutoMeshWindscreen.Build(fit, input, cameras, repairs.Parts.Where(part => part.Uvs != null).ToArray(),
+                        earlier, .025f, token);
+                    accepted016 = result.Accepted;
+                    if (result.Candidate is { } pane)
+                    {
+                        var combined = AutoMeshWindscreen.Assemble(repairs.Parts, repairs.Evidence, pane, .025f, token);
+                        var bytes = StudioModel.WriteAutoMesh(combined.Parts, credit, combined.Evidence, compact: true);
+                        var reconstructed = StudioModel.ReadAdaptation(bytes);
+                        geometry016 = reconstructed.GeometryForQualification(0, 0, 0).ToArray();
+                        Assert.Equal(geometry015.Where(triangle => triangle.Ua.HasValue), geometry016.Where(triangle => triangle.Ua.HasValue));
+                        Assert.DoesNotContain(combined.Parts, part => part.Name == earlier.Name);
+                        var stem = accepted016 ? "reconstruction-016" : "candidat-016-ecarte";
+                        File.WriteAllBytes(Path.Combine(folder, stem + ".glb"), bytes);
+                        File.WriteAllBytes(Path.Combine(folder, "pare-brise-isole-016.glb"), StudioModel.WriteAutoMesh([pane],
+                            credit, new Dictionary<string, AutoMeshSurfaceInfo> { [pane.Name] = combined.Evidence[pane.Name] },
+                            compact: true, neutralDiagnostic: true));
+                        Write(Path.Combine(folder, "qualification-composant-016.json"), new
+                        {
+                            Selected = accepted016, Removed = combined.Removed, result.Report,
+                            Baseline = AreaDistances(annotations[AutoMeshVehiclePart.Windscreen]
+                                .Select(t => new AutoMeshSurfaceIndex.Face(t.A - origin, t.B - origin, t.C - origin)),
+                                new AutoMeshSurfaceIndex(AutoMeshSurfaceIndex.Faces(earlier)), token),
+                            Candidate = AreaDistances(annotations[AutoMeshVehiclePart.Windscreen]
+                                .Select(t => new AutoMeshSurfaceIndex.Face(t.A - origin, t.B - origin, t.C - origin)),
+                                new AutoMeshSurfaceIndex(AutoMeshSurfaceIndex.Faces(pane)), token)
+                        });
+                        variants.Add("016", geometry016);
+                        if (accepted016) SaveProject(reconstructed, "016");
+                    }
+                    else Write(Path.Combine(folder, "qualification-composant-016.json"), new { Selected = false, result.Report });
+                }
 
                 (string Name, int Azimuth, int Elevation)[] angles =
                 [
@@ -777,7 +817,10 @@ public sealed class AutoMeshVehicleQualificationTests
                 {
                     const int width = 900, height = 650;
                     var camera = view with { Width = width, Height = height, Fx = 970, Fy = 970, Cx = width / 2, Cy = height / 2 };
-                    var tiles = new[] { (alignedGeometry, "Référence"), (geometry012, "AutoMesh 012"), (geometry015, "AutoMesh 015") };
+                    var tiles = geometry016 != null
+                        ? new[] { (alignedGeometry, "Référence"), (geometry015, "AutoMesh 015"),
+                            (geometry016, accepted016 ? "AutoMesh 016" : "Candidat 016 écarté") }
+                        : new[] { (alignedGeometry, "Référence"), (geometry012, "AutoMesh 012"), (geometry015, "AutoMesh 015") };
                     if (key.StartsWith("general-", StringComparison.Ordinal))
                     {
                         var projections = tiles.SelectMany(tile => tile.Item1)
