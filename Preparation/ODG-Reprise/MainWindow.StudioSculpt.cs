@@ -9,6 +9,9 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
 using OpenDarkLivery.Candidate.Core;
 using OpenDarkLivery.Candidate.Core.Persistence;
 using OpenDarkLivery.Candidate.Services;
@@ -30,7 +33,11 @@ public partial class MainWindow
         var radius = new NumericUpDown { Minimum = .1m, Maximum = decimal.MaxValue, Value = 50, Width = 95 };
         var intensity = new Slider { Minimum = .01, Maximum = 1, Value = .35, Width = 130 };
         var status = LiveryLabel("");
+        var reference = new Image { IsHitTestVisible = false, Stretch = Stretch.Uniform, Opacity = .38 };
+        var opacity = new Slider { Minimum = 0, Maximum = 1, Value = reference.Opacity, Width = 135 };
+        opacity.PropertyChanged += (_, change) => { if (change.Property == Slider.ValueProperty) reference.Opacity = opacity.Value; };
         var draft = new List<StudioSculptStroke>();
+        var undone = new Stack<StudioSculptStroke>();
         var samples = new List<StudioSculptDab>();
         var pending = Array.Empty<byte>();
         var mesh = original;
@@ -39,9 +46,10 @@ public partial class MainWindow
         IPointer? pointer = null;
         var busy = false;
         using var lifetime = new CancellationTokenSource();
-        dialog.Closed += (_, _) => { lifetime.Cancel(); preview?.Dispose(); };
+        dialog.Closed += (_, _) => { lifetime.Cancel(); preview?.Dispose(); (reference.Source as Bitmap)?.Dispose(); };
         dialog.Closing += (_, e) => { if (busy) e.Cancel = true; };
-        var undo = new Button { Content = "Retirer la dernière passe", IsEnabled = false };
+        var undo = new Button { Content = "Annuler la passe", IsEnabled = false };
+        var redo = new Button { Content = "Rétablir la passe", IsEnabled = false };
         var apply = LiveryButton("Appliquer au projet", () => { if (!busy && pending.Length > 0) dialog.Close(pending); });
         apply.IsEnabled = false;
         undo.Click += async (_, _) =>
@@ -49,12 +57,28 @@ public partial class MainWindow
             if (busy || draft.Count == 0) return;
             var old = draft[^1];
             draft.RemoveAt(draft.Count - 1);
-            if (!await DrawDraft()) draft.Add(old);
+            if (await DrawDraft()) undone.Push(old);
+            else draft.Add(old);
+            UpdateActions();
+        };
+        redo.Click += async (_, _) =>
+        {
+            if (busy || undone.Count == 0) return;
+            var stroke = undone.Pop();
+            draft.Add(stroke);
+            if (!await DrawDraft())
+            {
+                draft.RemoveAt(draft.Count - 1);
+                undone.Push(stroke);
+            }
+            UpdateActions();
         };
         body.Children.Add(LiveryRow(tools, LiveryLabel("Rayon en mm"), radius, LiveryLabel("Intensité"), intensity));
+        body.Children.Add(LiveryRow(LiveryButton("Superposer une référence…", OpenReference),
+            LiveryLabel("Opacité"), opacity, LiveryButton("Retirer la référence", ClearReference)));
         body.Children.Add(view);
         body.Children.Add(LiveryLabel("Glisser gauche pour sculpter · molette pour zoomer · bouton milieu pour tourner."));
-        body.Children.Add(LiveryRow(undo, apply, LiveryButton("Fermer", () => { if (!busy) dialog.Close(); })));
+        body.Children.Add(LiveryRow(undo, redo, apply, LiveryButton("Fermer", () => { if (!busy) dialog.Close(); })));
         body.Children.Add(status);
         RefreshViewport();
         var confirmed = await dialog.ShowDialog<byte[]?>(this);
@@ -108,6 +132,7 @@ public partial class MainWindow
             if (orbit.HasValue) active.UseStudioCamera(orbit.Value,scene);
             view.Children.Add(active.AttachGpu());
             view.Children.Add(active);
+            view.Children.Add(reference);
             active.AddHandler(InputElement.PointerPressedEvent,Start,RoutingStrategies.Tunnel);
             active.AddHandler(InputElement.PointerMovedEvent,Move,RoutingStrategies.Tunnel);
             active.AddHandler(InputElement.PointerReleasedEvent,Finish,RoutingStrategies.Tunnel);
@@ -139,11 +164,9 @@ public partial class MainWindow
                 if (stroke.Length == 0 || busy) return;
                 var item = new StudioSculptStroke(stroke,(StudioSculptTool)tools.SelectedIndex,(float)(radius.Value ?? 50) / 1000,(float)intensity.Value);
                 draft.Add(item);
-                if (!await DrawDraft())
-                {
-                    draft.RemoveAt(draft.Count - 1);
-                    undo.IsEnabled = draft.Count > 0;
-                }
+                if (await DrawDraft()) undone.Clear();
+                else draft.RemoveAt(draft.Count - 1);
+                UpdateActions();
             }
             void Append(PointerEventArgs e)
             {
@@ -158,7 +181,7 @@ public partial class MainWindow
         async Task<bool> DrawDraft()
         {
             busy = true;
-            apply.IsEnabled = undo.IsEnabled = false;
+            UpdateActions();
             try
             {
                 status.Text = "Calcul des normales et contrôle des faces…";
@@ -181,7 +204,40 @@ public partial class MainWindow
                 return true;
             }
             catch (Exception ex) { status.Text = ex.GetBaseException().Message; return false; }
-            finally { busy = false; apply.IsEnabled = pending.Length > 0; undo.IsEnabled = draft.Count > 0; }
+            finally { busy = false; UpdateActions(); }
+        }
+
+        void UpdateActions()
+        {
+            apply.IsEnabled = !busy && pending.Length > 0;
+            undo.IsEnabled = !busy && draft.Count > 0;
+            redo.IsEnabled = !busy && undone.Count > 0;
+        }
+
+        async void OpenReference()
+        {
+            var files = await dialog.StorageProvider.OpenFilePickerAsync(new()
+            {
+                Title = "Image de référence à aligner manuellement",
+                FileTypeFilter = [new("Images") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp"] }]
+            });
+            if (lifetime.IsCancellationRequested || files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
+            try
+            {
+                using var stream = File.OpenRead(path);
+                var next = Bitmap.DecodeToWidth(stream, 1600);
+                ClearReference();
+                reference.Source = next;
+                status.Text = "Alignez la vue du modèle sur la référence avec les commandes de caméra.";
+            }
+            catch (Exception ex) { status.Text = ex.GetBaseException().Message; }
+        }
+
+        void ClearReference()
+        {
+            var previous = reference.Source as Bitmap;
+            reference.Source = null;
+            previous?.Dispose();
         }
     }
 }

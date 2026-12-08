@@ -15,6 +15,7 @@ internal sealed class AutoMeshSurfaceIndex
     }
 
     internal readonly record struct Hit(Vector3 Point, float Distance, int Triangle);
+    internal Vector3 Normal(int triangle) => _normals[triangle];
     private readonly record struct Bounds(Vector3 Low, Vector3 High)
     {
         internal float DistanceSquared(Vector3 point)

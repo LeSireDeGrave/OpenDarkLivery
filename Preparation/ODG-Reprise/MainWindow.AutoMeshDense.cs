@@ -28,7 +28,7 @@ public partial class MainWindow
 
     private async Task ReconstructFromStandaloneUv()
     {
-        if (await PickWorkshopFile("Choisir le gabarit UV", new("Gabarit PNG") { Patterns = ["*.png"] }) is not { } path)
+        if (await PickWorkshopFile("Gabarit UV pour un véhicule 3D indépendant", new("Gabarit PNG") { Patterns = ["*.png"] }) is not { } path)
             return;
         try
         {
@@ -95,7 +95,11 @@ public partial class MainWindow
         var cancel = new Button { Content = "Annuler le calcul", IsEnabled = false };
         cancel.Click += (_, _) => job?.Cancel();
 
-        main.Children.Add(Note($"{game.Name} · {vehicle.Label} · {project.Template}"));
+        main.Children.Add(Note(project.Game == "studio3d"
+            ? $"Véhicule 3D indépendant · {project.Template} · atlas local {project.Width:N0} × {project.Height:N0} px"
+            : $"{game.Name} · {vehicle.Label} · {project.Template} · atlas du projet {project.Width:N0} × {project.Height:N0} px"));
+        if (project.Game != "studio3d")
+            main.Children.Add(Note("La reconstruction conserve le guide, les coordonnées UV et le profil d’export de cette livrée."));
         main.Children.Add(Row(resolution, makeKit, openKit, cancel, close));
         main.Children.Add(status);
         main.Children.Add(consent);
@@ -140,7 +144,7 @@ public partial class MainWindow
             ItemsSource = new[] { "006 · Poisson et panneaux mesurés", "006 · Delaunay et panneaux mesurés", "006 · Poisson et transfert UV contrôlé",
                 "006 · Panneaux UV", "005 · Enveloppe multivue", "007 · Acquisition adaptative et fusion", "007 · Filaire raster déformé",
                 "006 · Ball Pivoting et panneaux mesurés", "008 · Hybride et profondeur IA locale", "009 · Panneaux UV sous contraintes",
-                "010 · Panneaux UV et surfaces non peintes" },
+                "010 · Panneaux UV et surfaces non peintes", "011 · Pièces calibrées et cotes automobiles" },
             SelectedIndex = (int)AutoMeshSurfaceMode.Adaptive007
         };
         var hullSpacing = new TextBox { PlaceholderText = "Pas (mm)", Text = "25", Width = 90 };
@@ -207,7 +211,12 @@ public partial class MainWindow
             Button("Importer une référence couleur…", ImportColor)));
         actions.Children.Add(Row(Button("Maillage AutoMesh-007…", () => Baseline("AutoMesh-007")),
             Button("Maillage AutoMesh-009…", () => Baseline("AutoMesh-009")),
+            Button("Maillage AutoMesh-010…", () => Baseline("AutoMesh-010")),
             Button("Maillage UV de référence…", () => Baseline("Référence UV"))));
+        var parts = AutoMeshForm.SegmentedParts;
+        var piece = new ComboBox { ItemsSource = parts.Select(AutoMeshSemantics.Name).ToArray(), SelectedIndex = 0 };
+        actions.Children.Add(Row(Button("Structure et cotes automobiles…", EditForm), piece,
+            Button("Importer un contour de pièce…", ImportPart)));
         actions.Children.Add(Row(reconstruction, Note("Pas d’enveloppe (mm)"), hullSpacing));
         actions.Children.Add(Note("Pour la reconstruction surfacique, importez les profondeurs et normales calibrées ou activez la stéréo. Les panneaux UV fonctionnent sur CPU."));
         actions.Children.Add(Row(useAi, aiCpu, Button("Importer un nuage COLMAP…", async () =>
@@ -620,6 +629,23 @@ public partial class MainWindow
         }
         Task ImportSilhouette() => ImportPoseReference("silhouette.png", "Masque de la silhouette, véhicule blanc sur fond noir");
         Task ImportColor() => ImportPoseReference(AutoMeshColorStudy.FileName, "Capture couleur avec la même caméra que l’ancre");
+        Task ImportPart() => ImportPoseReference(AutoMeshForm.MaskName(parts[piece.SelectedIndex]),
+            "Masque complet de la pièce, en blanc sur fond noir, à la résolution de l’ancre");
+
+        async Task EditForm()
+        {
+            var atlas = kit?.Target ?? throw new InvalidDataException("Ouvrez une session de calibration pour ce gabarit.");
+            var profile = state.Form ?? AutoMeshFormProfile.Default(atlas, vehicle);
+            if (await EditAutoMeshForm(dialog, profile) is not { } revised) return;
+            state = state with { Form = revised };
+            if (revised.Measure(AutoMeshFormDimension.Wheelbase) is { } scale)
+            {
+                width.Text = scale.Value.ToString(CultureInfo.CurrentCulture);
+                source.Text = scale.Source + (scale.Estimated ? " · estimation" : "");
+            }
+            SaveState();
+            log.Text = AutoMeshFormProfile.Name(revised.Family) + $" · {revised.Measures.Length} cotes renseignées.";
+        }
         async Task ImportPoseReference(string fileName, string title)
         {
             Permit();
@@ -679,7 +705,8 @@ public partial class MainWindow
                 throw new InvalidDataException("Choisissez COLMAP pour estimer les poses ou importez des caméras perspectives calibrées.");
             var mode = (AutoMeshSurfaceMode)reconstruction.SelectedIndex;
             var hybridMode = mode == AutoMeshSurfaceMode.Hybrid008;
-            var hybridPanels = mode == AutoMeshSurfaceMode.PanelsAndSurfaces010;
+            var vehicleForm = mode == AutoMeshSurfaceMode.VehicleForm011;
+            var hybridPanels = mode == AutoMeshSurfaceMode.PanelsAndSurfaces010 || vehicleForm;
             var hull = mode is AutoMeshSurfaceMode.Reference005 or AutoMeshSurfaceMode.Adaptive007 or AutoMeshSurfaceMode.Hybrid008;
             if (finalize && (mode is AutoMeshSurfaceMode.Raster007 or AutoMeshSurfaceMode.Panels009 || hybridPanels) && wire == null)
                 throw new InvalidDataException("Importez et vectorisez un filaire avant de reconstruire les panneaux raster.");
@@ -706,7 +733,7 @@ public partial class MainWindow
                 : await Task.Run(() => AutoMeshDenseCameras.Estimate(colmap!, output, complete.Where(c => c.Samples.Count > c.Ambiguous).ToArray(),
                     useCameraGpu, sharedLens, progress, token), token);
             var adaptive = !finalize || mode is AutoMeshSurfaceMode.Adaptive007 or AutoMeshSurfaceMode.Raster007
-                or AutoMeshSurfaceMode.Hybrid008 or AutoMeshSurfaceMode.Panels009 or AutoMeshSurfaceMode.PanelsAndSurfaces010;
+                or AutoMeshSurfaceMode.Hybrid008 or AutoMeshSurfaceMode.Panels009 || hybridPanels;
             if (adaptive)
             {
                 iteration = await Task.Run(() => AutoMeshAdaptive.Run(kit!.Target, complete, cameras, state.Marks, state.Wheelbase,
@@ -874,6 +901,24 @@ public partial class MainWindow
                         version = 10;
                         fusionMessage += $"\n010 · {combined.Report.AcceptedComplements:N0} triangles non peints retenus, "
                             + $"{combined.Report.RejectedOcclusion:N0} écartés pour occultation.";
+                        if (vehicleForm)
+                        {
+                            var form = state.Form ?? AutoMeshFormProfile.Default(fit.Report.Target, vehicle);
+                            var refined = await Task.Run(() => AutoMeshForm.Refine(fit, combined.Parts, combined.Evidence, form,
+                                complete, cameras, voxel / 1000, token), token);
+                            WriteDenseReport(Path.Combine(output, "forme-011.json"), refined.Report);
+                            var accepted = refined.Report.Components.Count(part => part.KeptTriangles > 0);
+                            if (accepted > 0)
+                            {
+                                var path011 = Path.Combine(output, "vehicule-forme-011.glb");
+                                LiveryDelivery.Write(path011, StudioModel.WriteAutoMesh(refined.Parts, provenance: refined.Evidence, compact: true));
+                                fusedPath = path011;
+                                version = 11;
+                            }
+                            fusionMessage += accepted > 0
+                                ? $"\n011 · {accepted:N0} surfaces de pièces guidées par les cotes ou les contours calibrés."
+                                : "\n010 conservé. Ajoutez des cotes ou des contours complémentaires pour le mode 011.";
+                        }
                     }
                     catch (Exception ex) when (ex is InvalidDataException or IOException or OverflowException or RasterImportException)
                     {

@@ -20,7 +20,8 @@ internal static class AutoMeshPerspectiveHull
     }
 
     internal static AutoMeshHullResult Reconstruct(DenseFit fit, IReadOnlyList<DenseCapture> captures,
-        IReadOnlyDictionary<string, DenseCamera> cameras, float spacing, CancellationToken token)
+        IReadOnlyDictionary<string, DenseCamera> cameras, float spacing, CancellationToken token,
+        string maskName = "silhouette.png")
     {
         if (!(spacing > 0) || !float.IsFinite(spacing))
             throw new InvalidDataException("Le pas de l’enveloppe doit être positif.");
@@ -29,7 +30,7 @@ internal static class AutoMeshPerspectiveHull
         {
             token.ThrowIfCancellationRequested();
             if (capture.Holdout || !cameras.TryGetValue(capture.Name, out var camera)) continue;
-            var file = Path.Combine(Path.GetDirectoryName(capture.AnchorPath)!, "silhouette.png");
+            var file = Path.Combine(Path.GetDirectoryName(capture.AnchorPath)!, maskName);
             if (!File.Exists(file)) continue;
             using var image = AutoMeshDensePattern.ReadBitmap(file);
             if (image.Width != camera.Width || image.Height != camera.Height)
@@ -52,6 +53,7 @@ internal static class AutoMeshPerspectiveHull
         if (masks.Count < 2) throw new InvalidDataException("Des masques de silhouette provenant de poses d’ajustement distinctes sont requis.");
 
         var frame = fit.Frame;
+        var subpixel = maskName != "silhouette.png";
         var radius = 2 * MathF.Max(masks.Max(mask => frame.Convert(mask.Camera.Center).Length()),
             fit.Surface.Points.Max(point => point.Length()));
         var polyhedron = Cube(radius);
@@ -89,7 +91,7 @@ internal static class AutoMeshPerspectiveHull
             throw new InvalidDataException("Les silhouettes ne bornent pas le volume. Ajoutez des vues recouvrantes prises de directions opposées.");
         var min = vertices.Aggregate(Vector3.Min);
         var max = vertices.Aggregate(Vector3.Max);
-        var hull = AutoMeshVisualHull.Reconstruct(min, max, spacing, Inside, token, manifoldContour: true) with
+        var hull = AutoMeshVisualHull.Reconstruct(min, max, spacing, Inside, token, manifoldContour: true, refineEdges: subpixel) with
         {
             Name = "Enveloppe approximée · silhouettes perspectives"
         };
@@ -107,9 +109,26 @@ internal static class AutoMeshPerspectiveHull
                     return false;
                 }
                 if (p.X < 0 || p.Y < 0 || p.X >= camera.Width || p.Y >= camera.Height) continue;
-                if (!mask.Pixels[(int)p.Y * camera.Width + (int)p.X]) return false;
+                if (subpixel ? Coverage(mask, p) < .5f : !mask.Pixels[(int)p.Y * camera.Width + (int)p.X]) return false;
             }
             return true;
+        }
+
+        static float Coverage(Mask mask, Vector2 p)
+        {
+            var x = Math.Clamp(p.X - .5f, 0, mask.Camera.Width - 1);
+            var y = Math.Clamp(p.Y - .5f, 0, mask.Camera.Height - 1);
+            var left = (int)x;
+            var top = (int)y;
+            var right = Math.Min(left + 1, mask.Camera.Width - 1);
+            var bottom = Math.Min(top + 1, mask.Camera.Height - 1);
+            var u = x - left;
+            var v = y - top;
+            var upper = (1 - u) * At(left, top) + u * At(right, top);
+            var lower = (1 - u) * At(left, bottom) + u * At(right, bottom);
+            return (1 - v) * upper + v * lower;
+
+            int At(int column, int row) => mask.Pixels[row * mask.Camera.Width + column] ? 1 : 0;
         }
     }
 

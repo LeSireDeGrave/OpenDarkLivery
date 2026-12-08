@@ -12,7 +12,7 @@ namespace OpenDarkLivery.Candidate.Services;
 internal static class AutoMeshVisualHull
 {
     internal static AutoMeshPart Reconstruct(Vector3 minimum, Vector3 maximum, float spacing, Func<Vector3,bool> inside,
-        CancellationToken stop, bool manifoldContour = false)
+        CancellationToken stop, bool manifoldContour = false, bool refineEdges = false)
     {
         if (!float.IsFinite(minimum.LengthSquared()) || !float.IsFinite(maximum.LengthSquared())
             || minDimension(maximum-minimum) <= 0 || !float.IsFinite(spacing) || spacing <= 0)
@@ -134,7 +134,20 @@ internal static class AutoMeshVisualHull
                         if (intersections.TryGetValue(key, out var index)) return index;
                         index = (uint)positions.Count;
                         intersections.Add(key, index);
-                        positions.Add(origin + spacing * (basePoint + (corners[a] + corners[b]) * .5f));
+                        if (!refineEdges)
+                        {
+                            positions.Add(origin + spacing * (basePoint + (corners[a] + corners[b]) * .5f));
+                            return index;
+                        }
+                        var from = origin + spacing * (basePoint + corners[a]);
+                        var to = origin + spacing * (basePoint + corners[b]);
+                        for (var step = 0; step < 5; step++)
+                        {
+                            var mid = (from + to) / 2;
+                            if (inside(mid)) from = mid;
+                            else to = mid;
+                        }
+                        positions.Add((from + to) / 2);
                         return index;
                     }
                 }

@@ -11,6 +11,7 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal enum DenseWheel { RearLeft, RearRight, FrontLeft, FrontRight }
 internal sealed record DenseWheelMark(string View, DenseWheel Wheel, float X, float Y);
+internal sealed record DenseWheelCenter(DenseWheel Wheel, Vector3 Position, float ErrorPixels);
 internal sealed record DenseViewMetrics(string View, bool Holdout, int UvSamples, int AmbiguousCodes,
     double Sharpness, int ReprojectedSamples, double? RmsPixels, double? MedianPixels,
     double? AzimuthDegrees, double? ElevationDegrees);
@@ -22,7 +23,7 @@ internal sealed record DenseReport(int Version, DenseTarget Target, string Camer
     DenseViewMetrics[] Views);
 internal enum DenseCellState : byte { Unseen, AmbiguousOnly, SingleRay, NoParallax, Inconsistent, Overlapping, Accepted, AcceptedConflict }
 internal sealed record DenseFit(AutoMeshPart Surface, DensePoint?[] Points, DenseReport Report, DenseFrame Frame,
-    DenseCellState[]? Cells = null);
+    DenseCellState[]? Cells = null, DenseWheelCenter[]? WheelCenters = null);
 internal sealed record DenseReuse(DenseFit Fit, IReadOnlySet<int> ChangedCells);
 internal readonly record struct DensePoint(Vector3 Position, Vector3 Evidence, float Error);
 internal readonly record struct DenseFrame(Vector3 Origin, Vector3 Lateral, Vector3 Up, Vector3 Front, float Scale)
@@ -61,7 +62,7 @@ internal static class AutoMeshDense
         }
         var fitViews = valid.Where(c => !c.Holdout && c.Samples.Count > c.Ambiguous).ToArray();
         if (fitViews.Length < 2) throw new InvalidDataException("Des observations communes depuis des caméras distinctes sont requises.");
-        var frame = Align(marks, cameras, fitViews, wheelbase, out var wheelError);
+        var frame = Align(marks, cameras, fitViews, wheelbase, out var wheels);
         if (reuse?.Fit is not { Cells: not null } previous || previous.Frame != frame || previous.Report.Target != target)
             reuse = null;
         var ambiguous = fitViews.SelectMany(c => c.Samples.Where(p => p.Value.Confidence <= 0).Select(p => p.Key)).ToHashSet();
@@ -113,18 +114,17 @@ internal static class AutoMeshDense
             .Count(i => (cells[i] is DenseCellState.Overlapping or DenseCellState.AcceptedConflict) && !ambiguous.Contains(i));
         var unresolved = Enumerable.Range(0, cells.Length)
             .Count(i => !points[i].HasValue && (ambiguous.Contains(i) || cells[i] == DenseCellState.Overlapping));
-        var report = new DenseReport(1, target, cameraSource, scaleSource, wheelbase, frame.Scale, wheelError,
+        var report = new DenseReport(1, target, cameraSource, scaleSource, wheelbase, frame.Scale, wheels.Max(wheel => wheel.ErrorPixels),
             observed, points.Count(p => p.HasValue), meshed, surface.Indices.Length / 3, ambiguous.Count + inconsistent, unresolved,
             0, target.Columns * target.Rows, seam, corrections, new(bounds.X, bounds.Y, bounds.Z), views);
-        return new(surface, points, report, frame, cells);
+        return new(surface, points, report, frame, cells, wheels);
     }
 
     private static DenseFrame Align(IReadOnlyList<DenseWheelMark> marks, IReadOnlyDictionary<string, DenseCamera> cameras,
-        DenseCapture[] fitViews, double wheelbase, out double wheelError)
+        DenseCapture[] fitViews, double wheelbase, out DenseWheelCenter[] centers)
     {
         var names = fitViews.Select(x => x.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var wheels = new Dictionary<DenseWheel, Vector3>();
-        wheelError = 0;
+        var wheels = new Dictionary<DenseWheel, DensePoint>();
         foreach (var wheel in Enum.GetValues<DenseWheel>())
         {
             var rays = new List<RaySample>();
@@ -137,19 +137,18 @@ internal static class AutoMeshDense
             }
             if (Triangulate(rays, out _, 5f) is not { } point)
                 throw new InvalidDataException($"Centre de roue {WheelLabel(wheel)} à relever dans des vues suffisamment espacées et cohérentes.");
-            wheels.Add(wheel, point.Position);
-            wheelError = Math.Max(wheelError, point.Error);
+            wheels.Add(wheel, point);
         }
-        var back = (wheels[DenseWheel.RearLeft] + wheels[DenseWheel.RearRight]) / 2;
-        var front = (wheels[DenseWheel.FrontLeft] + wheels[DenseWheel.FrontRight]) / 2;
+        var back = (At(DenseWheel.RearLeft) + At(DenseWheel.RearRight)) / 2;
+        var front = (At(DenseWheel.FrontLeft) + At(DenseWheel.FrontRight)) / 2;
         var axis = front - back;
         var length = axis.Length();
-        var lateral = ((wheels[DenseWheel.FrontRight] - wheels[DenseWheel.FrontLeft])
-            + (wheels[DenseWheel.RearRight] - wheels[DenseWheel.RearLeft])) / 2;
+        var frontTrack = At(DenseWheel.FrontRight) - At(DenseWheel.FrontLeft);
+        var rearTrack = At(DenseWheel.RearRight) - At(DenseWheel.RearLeft);
+        var lateral = (frontTrack + rearTrack) / 2;
         if (!(length > 1e-6f && lateral.Length() / length is > .35f and < 1.15f)
             || Math.Abs(Vector3.Dot(Vector3.Normalize(lateral), Vector3.Normalize(axis))) > .2
-            || Vector3.Dot(wheels[DenseWheel.FrontRight] - wheels[DenseWheel.FrontLeft],
-                wheels[DenseWheel.RearRight] - wheels[DenseWheel.RearLeft]) <= 0)
+            || Vector3.Dot(frontTrack, rearTrack) <= 0)
             throw new InvalidDataException("Les axes des roues sont incohérents. Vérifiez le côté et l'essieu des repères.");
         var z = axis / length;
         // ODL uses the vehicle's left as +X when +Z points forward in a right-handed, Y-up frame.
@@ -157,7 +156,11 @@ internal static class AutoMeshDense
         var x = Vector3.Cross(y, z);
         var scale = (float)(wheelbase / length);
         if (!float.IsFinite(scale) || scale <= 0) throw new InvalidDataException("Échelle de reconstruction hors plage.");
-        return new((back + front) / 2, x, y, z, scale);
+        var frame = new DenseFrame((back + front) / 2, x, y, z, scale);
+        centers = wheels.Select(pair => new DenseWheelCenter(pair.Key, frame.Convert(pair.Value.Position), pair.Value.Error)).ToArray();
+        return frame;
+
+        Vector3 At(DenseWheel wheel) => wheels[wheel].Position;
     }
 
     internal static string WheelLabel(DenseWheel wheel) => wheel switch

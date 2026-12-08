@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace OpenDarkLivery.Candidate.Services;
 
-internal enum AutoMeshSurfaceMode { PoissonHybrid, DelaunayHybrid, PoissonTransfer, UvPanels, Reference005, Adaptive007, Raster007, PivotHybrid, Hybrid008, Panels009, PanelsAndSurfaces010 }
+internal enum AutoMeshSurfaceMode { PoissonHybrid, DelaunayHybrid, PoissonTransfer, UvPanels, Reference005, Adaptive007, Raster007, PivotHybrid, Hybrid008, Panels009, PanelsAndSurfaces010, VehicleForm011 }
 
 internal static class AutoMeshSurfaceDelivery
 {

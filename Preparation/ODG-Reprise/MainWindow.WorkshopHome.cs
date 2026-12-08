@@ -162,7 +162,7 @@ public partial class MainWindow
             "import", async () => await OpenWorkshopPicker()));
         main.Children.Add(cards);
         main.Children.Add(WorkshopButton("Créer depuis un modèle 3D", async () => await ChooseStudioModel()));
-        main.Children.Add(WorkshopButton("Reconstruire depuis un gabarit UV", async () => await ReconstructFromStandaloneUv()));
+        main.Children.Add(WorkshopButton("Reconstruire un véhicule 3D indépendant", async () => await ReconstructFromStandaloneUv()));
         main.Children.Add(WorkshopButton("Rechercher un modèle 3D sous licence", async () =>
         {
             if (await FindVehicleModel() is { } asset)

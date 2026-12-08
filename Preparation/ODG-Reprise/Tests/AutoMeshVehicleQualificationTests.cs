@@ -576,6 +576,9 @@ public sealed class AutoMeshVehicleQualificationTests
                     Controls009 = control009, Controls010 = control010
                 });
                 File.WriteAllBytes(Path.Combine(destination,"reconstruction-010.glb"),bytes);
+                if (Environment.GetEnvironmentVariable("ODL_FORM_BENCHMARK") == "1" && name == "gt-race-car")
+                    RecordForm011(destination, fit, normalized, input, cameras, evaluation, triangles, triangles010,
+                        combined.Parts, combined.Evidence);
             }
 
             const string glbName = "reconstruction-009.glb";
@@ -592,6 +595,167 @@ public sealed class AutoMeshVehicleQualificationTests
             using var output = File.Create(Path.Combine(folder,"reconstruction-009.odl"));
             OdlArchive.Write(output,OdlGraphMapper.Capture(project));
             CaptureReview(mesh,folder,"009");
+        }
+
+        void RecordForm011(string destination, DenseFit fit, DenseFit normalized, DenseCapture[] input,
+            IReadOnlyDictionary<string, DenseCamera> cameras, AutoMeshLossQualification evaluation,
+            DenseTriangle[] baseline009, DenseTriangle[] baseline010, AutoMeshPart[] parts010,
+            Dictionary<string, AutoMeshSurfaceInfo> provenance010)
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(destination, "forme-011")).FullName;
+            const string licence = "GT Race Car, vinish.dev, CC BY 4.0. Cotes issues de l’actif autorisé.";
+            var tyre = Material("Tyre");
+            var measures = new List<AutoMeshFormMeasure>();
+            foreach (var front in new[] { true, false })
+            {
+                var wheel = wheels[front ? DenseWheel.FrontLeft : DenseWheel.RearLeft];
+                var sample = geometry.Where(t => t.Material == tyre).SelectMany(t => new[] { t.A, t.B, t.C })
+                    .Where(p => p.X > 0 && Math.Sign(p.Z) == Math.Sign(wheel.Z)).ToArray();
+                var diameter = sample.Max(p => p.Y) - sample.Min(p => p.Y);
+                var width = sample.Max(p => p.X) - sample.Min(p => p.X);
+                measures.Add(new(front ? AutoMeshFormDimension.FrontTyreDiameter : AutoMeshFormDimension.RearTyreDiameter, diameter, licence));
+                measures.Add(new(front ? AutoMeshFormDimension.FrontTyreWidth : AutoMeshFormDimension.RearTyreWidth, width, licence));
+                var wheelRim = geometry.Where(t => t.Material == Material(front ? "Rim_Gold" : "Rim_Gunmetal"))
+                    .SelectMany(t => new[] { t.A, t.B, t.C }).Where(p => p.X > 0 && Math.Sign(p.Z) == Math.Sign(wheel.Z)).ToArray();
+                if (wheelRim.Length != 0)
+                    measures.Add(new(front ? AutoMeshFormDimension.FrontRimDiameter : AutoMeshFormDimension.RearRimDiameter,
+                        wheelRim.Max(p => p.Y) - wheelRim.Min(p => p.Y), licence));
+            }
+            measures.Add(new(AutoMeshFormDimension.Wheelbase, wheelbase, licence));
+            measures.Add(new(AutoMeshFormDimension.Height, geometry.SelectMany(t => new[] { t.A.Y, t.B.Y, t.C.Y }).Max()
+                - geometry.SelectMany(t => new[] { t.A.Y, t.B.Y, t.C.Y }).Min(), licence));
+            var format = new AutoMeshFormProfile(1, target, AutoMeshBodyFamily.CompetitionGt, measures.ToArray(),
+                MarksOnOuterHub: false, ConstrainHeight: true);
+            var glass = geometry.Where(t => t.Material == Material("Glass")).ToArray();
+            var annotations = new Dictionary<AutoMeshVehiclePart, DenseTriangle[]>
+            {
+                [AutoMeshVehiclePart.Headlight] = geometry.Where(t => t.Material == Material("Lamp")).ToArray(),
+                [AutoMeshVehiclePart.TailLight] = geometry.Where(t => t.Material == Material("Lamp_Red")).ToArray(),
+                [AutoMeshVehiclePart.Windscreen] = glass.Where(t => (t.A.Z + t.B.Z + t.C.Z) / 3 > .3f
+                    && MathF.Abs(t.A.X + t.B.X + t.C.X) / 3 < .62f).ToArray()
+            };
+            foreach (var (part, selected) in annotations)
+            foreach (var capture in input.Where(capture => !capture.Holdout && !capture.CloseUp))
+            {
+                using var mask = FormView(selected, cameras[capture.Name], Vector3.Zero, mask: true, token);
+                var path = Path.Combine(Path.GetDirectoryName(capture.AnchorPath)!, AutoMeshForm.MaskName(part));
+                File.WriteAllBytes(path, StudioMediaRenderer.Encode(mask, false));
+            }
+
+            var refined = AutoMeshForm.Refine(fit, parts010, provenance010, format, input, cameras, .025f, token);
+            var credit = meta.GetProperty("credit").GetString();
+            var glb = StudioModel.WriteAutoMesh(refined.Parts, credit, refined.Evidence, compact: true);
+            var model = StudioModel.ReadAdaptation(glb);
+            var geometry011 = model.GeometryForQualification(0, 0, 0).ToArray();
+            Assert.Equal(baseline010.Where(t => t.Ua.HasValue), geometry011.Where(t => t.Ua.HasValue));
+            Assert.Equal(4, refined.Report.Components.Count(part => part.Part == AutoMeshVehiclePart.Wheel
+                && part.Name.EndsWith("pneumatique", StringComparison.Ordinal) && part.KeptTriangles > 0));
+            Assert.DoesNotContain(refined.Report.Components.SelectMany(part => part.FittingViews), view => view.StartsWith("controle", StringComparison.Ordinal));
+            var variants = new Dictionary<string, DenseTriangle[]> { ["009"] = baseline009, ["010"] = baseline010, ["011"] = geometry011 };
+            var indices = variants.ToDictionary(pair => pair.Key, pair => new AutoMeshSurfaceIndex(pair.Value.Select(Face)));
+            var measurements = variants.ToDictionary(pair => pair.Key, pair => new
+            {
+                Whole = evaluation.Mesh(pair.Value, token),
+                Painted = evaluation.Mesh(pair.Value.Where(t => t.Ua.HasValue), token),
+                BoundsMetres = Bounds(pair.Value),
+                WindscreenNormals = Normals(annotations[AutoMeshVehiclePart.Windscreen]
+                    .Select(t => t with { A = t.A - origin, B = t.B - origin, C = t.C - origin }), indices[pair.Key]),
+                Controls = AutoMeshDenseQualification.Compare(pair.Key, pair.Value, normalized, captures, truth, token).Where(v => v.Independent)
+            });
+            var byPart = annotations.ToDictionary(pair => pair.Key.ToString(),
+                pair => Measure(pair.Value.Select(t => t with { A = t.A - origin, B = t.B - origin, C = t.C - origin })));
+            byPart.Add("Pneumatiques", Measure(alignedGeometry.Where(t => t.Material == tyre)));
+            Write(Path.Combine(folder, "qualification-forme-011.json"), new
+            {
+                Vehicle = name, refined.Report, ReferenceBoundsMetres = Bounds(alignedGeometry), Measurements = measurements, Parts = byPart,
+                Seams = AutoMeshDecorationSeams.Compare(target, alignedGeometry, variants, token),
+                WheelCenters = fit.WheelCenters?.Select(wheel => new
+                {
+                    Wheel = wheel.Wheel.ToString(), wheel.Position.X, wheel.Position.Y, wheel.Position.Z, wheel.ErrorPixels,
+                    ErrorMillimetres = 1000 * Vector3.Distance(wheel.Position, wheels[wheel.Wheel] - origin)
+                })
+            });
+            File.WriteAllBytes(Path.Combine(folder, "profil-automobile.json"), format.Encode());
+            File.WriteAllBytes(Path.Combine(folder, "reconstruction-011.glb"), glb);
+            SaveProject(model, "011");
+            SaveProject(StudioModel.ReadAdaptation(File.ReadAllBytes(Path.Combine(destination, "reconstruction-010.glb"))), "010");
+
+            (string Name, int Azimuth, int Elevation)[] review =
+            [
+                ("avant",0,2), ("arriere",180,2), ("gauche",90,2), ("droite",270,2),
+                ("dessus",0,89), ("trois-quarts-avant",38,18), ("trois-quarts-arriere",218,18)
+            ];
+            foreach (var (view, azimuth, elevation) in review)
+            {
+                var camera = Camera(azimuth, elevation) with { Width = 660, Height = 456, Fx = 594, Fy = 594, Cx = 330, Cy = 228 };
+                using var sheet = new SKBitmap(1320, 960);
+                using var canvas = new SKCanvas(sheet);
+                using var caption = new SKPaint { Color = SKColors.White, IsAntialias = true };
+                using var font = new SKFont(SKTypeface.Default, 17);
+                canvas.Clear(new SKColor(20, 23, 31));
+                Draw(alignedGeometry, "Référence autorisée", 0, 0);
+                Draw(baseline009, "AutoMesh 009", 660, 0);
+                Draw(baseline010, "AutoMesh 010", 0, 480);
+                Draw(geometry011, "AutoMesh 011", 660, 480);
+                File.WriteAllBytes(Path.Combine(folder, $"comparatif-{view}.png"), StudioMediaRenderer.Encode(sheet, false));
+
+                void Draw(DenseTriangle[] faces, string title, int x, int y)
+                {
+                    using var frame = FormView(faces, camera, origin, mask: false, token);
+                    canvas.DrawBitmap(frame, x, y);
+                    canvas.DrawText(title, x + 12, y + 471, SKTextAlign.Left, font, caption);
+                }
+            }
+
+            Dictionary<string, object> Measure(IEnumerable<DenseTriangle> triangles)
+            {
+                var surfaces = triangles.Select(Face).ToArray();
+                return indices.ToDictionary(pair => pair.Key, pair => AreaDistances(surfaces, pair.Value, token));
+            }
+
+            void SaveProject(StudioModel candidate, string version)
+            {
+                var glbName = $"atelier-{version}.glb";
+                var file = Path.Combine(folder, glbName);
+                File.WriteAllBytes(file, candidate.Export(glbName, 0, 0, DrawLivery())[glbName]);
+                var textured = StudioModel.Read(file);
+                var paint = textured.QualificationPaintMaterial(0);
+                var mesh = textured.Mesh(0, paint);
+                var project = MainWindow.BuildStudioModelDocument(mesh, new(glbName, mesh.Sha256, true, 0, paint,
+                    UseSourceTexture: true, DenseReconstruction: true, FusedReconstruction: true,
+                    ReconstructionVersion: int.Parse(version)), Atlas, Atlas);
+                project.Title = $"GT de compétition autorisée · AutoMesh {version}";
+                project.PortableModel = textured.Package();
+                using var stream = File.Create(Path.ChangeExtension(file, ".odl"));
+                OdlArchive.Write(stream, OdlGraphMapper.Capture(project));
+            }
+
+            int Material(string label) => Enumerable.Range(0, sourceModel.Materials.Count)
+                .First(index => sourceModel.Material(index).Name == label);
+            static AutoMeshSurfaceIndex.Face Face(DenseTriangle t) => new(t.A, t.B, t.C);
+            static object Bounds(IEnumerable<DenseTriangle> query)
+            {
+                var vertex = query.SelectMany(t => new[] { t.A, t.B, t.C }).ToArray();
+                var size = vertex.Aggregate(Vector3.Max) - vertex.Aggregate(Vector3.Min);
+                return new { Width = size.X, Height = size.Y, Length = size.Z };
+            }
+            static object Normals(IEnumerable<DenseTriangle> reference, AutoMeshSurfaceIndex mesh)
+            {
+                var errors = new List<float>();
+                var total = 0;
+                foreach (var face in reference.Select(Face))
+                {
+                    if (!float.IsFinite(face.Normal.LengthSquared())) continue;
+                    total++;
+                    if (mesh.Nearest(face.Center, .025f) is not { } found) continue;
+                    var dot = Math.Clamp(MathF.Abs(Vector3.Dot(face.Normal, mesh.Normal(found.Triangle))), 0, 1);
+                    errors.Add(MathF.Acos(dot) * (180 / MathF.PI));
+                }
+                errors.Sort();
+                return new { Samples = errors.Count, Total = total,
+                    P50Degrees = errors.Count > 0 ? (float?)errors[errors.Count / 2] : null,
+                    P95Degrees = errors.Count > 0 ? (float?)errors[(int)Math.Ceiling(.95 * errors.Count) - 1] : null };
+            }
         }
 
         void RecordHybrid(string destination,string inferenceRoot,string prior,DenseFit fit,DenseFit normalized,DenseCapture[] input,
@@ -900,6 +1064,56 @@ public sealed class AutoMeshVehicleQualificationTests
         var rotation = Quaternion.CreateFromRotationMatrix(new(right.X, down.X, forward.X, 0,
             right.Y, down.Y, forward.Y, 0, right.Z, down.Z, forward.Z, 0, 0, 0, 0, 1));
         return new(ImageWidth, ImageHeight, 990, 990, ImageWidth / 2d, ImageHeight / 2d, rotation, Vector3.Transform(-center, rotation));
+    }
+
+    private static SKBitmap FormView(DenseTriangle[] faces, DenseCamera camera, Vector3 offset, bool mask, CancellationToken token)
+    {
+        var bitmap = new SKBitmap(camera.Width, camera.Height, SKColorType.Bgra8888, SKAlphaType.Opaque);
+        bitmap.Erase(mask ? SKColors.Black : new SKColor(25, 30, 40));
+        var pixels = new byte[bitmap.RowBytes * bitmap.Height];
+        System.Runtime.InteropServices.Marshal.Copy(bitmap.GetPixels(), pixels, 0, pixels.Length);
+        var depth = new float[camera.Width * camera.Height];
+        var light = Vector3.Normalize(new(.35f, .8f, .42f));
+        foreach (var face in faces)
+        {
+            token.ThrowIfCancellationRequested();
+            if (Project(face.A) is not { } a || Project(face.B) is not { } b || Project(face.C) is not { } c) continue;
+            var n = Vector3.Normalize(Vector3.Cross(face.B - face.A, face.C - face.A));
+            var strength = .45f + .55f * MathF.Max(0, Vector3.Dot(n, light));
+            AutoMeshDenseQualification.Raster(a.P, b.P, c.P, camera.Width, camera.Height, (x, y, i, j, k) =>
+            {
+                var previous = y * camera.Width + x;
+                var z = i * a.D + j * b.D + k * c.D;
+                if (z <= depth[previous]) return;
+                depth[previous] = z;
+                var p = y * bitmap.RowBytes + x * 4;
+                if (mask)
+                {
+                    pixels[p] = pixels[p + 1] = pixels[p + 2] = 255;
+                    return;
+                }
+                var color = new Vector3(100, 116, 135);
+                if (face.Ua is { } u && face.Ub is { } v && face.Uc is { } w)
+                {
+                    var uv = (u * (i * a.D) + v * (j * b.D) + w * (k * c.D)) / z;
+                    var probe = uv.X + .8f * uv.Y;
+                    color = MathF.Abs(probe % .19f - .075f) < .027f ? new(248, 200, 125) : new(148, 77, 65);
+                }
+                pixels[p] = (byte)(color.Z * strength);
+                pixels[p + 1] = (byte)(color.Y * strength);
+                pixels[p + 2] = (byte)(color.X * strength);
+            });
+        }
+        System.Runtime.InteropServices.Marshal.Copy(pixels, 0, bitmap.GetPixels(), pixels.Length);
+        bitmap.NotifyPixelsChanged();
+        return bitmap;
+
+        (Vector2 P, float D)? Project(Vector3 point)
+        {
+            var p = Vector3.Transform(point + offset, camera.Rotation) + camera.Translation;
+            return p.Z > .00001f ? (new((float)(camera.Cx + camera.Fx * p.X / p.Z),
+                (float)(camera.Cy + camera.Fy * p.Y / p.Z)), 1 / p.Z) : null;
+        }
     }
 
     private static void Render(DenseTriangle[] geometry, DenseCamera camera, IReadOnlyDictionary<string, byte[]> frames,

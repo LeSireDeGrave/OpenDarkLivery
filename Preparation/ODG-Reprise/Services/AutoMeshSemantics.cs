@@ -4,10 +4,11 @@ using System.Numerics;
 
 namespace OpenDarkLivery.Candidate.Services;
 
-internal enum AutoMeshEvidence { ObservedUv, ReconstructedJoin, ApproximateEnvelope, MultiviewDepth, TransferredUv, ReconstructedSurface, PanelInterpolation, EstimatedAi, ColmapComplement }
+internal enum AutoMeshEvidence { ObservedUv, ReconstructedJoin, ApproximateEnvelope, MultiviewDepth, TransferredUv, ReconstructedSurface, PanelInterpolation, EstimatedAi, ColmapComplement, DimensionalComponent, SegmentedComponent }
 internal enum AutoMeshVehiclePart
 {
-    Unknown, Hood, Roof, Door, Fender, Bumper, Window, Headlight, TailLight, Mirror, Wheel, Wing, Diffuser, AirIntake
+    Unknown, Hood, Roof, Door, Fender, Bumper, Window, Headlight, TailLight, Mirror, Wheel, Wing, Diffuser, AirIntake,
+    Rocker, Windscreen, SideWindow, RearWindow, Hatch, WheelArch, AirOutlet
 }
 internal enum AutoMeshMaterialFamily { Unspecified, BodyPaint, Glass, Rubber, Carbon, Metal, Plastic, Light }
 internal readonly record struct AutoMeshPartLabel(AutoMeshVehiclePart Part, AutoMeshMaterialFamily Material, float Confidence,
@@ -83,7 +84,11 @@ internal sealed class AutoMeshSemantics(Vector3 minimum, Vector3 maximum, float 
         AutoMeshVehiclePart.Fender => "Ailes", AutoMeshVehiclePart.Bumper => "Pare-chocs", AutoMeshVehiclePart.Window => "Vitrages",
         AutoMeshVehiclePart.Headlight => "Phares", AutoMeshVehiclePart.TailLight => "Feux arrière",
         AutoMeshVehiclePart.Mirror => "Rétroviseurs", AutoMeshVehiclePart.Wheel => "Roues", AutoMeshVehiclePart.Wing => "Aileron",
-        AutoMeshVehiclePart.Diffuser => "Diffuseur", AutoMeshVehiclePart.AirIntake => "Entrées d’air", _ => "Pièce indéterminée"
+        AutoMeshVehiclePart.Diffuser => "Diffuseur", AutoMeshVehiclePart.AirIntake => "Entrées d'air",
+        AutoMeshVehiclePart.Rocker => "Bas de caisse", AutoMeshVehiclePart.Windscreen => "Pare-brise",
+        AutoMeshVehiclePart.SideWindow => "Vitres latérales", AutoMeshVehiclePart.RearWindow => "Lunette arrière",
+        AutoMeshVehiclePart.Hatch => "Hayon", AutoMeshVehiclePart.WheelArch => "Passages de roues",
+        AutoMeshVehiclePart.AirOutlet => "Sorties d’air", _ => "Pièce indéterminée"
     };
 
     private static AutoMeshPartLabel Label(AutoMeshVehiclePart part, AutoMeshMaterialFamily material, float confidence, string indicator) =>

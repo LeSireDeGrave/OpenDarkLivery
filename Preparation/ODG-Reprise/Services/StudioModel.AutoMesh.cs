@@ -20,6 +20,7 @@ internal sealed partial class StudioModel
         var scene = new JsonArray();
         var views = new JsonArray();
         var accessors = new JsonArray();
+        var refinedOptics = parts.Any(part => part.Material is 12 or 13);
         var materials = new JsonArray(
             Material("Carrosserie AutoMesh", .60f,.62f,.65f,.2f,.34f),
             Material("Fibre noire", .028f,.033f,.038f,.26f,.57f),
@@ -29,7 +30,7 @@ internal sealed partial class StudioModel
             Material("Frein", .18f,.18f,.19f,.67f,.55f),
             Material("Optique avant", .52f,.65f,.77f,.60f,.17f),
             Material("Feu rouge", .48f,.009f,.018f,.31f,.23f));
-        if (provenance != null)
+        if (provenance != null || refinedOptics)
         {
             materials[1]!["extras"] = new JsonObject { ["odlProceduralFinish"] = "carbon" };
             materials.Add(Material("Carrosserie estimée", .36f,.39f,.42f,.18f,.43f));
@@ -39,6 +40,11 @@ internal sealed partial class StudioModel
             glass["pbrMetallicRoughness"]!["baseColorFactor"] = new JsonArray(.027f,.051f,.074f,.78f);
             materials.Add(glass);
             materials.Add(Material("Raccord géométrique", .34f,.37f,.40f,.16f,.48f));
+        }
+        if (refinedOptics)
+        {
+            materials.Add(Optic("Optique avant · polycarbonate", .27f, .34f, .40f));
+            materials.Add(Optic("Feu arrière · lentille rouge", .48f, .016f, .022f));
         }
         using var buffer = new MemoryStream();
         using var writer = new BinaryWriter(buffer);
@@ -96,6 +102,7 @@ internal sealed partial class StudioModel
             ["nodes"] = nodes, ["meshes"] = meshes, ["materials"] = materials, ["accessors"] = accessors,
             ["bufferViews"] = views, ["buffers"] = new JsonArray(new JsonObject { ["byteLength"] = buffer.Length })
         };
+        if (refinedOptics) root["extensionsUsed"] = new JsonArray("KHR_materials_clearcoat");
         return MakeGlb(JsonSerializer.SerializeToUtf8Bytes(root), buffer.ToArray());
 
         int Access(int component, int count, string type, int length, int target)
@@ -111,6 +118,15 @@ internal sealed partial class StudioModel
         static JsonObject Material(string name, float r, float g, float b, float metal, float rough) =>
             new() { ["name"] = name, ["doubleSided"] = true, ["pbrMetallicRoughness"] = new JsonObject
                 { ["baseColorFactor"] = new JsonArray(r,g,b,1), ["metallicFactor"] = metal, ["roughnessFactor"] = rough } };
+        static JsonObject Optic(string name, float red, float green, float blue)
+        {
+            var material = Material(name, red, green, blue, 0, .24f);
+            material["extensions"] = new JsonObject
+            {
+                ["KHR_materials_clearcoat"] = new JsonObject { ["clearcoatFactor"] = 1, ["clearcoatRoughnessFactor"] = .085f }
+            };
+            return material;
+        }
     }
 
     private static AutoMeshPart UseReferencedVertices(AutoMeshPart part)
