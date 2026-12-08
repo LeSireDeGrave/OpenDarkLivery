@@ -174,6 +174,11 @@ public sealed partial class StudioModelTests
 
     private static async Task Run(MainWindow window, string output)
     {
+        if (Environment.GetEnvironmentVariable("ODL_MESH_REVIEW") is { } cleanup)
+        {
+            await RunMeshReview(window, cleanup);
+            return;
+        }
         if (Environment.GetEnvironmentVariable("ODL_ARMORPAINT_RECIPE") == "1")
         {
             await RunArmorPaintComparison(window, output);

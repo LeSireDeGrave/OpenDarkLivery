@@ -145,7 +145,8 @@ public partial class MainWindow
                 "006 · Panneaux UV", "005 · Enveloppe multivue", "007 · Acquisition adaptative et fusion", "007 · Filaire raster déformé",
                 "006 · Ball Pivoting et panneaux mesurés", "008 · Hybride et profondeur IA locale", "009 · Panneaux UV sous contraintes",
                 "010 · Panneaux UV et surfaces non peintes", "011 · Pièces calibrées et cotes automobiles",
-                "012 · Pièces calibrées et courbures locales", "014 · Courbes directrices et panneaux paramétriques" },
+                "012 · Pièces calibrées et courbures locales", "014 · Courbes directrices et panneaux paramétriques",
+                "015 · Contrôle et nettoyage des compléments" },
             SelectedIndex = (int)AutoMeshSurfaceMode.Adaptive007
         };
         var hullSpacing = new TextBox { PlaceholderText = "Pas (mm)", Text = "25", Width = 90 };
@@ -719,7 +720,8 @@ public partial class MainWindow
                 throw new InvalidDataException("Choisissez COLMAP pour estimer les poses ou importez des caméras perspectives calibrées.");
             var mode = (AutoMeshSurfaceMode)reconstruction.SelectedIndex;
             var hybridMode = mode == AutoMeshSurfaceMode.Hybrid008;
-            var vehicleForm = mode is AutoMeshSurfaceMode.VehicleForm011 or AutoMeshSurfaceMode.VehicleForm012 or AutoMeshSurfaceMode.Parametric014;
+            var vehicleForm = mode is AutoMeshSurfaceMode.VehicleForm011 or AutoMeshSurfaceMode.VehicleForm012
+                or AutoMeshSurfaceMode.Parametric014 or AutoMeshSurfaceMode.Cleanup015;
             var hybridPanels = mode == AutoMeshSurfaceMode.PanelsAndSurfaces010 || vehicleForm;
             var hull = mode is AutoMeshSurfaceMode.Reference005 or AutoMeshSurfaceMode.Adaptive007 or AutoMeshSurfaceMode.Hybrid008;
             if (finalize && (mode is AutoMeshSurfaceMode.Raster007 or AutoMeshSurfaceMode.Panels009 || hybridPanels) && wire == null)
@@ -935,6 +937,29 @@ public partial class MainWindow
                             fusionMessage += accepted > 0
                                 ? $"\n{formVersion:000} · {accepted:N0} surfaces de pièces guidées par les cotes ou les contours calibrés."
                                 : "\n010 conservé. Ajoutez des cotes ou des contours complémentaires pour le mode 011.";
+                            if (mode == AutoMeshSurfaceMode.Cleanup015)
+                            {
+                                status.Text = "Nettoyage des compléments et contrôle des surfaces peintes";
+                                var sourceParts = accepted > 0 ? refined.Parts : combined.Parts;
+                                var sourceEvidence = accepted > 0 ? refined.Evidence : combined.Evidence;
+                                var cleanup = await Task.Run(() =>
+                                {
+                                    using var visibility = AutoMeshMeasuredVisibility.Raster(fit, complete, cameras, token,
+                                        protectFullPaint: true, additionalPaint: sourceParts.Where(part => part.Uvs != null && part != fit.Surface));
+                                    return AutoMeshCleanup.Repair(sourceParts, sourceEvidence, voxel / 1000, token, visibility);
+                                }, token);
+                                var removed = cleanup.Changes.Values.Sum(count => count.Input - count.Output);
+                                var normals = cleanup.Changes.Values.Sum(count => count.NormalCorrections);
+                                WriteDenseReport(Path.Combine(output, "maillage-015.json"), new { VersionAvant = version, cleanup.Changes });
+                                if (removed > 0 || normals > 0)
+                                {
+                                    var path = Path.Combine(output, "vehicule-maillage-015.glb");
+                                    LiveryDelivery.Write(path, StudioModel.WriteAutoMesh(cleanup.Parts, provenance: cleanup.Evidence, compact: true));
+                                    fusedPath = path;
+                                    version = 15;
+                                    fusionMessage += $"\n015 · {removed:N0} faces parasites retirées, {normals:N0} normales corrigées.";
+                                }
+                            }
                             if (mode == AutoMeshSurfaceMode.Parametric014)
                             {
                                 try

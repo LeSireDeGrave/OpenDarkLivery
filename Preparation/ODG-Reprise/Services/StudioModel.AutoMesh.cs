@@ -13,7 +13,7 @@ namespace OpenDarkLivery.Candidate.Services;
 internal sealed partial class StudioModel
 {
     internal static byte[] WriteAutoMesh(IReadOnlyList<AutoMeshPart> parts, string? attribution = null,
-        IReadOnlyDictionary<string, AutoMeshSurfaceInfo>? provenance = null, bool compact = false)
+        IReadOnlyDictionary<string, AutoMeshSurfaceInfo>? provenance = null, bool compact = false, bool neutralDiagnostic = false)
     {
         var meshes = new JsonArray();
         var nodes = new JsonArray();
@@ -46,6 +46,9 @@ internal sealed partial class StudioModel
             materials.Add(Optic("Optique avant · polycarbonate", .27f, .34f, .40f));
             materials.Add(Optic("Feu arrière · lentille rouge", .48f, .016f, .022f));
         }
+        if (neutralDiagnostic)
+            for (var i = 0; i < materials.Count; i++)
+                materials[i] = Material($"Gris diagnostic {i}", .61f, .61f, .61f, 0, .74f);
         using var buffer = new MemoryStream();
         using var writer = new BinaryWriter(buffer);
         foreach (var group in parts.GroupBy(part => part.Name, StringComparer.Ordinal))
@@ -102,7 +105,7 @@ internal sealed partial class StudioModel
             ["nodes"] = nodes, ["meshes"] = meshes, ["materials"] = materials, ["accessors"] = accessors,
             ["bufferViews"] = views, ["buffers"] = new JsonArray(new JsonObject { ["byteLength"] = buffer.Length })
         };
-        if (refinedOptics) root["extensionsUsed"] = new JsonArray("KHR_materials_clearcoat");
+        if (refinedOptics && !neutralDiagnostic) root["extensionsUsed"] = new JsonArray("KHR_materials_clearcoat");
         return MakeGlb(JsonSerializer.SerializeToUtf8Bytes(root), buffer.ToArray());
 
         int Access(int component, int count, string type, int length, int target)
