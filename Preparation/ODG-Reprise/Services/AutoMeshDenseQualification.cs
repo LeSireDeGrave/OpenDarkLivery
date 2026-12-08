@@ -12,10 +12,21 @@ internal readonly record struct DenseTriangle(Vector3 A, Vector3 B, Vector3 C, V
 internal sealed record DenseBenchmark(string Model, string View, bool Independent, double? SilhouetteIoU, double? PaintedSilhouetteIoU,
     int ObservedUvCells, int UvCellsOnMesh, int VisibleUvCells, double? GraphicRmsPixels, double? MedianAtlasPixels,
     double? MedianDecorationScale, double? MirroredFraction, int AccessiblePaintPixels, int ComplementOccludedUvCells,
-    int ComplementOccludedPaintPixels);
+    int ComplementOccludedPaintPixels, double? MedianDecorationRotationDegrees = null,
+    double? P95DecorationRotationDegrees = null, int DecorationTransformSamples = 0);
 
 internal sealed partial class StudioModel
 {
+    internal int QualificationPaintMaterial(int uvSet)
+    {
+        if (PreferredBodyMaterial() is { } body && HasUsableAtlas(uvSet, body)) return body;
+        return _triangles.Where(triangle => HasMap(triangle.A) && HasMap(triangle.B) && HasMap(triangle.C))
+            .GroupBy(triangle => triangle.Material).OrderByDescending(group => group.Count())
+            .Select(group => group.Key).FirstOrDefault();
+
+        bool HasMap(ModelCorner corner) => uvSet < corner.Maps.Length && corner.Maps[uvSet] > 0;
+    }
+
     internal IEnumerable<DenseTriangle> GeometryForQualification(int uvSet, int material, float wheelCenter)
     {
         var axle = new Vector3(0, wheelCenter, 0);
@@ -92,6 +103,7 @@ internal static class AutoMeshDenseQualification
                 square += Vector2.DistanceSquared(sample.Pixel, mapped.Pixel);
             }
             var scales = new List<double>();
+            var rotations = new List<double>();
             var mirrored = 0;
             foreach (var (id, uv) in observedUv)
             {
@@ -102,12 +114,15 @@ internal static class AutoMeshDenseQualification
                 var det = Cross(horizontal, vertical);
                 if (Math.Abs(det) < .001 || horizontal.Length() > 5 || vertical.Length() > 5) continue;
                 if (det < 0) mirrored++;
+                else rotations.Add(Math.Abs(Math.Atan2(horizontal.Y - vertical.X, horizontal.X + vertical.Y)) * 180 / Math.PI);
                 scales.Add(Math.Sqrt(Math.Abs(det)));
             }
             return new(model, capture.Name, capture.Holdout, silhouette, paintedSilhouette, capture.Samples.Count - capture.Ambiguous,
                 covered, visits, visits == 0 ? null : Math.Sqrt(square / visits), Median(errors),
                 Median(scales), scales.Count == 0 ? null : (double)mirrored / scales.Count,
-                pixels.Count(p => p.HasUv), occludedCells, Enumerable.Range(0, pixels.Length).Count(Occluded));
+                pixels.Count(p => p.HasUv), occludedCells, Enumerable.Range(0, pixels.Length).Count(Occluded),
+                Median(rotations), rotations.Count == 0 ? null : rotations[(int)Math.Ceiling(.95 * rotations.Count) - 1],
+                scales.Count);
 
             bool Occluded(int i) => paintDepth[i] > 0 && !pixels[i].HasUv
                 && (1 / paintDepth[i] - 1 / pixels[i].InverseDepth) * fit.Frame.Scale > .003f;

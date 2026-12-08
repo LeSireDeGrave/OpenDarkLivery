@@ -244,16 +244,26 @@ internal sealed unsafe class ShowroomGpuBackend : IDisposable
         _gl.Enable(GL_DEPTH_TEST);
         _gl.DepthFunc(GL_LEQUAL);
         var atlases = frame.Other.ToDictionary(texture => texture.Material);
-        var batches = _geometry!.Batches;
-        var solid = batches.Where(batch => !Blends(batch, frame));
-        foreach (var batch in solid) DrawBatch(batch, frame, atlases);
-        _gl.Enable(GL_BLEND);
-        _extra.Blend(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-        _gl.DepthMask(0);
-        foreach (var batch in batches.Where(batch => Blends(batch, frame))
-            .OrderByDescending(batch => Vector3.Transform(batch.Center, rotation).Z)) DrawBatch(batch, frame, atlases);
-        _gl.DepthMask(1);
-        _gl.Disable(GL_BLEND);
+        List<GpuBatch>? transparent = null;
+        foreach (var batch in _geometry!.Batches)
+        {
+            if (frame.Scene.Environment == ShowroomEnvironment.Transparent && _mesh.IsScenery(batch.Material)) continue;
+            if (_mesh.Material(batch.Material)?.Alpha == "BLEND"
+                || batch.Painted && frame.Scene.Finish == ShowroomFinish.Glass && !atlases.ContainsKey(batch.Material))
+                (transparent ??= []).Add(batch);
+            else
+                DrawBatch(batch, frame, atlases);
+        }
+        if (transparent != null)
+        {
+            _gl.Enable(GL_BLEND);
+            _extra.Blend(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            _gl.DepthMask(0);
+            foreach (var batch in transparent.OrderByDescending(batch => Vector3.Transform(batch.Center, rotation).Z))
+                DrawBatch(batch, frame, atlases);
+            _gl.DepthMask(1);
+            _gl.Disable(GL_BLEND);
+        }
         _gl.BindVertexArray(0);
         if (samples == 1) return _draw.Id;
         _resolved.Ensure(size, 1);
@@ -261,13 +271,8 @@ internal sealed unsafe class ShowroomGpuBackend : IDisposable
         return _resolved.Id;
     }
 
-    private bool Blends(GpuBatch batch, GpuShowroomFrame frame) =>
-        _mesh.Material(batch.Material)?.Alpha == "BLEND"
-        || batch.Painted && !frame.Other.Any(atlas => atlas.Material == batch.Material) && frame.Scene.Finish == ShowroomFinish.Glass;
-
     private void DrawBatch(GpuBatch batch, GpuShowroomFrame frame, Dictionary<int, StudioAtlasTexture> atlases)
     {
-        if (frame.Scene.Environment == ShowroomEnvironment.Transparent && _mesh.IsScenery(batch.Material)) return;
         I("scenery", _mesh.IsScenery(batch.Material) && _mesh.ContactShadow != null ? 1 : 0);
         var material = _mesh.Material(batch.Material)
             ?? new ModelMaterial("", Vector4.One, 0, .6f, "OPAQUE", .5f, null);

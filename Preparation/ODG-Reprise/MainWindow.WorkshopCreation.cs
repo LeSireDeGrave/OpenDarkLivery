@@ -251,9 +251,12 @@ public partial class MainWindow
                 body.Children.Add(WorkshopButton("Consulter le DLC", () => OpenSource(reference.Car.Store)));
         }
         body.Children.Add(WorkshopSecondary(WorkshopVehicleDetails(vehicle)));
-        var installed = WorkshopCatalog.InstalledRoot(game);
-        body.Children.Add(LiveryLabel(installed != null ? "Installation du jeu détectée · contenu de cette voiture à vérifier dans le jeu."
-            : "Installation du jeu non détectée · import local possible."));
+        var steam = WorkshopCatalog.SteamInstallation(game.Id);
+        var installed = steam?.Root ?? (game.Id == "iracing" ? game.DetectRoot() : null);
+        body.Children.Add(LiveryLabel(steam is { } local
+            ? $"Installation Steam détectée · build {local.Build}\n{local.Root}"
+            : installed != null ? $"Dossier de peintures iRacing détecté\n{installed}"
+                : "Installation du jeu non détectée · import local possible."));
         if (game.Id == "acevo")
         {
             var pick = EvoGaragePicker(body, vehicle.Id, inputs.EvoCar?.Id, out _);
@@ -328,7 +331,11 @@ public partial class MainWindow
                     results.Children.Add(WorkshopSecondary($"{name} · PNG · {width} × {height} px"));
                     results.Children.Add(WorkshopButton("Choisir " + name, () =>
                     {
-                        SetGuide(path, "Dossier de ressources · PNG");
+                        var officialRally = game.Id == "acr" && installed != null && string.Equals(Path.GetFullPath(path),
+                            Path.Combine(installed, "acr", "Content", "LiveryTemplates", vehicle.Id, vehicle.Template + ".png"),
+                            StringComparison.OrdinalIgnoreCase);
+                        SetGuide(path, officialRally ? "505 Games / Supernova Games Studios · gabarit Body installé par Steam"
+                            : "Dossier de ressources · PNG");
                         inputs.Template = null;
                         RenderWorkshopCreation();
                     }));

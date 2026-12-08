@@ -139,7 +139,8 @@ public partial class MainWindow
         {
             ItemsSource = new[] { "006 · Poisson et panneaux mesurés", "006 · Delaunay et panneaux mesurés", "006 · Poisson et transfert UV contrôlé",
                 "006 · Panneaux UV", "005 · Enveloppe multivue", "007 · Acquisition adaptative et fusion", "007 · Filaire raster déformé",
-                "006 · Ball Pivoting et panneaux mesurés", "008 · Hybride et profondeur IA locale", "009 · Panneaux UV sous contraintes" },
+                "006 · Ball Pivoting et panneaux mesurés", "008 · Hybride et profondeur IA locale", "009 · Panneaux UV sous contraintes",
+                "010 · Panneaux UV et surfaces non peintes" },
             SelectedIndex = (int)AutoMeshSurfaceMode.Adaptive007
         };
         var hullSpacing = new TextBox { PlaceholderText = "Pas (mm)", Text = "25", Width = 90 };
@@ -204,6 +205,9 @@ public partial class MainWindow
             Button("Maillage AutoMesh-002…", () => Baseline("AutoMesh-002")),
             Button("Importer un masque de silhouette…", ImportSilhouette),
             Button("Importer une référence couleur…", ImportColor)));
+        actions.Children.Add(Row(Button("Maillage AutoMesh-007…", () => Baseline("AutoMesh-007")),
+            Button("Maillage AutoMesh-009…", () => Baseline("AutoMesh-009")),
+            Button("Maillage UV de référence…", () => Baseline("Référence UV"))));
         actions.Children.Add(Row(reconstruction, Note("Pas d’enveloppe (mm)"), hullSpacing));
         actions.Children.Add(Note("Pour la reconstruction surfacique, importez les profondeurs et normales calibrées ou activez la stéréo. Les panneaux UV fonctionnent sur CPU."));
         actions.Children.Add(Row(useAi, aiCpu, Button("Importer un nuage COLMAP…", async () =>
@@ -675,11 +679,12 @@ public partial class MainWindow
                 throw new InvalidDataException("Choisissez COLMAP pour estimer les poses ou importez des caméras perspectives calibrées.");
             var mode = (AutoMeshSurfaceMode)reconstruction.SelectedIndex;
             var hybridMode = mode == AutoMeshSurfaceMode.Hybrid008;
+            var hybridPanels = mode == AutoMeshSurfaceMode.PanelsAndSurfaces010;
             var hull = mode is AutoMeshSurfaceMode.Reference005 or AutoMeshSurfaceMode.Adaptive007 or AutoMeshSurfaceMode.Hybrid008;
-            if (finalize && mode is (AutoMeshSurfaceMode.Raster007 or AutoMeshSurfaceMode.Panels009) && wire == null)
+            if (finalize && (mode is AutoMeshSurfaceMode.Raster007 or AutoMeshSurfaceMode.Panels009 || hybridPanels) && wire == null)
                 throw new InvalidDataException("Importez et vectorisez un filaire avant de reconstruire les panneaux raster.");
             var voxel = 0f;
-            if (finalize && hull && ((!float.TryParse(hullSpacing.Text, CultureInfo.CurrentCulture, out voxel)
+            if (finalize && (hull || hybridPanels) && ((!float.TryParse(hullSpacing.Text, CultureInfo.CurrentCulture, out voxel)
                 && !float.TryParse(hullSpacing.Text, CultureInfo.InvariantCulture, out voxel))
                 || !float.IsFinite(voxel) || voxel <= 0))
                 throw new InvalidDataException("Indiquez un pas d’enveloppe positif en millimètres.");
@@ -701,7 +706,7 @@ public partial class MainWindow
                 : await Task.Run(() => AutoMeshDenseCameras.Estimate(colmap!, output, complete.Where(c => c.Samples.Count > c.Ambiguous).ToArray(),
                     useCameraGpu, sharedLens, progress, token), token);
             var adaptive = !finalize || mode is AutoMeshSurfaceMode.Adaptive007 or AutoMeshSurfaceMode.Raster007
-                or AutoMeshSurfaceMode.Hybrid008 or AutoMeshSurfaceMode.Panels009;
+                or AutoMeshSurfaceMode.Hybrid008 or AutoMeshSurfaceMode.Panels009 or AutoMeshSurfaceMode.PanelsAndSurfaces010;
             if (adaptive)
             {
                 iteration = await Task.Run(() => AutoMeshAdaptive.Run(kit!.Target, complete, cameras, state.Marks, state.Wheelbase,
@@ -831,7 +836,7 @@ public partial class MainWindow
                 if (fusedPath != null) version = hybridMode ? 8 : adaptive ? 7 : 5;
                 else if (adaptive) version = 7;
             }
-            else if (mode == AutoMeshSurfaceMode.Panels009)
+            else if (mode == AutoMeshSurfaceMode.Panels009 || hybridPanels)
             {
                 var traced = wire!;
                 status.Text = "Déformation des panneaux UV et contrôle des surfaces mesurées";
@@ -849,6 +854,32 @@ public partial class MainWindow
                 fusionMessage = $"{panelReport.AcceptedWholeFaces:N0} régions entières · {panelReport.PartialFaces:N0} régions partielles · "
                     + $"{panelReport.AnchoredSeamVertices:N0} sommets de couture ancrés · {panelReport.OccludingTriangles:N0} triangles occultants écartés.";
                 version = 9;
+                if (hybridPanels)
+                {
+                    status.Text = "Reconstruction des pièces non peintes et contrôle des occultations";
+                    try
+                    {
+                        var combined = await Task.Run(() =>
+                        {
+                            var envelope = AutoMeshPerspectiveHull.Reconstruct(fit, complete, cameras, voxel / 1000, token);
+                            var depth = AutoMeshDepthFusion.Fuse(stereoFolder, fit, envelope, complete, cameras, token);
+                            var surface = AutoMeshFusion.Fuse(fit, envelope, complete, cameras, token, depth);
+                            return AutoMeshPanelsAndSurfaces.Combine(fit, fittedPanels, surface, complete, cameras, token);
+                        }, token);
+                        var combinedPath = Path.Combine(output, "vehicule-hybride-010.glb");
+                        LiveryDelivery.Write(combinedPath,
+                            StudioModel.WriteAutoMesh(combined.Parts, provenance: combined.Evidence, compact: true));
+                        WriteDenseReport(Path.Combine(output, "hybride-010.json"), combined.Report);
+                        fusedPath = combinedPath;
+                        version = 10;
+                        fusionMessage += $"\n010 · {combined.Report.AcceptedComplements:N0} triangles non peints retenus, "
+                            + $"{combined.Report.RejectedOcclusion:N0} écartés pour occultation.";
+                    }
+                    catch (Exception ex) when (ex is InvalidDataException or IOException or OverflowException or RasterImportException)
+                    {
+                        fusionMessage += "\nPanneaux 009 conservés. Compléments 010 indisponibles · " + ex.GetBaseException().Message;
+                    }
+                }
             }
             else if (mode == AutoMeshSurfaceMode.Raster007)
             {
@@ -885,18 +916,30 @@ public partial class MainWindow
             await Task.Run(() =>
             {
                 var benchmarks = new List<DenseBenchmark>();
+                var candidates = new Dictionary<string, DenseTriangle[]>();
                 foreach (var (name, candidate) in baselines)
                 {
-                    var comparison = StudioModel.Read(candidate).GeometryForQualification(0, 0, AutoMesh.Porsche.TireRadius).ToArray();
+                    var offset = name is "AutoMesh-001" or "AutoMesh-002" ? AutoMesh.Porsche.TireRadius : 0;
+                    var sourceModel = StudioModel.Read(candidate);
+                    var paint = offset == 0 ? sourceModel.QualificationPaintMaterial(0) : 0;
+                    var comparison = sourceModel.GeometryForQualification(0, paint, offset).ToArray();
                     benchmarks.AddRange(AutoMeshDenseQualification.Compare(name, comparison, fit, complete, cameras, token));
+                    candidates.Add(name, comparison);
                 }
                 var denseGeometry = StudioModel.Read(Path.Combine(output, "carrosserie-observee.glb")).GeometryForQualification(0, 0, 0).ToArray();
                 benchmarks.AddRange(AutoMeshDenseQualification.Compare("AutoMesh-003", denseGeometry, fit, complete, cameras, token));
                 if (fusedPath != null)
-                    benchmarks.AddRange(AutoMeshDenseQualification.Compare($"AutoMesh-{version:000}",
-                        StudioModel.Read(fusedPath).GeometryForQualification(0, 0, 0).ToArray(), fit, complete, cameras, token));
+                {
+                    var label = $"AutoMesh-{version:000} (session)";
+                    var geometry = StudioModel.Read(fusedPath).GeometryForQualification(0, 0, 0).ToArray();
+                    benchmarks.AddRange(AutoMeshDenseQualification.Compare(label, geometry, fit, complete, cameras, token));
+                    candidates.Add(label, geometry);
+                }
                 LiveryDelivery.Write(Path.Combine(output, "comparaison-modeles.json"),
                     JsonSerializer.SerializeToUtf8Bytes(benchmarks, new JsonSerializerOptions { WriteIndented = true }));
+                if (candidates.Remove("Référence UV", out var reference))
+                    WriteDenseReport(Path.Combine(output, "raccords-decorations.json"),
+                        AutoMeshDecorationSeams.Compare(fit.Report.Target, reference, candidates, token));
             }, token);
             var report = fit.Report;
             var controls = report.Views.Count(v => v.Holdout && v.RmsPixels.HasValue);

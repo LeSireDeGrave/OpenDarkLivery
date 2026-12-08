@@ -33,15 +33,24 @@ internal static class AutoMeshWirePanels
 
     internal static byte[] Assemble(DenseFit fit, AutoMeshWirePanelsResult panels, string? attribution = null)
     {
+        var (parts, evidence) = PaintedParts(fit, panels);
+        return StudioModel.WriteAutoMesh(parts, attribution, evidence, compact:true);
+    }
+
+    internal static (List<AutoMeshPart> Parts, Dictionary<string, AutoMeshSurfaceInfo> Evidence) PaintedParts(
+        DenseFit fit, AutoMeshWirePanelsResult panels)
+    {
         var observed = fit.Surface;
+        var parts = new List<AutoMeshPart> { observed };
         var evidence = new Dictionary<string,AutoMeshSurfaceInfo>
         {
             [observed.Name] = new(AutoMeshEvidence.ObservedUv, AutoMeshVehiclePart.Unknown,
                 AutoMeshMaterialFamily.BodyPaint, 1, "UV et points triangulés", true, false)
         };
-        if (panels.Estimated is not { } estimate) return StudioModel.WriteAutoMesh([observed],attribution,evidence,compact:true);
+        if (panels.Estimated is not { } estimate) return (parts, evidence);
+        parts.Add(estimate);
         evidence.Add(estimate.Name,EstimateEvidence(panels.Report.GeometryEvidence));
-        return StudioModel.WriteAutoMesh([observed,estimate],attribution,evidence,compact:true);
+        return (parts, evidence);
     }
 
     internal static AutoMeshWirePanelsResult Fit(AutoMeshRasterWire wire, DenseFit fit, CancellationToken token,

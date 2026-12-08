@@ -51,7 +51,9 @@ internal static class VehicleModelFinder
             ("acr","peugeot-306-maxi-kit-car-1997") or ("acr","Peugeot306IIMaxi") =>
             [
                 new("Peugeot 306 Maxi Kit Car",new("https://support.505games.com/hc/en/assetto-corsa-rally/articles/assetto-corsa-rally-0-4-update-steam-3"),
-                    "Véhicule confirmé par l’éditeur. Gabarit de livrée disponible dans le jeu.", "Aucun maillage de la variante exacte avec droits d’adaptation établis.")
+                    "Véhicule confirmé par l'éditeur. Gabarit de livrée disponible dans le jeu.", "Aucun maillage de la variante exacte avec droits d'adaptation établis."),
+                new("306 Maxi S. Loeb · Meshy", new("https://www.meshy.ai/fr/posts/306-maxi-s-loeb-01a198a8-d3de-771b-9b68-c130053ccca6"),
+                    "Aperçu généré par IA et publié comme CC0.", "Géométrie approximative. Entrées de génération et correspondance avec l'atlas Rally à établir.")
             ],
             ("iracing","global-mazda-mx-5-cup") or ("iracing",WorkshopCatalog.IRacingMazdaId) =>
             [

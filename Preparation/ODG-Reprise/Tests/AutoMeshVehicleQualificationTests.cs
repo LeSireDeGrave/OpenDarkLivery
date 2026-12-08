@@ -26,6 +26,42 @@ public sealed class AutoMeshVehicleQualificationTests
     private readonly record struct TexturePixel(int TopLeft, int TopRight, int BottomLeft, int BottomRight, float X, float Y);
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
+    [Fact]
+    public void MeasureDecorationSeamsOnSaved010Benchmark()
+    {
+        var root = Environment.GetEnvironmentVariable("ODL_SEAM_BENCHMARK");
+        if (root == null) return;
+        var count = 0;
+        foreach (var vehicle in Directory.EnumerateDirectories(root))
+        {
+            var input = Path.Combine(vehicle, "cameras-connues", "adaptatif-007");
+            if (!File.Exists(Path.Combine(input, "reconstruction-010.glb"))) continue;
+            using var metadata = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(vehicle, "reference-atlas.json")));
+            var material = metadata.RootElement.GetProperty("material").GetInt32();
+            var target = new DenseTarget("qualification", "raccords", new string('A', 64), Atlas, Atlas, 4);
+            var reference = StudioModel.Read(Path.Combine(vehicle, "reference-atlas.glb")).GeometryForQualification(0, material, 0).ToArray();
+            var models = new Dictionary<string, DenseTriangle[]>
+            {
+                ["007"] = Read("reconstruction-007-brute.glb"),
+                ["009"] = Read(Path.Combine("panneaux-009", "reconstruction-009.glb")),
+                ["010"] = Read("reconstruction-010.glb")
+            };
+            var result = AutoMeshDecorationSeams.Compare(target, reference, models, CancellationToken.None);
+            Assert.True(result["010"].ReferencePairs > 0);
+            Assert.True(result["010"].MatchedPairs > 0);
+            Assert.Equal(result["009"], result["010"]);
+            Write(Path.Combine(input, "raccords-decorations-010.json"), result);
+            count++;
+
+            DenseTriangle[] Read(string path)
+            {
+                var model = StudioModel.Read(Path.Combine(input, path));
+                return model.GeometryForQualification(0, model.QualificationPaintMaterial(0), 0).ToArray();
+            }
+        }
+        Assert.Equal(3, count);
+    }
+
     [Theory]
     [InlineData("executive-sedan")]
     [InlineData("boxy-off-roader")]
@@ -43,8 +79,10 @@ public sealed class AutoMeshVehicleQualificationTests
         using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(24));
         var token = limit.Token;
         var root = Directory.CreateDirectory(Path.Combine(output, name + "-" + Guid.NewGuid().ToString("N")[..8])).FullName;
-        var original = Path.Combine(assets, name + ".glb");
-        var source = Path.Combine(assets, name + "-reference.glb");
+        var savedAssets = Directory.EnumerateDirectories(assets, name + "-*")
+            .FirstOrDefault(path => File.Exists(Path.Combine(path, "reference-atlas.glb")));
+        var original = savedAssets == null ? Path.Combine(assets, name + ".glb") : Path.Combine(savedAssets, "original.glb");
+        var source = savedAssets == null ? Path.Combine(assets, name + "-reference.glb") : Path.Combine(savedAssets, "reference-atlas.glb");
         if (name == "gt-race-car" && !File.Exists(source)) return;
         using var metadata = JsonDocument.Parse(File.ReadAllBytes(Path.ChangeExtension(source, ".json")));
         var meta = metadata.RootElement;
@@ -462,7 +500,7 @@ public sealed class AutoMeshVehicleQualificationTests
                 RecordHybrid(destination,inferenceRoot,prior,adapted,normalized,training.ToArray(),allCameras,depthFolder,
                     merged,observed007,assessment,wire);
             if (Environment.GetEnvironmentVariable("ODL_PANELS_BENCHMARK") == "1" && traced != null)
-                RecordPanels009(destination,traced,adapted,normalized,training.ToArray(),allCameras,observed007,assessment);
+                RecordPanels009(destination,traced,adapted,normalized,training.ToArray(),allCameras,observed007,assessment,merged,texturedFaces);
         }
 
         AutoMeshPart? RecordRasterWire(string destination, DenseFit fit, out AutoMeshRasterWire traced)
@@ -496,7 +534,8 @@ public sealed class AutoMeshVehicleQualificationTests
         }
 
         void RecordPanels009(string destination,AutoMeshRasterWire wire,DenseFit fit,DenseFit normalized,DenseCapture[] input,
-            IReadOnlyDictionary<string,DenseCamera> cameras,DenseTriangle[] measured,AutoMeshLossQualification evaluation)
+            IReadOnlyDictionary<string,DenseCamera> cameras,DenseTriangle[] measured,AutoMeshLossQualification evaluation,
+            AutoMeshFusionResult merged, DenseTriangle[] baseline007)
         {
             var folder = Directory.CreateDirectory(Path.Combine(destination,"panneaux-009")).FullName;
             using var visibility = AutoMeshMeasuredVisibility.Raster(fit,input,cameras,token);
@@ -517,6 +556,27 @@ public sealed class AutoMeshVehicleQualificationTests
                 Measured = evaluation.Mesh(measured,token), Continuity = continuity,
                 Controls = AutoMeshDenseQualification.Compare("AutoMesh-009",triangles,normalized,captures,truth,token).Where(v => v.Independent),
                 OcclusionControls = AutoMeshDenseQualification.Compare("AutoMesh-009 · occultation",occlusionMesh,normalized,captures,truth,token).Where(v => v.Independent) });
+
+            if (Environment.GetEnvironmentVariable("ODL_PANELS_AND_SURFACES_BENCHMARK") == "1")
+            {
+                var combined = AutoMeshPanelsAndSurfaces.Combine(fit, result, merged, input, cameras, token);
+                Assert.True(combined.Report.AcceptedComplements > 0);
+                var bytes = StudioModel.WriteAutoMesh(combined.Parts,meta.GetProperty("credit").GetString(),combined.Evidence,compact:true);
+                var hybrid = StudioModel.ReadAdaptation(bytes);
+                var triangles010 = hybrid.GeometryForQualification(0,0,0).ToArray();
+                Assert.Equal(triangles, triangles010.Where(t => t.Ua.HasValue).ToArray());
+                var control009 = AutoMeshDenseQualification.Compare("AutoMesh-009",triangles,normalized,captures,truth,token).Where(v => v.Independent).ToArray();
+                var control010 = AutoMeshDenseQualification.Compare("AutoMesh-010",triangles010,normalized,captures,truth,token).Where(v => v.Independent).ToArray();
+                Write(Path.Combine(destination,"qualification-hybride-010.json"), new
+                {
+                    Vehicle = name, combined.Report,
+                    Whole = evaluation.Mesh(triangles010, token),
+                    Painted = evaluation.Mesh(triangles010.Where(t => t.Ua.HasValue), token),
+                    Controls007 = AutoMeshDenseQualification.Compare("AutoMesh-007",baseline007,normalized,captures,truth,token).Where(v => v.Independent),
+                    Controls009 = control009, Controls010 = control010
+                });
+                File.WriteAllBytes(Path.Combine(destination,"reconstruction-010.glb"),bytes);
+            }
 
             const string glbName = "reconstruction-009.glb";
             var glb = Path.Combine(folder,glbName);

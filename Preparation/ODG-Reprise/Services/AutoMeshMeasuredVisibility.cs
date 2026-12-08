@@ -16,7 +16,8 @@ internal sealed class AutoMeshMeasuredVisibility(DenseFrame frame, IDisposable m
     internal int Views => _views.Count;
 
     internal static AutoMeshMeasuredVisibility Raster(DenseFit fit, IReadOnlyList<DenseCapture> captures,
-        IReadOnlyDictionary<string, DenseCamera> cameras, CancellationToken token)
+        IReadOnlyDictionary<string, DenseCamera> cameras, CancellationToken token, AutoMeshPart? extraPaint = null,
+        bool protectFullPaint = false)
     {
         var usable = captures.Where(c => !c.Holdout && c.Samples.Count > c.Ambiguous && cameras.ContainsKey(c.Name))
             .Select(c => (Capture: c, Camera: cameras[c.Name], Width: (c.Width + PixelStep - 1) / PixelStep,
@@ -25,7 +26,8 @@ internal sealed class AutoMeshMeasuredVisibility(DenseFrame frame, IDisposable m
             RasterMemoryBudget.Reserve(usable.Sum(x => 6L * x.Width * x.Height)));
         try
         {
-            var faces = AutoMeshSurfaceIndex.Faces(fit.Surface).ToArray();
+            var faces = AutoMeshSurfaceIndex.Faces(fit.Surface)
+                .Concat(extraPaint == null ? [] : AutoMeshSurfaceIndex.Faces(extraPaint)).ToArray();
             foreach (var (capture, camera, width, height) in usable)
             {
                 token.ThrowIfCancellationRequested();
@@ -49,13 +51,14 @@ internal sealed class AutoMeshMeasuredVisibility(DenseFrame frame, IDisposable m
                 var center = fit.Frame.Convert(camera.Center);
                 foreach (var t in faces)
                 {
-                    if (Vector3.Dot(t.Normal, center - t.Center) <= 0
+                    if ((!protectFullPaint && Vector3.Dot(t.Normal, center - t.Center) <= 0)
                         || Project(fit.Frame, camera, t.A) is not { } a || Project(fit.Frame, camera, t.B) is not { } b
                         || Project(fit.Frame, camera, t.C) is not { } c) continue;
                     AutoMeshDenseQualification.Raster(a.Pixel, b.Pixel, c.Pixel, width, height, (x, y, u, v, w) =>
                     {
                         var i = y * width + x;
-                        if (support[i]) depth[i] = Math.Max(depth[i], a.Inverse * u + b.Inverse * v + c.Inverse * w);
+                        if (protectFullPaint || support[i])
+                            depth[i] = Math.Max(depth[i], a.Inverse * u + b.Inverse * v + c.Inverse * w);
                     });
                 }
                 result._views.Add(new(camera, center, width, height, depth, verified));
@@ -92,6 +95,25 @@ internal sealed class AutoMeshMeasuredVisibility(DenseFrame frame, IDisposable m
             if (protectPaint && gap < 1.3f * spacing && Vector3.Dot(look, normal) > .58f) return true;
             if (first.HasValue) return true;
             first = look;
+        }
+        return false;
+    }
+
+    internal bool OccludesPaint(AutoMeshSurfaceIndex.Face face, float toleranceMetres)
+    {
+        foreach (var view in _views)
+        {
+            if (Project(frame, view.Camera, face.A) is not { } a || Project(frame, view.Camera, face.B) is not { } b
+                || Project(frame, view.Camera, face.C) is not { } c) continue;
+            var conflict = false;
+            AutoMeshDenseQualification.Raster(a.Pixel, b.Pixel, c.Pixel, view.Width, view.Height, (x, y, u, v, w) =>
+            {
+                var paint = view.Depth[y * view.Width + x];
+                var candidate = a.Inverse * u + b.Inverse * v + c.Inverse * w;
+                if (paint > 0 && (1 / paint - 1 / candidate) * frame.Scale > toleranceMetres)
+                    conflict = true;
+            });
+            if (conflict) return true;
         }
         return false;
     }

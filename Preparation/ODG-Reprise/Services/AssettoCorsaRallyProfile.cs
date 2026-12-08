@@ -63,6 +63,9 @@ internal sealed record AssettoCorsaRallyProfile() : LiveryGameProfile("acr", "As
     {
         if (!Vehicles.Contains(project.Vehicle, StringComparer.Ordinal))
             errors.Add("Indiquez l’identifiant exact de la voiture figurant dans LiveryTemplates.");
+        var vehicle = WorkshopCatalog.Resolve(Id, project.VehicleClass, project.Vehicle);
+        if (WorkshopCatalog.KnownTemplateConflict(vehicle, project.Template) is { } conflict)
+            errors.Add(conflict);
         if (project.Width != project.Height)
             errors.Add("Le guide de carrosserie Rally doit être carré.");
         if (!project.LevelsPrepared)

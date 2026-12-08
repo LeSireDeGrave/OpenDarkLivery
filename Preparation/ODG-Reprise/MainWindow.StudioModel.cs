@@ -114,25 +114,29 @@ public partial class MainWindow
         var hash = LiveryField(body, "SHA‑256 fourni avec le modèle", "");
         var licence = LiveryField(body, "Auteur, source et licence ou autorisation", "");
         var status = LiveryLabel("Le modèle sera comparé au guide UV avant son association.");
+        var useRecipe = new CheckBox { Content = "Utiliser une recette UV existante après le téléchargement" };
+        (StudioModel Model, VehicleUvPlan Plan)? reusable = null;
         using var cancellation = new CancellationTokenSource();
         dialog.Closed += (_, _) => cancellation.Cancel();
         var transfer = new Button { Content = "Télécharger et comparer" };
+        var local = new Button { Content = "Importer un modèle et sa recette UV…" };
+        var finder = new Button { Content = "Autres fournisseurs…" };
         transfer.Click += async (_, _) =>
         {
-            transfer.IsEnabled = false;
+            SetAvailable(false);
             status.Text = "Téléchargement et vérification de l’empreinte…";
             try
             {
+                var withRecipe = useRecipe.IsChecked == true;
+                var recipe = withRecipe ? await ChooseRecipe() : null;
+                if (withRecipe && recipe == null) return;
                 var asset = await VehicleModelDownload.GetAsync(url.Text ?? "", hash.Text ?? "", licence.Text ?? "", cancellation.Token);
-                if (document.Livery == project && !cancellation.IsCancellationRequested)
-                    dialog.Close(asset);
+                await Complete(asset, recipe);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
             catch (Exception error) { status.Text = error.Message; }
-            finally { transfer.IsEnabled = true; }
+            finally { SetAvailable(true); }
         };
-        (StudioModel Model,VehicleUvPlan Plan)? reusable = null;
-        var local = new Button { Content = "Importer un modèle et sa recette UV…" };
         local.Click += async (_, _) =>
         {
             if (string.IsNullOrWhiteSpace(licence.Text))
@@ -140,7 +144,7 @@ public partial class MainWindow
                 status.Text = "Renseignez l’auteur, la source et les droits d’adaptation du modèle.";
                 return;
             }
-            local.IsEnabled = transfer.IsEnabled = false;
+            SetAvailable(false);
             try
             {
                 var models = await dialog.StorageProvider.OpenFilePickerAsync(new()
@@ -149,38 +153,20 @@ public partial class MainWindow
                     FileTypeFilter = [new("glTF") { Patterns = ["*.glb","*.gltf"] }]
                 });
                 if (models.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
-                var recipes = await dialog.StorageProvider.OpenFilePickerAsync(new()
-                {
-                    Title = "Recette UV du véhicule",
-                    FileTypeFilter = [new("Recette UV ODL") { Patterns = ["*.odluvmatch"] }]
-                });
-                if (recipes.FirstOrDefault()?.TryGetLocalPath() is not { } recipe) return;
+                if (await ChooseRecipe() is not { } recipe) return;
                 var credit = licence.Text!.Trim();
-                var atlas = UvProfileKey.For(project,(project.Width,project.Height));
-                var pair = await Task.Run(() =>
-                {
-                    var asset = WorkshopAsset.Read(path,credit);
-                    var model = StudioModel.Read(path);
-                    var plan = VehicleUvPlan.Read(recipe);
-                    if (model.FileSha256 != asset.Sha256 || model.Sha256 != plan.SourceHash
-                        || plan.Atlas == null || !atlas.Matches(plan.Atlas))
-                        throw new InvalidDataException("Le modèle ou la recette vise un autre gabarit.");
-                    return (asset,model,plan);
-                },cancellation.Token);
-                if (document.Livery != project || cancellation.IsCancellationRequested) return;
-                reusable = (pair.model,pair.plan);
-                dialog.Close(pair.asset);
+                await Complete(await Task.Run(() => WorkshopAsset.Read(path, credit), cancellation.Token), recipe);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
             catch (Exception error) { status.Text = error.GetBaseException().Message; }
-            finally { local.IsEnabled = transfer.IsEnabled = true; }
+            finally { SetAvailable(true); }
         };
-        var finder = new Button { Content = "Autres fournisseurs…" };
         finder.Click += async (_, _) =>
         {
             if (await FindVehicleModel(dialog) is { } asset && document.Livery == project && !cancellation.IsCancellationRequested)
                 dialog.Close(asset);
         };
+        body.Children.Add(useRecipe);
         body.Children.Add(LiveryRow(transfer, local));
         body.Children.Add(LiveryRow(finder, LiveryButton("Annuler", () => dialog.Close())));
         body.Children.Add(status);
@@ -193,6 +179,36 @@ public partial class MainWindow
                 else await ShowStudioModelBinding(downloaded.Path, document, project, null, downloaded);
             }
             catch (Exception error) { await OdlMessage("Model Finder",error.GetBaseException().Message); }
+        }
+
+        async Task<string?> ChooseRecipe()
+        {
+            var recipes = await dialog.StorageProvider.OpenFilePickerAsync(new()
+            {
+                Title = "Recette UV du véhicule",
+                FileTypeFilter = [new("Recette UV ODL") { Patterns = ["*.odluvmatch"] }]
+            });
+            return recipes.FirstOrDefault()?.TryGetLocalPath();
+        }
+
+        void SetAvailable(bool available) => transfer.IsEnabled = local.IsEnabled = finder.IsEnabled = useRecipe.IsEnabled = available;
+
+        async Task Complete(WorkshopAsset asset, string? recipe)
+        {
+            if (recipe != null)
+            {
+                var atlas = UvProfileKey.For(project, (project.Width, project.Height));
+                reusable = await Task.Run(() =>
+                {
+                    var model = StudioModel.Read(asset.Path);
+                    var plan = VehicleUvPlan.Read(recipe);
+                    if (model.FileSha256 != asset.Sha256 || model.Sha256 != plan.SourceHash
+                        || plan.Atlas == null || !atlas.Matches(plan.Atlas))
+                        throw new InvalidDataException("Le modèle ou la recette vise un autre gabarit.");
+                    return (model, plan);
+                }, cancellation.Token);
+            }
+            if (document.Livery == project && !cancellation.IsCancellationRequested) dialog.Close(asset);
         }
     }
 

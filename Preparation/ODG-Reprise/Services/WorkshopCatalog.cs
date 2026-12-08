@@ -22,10 +22,11 @@ internal sealed record WorkshopVehicle(string Game, string Category, string Id, 
     internal bool IsPeugeot => Game == "acr" && Id == "Peugeot306IIMaxi";
     internal bool IsPorscheRsr => InstalledId == WorkshopCatalog.PorscheRsr.InstalledId;
     internal string DisplayCategory => Reference?.Class.Name ?? Category;
-    internal bool HasQualifiedExport => IsCorvette || IsMercedes || IsPeugeot;
+    internal bool HasQualifiedExport => IsCorvette || IsMercedes;
     internal string ExportStatus => HasQualifiedExport ? "Export natif qualifié" : Game switch
     {
         "acevo" => "Livrée externe · gabarit UV et voiture du garage requis",
+        "acr" => "Export DDS BODY disponible · contrôle dans le jeu requis",
         "ams2" => HasAms2Export ? "Export BODY DDS disponible" : Automobilista2Profile.NoExport,
         "iracing" => "Profil TGA conditionnel · dossier et template requis",
         _ => "Profil natif disponible · véhicule non qualifié en jeu"
@@ -242,8 +243,8 @@ internal sealed class WorkshopCatalog
             return PorscheRsr with { Id = id };
         if (game == "lmu" && (id == PorscheGt3.Id || id == PorscheGt3.Label || id == "Porsche 911 GT3 R LMGT3"))
             return PorscheGt3 with { Id = id };
-        if (game == "acr" && id == "Peugeot306IIMaxi")
-            return new(game, category, id, label, "Peugeot306IIMaxi_Body", 4096, 4096);
+        if (game == "acr" && AssettoCorsaRallyProfile.Vehicles.Contains(id, StringComparer.Ordinal))
+            return new(game, category, id, label, id + "_Body", 4096, 4096);
         if (game == "iracing" && id == IRacingMazdaId)
             return new(game, category, id, label, IRacingMazdaTemplate, 2048, 2048);
         if (game == "acevo" && AceEvoGarage.TemplateFolder(id) is { } evo)
@@ -274,10 +275,20 @@ internal sealed class WorkshopCatalog
             : null;
 
     internal static string? KnownTemplateConflict(WorkshopVehicle vehicle, string template) =>
-        LmuTemplateConflict(vehicle, template) ?? Ams2TemplateConflict(vehicle, template)
+        LmuTemplateConflict(vehicle, template) ?? Ams2TemplateConflict(vehicle, template) ?? RallyTemplateConflict(vehicle, template)
         ?? (vehicle.Game == "iracing" && vehicle.Id != IRacingMazdaId
             && Path.GetFileNameWithoutExtension(template).Equals(IRacingMazdaTemplate, StringComparison.OrdinalIgnoreCase)
             ? $"Ce gabarit appartient à la Global Mazda MX-5 Cup. Véhicule sélectionné : {vehicle.Label}." : null);
+
+    private static string? RallyTemplateConflict(WorkshopVehicle vehicle, string template)
+    {
+        if (vehicle.Game != "acr") return null;
+        var stem = Path.GetFileNameWithoutExtension(template);
+        var owner = AssettoCorsaRallyProfile.Vehicles.FirstOrDefault(id =>
+            stem.Equals(id + "_Body", StringComparison.OrdinalIgnoreCase));
+        return owner != null && !string.Equals(owner, vehicle.Id, StringComparison.OrdinalIgnoreCase)
+            ? TemplateConflict(vehicle, Resolve(vehicle.Game, "", owner), template) : null;
+    }
 
     internal static void ValidateLmuPsd(WorkshopVehicle vehicle, string path, string? installedRoot = null)
     {
@@ -307,14 +318,23 @@ internal sealed class WorkshopCatalog
 
     internal static string? InstalledRoot(LiveryGameProfile profile)
     {
-        if (profile.DetectRoot() is { } detected && profile.Id is "lmu" or "ams2" or "iracing") return detected;
-        var folder = profile.Id switch
+        if (profile.Id == "iracing") return profile.DetectRoot();
+        return SteamInstallation(profile.Id)?.Root;
+    }
+
+    internal static (string Root, string Build)? SteamInstallation(string game)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        var (appId, executable) = game switch
         {
-            "lmu" => "Le Mans Ultimate", "ams2" => "Automobilista 2",
-            "acr" => "Assetto Corsa Rally", "acevo" => "Assetto Corsa EVO", _ => null
+            "lmu" => ("2399420", "Le Mans Ultimate.exe"),
+            "ams2" => ("1066890", "AMS2.exe"),
+            "acr" => ("3917090", Path.Combine("acr", "Binaries", "Win64", "acr.exe")),
+            "acevo" => ("3058630", "AssettoCorsaEVO.exe"),
+            _ => ("", "")
         };
-        if (folder == null || !OperatingSystem.IsWindows()) return null;
-        var steam = (profile.Id == "acevo" ? Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string : null)
+        if (appId.Length == 0) return null;
+        var steam = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam");
         var libraries = new List<string> { steam };
         var config = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
@@ -326,8 +346,30 @@ internal sealed class WorkshopCatalog
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
-        return libraries.Select(path => Path.Combine(path, "steamapps", "common", folder)).FirstOrDefault(path =>
-            Directory.Exists(path) && (profile.Id != "acevo" || File.Exists(Path.Combine(path, "AssettoCorsaEVO.exe"))));
+        foreach (var library in libraries.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var steamApps = Path.Combine(library, "steamapps");
+            try
+            {
+                var manifest = new FileInfo(Path.Combine(steamApps, $"appmanifest_{appId}.acf"));
+                if (!manifest.Exists || manifest.Length > 1024 * 1024) continue;
+                var data = File.ReadAllText(manifest.FullName);
+                var folder = Field("installdir");
+                var build = Field("buildid");
+                if (Field("appid") != appId || string.IsNullOrWhiteSpace(folder) || folder is "." or ".."
+                    || folder.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+                    || build.Length == 0 || !build.All(char.IsAsciiDigit))
+                    continue;
+                var root = Path.Combine(steamApps, "common", folder);
+                if (File.Exists(Path.Combine(root, executable))) return (root, build);
+
+                string Field(string key) => Regex.Match(data, "^\\s*\"" + key + "\"\\s+\"([^\"]*)\"\\s*$",
+                    RegexOptions.Multiline | RegexOptions.IgnoreCase).Groups[1].Value;
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+        return null;
     }
 
     internal static string[] Discover(WorkshopVehicle vehicle, string? installed, string? userDirectory)
@@ -337,7 +379,8 @@ internal sealed class WorkshopCatalog
         if (installed != null)
         {
             if (vehicle.Game == "lmu") roots.Add(Path.Combine(installed, "Support", "LiveryTemplates"));
-            if (vehicle.Game == "acr") roots.Add(Path.Combine(installed, "acr", "Content", "LiveryTemplates"));
+            if (vehicle.Game == "acr" && AssettoCorsaRallyProfile.Vehicles.Contains(vehicle.Id, StringComparer.Ordinal))
+                roots.Add(Path.Combine(installed, "acr", "Content", "LiveryTemplates", vehicle.Id));
         }
         if (userDirectory != null) roots.Add(userDirectory);
         var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4,

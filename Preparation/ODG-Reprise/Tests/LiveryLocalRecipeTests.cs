@@ -23,11 +23,13 @@ public sealed class LiveryLocalRecipeTests(LiveryRecipeTestSession runtime) : IC
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
         var guide = LiveryTextures.ReadPng(Environment.GetEnvironmentVariable("ODL_REFERENCE_ACR_BODY")!);
         var profile = new AssettoCorsaRallyProfile();
+        var lot010 = Environment.GetEnvironmentVariable("ODL_RALLY_RECIPE_INSTALL") == "1";
+        var title = lot010 ? "ODL-010-306-Maxi" : "ODL-Recette-306";
         var (snapshot, paint) = await runtime.Session.Dispatch(() =>
         {
             using var fixture = new LiveryRecipeTestWindow();
             var document = (Document)fixture.Model.Document;
-            document.Title = "ODL Recette 306";
+            document.Title = title;
             const double mm = 25.4 / 96;
             document.PageBounds = new(0, 0, guide.Width * mm, guide.Height * mm);
             var center = new Point(document.PageBounds.CenterX, document.PageBounds.CenterY);
@@ -43,9 +45,30 @@ public sealed class LiveryLocalRecipeTests(LiveryRecipeTestSession runtime) : IC
             }
             AddRectangle(.5, .22, 1, .025, "#FFFFFF");
             AddRectangle(.5, .74, 1, .018, "#FFFFFF");
+            var layers = new List<LiveryLayerSettings>();
+            if (lot010)
+            {
+                var raster = new Layer("Repères raster cyan");
+                document.AddLayer(raster);
+                var brush = new RasterBrush(60, .85, 1, 1, .15, 1, 36, false);
+                var stroke = new RasterPaintStroke(guide.Width, guide.Height, new Dictionary<PaintTile, ImageShape>(),
+                    null, RasterTool.Brush, brush, VectorColor.Parse("#0BE6D9"));
+                foreach (var y in new[] { 490, 1530, 2660, 3520 })
+                {
+                    stroke.Move(new(650, y), 1);
+                    stroke.FinishPath(new(860, y + 100), 1);
+                    foreach (var tile in stroke.Changed)
+                        if (stroke.Finish(tile) is { } pixels)
+                            raster.AddShape(RasterPaintLayers.MakeTile(document, guide.Width, guide.Height, tile, pixels, null));
+                    stroke = new RasterPaintStroke(guide.Width, guide.Height, new Dictionary<PaintTile, ImageShape>(),
+                        null, RasterTool.Brush, brush, VectorColor.Parse("#0BE6D9"));
+                }
+                Assert.NotEmpty(raster.Shapes);
+                layers.Add(new(raster.Id, Raster: new(guide.Width, guide.Height)));
+            }
             var project = new LiveryProject("acr", "Peugeot306IIMaxi", "Kit Car", "Peugeot306IIMaxi_Body",
                 guide.Width, guide.Height, technical.Id, null, null, true, [], null, [], guide.ContentKey, null, null,
-                BaseColor: "#2139AC", Rally: new(true, .28, .12, .25));
+                BaseColor: "#2139AC", Rally: new(true, .28, .12, .25), LayerSettings: lot010 ? layers.ToArray() : null);
             document.Livery = project;
             var messages = new List<string>();
             project.Validate();
@@ -55,6 +78,7 @@ public sealed class LiveryLocalRecipeTests(LiveryRecipeTestSession runtime) : IC
             var texture = fixture.Window.CaptureLiveryPaint(document, project, null, 4096, 4096, preserveAlpha: true);
             Assert.Equal(255, texture[(2048 * 4096 + 260) * 4 + 3]);
             Assert.Equal(0, texture[(2048 * 4096 + 4) * 4 + 3]);
+            if (lot010) Assert.InRange(texture[(530 * 4096 + 734) * 4 + 1], 200, 255);
             return (OdlGraphMapper.Capture(document), texture);
 
             void AddRectangle(double u, double v, double width, double height, string color)
@@ -68,10 +92,10 @@ public sealed class LiveryLocalRecipeTests(LiveryRecipeTestSession runtime) : IC
             }
         }, timeout.Token);
         var store = new OdlFileStore();
-        var path = Path.Combine(output, "ODL-Recette-306.odl");
+        var path = Path.Combine(output, title + ".odl");
         await store.SaveAsync(path, snapshot, null, timeout.Token);
         var reopened = (await store.LoadAsync(path, timeout.Token)).Project;
-        Assert.Equal(3, reopened.SchemaVersion);
+        Assert.Equal(lot010 ? 4 : 3, reopened.SchemaVersion);
         var project = reopened.Document.Livery!;
         Assert.Equal("Peugeot306IIMaxi", project.Vehicle);
         var gameFolder = Environment.GetEnvironmentVariable("ODL_REFERENCE_ACR_ROOT")!;
@@ -82,9 +106,19 @@ public sealed class LiveryLocalRecipeTests(LiveryRecipeTestSession runtime) : IC
         Assert.Equal(4096, BinaryPrimitives.ReadInt32LittleEndian(dds.AsSpan(12)));
         Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(dds.AsSpan(28)));
         Assert.True(dds.AsSpan(84, 4).SequenceEqual("DXT5"u8));
-        var destination = LiveryDelivery.Export(output, package, "ODL-Recette-306");
+        var destination = LiveryDelivery.Export(output, package, title);
         Assert.Equal(profile.TextureNames(project).Order(), Directory.GetFiles(destination).Select(Path.GetFileName).Order());
         File.WriteAllText(Path.Combine(output, "paquet.txt"), destination);
+        if (lot010)
+        {
+            RallyDelivery.EnsureGameClosed();
+            var vehicle = profile.Destination(gameFolder, project);
+            var target = RallyDelivery.Inspect(vehicle, reopened.Document.OdlId, project.Vehicle, title);
+            Assert.Null(target.Files);
+            Assert.Null(RallyDelivery.Install(vehicle, target, package));
+            LiveryDelivery.VerifyExport(target.Path, package);
+            File.WriteAllText(Path.Combine(output, "installation-jeu.txt"), target.Path);
+        }
         if (Environment.GetEnvironmentVariable("ODL_RALLY_RECIPE_ISOLATED_INSTALL") == "1")
         {
             var clean = Path.Combine(output,"installation-isolee");

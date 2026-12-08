@@ -170,9 +170,11 @@ public partial class MainWindow
                 var foundTemplate = hasGuide || car.Template != null
                     && WorkshopCatalog.Discover(car, roots, searchFolder).Length > 0;
                 var model = assets == null ? null : assets.Model ?? WorkshopCatalog.UniqueModel(models, car, assets.GuideContentKey);
-                var prepared = assets != null && _workshopCatalog.IsPreparedModelAvailable(preparedModels.GetValueOrDefault(
-                    WorkshopCatalog.VehicleAtlasKey(car, assets.GuideContentKey, assets.Width, assets.Height)));
-                return (HasUv: foundTemplate, HasModel: prepared || hasGuide && model != null && File.Exists(model.Path));
+                var match = assets == null ? null : preparedModels.GetValueOrDefault(
+                    WorkshopCatalog.VehicleAtlasKey(car, assets.GuideContentKey, assets.Width, assets.Height));
+                var prepared = _workshopCatalog.IsPreparedModelAvailable(match);
+                return (HasUv: foundTemplate, HasModel: prepared || hasGuide && model != null && File.Exists(model.Path),
+                    HasUvQualification: prepared && match?.UvQualification != null);
             });
             var galleryCards = new Dictionary<string, ToggleButton>(StringComparer.Ordinal);
             void UpdateAvailability()
@@ -217,7 +219,9 @@ public partial class MainWindow
                     if (!galleryCards.TryGetValue(car.Key, out var card))
                     {
                         var files = presence[car.Key];
-                        var detail = car.DisplayCategory + " · " + (files.HasModel ? "Modèle 3D associé" : files.HasUv ? "UV détecté" : "Guide à importer");
+                        var detail = car.DisplayCategory + " · " + (files.HasUvQualification ? "Modèle 3D · UV Match contrôlé"
+                            : files.HasModel ? "Modèle 3D associé · recette UV non qualifiée"
+                            : files.HasUv ? "Gabarit UV détecté" : "Guide à importer");
                         var thumb = draft.Entries.GetValueOrDefault(car.Key)?.Thumbnail ?? known.GetValueOrDefault(car.Key)?.Thumbnail;
                         card = WorkshopChoice(car.Label, "vehicle", car.Key == draft.Vehicle?.Key, () => ChooseCar(car),
                             detail + "\n" + (selectedGame.Id == "acevo" ? AceEvoGarage.CatalogStatus(car.Id, evoCars) : car.ExportStatus), thumb);
