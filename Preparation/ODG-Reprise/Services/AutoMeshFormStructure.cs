@@ -71,7 +71,9 @@ internal static class AutoMeshFormStructure
         var sections = new[] { "Hayon ou pont arrière", "Transition arrière", "Pavillon arrière", "Pavillon avant", "Baie avant", "Capot et face avant" };
         if (stations.Zip(stations.Skip(1)).Any(pair => pair.First.Z >= pair.Second.Z))
             throw new InvalidDataException("Les stations longitudinales de la base se chevauchent.");
-        var parts = sections.Select((name, index) => Panel(name, stations[index], stations[index + 1])).ToList();
+        var guide = new AutoMeshGuideCurve(stations.Select(section => section.Z).ToArray(),
+            stations.Select(section => new Vector3(section.HalfWidth, section.Top, section.ShoulderWidth)).ToArray());
+        var parts = sections.Select(Panel).ToList();
         parts.Add(End("Fermeture de la face avant", stations[^1], true));
         parts.Add(End("Fermeture de la face arrière", stations[0], false));
         return new(parts.ToArray(), used.ToArray());
@@ -83,28 +85,41 @@ internal static class AutoMeshFormStructure
             return value.Value;
         }
 
-        Vector3 Point(Section section, int side)
+        (Vector3 Point, Vector3 Normal) Sample(Section section, Vector3 slope, int side)
         {
             var angle = (side % 48) * MathF.Tau / 48;
-            var y = (1 + MathF.Sin(angle)) / 2;
-            var widthAtY = section.HalfWidth * (1 - (1 - section.ShoulderWidth) * y * y);
-            return new(MathF.Cos(angle) * widthAtY, low + (section.Top - low) * y, section.Z);
+            var (sin, cos) = MathF.SinCos(angle);
+            var y = (1 + sin) / 2;
+            var heightSlope = cos / 2;
+            var shoulder = 1 - (1 - section.ShoulderWidth) * y * y;
+            var widthAtY = section.HalfWidth * shoulder;
+            var radial = new Vector3(-sin * widthAtY - cos * section.HalfWidth * 2 * (1 - section.ShoulderWidth) * y * heightSlope,
+                (section.Top - low) * heightSlope, 0);
+            var longitudinal = new Vector3(cos * (slope.X * shoulder + section.HalfWidth * slope.Z * y * y), slope.Y * y, 1);
+            return (new(cos * widthAtY, low + (section.Top - low) * y, section.Z),
+                Vector3.Normalize(Vector3.Cross(radial, longitudinal)));
         }
 
-        AutoMeshPart Panel(string name, Section first, Section last)
+        AutoMeshPart Panel(string name, int segment)
         {
             const int around = 48;
+            var first = stations[segment];
+            var last = stations[segment + 1];
             var rows = Math.Max(4, (int)MathF.Ceiling((last.Z - first.Z) / .04f));
             var points = new Vector3[(rows + 1) * around];
+            var normals = new Vector3[points.Length];
             var indices = new List<uint>(rows * around * 6);
             for (var row = 0; row <= rows; row++)
             {
                 var t = (float)row / rows;
-                var w = t * t * (3 - 2 * t);
-                var section = row == 0 ? first : row == rows ? last : new(first.Z + t * (last.Z - first.Z),
-                    first.HalfWidth + w * (last.HalfWidth - first.HalfWidth), first.Top + w * (last.Top - first.Top),
-                    first.ShoulderWidth + w * (last.ShoulderWidth - first.ShoulderWidth));
-                for (var i = 0; i < around; i++) points[row * around + i] = Point(section, i);
+                var (value, slope) = guide.Sample(segment, t);
+                var section = row == 0 ? first : row == rows ? last
+                    : new(first.Z + t * (last.Z - first.Z), value.X, value.Y, value.Z);
+                for (var i = 0; i < around; i++)
+                {
+                    var index = row * around + i;
+                    (points[index], normals[index]) = Sample(section, slope, i);
+                }
             }
             for (var row = 0; row < rows; row++)
             for (var i = 0; i < around; i++)
@@ -115,21 +130,12 @@ internal static class AutoMeshFormStructure
                 indices.Add(a); indices.Add(b); indices.Add(c);
                 indices.Add(b); indices.Add(d); indices.Add(c);
             }
-            var normals = new Vector3[points.Length];
-            for (var row = 0; row <= rows; row++)
-            for (var i = 0; i < around; i++)
-            {
-                var radial = points[row * around + (i + 1) % around] - points[row * around + (i + around - 1) % around];
-                var longitudinal = row == 0 || row == rows ? Vector3.UnitZ
-                    : points[(row + 1) * around + i] - points[(row - 1) * around + i];
-                normals[row * around + i] = Vector3.Normalize(Vector3.Cross(radial, longitudinal));
-            }
             return new(name, 0, points, normals, null, indices.ToArray());
         }
 
         AutoMeshPart End(string name, Section section, bool forward)
         {
-            var points = Enumerable.Range(0, 48).Select(index => Point(section, index))
+            var points = Enumerable.Range(0, 48).Select(index => Sample(section, Vector3.Zero, index).Point)
                 .Append(new(0, (section.Top + low) / 2, section.Z)).ToArray();
             var normals = Enumerable.Repeat(forward ? Vector3.UnitZ : -Vector3.UnitZ, points.Length).ToArray();
             var indices = Enumerable.Range(0, 48).SelectMany(index => forward

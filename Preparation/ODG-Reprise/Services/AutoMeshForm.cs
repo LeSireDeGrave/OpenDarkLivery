@@ -9,12 +9,13 @@ using System.Threading;
 namespace OpenDarkLivery.Candidate.Services;
 
 internal sealed record AutoMeshFormComponentReport(string Name, AutoMeshVehiclePart Part, string[] FittingViews,
-    string Source, int KeptTriangles, int RejectedTriangles, string? Detail = null);
+    string Source, int KeptTriangles, int RejectedTriangles, string? Detail = null, AutoMeshPanelCurveReport? Curves = null);
 internal sealed record AutoMeshFormAxle(string Name, float CentreX, float CentreY, float CentreZ,
     double SpacingMetres, string SpacingBasis, double? DocumentedTrackMetres);
 internal sealed record AutoMeshFormReport(AutoMeshFormProfile Profile, AutoMeshFormAxle[] Axles,
     AutoMeshFormDimension[] MissingMeasures, AutoMeshFormComponentReport[] Components, int RemovedApproximateTriangles,
-    AutoMeshContinuity Continuity, int RejectedOutsideHeight, float? GroundY, float? RoofLimitY);
+    AutoMeshContinuity Continuity, int RejectedOutsideHeight, float? GroundY, float? RoofLimitY,
+    int PreservedApproximateTriangles);
 internal sealed record AutoMeshFormResult(AutoMeshPart[] Parts, Dictionary<string, AutoMeshSurfaceInfo> Evidence, AutoMeshFormReport Report);
 
 internal static class AutoMeshForm
@@ -30,11 +31,12 @@ internal static class AutoMeshForm
 
     internal static string MaskName(AutoMeshVehiclePart part) => $"piece-{part.ToString().ToLowerInvariant()}.png";
 
-    private sealed record Replacement(AutoMeshPart Mesh, AutoMeshSurfaceInfo Evidence, Vector3 Min, Vector3 Max);
+    private sealed record Replacement(AutoMeshPart Mesh, AutoMeshSurfaceInfo Evidence, Vector3 Min, Vector3 Max,
+        AutoMeshSurfaceIndex? Contact);
 
     internal static AutoMeshFormResult Refine(DenseFit fit, AutoMeshPart[] baseline, Dictionary<string, AutoMeshSurfaceInfo> evidence,
         AutoMeshFormProfile profile, IReadOnlyList<DenseCapture> captures, IReadOnlyDictionary<string, DenseCamera> cameras,
-        float spacing, CancellationToken token)
+        float spacing, CancellationToken token, bool refinePanels = true)
     {
         profile.Validate(fit.Report.Target);
         var training = captures.Where(capture => !capture.Holdout && cameras.ContainsKey(capture.Name)).ToArray();
@@ -130,6 +132,7 @@ internal static class AutoMeshForm
         var output = new List<AutoMeshPart>();
         var provenance = new Dictionary<string, AutoMeshSurfaceInfo>(StringComparer.Ordinal);
         var removed = 0;
+        var preserved = 0;
         var outOfHeight = 0;
         var height = profile.Measure(AutoMeshFormDimension.Height);
         tyresAtGround.Sort();
@@ -151,10 +154,24 @@ internal static class AutoMeshForm
             for (var i = 0; i < part.Indices.Length; i += 3)
             {
                 if ((i & 4095) == 0) token.ThrowIfCancellationRequested();
-                var center = (part.Points[part.Indices[i]] + part.Points[part.Indices[i + 1]] + part.Points[part.Indices[i + 2]]) / 3;
+                var face = new AutoMeshSurfaceIndex.Face(part.Points[part.Indices[i]],
+                    part.Points[part.Indices[i + 1]], part.Points[part.Indices[i + 2]]);
+                var center = face.Center;
                 if (ground is { } yMin && roofLimit is { } yMax
                     && (center.Y < yMin - spacing / 2 || center.Y > yMax + spacing / 2)) { outOfHeight++; continue; }
-                if (near.Any(candidate => Vector3.Clamp(center, candidate.Min, candidate.Max) == center)) { removed++; continue; }
+                var withinBounds = false;
+                var replaces = false;
+                foreach (var candidate in near)
+                {
+                    if (Vector3.Clamp(center, candidate.Min, candidate.Max) != center) continue;
+                    withinBounds = true;
+                    if (candidate.Contact is { } contact && contact.Nearest(center, 1.5f * spacing, face.Normal, .2f) == null
+                        && !contact.Crosses(face)) continue;
+                    replaces = true;
+                    break;
+                }
+                if (replaces) { removed++; continue; }
+                if (withinBounds) preserved++;
                 indices.Add(part.Indices[i]); indices.Add(part.Indices[i + 1]); indices.Add(part.Indices[i + 2]);
             }
             if (indices.Count == 0) continue;
@@ -168,7 +185,7 @@ internal static class AutoMeshForm
         }
         return new(output.ToArray(), provenance, new(profile, axles.ToArray(),
             Enum.GetValues<AutoMeshFormDimension>().Where(key => profile.Measure(key) == null).ToArray(),
-            components.ToArray(), removed, AutoMeshFusion.Continuity(output), outOfHeight, ground, roofLimit));
+            components.ToArray(), removed, AutoMeshFusion.Continuity(output), outOfHeight, ground, roofLimit, preserved));
 
         bool Add(AutoMeshPart mesh, AutoMeshVehiclePart part, AutoMeshMaterialFamily material,
             AutoMeshEvidence basis, string source, string[] views)
@@ -180,8 +197,7 @@ internal static class AutoMeshForm
             foreach (var face in AutoMeshSurfaceIndex.Faces(mesh))
             {
                 if ((i & 4095) == 0) token.ThrowIfCancellationRequested();
-                if (!painted.Crosses(face) && painted.Nearest(face.Center, .003f, face.Normal, .5f) == null
-                    && !visibility.OccludesPaint(face, .002f))
+                if (PreservesPaint(face))
                 {
                     indices.Add(mesh.Indices[i]); indices.Add(mesh.Indices[i + 1]); indices.Add(mesh.Indices[i + 2]);
                     min = Vector3.Min(min, Vector3.Min(face.A, Vector3.Min(face.B, face.C)));
@@ -189,13 +205,26 @@ internal static class AutoMeshForm
                 }
                 i += 3;
             }
-            components.Add(new(mesh.Name, part, views, source, indices.Count / 3, (mesh.Indices.Length - indices.Count) / 3));
+            var retained = mesh with { Indices = indices.ToArray() };
+            AutoMeshPanelCurveReport? curveReport = null;
+            var segmented = refinePanels && basis == AutoMeshEvidence.SegmentedComponent && indices.Count > 0;
+            if (segmented && part is not (AutoMeshVehiclePart.Headlight or AutoMeshVehiclePart.TailLight))
+                (retained, curveReport) = AutoMeshPanelCurvature.Fit(retained, spacing / 2, token,
+                    point => painted.Nearest(point, .003f + .10f * spacing) != null, PreservesPaint);
+            if (curveReport is { MovedVertices: > 0 }) source += " · courbure sous contrainte";
+            components.Add(new(mesh.Name, part, views, source, indices.Count / 3,
+                (mesh.Indices.Length - indices.Count) / 3, Curves: curveReport));
             if (indices.Count == 0) return false;
             var margin = new Vector3(spacing);
-            replacements.Add(new(mesh with { Indices = indices.ToArray() },
-                new(basis, part, material, 0, source, false, false), min - margin, max + margin));
+            replacements.Add(new(retained,
+                new(basis, part, material, 0, source, false, false), min - margin, max + margin,
+                segmented ? new(AutoMeshSurfaceIndex.Faces(retained)) : null));
             return true;
         }
+
+        bool PreservesPaint(AutoMeshSurfaceIndex.Face face) =>
+            !painted.Crosses(face) && painted.Nearest(face.Center, .003f, face.Normal, .5f) == null
+            && !visibility.OccludesPaint(face, .002f);
     }
 
     private static bool IsFront(DenseWheel wheel) => wheel is DenseWheel.FrontLeft or DenseWheel.FrontRight;

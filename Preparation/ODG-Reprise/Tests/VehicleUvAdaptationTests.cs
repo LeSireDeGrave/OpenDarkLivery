@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
+using System.Threading;
 using OpenDarkLivery.Candidate.Core;
 using OpenDarkLivery.Candidate.Services;
 using Xunit;
@@ -12,6 +13,35 @@ namespace OpenDarkLivery.Candidate.Tests;
 
 public sealed class VehicleUvAdaptationTests
 {
+    [Fact]
+    public void ReferenceMatchCrossesQuantizationCellsAndRejectsConflictingUvs()
+    {
+        var points = new[] { new Vector3(.500037f, 0, .499997f), new(1, 0, .5f), new(.5f, 1, .5f) };
+        var paint = new AutoMeshPart("Référence", 0, points, Enumerable.Repeat(Vector3.UnitZ, 3).ToArray(),
+            [new(0, 0), new(.4f, 0), new(0, .4f)], [0, 1, 2]);
+        var sourcePart = paint with
+        {
+            Name = "Source",
+            Points = [new(.500043f, 0, .500003f), points[1], points[2]],
+            Uvs = null,
+            Indices = [2, 0, 1]
+        };
+        var reference = StudioModel.ReadAdaptation(StudioModel.WriteAutoMesh([paint]));
+        var source = StudioModel.ReadAdaptation(StudioModel.WriteAutoMesh([sourcePart]));
+        var result = VehicleUvReferenceMatch.Apply(source, reference, 0, 0, CancellationToken.None);
+        Assert.Equal(1, result.ReferenceFaces);
+        Assert.Equal(1, result.MatchedSourceFaces);
+        Assert.Equal(0, result.Ambiguous);
+        var expected = Assert.Single(reference.GeometryForQualification(0, 0, 0));
+        var actual = Assert.Single(StudioModel.ReadAdaptation(result.Glb).GeometryForQualification(result.UvSet, 0, 0));
+        Assert.Equal((expected.Uc, expected.Ua, expected.Ub), (actual.Ua, actual.Ub, actual.Uc));
+        Assert.Equal((sourcePart.Points[2], sourcePart.Points[0], sourcePart.Points[1]), (actual.A, actual.B, actual.C));
+
+        var overlap = paint with { Name = "Autre atlas", Uvs = paint.Uvs!.Select(uv => uv + new Vector2(.5f)).ToArray() };
+        var ambiguous = StudioModel.ReadAdaptation(StudioModel.WriteAutoMesh([paint, overlap]));
+        Assert.Throws<InvalidDataException>(() => VehicleUvReferenceMatch.Apply(source, ambiguous, 0, 0, CancellationToken.None));
+    }
+
     [Fact]
     public void AddsIndependentUvAndKeepsGeometryAndMaterialBindings()
     {

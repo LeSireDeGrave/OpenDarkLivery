@@ -906,17 +906,19 @@ public partial class MainWindow
                             var form = state.Form ?? AutoMeshFormProfile.Default(fit.Report.Target, vehicle);
                             var refined = await Task.Run(() => AutoMeshForm.Refine(fit, combined.Parts, combined.Evidence, form,
                                 complete, cameras, voxel / 1000, token), token);
-                            WriteDenseReport(Path.Combine(output, "forme-011.json"), refined.Report);
                             var accepted = refined.Report.Components.Count(part => part.KeptTriangles > 0);
+                            var curved = refined.Report.Components.Sum(part => part.Curves?.MovedVertices ?? 0);
+                            var formVersion = curved > 0 || refined.Report.PreservedApproximateTriangles > 0 ? 12 : 11;
+                            WriteDenseReport(Path.Combine(output, $"forme-{formVersion:000}.json"), refined.Report);
                             if (accepted > 0)
                             {
-                                var path011 = Path.Combine(output, "vehicule-forme-011.glb");
-                                LiveryDelivery.Write(path011, StudioModel.WriteAutoMesh(refined.Parts, provenance: refined.Evidence, compact: true));
-                                fusedPath = path011;
-                                version = 11;
+                                var formPath = Path.Combine(output, $"vehicule-forme-{formVersion:000}.glb");
+                                LiveryDelivery.Write(formPath, StudioModel.WriteAutoMesh(refined.Parts, provenance: refined.Evidence, compact: true));
+                                fusedPath = formPath;
+                                version = formVersion;
                             }
                             fusionMessage += accepted > 0
-                                ? $"\n011 · {accepted:N0} surfaces de pièces guidées par les cotes ou les contours calibrés."
+                                ? $"\n{formVersion:000} · {accepted:N0} surfaces de pièces guidées par les cotes ou les contours calibrés."
                                 : "\n010 conservé. Ajoutez des cotes ou des contours complémentaires pour le mode 011.";
                         }
                     }

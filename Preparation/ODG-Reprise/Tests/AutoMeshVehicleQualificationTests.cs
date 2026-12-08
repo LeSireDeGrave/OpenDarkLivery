@@ -577,7 +577,7 @@ public sealed class AutoMeshVehicleQualificationTests
                 });
                 File.WriteAllBytes(Path.Combine(destination,"reconstruction-010.glb"),bytes);
                 if (Environment.GetEnvironmentVariable("ODL_FORM_BENCHMARK") == "1" && name == "gt-race-car")
-                    RecordForm011(destination, fit, normalized, input, cameras, evaluation, triangles, triangles010,
+                    RecordFormComparison(destination, fit, normalized, input, cameras, evaluation, triangles, triangles010,
                         combined.Parts, combined.Evidence);
             }
 
@@ -597,12 +597,12 @@ public sealed class AutoMeshVehicleQualificationTests
             CaptureReview(mesh,folder,"009");
         }
 
-        void RecordForm011(string destination, DenseFit fit, DenseFit normalized, DenseCapture[] input,
+        void RecordFormComparison(string destination, DenseFit fit, DenseFit normalized, DenseCapture[] input,
             IReadOnlyDictionary<string, DenseCamera> cameras, AutoMeshLossQualification evaluation,
             DenseTriangle[] baseline009, DenseTriangle[] baseline010, AutoMeshPart[] parts010,
             Dictionary<string, AutoMeshSurfaceInfo> provenance010)
         {
-            var folder = Directory.CreateDirectory(Path.Combine(destination, "forme-011")).FullName;
+            var folder = Directory.CreateDirectory(Path.Combine(destination, "forme-012")).FullName;
             const string licence = "GT Race Car, vinish.dev, CC BY 4.0. Cotes issues de l’actif autorisé.";
             var tyre = Material("Tyre");
             var measures = new List<AutoMeshFormMeasure>();
@@ -642,16 +642,26 @@ public sealed class AutoMeshVehicleQualificationTests
                 File.WriteAllBytes(path, StudioMediaRenderer.Encode(mask, false));
             }
 
-            var refined = AutoMeshForm.Refine(fit, parts010, provenance010, format, input, cameras, .025f, token);
+            var refined = AutoMeshForm.Refine(fit, parts010, provenance010, format, input, cameras, .025f, token, refinePanels: false);
             var credit = meta.GetProperty("credit").GetString();
             var glb = StudioModel.WriteAutoMesh(refined.Parts, credit, refined.Evidence, compact: true);
             var model = StudioModel.ReadAdaptation(glb);
             var geometry011 = model.GeometryForQualification(0, 0, 0).ToArray();
             Assert.Equal(baseline010.Where(t => t.Ua.HasValue), geometry011.Where(t => t.Ua.HasValue));
+            var curved = AutoMeshForm.Refine(fit, parts010, provenance010, format, input, cameras, .025f, token);
+            var curvedGlb = StudioModel.WriteAutoMesh(curved.Parts, credit, curved.Evidence, compact: true);
+            var curvedModel = StudioModel.ReadAdaptation(curvedGlb);
+            var geometry012 = curvedModel.GeometryForQualification(0, 0, 0).ToArray();
+            Assert.Equal(geometry011.Where(t => t.Ua.HasValue), geometry012.Where(t => t.Ua.HasValue));
+            Assert.Equal(refined.Report.Continuity.NonManifoldEdges, curved.Report.Continuity.NonManifoldEdges);
+            Assert.Contains(curved.Report.Components, component => component.Curves is { MovedVertices: > 0 });
             Assert.Equal(4, refined.Report.Components.Count(part => part.Part == AutoMeshVehiclePart.Wheel
                 && part.Name.EndsWith("pneumatique", StringComparison.Ordinal) && part.KeptTriangles > 0));
             Assert.DoesNotContain(refined.Report.Components.SelectMany(part => part.FittingViews), view => view.StartsWith("controle", StringComparison.Ordinal));
-            var variants = new Dictionary<string, DenseTriangle[]> { ["009"] = baseline009, ["010"] = baseline010, ["011"] = geometry011 };
+            var variants = new Dictionary<string, DenseTriangle[]>
+            {
+                ["009"] = baseline009, ["010"] = baseline010, ["011"] = geometry011, ["012"] = geometry012
+            };
             var indices = variants.ToDictionary(pair => pair.Key, pair => new AutoMeshSurfaceIndex(pair.Value.Select(Face)));
             var measurements = variants.ToDictionary(pair => pair.Key, pair => new
             {
@@ -660,14 +670,16 @@ public sealed class AutoMeshVehicleQualificationTests
                 BoundsMetres = Bounds(pair.Value),
                 WindscreenNormals = Normals(annotations[AutoMeshVehiclePart.Windscreen]
                     .Select(t => t with { A = t.A - origin, B = t.B - origin, C = t.C - origin }), indices[pair.Key]),
-                Controls = AutoMeshDenseQualification.Compare(pair.Key, pair.Value, normalized, captures, truth, token).Where(v => v.Independent)
+                Controls = AutoMeshDenseQualification.Compare(pair.Key, pair.Value, normalized,
+                    captures.Where(capture => capture.Holdout).ToArray(), truth, token)
             });
             var byPart = annotations.ToDictionary(pair => pair.Key.ToString(),
                 pair => Measure(pair.Value.Select(t => t with { A = t.A - origin, B = t.B - origin, C = t.C - origin })));
             byPart.Add("Pneumatiques", Measure(alignedGeometry.Where(t => t.Material == tyre)));
-            Write(Path.Combine(folder, "qualification-forme-011.json"), new
+            Write(Path.Combine(folder, "qualification-forme-012.json"), new
             {
-                Vehicle = name, refined.Report, ReferenceBoundsMetres = Bounds(alignedGeometry), Measurements = measurements, Parts = byPart,
+                Vehicle = name, Report011 = refined.Report, Report012 = curved.Report,
+                ReferenceBoundsMetres = Bounds(alignedGeometry), Measurements = measurements, Parts = byPart,
                 Seams = AutoMeshDecorationSeams.Compare(target, alignedGeometry, variants, token),
                 WheelCenters = fit.WheelCenters?.Select(wheel => new
                 {
@@ -677,8 +689,8 @@ public sealed class AutoMeshVehicleQualificationTests
             });
             File.WriteAllBytes(Path.Combine(folder, "profil-automobile.json"), format.Encode());
             File.WriteAllBytes(Path.Combine(folder, "reconstruction-011.glb"), glb);
-            SaveProject(model, "011");
-            SaveProject(StudioModel.ReadAdaptation(File.ReadAllBytes(Path.Combine(destination, "reconstruction-010.glb"))), "010");
+            File.WriteAllBytes(Path.Combine(folder, "reconstruction-012.glb"), curvedGlb);
+            SaveProject(curvedModel, "012");
 
             (string Name, int Azimuth, int Elevation)[] review =
             [
@@ -694,9 +706,9 @@ public sealed class AutoMeshVehicleQualificationTests
                 using var font = new SKFont(SKTypeface.Default, 17);
                 canvas.Clear(new SKColor(20, 23, 31));
                 Draw(alignedGeometry, "Référence autorisée", 0, 0);
-                Draw(baseline009, "AutoMesh 009", 660, 0);
-                Draw(baseline010, "AutoMesh 010", 0, 480);
-                Draw(geometry011, "AutoMesh 011", 660, 480);
+                Draw(baseline010, "AutoMesh 010", 660, 0);
+                Draw(geometry011, "AutoMesh 011", 0, 480);
+                Draw(geometry012, "AutoMesh 012", 660, 480);
                 File.WriteAllBytes(Path.Combine(folder, $"comparatif-{view}.png"), StudioMediaRenderer.Encode(sheet, false));
 
                 void Draw(DenseTriangle[] faces, string title, int x, int y)

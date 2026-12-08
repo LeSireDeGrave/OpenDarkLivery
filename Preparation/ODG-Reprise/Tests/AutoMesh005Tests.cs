@@ -29,7 +29,74 @@ public sealed class AutoMesh005Tests
             Assert.All(shell.Parts, part => Assert.Null(part.Uvs));
             Assert.Equal(0, AutoMeshFusion.Continuity(shell.Parts).BoundaryEdges);
             Assert.Contains(shell.Cotes, measure => measure.Dimension == AutoMeshFormDimension.Height && measure.Estimated);
+            foreach (var (left, right) in shell.Parts.Take(6).Zip(shell.Parts.Skip(1).Take(5)))
+            {
+                Assert.Equal(left.Points.TakeLast(48), right.Points.Take(48));
+                Assert.Equal(left.Normals.TakeLast(48), right.Normals.Take(48));
+            }
         }
+    }
+
+    [Fact]
+    public void AutomotiveGuidesShareTangentsAndKeepTheirMeasuredExtrema()
+    {
+        var stations = new[] { -2f, -.8f, .5f, 1.8f };
+        var guides = new[] { new Vector3(.65f, .52f, .88f), new(.89f, .94f, .74f),
+            new(.98f, 1.31f, .69f), new(.71f, .61f, .85f) };
+        var curve = new AutoMeshGuideCurve(stations, guides);
+        Assert.Equal(curve.Sample(0, 1), curve.Sample(1, 0));
+        Assert.True(curve.Sample(1, 0).Slope.X > .02f);
+        Assert.Equal(0, curve.Sample(1, 1).Slope.Y);
+        for (var segment = 0; segment < guides.Length - 1; segment++)
+        {
+            var minimum = Vector3.Min(guides[segment], guides[segment + 1]);
+            var maximum = Vector3.Max(guides[segment], guides[segment + 1]);
+            for (var step = 0; step <= 40; step++)
+            {
+                var (value, _) = curve.Sample(segment, step / 40f);
+                for (var axis = 0; axis < 3; axis++)
+                    Assert.InRange(value[axis], minimum[axis] - 1e-6f, maximum[axis] + 1e-6f);
+            }
+        }
+    }
+
+    [Fact]
+    public void CurvesReducePanelNoiseAndPreserveBordersPaintAndUvTopology()
+    {
+        const int size = 11;
+        const float spacing = .02f;
+        var points = new Vector3[size * size];
+        var normals = Enumerable.Repeat(Vector3.UnitY, points.Length).ToArray();
+        var faces = new List<uint>();
+        for (var row = 0; row < size; row++)
+        for (var column = 0; column < size; column++)
+        {
+            var a = row * size + column;
+            var x = (column - size / 2) * spacing;
+            var z = (row - size / 2) * spacing;
+            points[a] = new(x, Height(x, z) + ((a % 2 == 0) ? .0012f : -.0012f), z);
+            if (row == size - 1 || column == size - 1) continue;
+            faces.AddRange([(uint)a, (uint)(a + size), (uint)(a + 1),
+                (uint)(a + 1), (uint)(a + size), (uint)(a + size + 1)]);
+        }
+        var original = new AutoMeshPart("Panneau courbe", 8, points, normals, null, faces.ToArray());
+        var (fit, report) = AutoMeshPanelCurvature.Fit(original, spacing, CancellationToken.None,
+            nearPaint: point => point.X == 0 && point.Z == 0);
+        Assert.Same(original.Indices, fit.Indices);
+        Assert.Equal(AutoMeshFusion.Continuity([original]), AutoMeshFusion.Continuity([fit]));
+        Assert.InRange(report.MaxDisplacementMetres, 1e-6f, .2f * spacing + 1e-6f);
+        Assert.True(report.MovedVertices > 0);
+        Assert.True(Residual(fit.Points) < .75 * Residual(points));
+        for (var i = 0; i < points.Length; i++)
+            if (i < size || i >= points.Length - size || i % size == 0 || i % size == size - 1 || i == points.Length / 2)
+                Assert.Equal(points[i], fit.Points[i]);
+        Assert.Same(original, AutoMeshPanelCurvature.Fit(original, spacing, CancellationToken.None, validFace: _ => false).Mesh);
+        var paint = original with { Uvs = points.Select(point => new Vector2(point.X, point.Z)).ToArray() };
+        Assert.Same(paint, AutoMeshPanelCurvature.Fit(paint, spacing, CancellationToken.None).Mesh);
+
+        static float Height(float x, float z) => .7f * x * x + .4f * z * z;
+        static double Residual(Vector3[] surface) =>
+            Math.Sqrt(surface.Average(point => Math.Pow(point.Y - Height(point.X, point.Z), 2)));
     }
 
     [Fact]

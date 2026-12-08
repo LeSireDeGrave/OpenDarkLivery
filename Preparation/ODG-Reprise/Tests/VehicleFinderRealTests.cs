@@ -25,10 +25,20 @@ public sealed class VehicleFinderRealTests
         var remote = Assert.Single(VehicleModelFinder.Search("GT compétition"));
         var cache = Path.Combine(folder,"cache");
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-        var received = await VehicleModelDownload.GetAsync(remote.DownloadUrl,remote.Sha256,remote.Credit,timeout.Token,cache);
+        using var blocked = new HttpClient(new NoNetwork());
+        var savedSource = Environment.GetEnvironmentVariable("ODL_VEHICLE_FINDER_LICENSED_GLB");
+        if (savedSource != null)
+        {
+            Directory.CreateDirectory(cache);
+            File.Copy(savedSource, Path.Combine(cache, remote.Sha256 + ".glb"));
+        }
+        var received = await VehicleModelDownload.GetAsync(remote.DownloadUrl,remote.Sha256,remote.Credit,timeout.Token,cache,
+            savedSource == null ? null : blocked);
         Assert.Equal(remote.Sha256,received.Sha256);
         var source = StudioModel.Read(received.Path);
-        var guide = StudioModel.Read(Path.Combine(sources,"gt-race-car-reference.glb"));
+        var guidePath = Environment.GetEnvironmentVariable("ODL_VEHICLE_FINDER_REFERENCE_GLB")
+            ?? Path.Combine(sources,"gt-race-car-reference.glb");
+        var guide = StudioModel.Read(guidePath);
         var guideMaterial = Assert.Single(Enumerable.Range(0,guide.Materials.Count),i => guide.Material(i).Name == "AutoMesh benchmark paint");
         var match = VehicleUvReferenceMatch.Apply(source,guide,0,guideMaterial,timeout.Token);
         Assert.InRange(match.MatchedSourceFaces,(int)(match.ReferenceFaces*.98),match.ReferenceFaces);
@@ -52,7 +62,6 @@ public sealed class VehicleFinderRealTests
         var reopened = Assert.IsType<WorkshopAsset>(new WorkshopCatalog(folder).FindModel(document.Livery!));
         Assert.Equal(prepared,reopened);
         Assert.Contains("CC BY 4.0",reopened.Source);
-        using var blocked = new HttpClient(new NoNetwork());
         var cached = await VehicleModelDownload.GetAsync(remote.DownloadUrl,remote.Sha256,remote.Credit,timeout.Token,cache,blocked);
         Assert.Equal(received,cached);
         using (var file = File.Create(Path.Combine(folder,"gt-model-finder-008.odl")))
