@@ -11,7 +11,7 @@ namespace OpenDarkLivery.Candidate.Services;
 internal sealed record DenseKit(int Version, DenseTarget Target, string[] Frames);
 internal sealed record DensePose(string Name, bool Holdout, bool CloseUp = false);
 internal sealed record DenseSession(DensePose[] Poses, DenseWheelMark[] Marks, double Wheelbase, string ScaleSource,
-    AutoMeshFormProfile? Form = null);
+    AutoMeshFormProfile? Form = null, ParametricConstruction? Construction = null);
 
 internal static class AutoMeshDenseSession
 {

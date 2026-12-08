@@ -36,14 +36,16 @@ internal static class AutoMeshForm
 
     internal static AutoMeshFormResult Refine(DenseFit fit, AutoMeshPart[] baseline, Dictionary<string, AutoMeshSurfaceInfo> evidence,
         AutoMeshFormProfile profile, IReadOnlyList<DenseCapture> captures, IReadOnlyDictionary<string, DenseCamera> cameras,
-        float spacing, CancellationToken token, bool refinePanels = true)
+        float spacing, CancellationToken token, bool refinePanels = true, bool protectAllPaint = false)
     {
         profile.Validate(fit.Report.Target);
         var training = captures.Where(capture => !capture.Holdout && cameras.ContainsKey(capture.Name)).ToArray();
         var paint = baseline.Where(part => part.Uvs != null).ToArray();
         var painted = new AutoMeshSurfaceIndex(paint.SelectMany(AutoMeshSurfaceIndex.Faces));
+        var extraPaint = paint.Where(part => part != fit.Surface);
         using var visibility = AutoMeshMeasuredVisibility.Raster(fit, training, cameras, token,
-            extraPaint: paint.FirstOrDefault(part => part != fit.Surface), protectFullPaint: true);
+            extraPaint: protectAllPaint ? null : extraPaint.FirstOrDefault(), protectFullPaint: true,
+            additionalPaint: protectAllPaint ? extraPaint : null);
         var replacements = new List<Replacement>();
         var components = new List<AutoMeshFormComponentReport>();
         var axles = new List<AutoMeshFormAxle>();

@@ -13,7 +13,9 @@ internal sealed record AutoMeshWireReport(int Charts, int ClosedFaces, int Junct
     int AcceptedWholeFaces, int UnsupportedFaces, int OverlappingFaces, int Triangles, string GeometryEvidence, int AnchoredSeamVertices = 0,
     int PartialFaces = 0, int OccludingTriangles = 0, int CurvedVertices = 0, int RefinedTriangles = 0,
     int MissingSupportTriangles = 0, int IntersectingTriangles = 0);
-internal sealed record AutoMeshWirePanelsResult(AutoMeshPart Flat, AutoMeshPart? Estimated, AutoMeshWireReport Report);
+internal sealed record AutoMeshWirePanelsResult(AutoMeshPart Flat, AutoMeshPart? Estimated, AutoMeshWireReport Report,
+    IReadOnlyList<(AutoMeshPart Mesh, ParametricPanelReport Report)>? Native = null,
+    ParametricPanelReport[]? ConstructionReport = null);
 
 internal static class AutoMeshWirePanels
 {
@@ -47,14 +49,22 @@ internal static class AutoMeshWirePanels
             [observed.Name] = new(AutoMeshEvidence.ObservedUv, AutoMeshVehiclePart.Unknown,
                 AutoMeshMaterialFamily.BodyPaint, 1, "UV et points triangulés", true, false)
         };
-        if (panels.Estimated is not { } estimate) return (parts, evidence);
-        parts.Add(estimate);
-        evidence.Add(estimate.Name,EstimateEvidence(panels.Report.GeometryEvidence));
+        if (panels.Estimated is { } estimate)
+        {
+            parts.Add(estimate);
+            evidence.Add(estimate.Name, EstimateEvidence(panels.Report.GeometryEvidence));
+        }
+        foreach (var (mesh, report) in panels.Native ?? [])
+        {
+            parts.Add(mesh);
+            evidence.Add(mesh.Name, EstimateEvidence(report.Source));
+        }
         return (parts, evidence);
     }
 
     internal static AutoMeshWirePanelsResult Fit(AutoMeshRasterWire wire, DenseFit fit, CancellationToken token,
-        bool alignSeams = false, bool refinePanels = false, AutoMeshMeasuredVisibility? visibility = null)
+        bool alignSeams = false, bool refinePanels = false, AutoMeshMeasuredVisibility? visibility = null,
+        bool parametric = false, ParametricConstruction? construction = null)
     {
         var target = fit.Report.Target;
         if (target.Width != wire.Width || target.Height != wire.Height)
@@ -69,9 +79,10 @@ internal static class AutoMeshWirePanels
             ? RasterMemoryBudget.Reserve(wire.Faces.Sum(face => face.Triangles.LongLength * 32) + pixels.LongLength * 128)
             : null;
         var borders = refinePanels ? ChartBorders(wire) : null;
-        var bindings = new Dictionary<(int,int), List<(int Chart, int A, int B, int C)>>();
-        foreach (var face in wire.Faces)
+        var bindings = new Dictionary<(int,int), List<(int Chart, int Face, int A, int B, int C)>>();
+        for (var faceIndex = 0; faceIndex < wire.Faces.Length; faceIndex++)
         {
+            var face = wire.Faces[faceIndex];
             token.ThrowIfCancellationRequested();
             for (var i = 0; i < face.Triangles.Length; i += 3)
             {
@@ -82,11 +93,12 @@ internal static class AutoMeshWirePanels
                 for (var x = (int)low.X / tile; x <= (int)high.X / tile; x++)
                 {
                     if (!bindings.TryGetValue((x,y), out var list)) bindings.Add((x,y), list = []);
-                    list.Add((face.Chart,a,b,c));
+                    list.Add((face.Chart,faceIndex,a,b,c));
                 }
             }
         }
         var anchors = new Dictionary<(int Chart, int X, int Y), List<Anchor>>();
+        var observations = new Dictionary<int, List<(Vector2 Uv, Vector3 Point, Vector3 Normal)>>();
         var used = 0;
         for (var i = 0; i < fit.Points.Length; i++)
         {
@@ -96,18 +108,29 @@ internal static class AutoMeshWirePanels
             var (x,y) = ((int)p.X / tile, (int)p.Y / tile);
             if (!bindings.TryGetValue((x,y), out var nearby)) continue;
             var chosen = -1;
-            foreach (var (chart,a,b,c) in nearby)
+            var chosenFace = -1;
+            foreach (var (chart,faceIndex,a,b,c) in nearby)
             {
                 if (!AutoMeshRasterWire.Inside(p,pixels[a],pixels[b],pixels[c])) continue;
                 if (chosen >= 0 && chosen != chart) { chosen = -1; break; }
                 chosen = chart;
+                chosenFace = faceIndex;
             }
             if (chosen < 0) continue;
             if (!anchors.TryGetValue((chosen,x,y), out var row)) anchors.Add((chosen,x,y), row = []);
             row.Add(new(p,point.Position,point.Evidence));
+            if (parametric)
+            {
+                if (!observations.TryGetValue(chosenFace, out var samples)) observations.Add(chosenFace, samples = []);
+                samples.Add((target.Uv(i), point.Position, point.Evidence));
+            }
             used++;
         }
         var measured = new AutoMeshSurfaceIndex(AutoMeshSurfaceIndex.Faces(fit.Surface));
+        var assembly = parametric ? new AutoMeshParametricAssembly(fit, measured, visibility, token) : null;
+        var authored = construction?.Panels.ToDictionary(panel => panel.Face);
+        var native = new List<(AutoMeshPart Mesh, ParametricPanelReport Report)>();
+        var constructionReport = new List<ParametricPanelReport>();
         var seams = alignSeams ? Boundaries(fit.Surface).ToLookup(i => SeamCell(fit.Surface.Points[i])) : null;
         var mapping = new Dictionary<(int Chart,int Vertex), Located?>();
         var outPositions = new List<Vector3>();
@@ -122,8 +145,9 @@ internal static class AutoMeshWirePanels
         var occlusions = 0;
         var missingSupport = 0;
         var intersections = 0;
-        foreach (var face in wire.Faces)
+        for (var faceIndex = 0; faceIndex < wire.Faces.Length; faceIndex++)
         {
+            var face = wire.Faces[faceIndex];
             token.ThrowIfCancellationRequested();
             if (!refinePanels && face.Boundary.Any(v => !Get(face.Chart,v).HasValue)) { unsupported++; continue; }
             var propose = new List<(int A,int B,int C,Vector3 Cross)>();
@@ -162,6 +186,38 @@ internal static class AutoMeshWirePanels
                 }
                 propose.Add((a,b,c,cross));
             }
+            if (assembly != null)
+            {
+                var samples = observations.GetValueOrDefault(faceIndex) ?? [];
+                var boundary = face.Boundary.Select(index => uvs[index]).ToArray();
+                var panel = authored?.GetValueOrDefault(faceIndex) ?? AutoMeshParametricFit.FromObservations(faceIndex,
+                    samples, boundary.Aggregate(Vector2.Min), boundary.Aggregate(Vector2.Max), boundary, token);
+                if (panel != null)
+                {
+                    var baseline = propose.Select(triangle =>
+                        (Get(face.Chart, triangle.A)!.Value.Position + Get(face.Chart, triangle.B)!.Value.Position
+                            + Get(face.Chart, triangle.C)!.Value.Position) / 3);
+                    var built = assembly.Build(panel, wire, samples, baseline, token);
+                    if (built.Mesh is { } mesh)
+                    {
+                        var intersects = native.Any(part =>
+                        {
+                            var surface = new AutoMeshSurfaceIndex(AutoMeshSurfaceIndex.Faces(part.Mesh));
+                            return AutoMeshSurfaceIndex.Faces(mesh).Any(surface.Crosses);
+                        });
+                        if (!intersects)
+                        {
+                            constructionReport.Add(built.Report);
+                            native.Add((mesh, built.Report));
+                            continue;
+                        }
+                        built.Report = built.Report with { AcceptedTriangles = 0, Reason = "Le panneau coupe un panneau déjà assemblé." };
+                    }
+                    constructionReport.Add(built.Report);
+                }
+                else constructionReport.Add(new(faceIndex, "", "", samples.Count, null, 0, 0,
+                    "Les observations ne couvrent pas le contour et les sections."));
+            }
             if (propose.Count * 3 != face.Triangles.Length)
             {
                 if (!refinePanels || propose.Count == 0)
@@ -185,7 +241,8 @@ internal static class AutoMeshWirePanels
             "Coordonnées UV du filaire. Position calculée sous contraintes UV/3D locales.",
             outIndices.Keys.Count(key => mapping[key]?.Joined == true), partial, occlusions,
             outIndices.Keys.Count(key => mapping[key]?.Curved == true),
-            refinePanels ? wire.Faces.Sum(face => face.Triangles.Length / 3) : 0, missingSupport, intersections));
+            refinePanels ? wire.Faces.Sum(face => face.Triangles.Length / 3) : 0, missingSupport, intersections),
+            native, parametric ? constructionReport.ToArray() : null);
 
         Located? Get(int chart, int id)
         {
@@ -306,21 +363,7 @@ internal static class AutoMeshWirePanels
                 }
             }
             for (var k = 3; k < n; k++) matrix[k*n+k] += .0002f;
-            for (var k = 0; k < n; k++)
-            {
-                var pivot = matrix[k*n+k];
-                if (!(pivot > 1e-7f)) return null;
-                for (var j = k; j < n; j++) matrix[k*n+j] /= pivot;
-                rhs[k] /= pivot;
-                for (var i = 0; i < n; i++)
-                {
-                    if (i == k) continue;
-                    var factor = matrix[i*n+k];
-                    for (var j = k; j < n; j++) matrix[i*n+j] -= factor*matrix[k*n+j];
-                    rhs[i] -= factor*rhs[k];
-                }
-            }
-            return rhs[..n].ToArray();
+            return AutoMeshParametricFit.Solve(matrix, rhs, n) ? rhs[..n].ToArray() : null;
         }
     }
 

@@ -144,7 +144,8 @@ public partial class MainWindow
             ItemsSource = new[] { "006 · Poisson et panneaux mesurés", "006 · Delaunay et panneaux mesurés", "006 · Poisson et transfert UV contrôlé",
                 "006 · Panneaux UV", "005 · Enveloppe multivue", "007 · Acquisition adaptative et fusion", "007 · Filaire raster déformé",
                 "006 · Ball Pivoting et panneaux mesurés", "008 · Hybride et profondeur IA locale", "009 · Panneaux UV sous contraintes",
-                "010 · Panneaux UV et surfaces non peintes", "011 · Pièces calibrées et cotes automobiles" },
+                "010 · Panneaux UV et surfaces non peintes", "011 · Pièces calibrées et cotes automobiles",
+                "012 · Pièces calibrées et courbures locales", "014 · Courbes directrices et panneaux paramétriques" },
             SelectedIndex = (int)AutoMeshSurfaceMode.Adaptive007
         };
         var hullSpacing = new TextBox { PlaceholderText = "Pas (mm)", Text = "25", Width = 90 };
@@ -217,6 +218,19 @@ public partial class MainWindow
         var piece = new ComboBox { ItemsSource = parts.Select(AutoMeshSemantics.Name).ToArray(), SelectedIndex = 0 };
         actions.Children.Add(Row(Button("Structure et cotes automobiles…", EditForm), piece,
             Button("Importer un contour de pièce…", ImportPart)));
+        actions.Children.Add(Row(Button("Construire les panneaux paramétriques…", async () =>
+        {
+            Permit();
+            if (wire == null) throw new InvalidDataException("Importez et vectorisez le filaire UV de la session.");
+            var target = kit!.Target;
+            var hash = ParametricWireHash(wire);
+            var initial = state.Construction is { } saved && saved.WireHash == hash
+                ? saved : new ParametricConstruction(1, target, hash, []);
+            if (await EditParametricConstruction(dialog, initial, target, hash, wire) is not { } revised) return;
+            state = state with { Construction = revised };
+            SaveState();
+            reconstruction.SelectedIndex = (int)AutoMeshSurfaceMode.Parametric014;
+        })));
         actions.Children.Add(Row(reconstruction, Note("Pas d’enveloppe (mm)"), hullSpacing));
         actions.Children.Add(Note("Pour la reconstruction surfacique, importez les profondeurs et normales calibrées ou activez la stéréo. Les panneaux UV fonctionnent sur CPU."));
         actions.Children.Add(Row(useAi, aiCpu, Button("Importer un nuage COLMAP…", async () =>
@@ -705,7 +719,7 @@ public partial class MainWindow
                 throw new InvalidDataException("Choisissez COLMAP pour estimer les poses ou importez des caméras perspectives calibrées.");
             var mode = (AutoMeshSurfaceMode)reconstruction.SelectedIndex;
             var hybridMode = mode == AutoMeshSurfaceMode.Hybrid008;
-            var vehicleForm = mode == AutoMeshSurfaceMode.VehicleForm011;
+            var vehicleForm = mode is AutoMeshSurfaceMode.VehicleForm011 or AutoMeshSurfaceMode.VehicleForm012 or AutoMeshSurfaceMode.Parametric014;
             var hybridPanels = mode == AutoMeshSurfaceMode.PanelsAndSurfaces010 || vehicleForm;
             var hull = mode is AutoMeshSurfaceMode.Reference005 or AutoMeshSurfaceMode.Adaptive007 or AutoMeshSurfaceMode.Hybrid008;
             if (finalize && (mode is AutoMeshSurfaceMode.Raster007 or AutoMeshSurfaceMode.Panels009 || hybridPanels) && wire == null)
@@ -886,12 +900,12 @@ public partial class MainWindow
                     status.Text = "Reconstruction des pièces non peintes et contrôle des occultations";
                     try
                     {
-                        var combined = await Task.Run(() =>
+                        var (combined, fused) = await Task.Run(() =>
                         {
                             var envelope = AutoMeshPerspectiveHull.Reconstruct(fit, complete, cameras, voxel / 1000, token);
                             var depth = AutoMeshDepthFusion.Fuse(stereoFolder, fit, envelope, complete, cameras, token);
                             var surface = AutoMeshFusion.Fuse(fit, envelope, complete, cameras, token, depth);
-                            return AutoMeshPanelsAndSurfaces.Combine(fit, fittedPanels, surface, complete, cameras, token);
+                            return (AutoMeshPanelsAndSurfaces.Combine(fit, fittedPanels, surface, complete, cameras, token), surface);
                         }, token);
                         var combinedPath = Path.Combine(output, "vehicule-hybride-010.glb");
                         LiveryDelivery.Write(combinedPath,
@@ -905,10 +919,11 @@ public partial class MainWindow
                         {
                             var form = state.Form ?? AutoMeshFormProfile.Default(fit.Report.Target, vehicle);
                             var refined = await Task.Run(() => AutoMeshForm.Refine(fit, combined.Parts, combined.Evidence, form,
-                                complete, cameras, voxel / 1000, token), token);
+                                complete, cameras, voxel / 1000, token, refinePanels: mode != AutoMeshSurfaceMode.VehicleForm011), token);
                             var accepted = refined.Report.Components.Count(part => part.KeptTriangles > 0);
                             var curved = refined.Report.Components.Sum(part => part.Curves?.MovedVertices ?? 0);
-                            var formVersion = curved > 0 || refined.Report.PreservedApproximateTriangles > 0 ? 12 : 11;
+                            var formVersion = mode != AutoMeshSurfaceMode.VehicleForm011
+                                && (curved > 0 || refined.Report.PreservedApproximateTriangles > 0) ? 12 : 11;
                             WriteDenseReport(Path.Combine(output, $"forme-{formVersion:000}.json"), refined.Report);
                             if (accepted > 0)
                             {
@@ -920,6 +935,48 @@ public partial class MainWindow
                             fusionMessage += accepted > 0
                                 ? $"\n{formVersion:000} · {accepted:N0} surfaces de pièces guidées par les cotes ou les contours calibrés."
                                 : "\n010 conservé. Ajoutez des cotes ou des contours complémentaires pour le mode 011.";
+                            if (mode == AutoMeshSurfaceMode.Parametric014)
+                            {
+                                try
+                                {
+                                    status.Text = "Construction des panneaux Bézier et contrôle des UV mesurés";
+                                    var construction = state.Construction;
+                                    var native = await Task.Run(() =>
+                                    {
+                                        construction?.Validate(fit.Report.Target, ParametricWireHash(traced), traced);
+                                        using var visibility = AutoMeshMeasuredVisibility.Raster(fit, complete, cameras, token);
+                                        return AutoMeshWirePanels.Fit(traced, fit, token, alignSeams: true, refinePanels: true,
+                                            visibility: visibility, parametric: true, construction: construction);
+                                    }, token);
+                                    var nativeCount = native.Native?.Count ?? 0;
+                                    var built = nativeCount == 0 ? null : await Task.Run(() =>
+                                    {
+                                        var candidate = AutoMeshPanelsAndSurfaces.Combine(fit, native, fused, complete, cameras, token);
+                                        return AutoMeshForm.Refine(fit, candidate.Parts, candidate.Evidence, form, complete,
+                                            cameras, voxel / 1000, token, protectAllPaint: true);
+                                    }, token);
+                                    var fallbackContinuity = version >= 11 ? refined.Report.Continuity : combined.Report.CombinedContinuity;
+                                    var selected = built != null && AcceptParametricContinuity(fallbackContinuity, built.Report.Continuity);
+                                    WriteDenseReport(Path.Combine(output, "forme-014.json"), new
+                                    {
+                                        Panels = native.ConstructionReport, Selected = selected,
+                                        RetainedVersion = selected ? 14 : version, Continuity = built?.Report.Continuity
+                                    });
+                                    if (selected)
+                                    {
+                                        var path = Path.Combine(output, "vehicule-forme-014.glb");
+                                        LiveryDelivery.Write(path, StudioModel.WriteAutoMesh(built!.Parts, provenance: built.Evidence, compact: true));
+                                        fusedPath = path;
+                                        version = 14;
+                                        fusionMessage += $"\n014 · {nativeCount:N0} panneaux paramétriques assemblés.";
+                                    }
+                                    else fusionMessage += $"\n{version:000} conservé · Aucun assemblage 014 admissible. Voir forme-014.json.";
+                                }
+                                catch (Exception ex) when (ex is InvalidDataException or IOException or OverflowException or RasterImportException)
+                                {
+                                    fusionMessage += $"\n{version:000} conservé · {ex.GetBaseException().Message}";
+                                }
+                            }
                         }
                     }
                     catch (Exception ex) when (ex is InvalidDataException or IOException or OverflowException or RasterImportException)
@@ -1024,6 +1081,12 @@ public partial class MainWindow
 
     private static void WriteDenseReport<T>(string path, T value) => LiveryDelivery.Write(path, JsonSerializer.SerializeToUtf8Bytes(value,
         new JsonSerializerOptions { WriteIndented = true, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } }));
+
+    internal static bool AcceptParametricContinuity(AutoMeshContinuity baseline, AutoMeshContinuity candidate) =>
+        candidate.NonManifoldEdges <= baseline.NonManifoldEdges && candidate.BoundaryMetres <= baseline.BoundaryMetres + .002;
+
+    private static string ParametricWireHash(AutoMeshRasterWire wire) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(wire.Svg())));
 
     private static bool IsRedundant(DenseCapture a, DenseCapture b)
     {

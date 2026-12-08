@@ -17,7 +17,7 @@ internal sealed class AutoMeshMeasuredVisibility(DenseFrame frame, IDisposable m
 
     internal static AutoMeshMeasuredVisibility Raster(DenseFit fit, IReadOnlyList<DenseCapture> captures,
         IReadOnlyDictionary<string, DenseCamera> cameras, CancellationToken token, AutoMeshPart? extraPaint = null,
-        bool protectFullPaint = false)
+        bool protectFullPaint = false, IEnumerable<AutoMeshPart>? additionalPaint = null)
     {
         var usable = captures.Where(c => !c.Holdout && c.Samples.Count > c.Ambiguous && cameras.ContainsKey(c.Name))
             .Select(c => (Capture: c, Camera: cameras[c.Name], Width: (c.Width + PixelStep - 1) / PixelStep,
@@ -27,7 +27,8 @@ internal sealed class AutoMeshMeasuredVisibility(DenseFrame frame, IDisposable m
         try
         {
             var faces = AutoMeshSurfaceIndex.Faces(fit.Surface)
-                .Concat(extraPaint == null ? [] : AutoMeshSurfaceIndex.Faces(extraPaint)).ToArray();
+                .Concat(extraPaint == null ? [] : AutoMeshSurfaceIndex.Faces(extraPaint))
+                .Concat(additionalPaint?.SelectMany(AutoMeshSurfaceIndex.Faces) ?? []).ToArray();
             foreach (var (capture, camera, width, height) in usable)
             {
                 token.ThrowIfCancellationRequested();

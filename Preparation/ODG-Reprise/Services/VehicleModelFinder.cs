@@ -38,6 +38,16 @@ internal static class VehicleModelFinder
                 new("Porsche 911 RSR GTE (2020)",new("https://sketchfab.com/3d-models/porsche-911-rsr-gte-2020-8ed2267ab5a745f695e4ea9bf0272712"),
                     "Licence CC BY affichée sur la fiche.", "Origine de la géométrie, variante 2019 et atlas LMU à vérifier.")
             ],
+            ("lmu" or "ams2", "bmw-m-hybrid-v8") =>
+            [
+                new("BMW M Hybrid V8 · dossier technique BMW",
+                    new("https://www.press.bmwgroup.com/global/article/detail/T0407839EN/bmw-m-hybrid-v8%3A-bmw-m-motorsport-media-guide?language=en"),
+                    "Dimensions et références constructeur.", "Atlas et maillage autorisé à documenter pour ce simulateur."),
+                new("BMW M Hybrid V8 · piste vecarz",
+                    new("https://sketchfab.com/3d-models/bmw-m-hybrid-v8-wwwvecarzcom-beac4b9b7cb9407d865fa4ad3c4ee60b"),
+                    "Licence CC BY affichée. La fiche crédite un tiers pour l’actif.",
+                    "Auteur du maillage initial, droits d’adaptation, variante et concordance UV à établir.")
+            ],
             ("ams2","mercedes-amg-gt3-evo") or ("ams2","mercedes_amg_gt3_evo") =>
             [
                 new("Mercedes-AMG GT3 Evo 2020",new("https://sketchfab.com/3d-models/mercedes-amg-gt3-evo-2020-wwwvecarzcom-39e77243109f4e5cb7134b6f31c8f619"),

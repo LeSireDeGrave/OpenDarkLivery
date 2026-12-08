@@ -22,7 +22,7 @@ internal static class AutoMeshPanelsAndSurfaces
         var paintContinuity = AutoMeshFusion.Continuity(parts);
         var painted = new AutoMeshSurfaceIndex(parts.SelectMany(AutoMeshSurfaceIndex.Faces));
         using var visibility = AutoMeshMeasuredVisibility.Raster(fit, captures, cameras, token,
-            extraPaint: panels.Estimated, protectFullPaint: true);
+            extraPaint: panels.Estimated, protectFullPaint: true, additionalPaint: panels.Native?.Select(item => item.Mesh));
 
         var candidates = 0;
         var accepted = 0;
