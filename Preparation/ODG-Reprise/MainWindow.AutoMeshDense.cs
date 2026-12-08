@@ -146,7 +146,8 @@ public partial class MainWindow
                 "006 · Ball Pivoting et panneaux mesurés", "008 · Hybride et profondeur IA locale", "009 · Panneaux UV sous contraintes",
                 "010 · Panneaux UV et surfaces non peintes", "011 · Pièces calibrées et cotes automobiles",
                 "012 · Pièces calibrées et courbures locales", "014 · Courbes directrices et panneaux paramétriques",
-                "015 · Contrôle et nettoyage des compléments", "016 · Reconstruction indépendante du pare-brise" },
+                "015 · Contrôle et nettoyage des compléments", "016 · Reconstruction indépendante du pare-brise",
+                "017 · Reconstruction expérimentale du vitrage" },
             SelectedIndex = (int)AutoMeshSurfaceMode.Adaptive007
         };
         var hullSpacing = new TextBox { PlaceholderText = "Pas (mm)", Text = "25", Width = 90 };
@@ -215,8 +216,10 @@ public partial class MainWindow
             Button("Maillage AutoMesh-009…", () => Baseline("AutoMesh-009")),
             Button("Maillage AutoMesh-010…", () => Baseline("AutoMesh-010")),
             Button("Maillage UV de référence…", () => Baseline("Référence UV"))));
-        var parts = AutoMeshForm.SegmentedParts;
-        var piece = new ComboBox { ItemsSource = parts.Select(AutoMeshSemantics.Name).ToArray(), SelectedIndex = 0 };
+        var contours = AutoMeshForm.SegmentedParts.Select(part => (Label: AutoMeshSemantics.Name(part), Mask: AutoMeshForm.MaskName(part)))
+            .Concat(new[] { (Label: "Vitre latérale gauche", GlassComponent.Left.Mask),
+                (Label: "Vitre latérale droite", GlassComponent.Right.Mask) }).ToArray();
+        var piece = new ComboBox { ItemsSource = contours.Select(contour => contour.Label).ToArray(), SelectedIndex = 0 };
         actions.Children.Add(Row(Button("Structure et cotes automobiles…", EditForm), piece,
             Button("Importer un contour de pièce…", ImportPart)));
         actions.Children.Add(Row(Button("Construire les panneaux paramétriques…", async () =>
@@ -644,7 +647,7 @@ public partial class MainWindow
         }
         Task ImportSilhouette() => ImportPoseReference("silhouette.png", "Masque de la silhouette, véhicule blanc sur fond noir");
         Task ImportColor() => ImportPoseReference(AutoMeshColorStudy.FileName, "Capture couleur avec la même caméra que l’ancre");
-        Task ImportPart() => ImportPoseReference(AutoMeshForm.MaskName(parts[piece.SelectedIndex]),
+        Task ImportPart() => ImportPoseReference(contours[piece.SelectedIndex].Mask,
             "Masque complet de la pièce, en blanc sur fond noir, à la résolution de l’ancre");
 
         async Task EditForm()
@@ -721,7 +724,8 @@ public partial class MainWindow
             var mode = (AutoMeshSurfaceMode)reconstruction.SelectedIndex;
             var hybridMode = mode == AutoMeshSurfaceMode.Hybrid008;
             var vehicleForm = mode is AutoMeshSurfaceMode.VehicleForm011 or AutoMeshSurfaceMode.VehicleForm012
-                or AutoMeshSurfaceMode.Parametric014 or AutoMeshSurfaceMode.Cleanup015 or AutoMeshSurfaceMode.Windscreen016;
+                or AutoMeshSurfaceMode.Parametric014 or AutoMeshSurfaceMode.Cleanup015 or AutoMeshSurfaceMode.Windscreen016
+                or AutoMeshSurfaceMode.Glazing017;
             var hybridPanels = mode == AutoMeshSurfaceMode.PanelsAndSurfaces010 || vehicleForm;
             var hull = mode is AutoMeshSurfaceMode.Reference005 or AutoMeshSurfaceMode.Adaptive007 or AutoMeshSurfaceMode.Hybrid008;
             if (finalize && (mode is AutoMeshSurfaceMode.Raster007 or AutoMeshSurfaceMode.Panels009 || hybridPanels) && wire == null)
@@ -937,7 +941,7 @@ public partial class MainWindow
                             fusionMessage += accepted > 0
                                 ? $"\n{formVersion:000} · {accepted:N0} surfaces de pièces guidées par les cotes ou les contours calibrés."
                                 : "\n010 conservé. Ajoutez des cotes ou des contours complémentaires pour le mode 011.";
-                            if (mode is AutoMeshSurfaceMode.Cleanup015 or AutoMeshSurfaceMode.Windscreen016)
+                            if (mode is AutoMeshSurfaceMode.Cleanup015 or AutoMeshSurfaceMode.Windscreen016 or AutoMeshSurfaceMode.Glazing017)
                             {
                                 status.Text = "Nettoyage des compléments et contrôle des surfaces peintes";
                                 var sourceParts = accepted > 0 ? refined.Parts : combined.Parts;
@@ -959,7 +963,7 @@ public partial class MainWindow
                                     version = 15;
                                     fusionMessage += $"\n015 · {removed:N0} faces parasites retirées, {normals:N0} normales corrigées.";
                                 }
-                                if (mode == AutoMeshSurfaceMode.Windscreen016)
+                                if (mode is AutoMeshSurfaceMode.Windscreen016 or AutoMeshSurfaceMode.Glazing017)
                                 {
                                     status.Text = "Construction et contrôle indépendant du pare-brise";
                                     var glass = await Task.Run(() => AutoMeshWindscreen.Build(fit, complete, cameras,
@@ -968,6 +972,8 @@ public partial class MainWindow
                                             && cleanup.Evidence[part.Name].Evidence == AutoMeshEvidence.SegmentedComponent),
                                         voxel / 1000, token), token);
                                     WriteDenseReport(Path.Combine(output, "pare-brise-016.json"), glass.Report);
+                                    var glassParts = cleanup.Parts;
+                                    var glassEvidence = cleanup.Evidence;
                                     if (glass.Accepted && glass.Candidate is { } pane)
                                     {
                                         var assembled = await Task.Run(() => AutoMeshWindscreen.Assemble(cleanup.Parts,
@@ -977,9 +983,30 @@ public partial class MainWindow
                                             provenance: assembled.Evidence, compact: true));
                                         fusedPath = path;
                                         version = 16;
+                                        glassParts = assembled.Parts;
+                                        glassEvidence = assembled.Evidence;
                                         fusionMessage += $"\n016 · Pare-brise remplacé. {assembled.Removed:N0} anciennes faces retirées.";
                                     }
                                     else fusionMessage += $"\n{version:000} conservé · {glass.Report.Reason}";
+                                    if (mode == AutoMeshSurfaceMode.Glazing017)
+                                    {
+                                        status.Text = "Construction des vitrages et contrôle sur les vues réservées";
+                                        var glazing = await Task.Run(() => AutoMeshWindscreen.BuildGlazing(fit, complete, cameras,
+                                            glassParts, glassEvidence, glass.Accepted, voxel / 1000, token), token);
+                                        WriteDenseReport(Path.Combine(output, "vitrages-017.json"), glazing.Attempts.Select(attempt =>
+                                            new { attempt.Component.Name, attempt.Result.Accepted, attempt.Result.Report, attempt.Removed }));
+                                        var count = glazing.Attempts.Count(attempt => attempt.Result.Accepted);
+                                        if (count > 0)
+                                        {
+                                            var path = Path.Combine(output, "vehicule-vitrages-017.glb");
+                                            LiveryDelivery.Write(path, StudioModel.WriteAutoMesh(glazing.Parts,
+                                                provenance: glazing.Evidence, compact: true));
+                                            fusedPath = path;
+                                            version = 17;
+                                            fusionMessage += $"\n017 · {count} vitrage(s) remplacé(s) après contrôle indépendant.";
+                                        }
+                                        else fusionMessage += $"\n{version:000} conservé · Aucun vitrage 017 validé.";
+                                    }
                                 }
                             }
                             if (mode == AutoMeshSurfaceMode.Parametric014)

@@ -10,7 +10,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 
-def render(asset, folder, input_image, reverse_direction=False):
+def render(asset, folder, input_image, reverse_direction=False, extra_inputs=False, neutral_input=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     if asset.suffix.lower() == ".obj":
         bpy.ops.wm.obj_import(filepath=str(asset))
@@ -26,7 +26,7 @@ def render(asset, folder, input_image, reverse_direction=False):
     scene.render.image_settings.color_mode = "RGBA"
     shading = scene.display.shading
     shading.light = "STUDIO"
-    shading.color_type = "MATERIAL" if input_image else "SINGLE"
+    shading.color_type = "MATERIAL" if input_image and not neutral_input else "SINGLE"
     shading.single_color = (.61, .61, .61)
     shading.show_shadows = False
     shading.show_cavity = False
@@ -40,6 +40,8 @@ def render(asset, folder, input_image, reverse_direction=False):
     angles = [("trois-quarts", 38, 19)] if input_image else [
         ("trois-quarts", 38, 19), ("profil", 90, 3), ("arriere", 220, 17)
     ]
+    if extra_inputs:
+        angles = [("entree", 38, 19), ("entree-arriere", 215, 22), ("entree-laterale", 89, 11)]
     def aim(degrees, elevation):
         bounds = [obj.matrix_world @ Vector(vertex) for obj in meshes for vertex in obj.bound_box]
         low = Vector(min(point[axis] for point in bounds) for axis in range(3))
@@ -101,7 +103,8 @@ def render(asset, folder, input_image, reverse_direction=False):
         orient()
     for label, degrees, elevation in angles:
         aim(degrees, elevation)
-        scene.render.filepath = str(folder / ("entree.png" if input_image else f"{asset.stem}-{label}.png"))
+        name = f"{label}.png" if extra_inputs else "entree.png" if input_image else f"{asset.stem}-{label}.png"
+        scene.render.filepath = str(folder / name)
         bpy.ops.render.render(write_still=True)
 
 
@@ -109,4 +112,6 @@ if __name__ == "__main__":
     mode, raw_asset, raw_folder = sys.argv[sys.argv.index("--") + 1:]
     folder = Path(raw_folder).resolve()
     folder.mkdir(parents=True, exist_ok=True)
-    render(Path(raw_asset).resolve(), folder, mode == "input", reverse_direction=mode == "compare-flip")
+    render(Path(raw_asset).resolve(), folder, mode in {"input", "input-views", "input-gray-views"},
+           reverse_direction=mode == "compare-flip", extra_inputs=mode in {"input-views", "input-gray-views"},
+           neutral_input=mode == "input-gray-views")
