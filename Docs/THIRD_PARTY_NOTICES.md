@@ -21,6 +21,20 @@ Vehicle models and templates are obtained separately under their own author or
 publisher terms. The source repository contains the integration code and
 notices.
 
+AutoMesh 010 reuses the three attributed vinish.dev qualification references
+**Boxy Off-Roader**, **Executive Sedan** and **GT Race Car**. AutoMesh 011 uses
+**GT Race Car** by vinish.dev as the measurement reference. Keep the model
+attribution and the CC BY 4.0 notice with any separately distributed material
+that includes the licensed reference or an adaptation. [Model sources and
+qualification](ODL-3D-FORM-011.md) · [vinish.dev road cars](https://vinish.dev/free-3d-models/realistic-cars) ·
+[vinish.dev race cars](https://vinish.dev/free-3d-models/racing) ·
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+The Peugeot 306 II Maxi Kit Car Body template used for the Rally recipe came
+from the installed simulator. The template and associated game assets stay
+with their authorised local installation. [Rally integration and template
+provenance](ODL-3D-AUTONOMIE-010.md)
+
 ## Historical bootstrap runtime
 
 NuGet metadata inspected locally; no proprietary ODG package is included.

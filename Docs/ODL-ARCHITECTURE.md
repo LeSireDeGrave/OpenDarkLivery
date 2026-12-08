@@ -6,7 +6,7 @@ Les dimensions et le nombre de ressources doivent être déterminés par le form
 
 Le showroom utilise le moteur GPU lorsque le contexte graphique compatible est disponible. La voie logicielle conserve le rendu dans les environnements dépourvus de ce contexte.
 
-## Candidate produit jusqu’au lot 009
+## Candidate produit jusqu’au lot 013
 
 La candidate `Preparation/ODG-Reprise/OpenDarkLivery.Candidate.csproj` intègre
 la chaîne de création de livrées dans la fenêtre principale et le
@@ -33,9 +33,11 @@ flowchart LR
   graphiques ordinaires utilisent V2 tant que leurs données le permettent.
   V4 conserve notamment les calques importés, les retouches de peinture et les
   rapports d’import. V5 incorpore notamment les modèles portables, les profils
-  UV et les sessions multi-atlas. Un projet V1 doit être enregistré sous un
-  autre chemin. Les données incorporées sont vérifiées par empreinte. Les
-  archives historiques conservent leurs contrôles de format.
+  UV et les sessions multi-atlas. V6 ajoute les groupes de calques et la
+  participation à l’export indépendante de la visibilité de travail. La
+  lecture accepte les versions V1 à V6. L’écriture sélectionne la version
+  requise par les données du projet. Un projet V1 doit être enregistré sous
+  un autre chemin. Les données incorporées sont vérifiées par empreinte.
 - **Coordonnées.** Le document garde ses unités en millimètres. La texture
   utilise le cadre de page et des pixels d’origine supérieure gauche. Les zones
   sont des rectangles en UV normalisés, avec association facultative au nom d’un
@@ -62,10 +64,12 @@ flowchart LR
   voiture, à l’empreinte du guide et aux dimensions d’atlas. Les sources et
   licences des modèles récupérés accompagnent leur stockage local.
 - **AutoMesh.** La chaîne expérimentale conserve les observations, les caméras,
-  les UV et la provenance des compléments. Les méthodes 005, 007, 008 et 009
-  restent accessibles. COLMAP, Open3D et l’inférence ONNX sont des composants
-  facultatifs des modes qui les utilisent. Le mode panneaux 009 s’exécute en
-  C# et utilise les mesures et le filaire à leur échelle.
+  les UV et la provenance des compléments. Le 010 reprend les panneaux UV du
+  009 et complète les surfaces non peintes avec des éléments filtrés du 007.
+  Le 011 ajoute les pièces calibrées, les profils de cotes et des corrections
+  éditables. COLMAP, Open3D et l’inférence ONNX restent facultatifs. Les
+  contrôles sur des vues indépendantes mesurent la couverture, les raccords et
+  les écarts de forme. [Lot 010](ODL-3D-AUTONOMIE-010.md) · [Lot 011](ODL-3D-FORM-011.md)
 - **Présentation et auxiliaires.** Le Studio Photo & Vidéo partage le rendu
   et la caméra du showroom. Le graphe PBR et les canaux peints sont évalués
   avant la composition et l’export 3D. ODL Connect échange des paquets locaux
@@ -75,6 +79,24 @@ flowchart LR
   confirmation, il contrôle à nouveau l’empreinte des cibles. Les fichiers déplacés
   et un reçu permettent de restaurer l’état précédent, y compris une cible
   initialement absente.
+
+### Organisation UX validée
+
+- L’accueil présente les trois grandes cartes d’origine avec leurs descriptions,
+  puis les cinq cartes avancées. La rangée avancée se redistribue en fenêtre
+  étroite. Le bandeau, la navigation et le parcours guidé restent accessibles.
+- Le panneau droit de l’atelier contient une zone Calques avec les onglets
+  **Mes calques** et **Calques du véhicule**, et **Propriétés** en dessous,
+  à la même largeur. Un séparateur horizontal règle la répartition des hauteurs.
+  L’état des onglets filtre la présentation selon le rôle et la provenance.
+- Les commandes de visibilité globale couvrent les deux onglets. La visibilité
+  de travail, le verrouillage et la participation à l’export sont indépendants.
+  Lors d’une première modification de visibilité, la contribution précédente
+  est conservée pour les projets qui déduisaient l’export de la visibilité.
+  Les actions globales préservent les ressources protégées et leur texture.
+- L’organisation est commune aux thèmes **Clair**, **Sport Racing** et **Système**.
+  La validation utilisateur du lot 013 fixe ces décisions. Toute modification
+  requiert son accord explicite. [Charte UX](CHARTE-UX.md)
 
 ### Parcours par jeu
 

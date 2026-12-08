@@ -44,7 +44,7 @@ Les rapports `qualification-hybride-010.json` et `raccords-decorations-010.json`
 
 Le Body officiel mesure 4 096 × 4 096 pixels. Son SHA-256 est `310D9F56E194AD1AD63F4257619229878A6150205659956A818AB08651063355`. Le projet **ODL-010-306-Maxi** contient des bandes vectorielles orange, rose et blanc et des repères peints en raster cyan. ODL a rouvert le projet, exporté les textures BC3, les paramètres de peinture et l’icône, puis vérifié chaque fichier de la livrée installée dans un dossier dédié. L’ancienne livrée Peugeot est toujours présente.
 
-Le projet se trouve dans `E:\OpenDarkLivery\Development\qualification\ODL-3D-AUTONOMIE-010\peugeot-306-officiel\ODL-010-306-Maxi.odl`. Le chemin installé est consigné dans `installation-jeu.txt` au même emplacement. En jeu, sélectionner **Peugeot 306 II Maxi Kit Car** et choisir la nouvelle livrée dans **My Liveries**. Si Rally est fermé, la commande PowerShell est `Start-Process 'steam://rungameid/3917090'`. Le contrôle visuel du rendu dans Rally reste à consigner.
+Le projet se trouve dans `E:\OpenDarkLivery\Development\qualification\ODL-3D-AUTONOMIE-010\peugeot-306-officiel\ODL-010-306-Maxi.odl`. Le chemin installé est consigné dans `installation-jeu.txt` au même emplacement. En jeu, sélectionner **Peugeot 306 II Maxi Kit Car** et choisir la nouvelle livrée dans **My Liveries**. Si Rally est fermé, la commande PowerShell est `Start-Process 'steam://rungameid/3917090'`. L’utilisateur a confirmé l’affichage de la livrée dans le sélecteur, au parc d’assistance et au départ d’une spéciale. [Compte rendu du lot 011](ODL-3D-FORM-011.md)
 
 Le Model Finder peut vérifier le fichier téléchargé et ouvrir directement sa recette UV existante. Il vérifie l’empreinte du modèle et de ses dépendances et la concordance avec le véhicule et le guide. La bibliothèque indique quand les repères UV ont été contrôlés et recharge la recette validée pour le même véhicule et le même atlas.
 
@@ -52,4 +52,4 @@ Pour la Peugeot, le modèle Meshy est un aperçu généré dont les entrées et 
 
 ## Studio
 
-Le rendu GPU traite les lots opaques en un passage et ne prépare le tri ou le mélange alpha que si un matériau transparent est visible. Les contrôles ciblés couvrent notamment les canaux, la sculpture et les projections. Une comparaison visuelle PBR de la Peugeot dans les deux showrooms dépend du maillage qualifié et de l’observation dans Rally.
+Le rendu GPU traite les lots opaques en un passage et prépare le tri ou le mélange alpha lorsqu’un matériau transparent est visible. Les contrôles ciblés couvrent notamment les canaux, la sculpture et les projections. La comparaison PBR entre les deux showrooms reste à faire avec un maillage Peugeot qualifié.
