@@ -53,11 +53,24 @@ public partial class MainWindow
         startup.Navigation3d = DockShell.Layout.Navigation3d;
         if (_freeWorkshopLayout != null)
         {
+            CopyInspectorPreferences(startup, _freeWorkshopLayout);
             DockShell.Restore(CreateStudioLayout(startup));
+            ArrangeStudioInspectors();
             return;
         }
         DockShell.Restore(startup);
         DockShell.ShowPanel("properties");
+    }
+
+    private static void CopyInspectorPreferences(WorkspaceLayout source, WorkspaceLayout target)
+    {
+        target.StudioLayersVisible = source.StudioLayersVisible;
+        target.StudioPropertiesVisible = source.StudioPropertiesVisible;
+        target.StudioInspectorsStacked = source.StudioInspectorsStacked;
+        target.StudioLayersWidth = source.StudioLayersWidth;
+        target.StudioPropertiesWidth = source.StudioPropertiesWidth;
+        target.StudioInspectorStackShare = source.StudioInspectorStackShare;
+        target.StudioInspectorStackWidth = source.StudioInspectorStackWidth;
     }
 
     private void InitializeShell()
@@ -85,14 +98,28 @@ public partial class MainWindow
         QuickPaletteTarget.SelectionChanged+=(_,_)=> {if(!synchronizingPaletteTarget)_colorsPanel.SetTarget(QuickPaletteTarget.SelectedIndex==1?PaletteTarget.Stroke:PaletteTarget.Fill);};
         _colorsPanel.TargetChanged+=()=> { synchronizingPaletteTarget=true;try {var index=_colorsPanel.Target==PaletteTarget.Stroke?1:_colorsPanel.Target==PaletteTarget.Stop?-1:0;QuickPaletteTarget.PlaceholderText=index<0?"Stop actif":"";QuickPaletteTarget.SelectedIndex=index;ToolTip.SetTip(QuickPaletteTarget,index<0?"Cible des palettes : stop actif":"Cible des palettes : remplissage ou contour");}finally {synchronizingPaletteTarget=false;}RefreshRecentPalette(); };
         _workspaceLayoutStore=new WorkspaceLayoutStore(Path.Combine(CandidatePaths.DataDirectory,"OpenDarkLivery.Candidate","workspace-layout.json"));
+        var startupLayout = CreateStartupLayout();
+        var savedLayout = _workspaceLayoutStore.Load();
+        CopyInspectorPreferences(savedLayout, startupLayout);
+        ObjectBrowserView.CreateRasterLayerRequested = () => { if (!IsFinalArtworkPreview) AddRasterLayer(); };
+        ObjectBrowserView.CreateBasePaintRequested = CreateStudioBasePaint;
+        ObjectBrowserView.EditRasterMask = (layer, remove) =>
+        {
+            if (!IsFinalArtworkPreview && _viewModel?.Document is Document current) ApplyRasterLayerMask(current, layer, remove);
+        };
+        ObjectBrowserView.EditSelectedObjects = duplicate =>
+        {
+            var command = duplicate ? UiCommands.DuplicateSelection : UiCommands.DeleteSelection;
+            if (command.CanExecute(null)) command.Execute(null);
+        };
         static Control Scroll(Control content)=>new ScrollViewer { Content=content,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
         DockShell.Initialize(CreateStudioFrame(document),new (string,string,Control)[]
         {
-            ("objects","Objets & calques",ObjectBrowserView),("properties","Propriétés",ShapePropertiesView),("vitrail","Vitrail",_stainedGlassPanel),
+            ("objects","Calques",ObjectBrowserView),("properties","Propriétés",ShapePropertiesView),("vitrail","Vitrail",_stainedGlassPanel),
             ("shapes","Formes",Scroll(CreationToolPalette)),("creations",WindowUx.Text("Creations.Title"),new CreationsPanelControl(_creationCatalog)),
             ("library","Bibliothèque",LibraryPanel),("agent","Agent IA",AgentDockHost),("colors","Couleurs",_colorsPanel),
             ("workshop-resources","Ressources de la livrée",CreateWorkshopResourcesPanel())
-        },CreateStartupLayout());
+        },startupLayout);
         // A former session must not hide Properties, including at compact widths.
         DockShell.ShowPanel("properties");
         _stainedGlassPanel.SuggestionsExpanded=DockShell.Layout.StainedGlassSuggestionsExpanded;
@@ -257,6 +284,16 @@ public partial class MainWindow
     private void UpdatePanelMenu()
     {
         WorkspacePanelsMenu.Items.Clear();
+        if (_freeWorkshopLayout is { } layout)
+        {
+            AddInspector("Calques", "objects", layout.StudioLayersVisible);
+            AddInspector("Propriétés", "properties", layout.StudioPropertiesVisible);
+            var stacked = new MenuItem { Header = "Empiler Calques et Propriétés", ToggleType = MenuItemToggleType.CheckBox,
+                IsChecked = layout.StudioInspectorsStacked };
+            stacked.Click += (_, _) => { layout.StudioInspectorsStacked = !layout.StudioInspectorsStacked; ApplyStudioInspectorPreferences(); };
+            WorkspacePanelsMenu.Items.Add(stacked);
+            WorkspacePanelsMenu.Items.Add(new Separator());
+        }
         foreach(var panel in DockShell.Panels)
         {
             if(!DockShell.IsPanelAvailable(panel.Key))continue;
@@ -269,6 +306,13 @@ public partial class MainWindow
                 UiCommands.Register(id,command,panel.Value.Title,"Vue",()=>DockShell.IsPanelPresented(panel.Key));
             }
             WorkspacePanelsMenu.Items.Add(new MenuItem { Header=panel.Value.Title,Classes={"od-navigation"},ToggleType=MenuItemToggleType.CheckBox,IsChecked=DockShell.IsPanelPresented(panel.Key),Command=command });
+        }
+
+        void AddInspector(string title, string id, bool visible)
+        {
+            var item = new MenuItem { Header = title, ToggleType = MenuItemToggleType.CheckBox, IsChecked = visible };
+            item.Click += (_, _) => SetStudioInspectorVisibility(id, !visible);
+            WorkspacePanelsMenu.Items.Add(item);
         }
     }
     private void ShowPanelsFlyout()

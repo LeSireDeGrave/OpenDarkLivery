@@ -11,6 +11,10 @@
     <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="WindowBackground" />
     <StaticResource x:Key="TextControlBackgroundDisabled" ResourceKey="WindowBackground" />
     <SolidColorBrush x:Key="PanelBackgroundAlt" Color="#282728" />
+    <StaticResource x:Key="WorkshopHomeCanvas" ResourceKey="WindowBackground" />
+    <StaticResource x:Key="WorkshopHomeSurface" ResourceKey="PanelBackground" />
+    <StaticResource x:Key="WorkshopHomeCard" ResourceKey="PanelBackgroundAlt" />
+    <StaticResource x:Key="WorkshopHomeGuide" ResourceKey="PanelBackground" />
     <StaticResource x:Key="ComboBoxBackground" ResourceKey="PanelBackgroundAlt" />
     <StaticResource x:Key="ButtonBackground" ResourceKey="PanelBackgroundAlt" />
     <StaticResource x:Key="ToggleButtonBackground" ResourceKey="PanelBackgroundAlt" />
@@ -60,6 +64,7 @@
     <StaticResource x:Key="SystemControlHighlightListAccentMediumBrush" ResourceKey="PressedBackground" />
     <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="PressedBackground" />
     <SolidColorBrush x:Key="SelectionBackground" Color="#51421F" />
+    <SolidColorBrush x:Key="LayerSelectionBackground" Color="#433A41" />
     <StaticResource x:Key="TextControlSelectionHighlightColor" ResourceKey="SelectionBackground" />
     <StaticResource x:Key="ComboBoxItemBackgroundSelected" ResourceKey="SelectionBackground" />
     <StaticResource x:Key="TabItemHeaderBackgroundSelected" ResourceKey="SelectionBackground" />
@@ -83,6 +88,7 @@
     <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#CEA13D" />
     <StaticResource x:Key="CheckBoxCheckBackgroundFillCheckedPressed" ResourceKey="AccentButtonBackgroundPressed" />
     <SolidColorBrush x:Key="AccentButtonForeground" Color="#251B0A" />
+    <StaticResource x:Key="WorkshopHomePrimary" ResourceKey="AccentButtonBackground" />
     <StaticResource x:Key="AccentButtonForegroundPointerOver" ResourceKey="AccentButtonForeground" />
     <StaticResource x:Key="AccentButtonForegroundPressed" ResourceKey="AccentButtonForeground" />
     <StaticResource x:Key="CheckBoxCheckGlyphForegroundChecked" ResourceKey="AccentButtonForeground" />

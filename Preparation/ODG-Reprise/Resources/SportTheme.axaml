@@ -3,6 +3,11 @@
     <!-- Fluent templates still inherit Dark. Override the brushes used by the shell and its controls. -->
     <SolidColorBrush x:Key="PanelBackground" Color="#401A22" />
     <SolidColorBrush x:Key="WorkshopSelectionSurface" Color="#25252A" />
+    <SolidColorBrush x:Key="WorkshopHomeCanvas" Color="#111111" />
+    <SolidColorBrush x:Key="WorkshopHomeSurface" Color="#291317" />
+    <SolidColorBrush x:Key="WorkshopHomeCard" Color="#452126" />
+    <SolidColorBrush x:Key="WorkshopHomeGuide" Color="#36191E" />
+    <SolidColorBrush x:Key="WorkshopHomePrimary" Color="#CC001D" />
     <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#31151A" />
     <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#272126" />
     <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#272126" />
@@ -56,6 +61,7 @@
     <SolidColorBrush x:Key="TabItemHeaderBackgroundUnselectedPointerOver" Color="#34383E" />
     <SolidColorBrush x:Key="SplitButtonBackgroundPointerOver" Color="#34383E" />
     <SolidColorBrush x:Key="SelectionBackground" Color="#96000D" />
+    <SolidColorBrush x:Key="LayerSelectionBackground" Color="#70323F" />
     <SolidColorBrush x:Key="SelectedToolBackground" Color="#D00016" />
     <SolidColorBrush x:Key="SelectedToolInkBrush" Color="#FFF8F7" />
     <StaticResource x:Key="ShellSelectedTabInkBrush" ResourceKey="PrimaryTextBrush" />

@@ -11,6 +11,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Media;
 using OpenDarkLivery.Candidate.Services;
 using OpenDarkLivery.Candidate.Views;
 using Rectangle = Avalonia.Controls.Shapes.Rectangle;
@@ -76,6 +77,7 @@ public partial class MainWindow
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = page
         };
+        if (active == "Accueil") scroll.Classes.Add("workshop-home-canvas");
         frame.Children.Add(nav);
         Grid.SetColumn(scroll, 1);
         frame.Children.Add(scroll);
@@ -145,112 +147,85 @@ public partial class MainWindow
     private void ShowWorkshopHome()
     {
         _workshopDraft = null;
-        var page = WorkshopPage();
-        var heading = new StackPanel { Spacing = 4 };
-        heading.Children.Add(WorkshopHeading("Atelier de création de livrées", 17));
-        heading.Children.Add(WorkshopHeading("OpenDarkLivery", 45));
-        page.Children.Add(new Border { Child = heading, Classes = { "workshop-hero" }, Padding = new Thickness(24, 20) });
+        var main = new StackPanel { Spacing = 12 };
+        main.Children.Add(HomeCardRow("workshop-home-main",
+            HomeCard("Créer pour une voiture", "vehicle", () => BeginWorkshopCreation(false), primary: true),
+            HomeCard("Créer un design libre", "pen-nib", async () => await NewProjectAsync()),
+            HomeCard("Ouvrir un projet .odl", "folder-open", async () => await OpenWorkshopPicker())));
+        var advancedHeading = WorkshopHeading("Création avancée et importation", 14);
+        advancedHeading.Margin = new Thickness(0, 0, 0, 3);
+        main.Children.Add(advancedHeading);
+        main.Children.Add(HomeCardRow("workshop-home-advanced",
+            HomeCard("Importer un modèle 3D", "cube", async () => await ChooseStudioModel(), "OBJ, GLB, glTF"),
+            HomeCard("AutoMesh", "scan", async () => await ReconstructFromStandaloneUv(), "Reconstruire en 3D"),
+            HomeCard("Model Finder", "search", async () =>
+            {
+                if (await FindVehicleModel() is { } asset)
+                    await ShowStudioModelBinding(asset.Path, null, null, null, asset);
+            }, "Banques de modèles"),
+            HomeCard("ODL Connect", "arrows-opposite", async () => await ShowConnectAsync(), "Import Blender"),
+            HomeCard("Importer un gabarit", "landscape", async () =>
+            {
+                if (await PickWorkshopFile("Ouvrir un PSD ou XCF", LayeredFiles) is { } source)
+                    await OpenLayeredArtworkAsync(source);
+            }, "PSD / XCF")));
 
-        var body = new Grid { ColumnDefinitions = new("*,16,326"), RowDefinitions = new("Auto,Auto") };
-        var main = new StackPanel { Spacing = 13 };
-        var cards = new UniformGrid { Columns = 3 };
-        cards.Children.Add(ActionCard("Créer pour une voiture", "Partez du gabarit d’un véhicule et des ressources disponibles.",
-            "shapes", () => BeginWorkshopCreation(false), true));
-        cards.Children.Add(ActionCard("Créer un design libre", "Dessinez un motif vectoriel que vous pourrez appliquer à une voiture.",
-            "path", async () => await NewProjectAsync()));
-        cards.Children.Add(ActionCard("Ouvrir un projet .odl", "Reprenez une livrée ou un design existant.",
-            "import", async () => await OpenWorkshopPicker()));
-        main.Children.Add(cards);
-        main.Children.Add(WorkshopButton("Créer depuis un modèle 3D", async () => await ChooseStudioModel()));
-        main.Children.Add(WorkshopButton("Reconstruire un véhicule 3D indépendant", async () => await ReconstructFromStandaloneUv()));
-        main.Children.Add(WorkshopButton("Rechercher un modèle 3D sous licence", async () =>
+        var steps = new Grid { Classes = { "workshop-home-steps" }, ColumnDefinitions = new("Auto,*,Auto,*,Auto,*,Auto,*,Auto") };
+        for (var i = 0; i < WorkshopSteps.Length; i++)
         {
-            if (await FindVehicleModel() is { } asset)
-                await ShowStudioModelBinding(asset.Path, null, null, null, asset);
-        }));
-        main.Children.Add(WorkshopButton("Importer depuis Blender · ODL Connect", async () => await ShowConnectAsync()));
-        main.Children.Add(WorkshopButton("Créer depuis un PSD ou XCF", async () =>
-        {
-            if (await PickWorkshopFile("Ouvrir un PSD ou XCF", LayeredFiles) is { } source)
-                await OpenLayeredArtworkAsync(source);
-        }));
-
-        var path = new StackPanel { Spacing = 4, Children = { WorkshopHeading("Parcours guidé", 15), WorkshopProgress() } };
-        main.Children.Add(WorkshopPanel(path, 12));
-
-        var collections = new UniformGrid { Columns = 2 };
-        var recent = new StackPanel { Spacing = 7 };
-        recent.Children.Add(WorkshopHeading("Projets récents", 20));
-        AddWorkshopRecents(recent, 3);
-        recent.Children.Add(WorkshopButton("Voir tous les récents", ShowWorkshopRecent));
-        var games = new StackPanel { Spacing = 7 };
-        games.Children.Add(WorkshopHeading("Bibliothèque des jeux", 20));
-        var gameCards = new UniformGrid { Columns = 2 };
-        foreach (var game in LiveryGames.Profiles)
-        {
-            var entry = WorkshopButton(game.Name, () => BeginWorkshopCreation(false, game));
-            entry.Classes.Add("workshop-game");
-            entry.Margin = new Thickness(0, 0, 5, 5);
-            ToolTip.SetTip(entry, game.Status);
-            gameCards.Children.Add(entry);
+            var step = new TextBlock { Text = $"{i + 1}. {WorkshopSteps[i]}", FontSize = 14 };
+            Grid.SetColumn(step, 2 * i);
+            steps.Children.Add(step);
         }
-        games.Children.Add(gameCards);
-        collections.Children.Add(WorkshopPanel(recent, 13));
-        var gamesCard = WorkshopPanel(games, 13);
-        gamesCard.Margin = new Thickness(7, 0, 0, 0);
-        collections.Children.Add(gamesCard);
-        main.Children.Add(collections);
-        body.Children.Add(main);
-
-        var help = new StackPanel { Spacing = 12 };
-        help.Children.Add(WorkshopHeading("Créer pour une voiture", 20));
-        help.Children.Add(WorkshopSecondary("Choisissez un véhicule. ODL recherche les gabarits et associations déjà connus."));
-        help.Children.Add(new Separator());
-        help.Children.Add(WorkshopHeading("Disponibilité des ressources", 15));
-        AddStatus("UV + 3D compatible", "Le guide et le modèle autorisé sont associés et vérifiés.");
-        AddStatus("UV seulement", "Le gabarit permet de dessiner et de préparer l’export.");
-        AddStatus("Ressources à importer", "Un guide PNG compatible est requis.");
-        help.Children.Add(WorkshopButton("Démarrer la création", () => BeginWorkshopCreation(false), true));
-        if (_workshopEditorOpened) help.Children.Add(WorkshopButton("Revenir au projet en cours", ResumeWorkshopEditor));
-        var context = WorkshopPanel(help, 15);
-        Grid.SetColumn(context, 2);
-        body.Children.Add(context);
-        page.Children.Add(body);
-        body.SizeChanged += (_, e) =>
+        main.Children.Add(new Border
         {
-            var width = e.NewSize.Width;
-            var narrow = width < 1010;
-            Grid.SetRow(context, narrow ? 1 : 0);
-            Grid.SetColumn(context, narrow ? 0 : 2);
-            context.Margin = narrow ? new Thickness(0, 12, 0, 0) : default;
-            body.ColumnDefinitions[1].Width = new GridLength(narrow ? 0 : 16);
-            var contextWidth = narrow ? 0 : Math.Clamp(width * .23, 300, 435);
-            body.ColumnDefinitions[2].Width = new GridLength(contextWidth);
-            var mainWidth = width - contextWidth;
-            cards.Columns = mainWidth < 650 ? 1 : 3;
-            collections.Columns = mainWidth < 620 ? 1 : 2;
-        };
+            Classes = { "workshop-home-guide" },
+            Child = new StackPanel { Spacing = 12, Children = { WorkshopHeading("Parcours guidé", 16), steps } }
+        });
+        var page = new Border { Classes = { "workshop-home-panel" }, Child = main };
         SetWorkshopScreen(WorkshopScreen("Accueil", page), isHome: true);
-
-        void AddStatus(string title, string detail)
-        {
-            help.Children.Add(new StackPanel { Spacing = 3, Children = { WorkshopHeading(title, 13), WorkshopSecondary(detail) } });
-        }
     }
 
-    private static Button ActionCard(string title, string detail, string icon, Action click, bool major = false)
+    private static Grid HomeCardRow(string style, params Button[] cards)
     {
-        var card = WorkshopButton(title, click, major);
-        card.Classes.Add("workshop-action");
-        card.Margin = new Thickness(0, 0, 8, 0);
-        card.Content = new StackPanel
+        var row = new Grid { Classes = { style }, ColumnSpacing = 8 };
+        for (var i = 0; i < cards.Length; i++)
         {
-            Spacing = 6, Children =
-            {
-                new OpenDarkIcon { Key = icon, Width = 28, Height = 28, HorizontalAlignment = HorizontalAlignment.Left },
-                WorkshopHeading(title, 22), new TextBlock { Text = detail, FontSize = 16, TextWrapping = Avalonia.Media.TextWrapping.Wrap }
-            }
-        };
+            row.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            Grid.SetColumn(cards[i], i);
+            row.Children.Add(cards[i]);
+        }
+        return row;
+    }
+
+    private static Button HomeCard(string title, string icon, Action click, string? detail = null, bool primary = false)
+    {
+        var card = LiveryButton(title, click);
+        var advanced = detail != null;
+        card.Classes.Add("workshop-home-card");
+        if (advanced) card.Classes.Add("advanced");
+        if (primary) card.Classes.Add("primary");
+        var size = advanced ? 22 : 20;
+        var heading = WorkshopHeading(title, advanced ? 14 : 16);
+        heading.TextAlignment = advanced ? TextAlignment.Center : TextAlignment.Left;
+        if (advanced) heading.LineHeight = 20;
+        var face = new StackPanel { Spacing = advanced ? 9 : 8, IsHitTestVisible = false };
+        face.Children.Add(new OpenDarkIcon
+        {
+            Key = icon, Width = size, Height = size,
+            HorizontalAlignment = advanced ? HorizontalAlignment.Center : HorizontalAlignment.Left
+        });
+        face.Children.Add(heading);
+        if (detail != null)
+        {
+            var description = WorkshopSecondary(detail);
+            description.FontSize = 14;
+            description.LineHeight = 18;
+            description.TextAlignment = TextAlignment.Center;
+            face.Children.Add(description);
+            AutomationProperties.SetHelpText(card, detail);
+        }
+        card.Content = face;
         AutomationProperties.SetName(card, title);
         return card;
     }

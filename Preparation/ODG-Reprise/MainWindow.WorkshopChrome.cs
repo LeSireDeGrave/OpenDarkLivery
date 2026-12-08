@@ -19,55 +19,20 @@ public partial class MainWindow
     private StackPanel? _workshopResourcesPanel;
     private TextBlock? _workshopFooterContext;
     private bool _workshopNavCompact;
-    private Grid? _studioInspector;
+    private Grid? _studioInspector, _studioFrame;
+    private Grid? _studioLayerPanel;
+    private GridSplitter? _studioPanelSplitter, _studioWidthSplitter;
+    private bool _studioPanelsMounted;
+    private bool _studioPanelsStacked;
     private ContentControl? _studioLayers, _studioProperties;
-    private WrapPanel? _studioLayerActions;
     private ILayer? _studioSelectedLayer;
     private ComboBox? _studioLayerOutput;
     private NumericUpDown? _studioLayerOpacity;
     private ComboBox? _studioRasterBlend;
     private Control? _studioRasterMaskActions;
+    private TextBlock? _studioRasterMaskStatus;
+    private Button? _studioRemoveMask;
     private bool _refreshingStudioLayer;
-    private Button? _groupStudioLayers, _ungroupStudioLayers;
-
-    private ILayer[] SelectedStudioLayers() => (ObjectBrowserView.SelectedItems ?? Array.Empty<object>())
-        .OfType<ViewModels.ObjectBrowserLayerRowViewModel>().Select(row => row.Layer).Distinct().ToArray();
-
-    private void RefreshStudioGrouping()
-    {
-        if (_groupStudioLayers == null || _ungroupStudioLayers == null
-            || _viewModel?.Document is not Document { Livery: { } project } document) return;
-        var selected = SelectedStudioLayers();
-        _groupStudioLayers.IsVisible = selected.Length > 1 && selected.All(layer =>
-            ArtworkLayerRoles.ForLayer(document, layer) == ArtworkLayerRole.Decoration);
-        _ungroupStudioLayers.IsVisible = selected.Any(layer => project.Settings(layer).Group != null);
-    }
-
-    private void GroupStudioLayers(bool ungroup)
-    {
-        if (_viewModel?.Document is not Document { Livery: { } project } document || IsFinalArtworkPreview) return;
-        var selected = SelectedStudioLayers()
-            .Where(layer => ArtworkLayerRoles.ForLayer(document, layer) == ArtworkLayerRole.Decoration).ToArray();
-        if (!ungroup && selected.Length < 2 || selected.Length == 0) return;
-        var settings = (project.LayerSettings ?? []).ToDictionary(item => item.Layer);
-        string? group = null;
-        if (!ungroup)
-        {
-            var number = 1;
-            do group = $"Groupe de calques {number++}";
-            while (settings.Values.Any(item => item.Group == group));
-        }
-        foreach (var layer in selected)
-        {
-            var updated = project.Settings(layer) with { Group = group };
-            if (updated.Group == null && updated.Opacity == 1 && !updated.Export.HasValue && updated.Raster == null) settings.Remove(layer.Id);
-            else settings[layer.Id] = updated;
-        }
-        UpdateLiveryMetadata(document, project with { LayerSettings = settings.Count == 0 ? null : settings.Values.ToArray() },
-            ungroup ? "Dégrouper les calques" : "Grouper les calques");
-        RefreshStudioGrouping();
-    }
-
     private void ShowStudioLayerProperties(Document? document, ILayer? layer)
     {
         var host = ShapePropertiesView.FindControl<ContentControl>("StudioLayerPropertiesHost")!;
@@ -76,29 +41,38 @@ public partial class MainWindow
         _studioLayerOpacity = null;
         _studioRasterBlend = null;
         _studioRasterMaskActions = null;
+        _studioRasterMaskStatus = null;
+        _studioRemoveMask = null;
         host.Content = null;
-        if (document?.Livery is not { } project || layer == null) return;
+        ShapePropertiesView.FindControl<StackPanel>("ObjectPropertySections")!.IsVisible = layer == null;
+        if (document == null || layer == null) return;
+        var project = document.Livery;
         var role = ArtworkLayerRoles.ForLayer(document, layer);
         var body = new StackPanel { Spacing = 4, Margin = new Thickness(0, 0, 0, 5) };
-        body.Children.Add(WorkshopSecondary(project.IsRasterLayer(layer.Id) ? "Peinture raster · canal alpha" : ArtworkLayerRoles.Label(role)));
-        if (role is ArtworkLayerRole.Decoration or ArtworkLayerRole.BasePaint && !project.IsVariantLayer(layer.Id))
+        var title = WorkshopHeading(layer.Name, 15);
+        title.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(nameof(ILayer.Name)) { Source = layer });
+        body.Children.Add(title);
+        body.Children.Add(WorkshopSecondary(project?.IsRasterLayer(layer.Id) == true ? "Peinture raster" : ArtworkLayerRoles.Label(role)));
+        if (role is ArtworkLayerRole.Decoration or ArtworkLayerRole.BasePaint && project?.IsVariantLayer(layer.Id) != true
+            && project?.IsStudioChannel(layer.Id) != true)
         {
             _studioLayerOutput = new ComboBox
             {
-                ItemsSource = new[] { "Selon la visibilité", "Inclure à l’export", "Exclure de l’export" }
+                ItemsSource = new[] { "Inclure à l’export", "Exclure de l’export" }
             };
             Avalonia.Automation.AutomationProperties.SetName(_studioLayerOutput, "Contribution du calque à l’export");
             _studioLayerOutput.SelectionChanged += (_, _) =>
             {
-                if (!_refreshingStudioLayer && _studioLayerOutput?.SelectedIndex is >= 0 && document.Livery is { } current)
-                    UpdateSettings(current, current.Settings(layer) with { Export = _studioLayerOutput.SelectedIndex switch
-                    {
-                        1 => true, 2 => false, _ => null
-                    } }, "Contribution du calque à l’export");
+                if (_refreshingStudioLayer || _studioLayerOutput?.SelectedIndex is not (0 or 1)) return;
+                var include = _studioLayerOutput.SelectedIndex == 0;
+                if (document.Livery is { } current)
+                    UpdateSettings(current, current.Settings(layer) with { Export = include }, "Contribution du calque à l’export");
+                else _objectBrowser?.SetLayerExport(layer, include);
             };
+            body.Children.Add(WorkshopSecondary("Participation à l’export"));
             body.Children.Add(_studioLayerOutput);
         }
-        if (role == ArtworkLayerRole.Decoration)
+        if (role == ArtworkLayerRole.Decoration && project != null && !project.IsStudioChannel(layer.Id))
         {
             _studioLayerOpacity = new NumericUpDown { Minimum = 0, Maximum = 100, Increment = 5, FormatString = "0" };
             Avalonia.Automation.AutomationProperties.SetName(_studioLayerOpacity, "Opacité du calque (%)");
@@ -110,7 +84,7 @@ public partial class MainWindow
             };
             body.Children.Add(LiveryRow(WorkshopSecondary("Opacité (%)"), _studioLayerOpacity));
         }
-        if (project.IsRasterLayer(layer.Id))
+        if (project?.IsRasterLayer(layer.Id) == true)
         {
             _studioRasterBlend = new ComboBox { ItemsSource = new[] { "Normal", "Produit", "Écran", "Incrustation", "Obscurcir", "Éclaircir" } };
             Avalonia.Automation.AutomationProperties.SetName(_studioRasterBlend, "Mode de fusion raster");
@@ -121,8 +95,18 @@ public partial class MainWindow
                     UpdateSettings(current, settings with { Raster = raster with { Blend = (RasterBlend)_studioRasterBlend.SelectedIndex } }, "Fusion du calque raster");
             };
             body.Children.Add(LiveryRow(WorkshopSecondary("Fusion"), _studioRasterBlend));
-            _studioRasterMaskActions = LiveryRow(WorkshopButton("Masquer par la sélection", () => ApplyRasterLayerMask(document, layer, false)),
-                WorkshopButton("Retirer le masque", () => ApplyRasterLayerMask(document, layer, true)));
+            _studioRasterMaskStatus = WorkshopSecondary("");
+            _studioRemoveMask = LiveryButton("Retirer", () => ApplyRasterLayerMask(document, layer, true));
+            _studioRasterMaskActions = new StackPanel
+            {
+                Spacing = 5,
+                Children =
+                {
+                    WorkshopHeading("Masque", 14),
+                    _studioRasterMaskStatus,
+                    LiveryRow(LiveryButton("Créer depuis la sélection", () => ApplyRasterLayerMask(document, layer, false)), _studioRemoveMask)
+                }
+            };
             body.Children.Add(_studioRasterMaskActions);
         }
         host.Content = body;
@@ -139,7 +123,8 @@ public partial class MainWindow
 
     private void RefreshStudioLayerProperties(Document document)
     {
-        if (_studioSelectedLayer is not { } layer || document.Livery is not { } project) return;
+        if (_studioSelectedLayer is not { } layer) return;
+        var project = document.Livery;
         if (!document.Layers.Contains(layer))
         {
             ShowStudioLayerProperties(null, null);
@@ -148,44 +133,161 @@ public partial class MainWindow
         _refreshingStudioLayer = true;
         try
         {
-            var settings = project.Settings(layer);
+            var settings = project?.Settings(layer);
             if (_studioLayerOutput != null)
-                _studioLayerOutput.SelectedIndex = settings.Export switch { true => 1, false => 2, _ => 0 };
-            if (_studioLayerOpacity != null)
+                _studioLayerOutput.SelectedIndex = (project?.IsExportVisible(layer) ?? layer.IsVisibleForExport) ? 0 : 1;
+            if (_studioLayerOpacity != null && settings != null)
             {
                 _studioLayerOpacity.Value = (decimal)settings.Opacity * 100;
                 _studioLayerOpacity.IsEnabled = !layer.IsLocked;
             }
-            if (_studioRasterBlend != null && settings.Raster is { } raster)
+            if (_studioRasterBlend != null && settings?.Raster is { } raster)
             {
                 _studioRasterBlend.SelectedIndex = (int)raster.Blend;
                 _studioRasterBlend.IsEnabled = !layer.IsLocked;
             }
             if (_studioRasterMaskActions != null) _studioRasterMaskActions.IsEnabled = !layer.IsLocked;
+            if (_studioRasterMaskStatus != null && _studioRemoveMask != null)
+            {
+                var hasMask = RasterPaintLayers.Mask(layer) != null;
+                _studioRasterMaskStatus.Text = hasMask ? "Masque appliqué" : "Aucun masque";
+                _studioRemoveMask.IsEnabled = hasMask;
+            }
         }
         finally { _refreshingStudioLayer = false; }
+    }
+
+    private void ShowStudioGroupProperties(ViewModels.ObjectBrowserLayerGroup group)
+    {
+        var host = ShapePropertiesView.FindControl<ContentControl>("StudioLayerPropertiesHost")!;
+        ShapePropertiesView.FindControl<StackPanel>("ObjectPropertySections")!.IsVisible = false;
+        host.Content = new StackPanel
+        {
+            Spacing = 7,
+            Children =
+            {
+                WorkshopHeading(group.Name, 15),
+                WorkshopSecondary($"{group.Members.Length} calque(s)"),
+                WorkshopButton("Afficher ou masquer le groupe", () => _objectBrowser?.ToggleGroupVisibility(group)),
+                WorkshopButton("Isoler le groupe", () => _objectBrowser?.IsolateLayers(group.Members))
+            }
+        };
     }
 
     private Control CreateStudioFrame(Control canvas)
     {
         _studioLayers = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
         _studioProperties = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
-        _studioLayerActions = new WrapPanel { Margin = new Thickness(6, 0, 6, 3) };
-        var layers = new Grid { RowDefinitions = new("*,Auto"), Children = { _studioLayers, _studioLayerActions } };
-        Grid.SetRow(_studioLayerActions, 1);
-        var split = new GridSplitter { Height = 5, ResizeDirection = GridResizeDirection.Rows,
-            ResizeBehavior = GridResizeBehavior.PreviousAndNext, HorizontalAlignment = HorizontalAlignment.Stretch };
-        Grid.SetRow(split, 1);
-        Grid.SetRow(_studioProperties, 2);
-        _studioInspector = new Grid { Width = 318, RowDefinitions = new("11*,Auto,9*"), IsVisible = false,
-            Children = { layers, split, _studioProperties } };
+        var layers = new Grid { Children = { _studioLayers } };
+        _studioLayerPanel = layers;
+        _studioPanelSplitter = InspectorSplitter();
+        _studioWidthSplitter = InspectorSplitter();
+        _studioWidthSplitter.ResizeDirection = GridResizeDirection.Columns;
+        _studioWidthSplitter.IsVisible = false;
+        _studioInspector = new Grid { Name = "StudioInspector", IsVisible = false,
+            Children = { layers, _studioPanelSplitter, _studioProperties } };
+        _studioLayers.Name = "StudioLayers";
+        _studioProperties.Name = "StudioProperties";
+        foreach (var panel in new Control[] { layers, _studioProperties })
+            panel.Bind(panel is Panel ? Panel.BackgroundProperty : TemplatedControl.BackgroundProperty,
+                new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("PanelBackground"));
+        _studioPanelSplitter.DragCompleted += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(
+            () => SaveInspectorDimensions(false), Avalonia.Threading.DispatcherPriority.Loaded);
+        _studioWidthSplitter.DragCompleted += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(
+            () => SaveInspectorDimensions(true), Avalonia.Threading.DispatcherPriority.Loaded);
         var tools = CreateWorkshopTools();
         tools.IsVisible = false;
         Grid.SetColumn(canvas, 1);
-        Grid.SetColumn(_studioInspector, 2);
-        var frame = new Grid { ColumnDefinitions = new("Auto,*,Auto"), Children = { tools, canvas, _studioInspector } };
-        frame.SizeChanged += (_, e) => _studioInspector.Width = Math.Clamp(e.NewSize.Width * .25, 228, 360);
-        return frame;
+        Grid.SetColumn(_studioWidthSplitter, 2);
+        Grid.SetColumn(_studioInspector, 3);
+        _studioFrame = new Grid { ColumnDefinitions = new("Auto,*,0,0"), Children = { tools, canvas, _studioWidthSplitter, _studioInspector } };
+        _studioFrame.SizeChanged += (_, _) => ArrangeStudioInspectors();
+        return _studioFrame;
+
+        static GridSplitter InspectorSplitter() => new()
+        {
+            ResizeBehavior = GridResizeBehavior.PreviousAndNext, HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch, MinWidth = 0, MinHeight = 0
+        };
+    }
+
+    private void ArrangeStudioInspectors()
+    {
+        if (_studioFrame == null || _studioInspector == null || _studioLayerPanel == null
+            || _studioProperties == null || _studioWidthSplitter == null || _studioPanelSplitter == null) return;
+        var layout = _freeWorkshopLayout ?? DockShell.Layout;
+        var layers = _studioPanelsMounted && layout.StudioLayersVisible;
+        var properties = _studioPanelsMounted && layout.StudioPropertiesVisible;
+        var both = layers && properties;
+        var width = _studioFrame.Bounds.Width;
+        _studioPanelsStacked = both && (layout.StudioInspectorsStacked || width is > 0 and < 1020);
+        _studioInspector.IsVisible = _studioWidthSplitter.IsVisible = layers || properties;
+        _studioLayerPanel.IsVisible = layers;
+        _studioProperties.IsVisible = properties;
+        _studioPanelSplitter.IsVisible = both;
+        _studioFrame.ColumnDefinitions[2].Width = new GridLength(layers || properties ? 5 : 0);
+        var desired = both && !_studioPanelsStacked ? layout.StudioLayersWidth + layout.StudioPropertiesWidth + 5 :
+            layers && properties ? layout.StudioInspectorStackWidth ?? Math.Max(layout.StudioLayersWidth, layout.StudioPropertiesWidth) :
+            layers ? layout.StudioLayersWidth : layout.StudioPropertiesWidth;
+        _studioFrame.ColumnDefinitions[3].Width = new GridLength(layers || properties
+            ? Math.Min(desired, width > 0 ? Math.Max(190, width - (both && !_studioPanelsStacked ? 410 : 280)) : desired) : 0);
+
+        _studioInspector.ColumnDefinitions.Clear();
+        _studioInspector.RowDefinitions.Clear();
+        foreach (var child in _studioInspector.Children) { Grid.SetColumn(child, 0); Grid.SetRow(child, 0); }
+        if (_studioPanelsStacked)
+        {
+            _studioInspector.RowDefinitions.Add(new(new GridLength(layout.StudioInspectorStackShare, GridUnitType.Star)) { MinHeight = 110 });
+            _studioInspector.RowDefinitions.Add(new(new GridLength(5)));
+            _studioInspector.RowDefinitions.Add(new(new GridLength(1 - layout.StudioInspectorStackShare, GridUnitType.Star)) { MinHeight = 110 });
+            _studioPanelSplitter.ResizeDirection = GridResizeDirection.Rows;
+            Grid.SetRow(_studioPanelSplitter, 1);
+            Grid.SetRow(_studioProperties, 2);
+        }
+        else if (both)
+        {
+            _studioInspector.ColumnDefinitions.Add(new(new GridLength(layout.StudioLayersWidth, GridUnitType.Star)) { MinWidth = 155 });
+            _studioInspector.ColumnDefinitions.Add(new(new GridLength(5)));
+            _studioInspector.ColumnDefinitions.Add(new(new GridLength(layout.StudioPropertiesWidth, GridUnitType.Star)) { MinWidth = 190 });
+            _studioPanelSplitter.ResizeDirection = GridResizeDirection.Columns;
+            Grid.SetColumn(_studioPanelSplitter, 1);
+            Grid.SetColumn(_studioProperties, 2);
+        }
+    }
+
+    private void SaveInspectorDimensions(bool widthChange)
+    {
+        if (_freeWorkshopLayout is not { } layout || _studioLayerPanel == null || _studioProperties == null
+            || _studioInspector == null) return;
+        if (_studioPanelsStacked && !widthChange)
+        {
+            var height = _studioLayerPanel.Bounds.Height + _studioProperties.Bounds.Height;
+            if (height > 0) layout.StudioInspectorStackShare = Math.Clamp(_studioLayerPanel.Bounds.Height / height, .18, .82);
+        }
+        else if (_studioPanelsStacked) layout.StudioInspectorStackWidth = _studioInspector.Bounds.Width;
+        else
+        {
+            if (layout.StudioLayersVisible) layout.StudioLayersWidth = Math.Max(155, _studioLayerPanel.Bounds.Width);
+            if (layout.StudioPropertiesVisible) layout.StudioPropertiesWidth = Math.Max(190, _studioProperties.Bounds.Width);
+        }
+        _layoutSaveTimer.Stop();
+        _layoutSaveTimer.Start();
+    }
+
+    private void SetStudioInspectorVisibility(string panel, bool visible)
+    {
+        if (_freeWorkshopLayout is not { } layout) return;
+        if (panel == "objects") layout.StudioLayersVisible = visible;
+        else layout.StudioPropertiesVisible = visible;
+        ApplyStudioInspectorPreferences();
+    }
+
+    private void ApplyStudioInspectorPreferences()
+    {
+        ArrangeStudioInspectors();
+        UpdatePanelMenu();
+        _layoutSaveTimer.Stop();
+        _layoutSaveTimer.Start();
     }
 
     private Control CreateWorkshopTools()
@@ -240,10 +342,11 @@ public partial class MainWindow
 
     private void SetStudioPanels(bool visible)
     {
-        _studioInspector!.IsVisible = _workshopCreationTools!.IsVisible = visible;
-        ShapePropertiesView.FindControl<Button>("HidePropertiesButton")!.IsVisible = !visible;
+        _studioPanelsMounted = visible;
+        _workshopCreationTools!.IsVisible = visible;
         ShapePropertiesView.FindControl<Panel>("PropertiesIllustration")!.IsVisible = !visible;
         DockShell.SetStudioPanels(visible ? _studioLayers : null, visible ? _studioProperties : null);
+        ArrangeStudioInspectors();
     }
 
     private void OnToggleStudioNavigation(object? sender, RoutedEventArgs e)

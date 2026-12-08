@@ -24,6 +24,8 @@ internal sealed class OdlScene
     public BlenderLink? BlenderLink { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LayeredSource? LayeredSource { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? BrowserFolders { get; init; }
     public required Guid Id { get; init; }
     public required string Title { get; init; }
     public required string Author { get; init; }
@@ -57,7 +59,9 @@ internal sealed record OdlStoredStudio(StudioShot[] Shots, StudioKey[] Keys, dou
 }
 internal sealed record OdlStoredStudioAsset(Guid Id, string Name, StudioAssetKind Kind, string[] Parts);
 internal sealed record OdlPage(double X, double Y, double Width, double Height);
-internal sealed record OdlLayer(Guid Id, string Name, string Color, bool Visible, bool Locked, Guid[] Children);
+internal sealed record OdlLayer(Guid Id, string Name, string Color, bool Visible, bool Locked, Guid[] Children,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ExportVisibility = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BrowserFolder = null);
 internal sealed record OdlGroup(string Name, bool IsVisible, bool IsLocked, DynamicArrayParameters? Array);
 internal sealed record OdlTextBox(double Width, double Height);
 internal sealed class OdlNode

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Input;
@@ -31,14 +32,17 @@ public partial class ObjectBrowserControl : UserControl
     private readonly Expander _compactProperties;
     private readonly Button _creationLayersTab;
     private readonly Button _technicalLayersTab;
-    private ObjectBrowserShapeRowViewModel? _draggedRow;
+    private ObjectBrowserRowViewModel? _draggedRow;
     private Avalonia.Point _dragStart;
     private bool _dragStarted;
     private PointerPressedEventArgs? _dragPress;
     private static readonly DataFormat<IShape> ShapeFormat = DataFormat.CreateInProcessFormat<IShape>("odg-shape");
+    private static readonly DataFormat<ILayer> LayerFormat = DataFormat.CreateInProcessFormat<ILayer>("odl-layer");
     private ObjectBrowserLayerRowViewModel? _dropTargetRow;
+    private Control? _dropTargetFolder;
     private ObjectBrowserViewModel? _browser;
     private Guid[] _layersBeforeRebuild = Array.Empty<Guid>();
+    private string[] _foldersBeforeRebuild = [];
     private bool _restoringSelection;
 
     public ObjectBrowserControl()
@@ -57,7 +61,9 @@ public partial class ObjectBrowserControl : UserControl
         DragDrop.AddDropHandler(_objectBrowserList, OnBrowserDrop);
         _objectBrowserList.AddHandler(PointerPressedEvent, OnLayerNamePointerPressed, RoutingStrategies.Tunnel);
         _objectBrowserList.AddHandler(PointerPressedEvent, OnLayerContextPointerPressed, RoutingStrategies.Tunnel);
+        _objectBrowserList.AddHandler(PointerPressedEvent, OnBrowserPointerPressed, RoutingStrategies.Tunnel);
         DataContextChanged += OnBrowserDataContextChanged;
+        UpdateLayerActions();
     }
 
     public IList? SelectedItems => _objectBrowserList.SelectedItems;
@@ -90,7 +96,7 @@ public partial class ObjectBrowserControl : UserControl
     private void OnTechnicalSectionClick(object? sender, RoutedEventArgs e) => _browser?.ToggleTechnicalSection();
     private void OnLayerGroupClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: ObjectBrowserLayerGroup group }) _browser?.ToggleLayerGroup(group.Name);
+        if (sender is Control { DataContext: ObjectBrowserLayerGroup group }) _browser?.ToggleLayerGroup(group.Key);
         e.Handled = true;
     }
 
@@ -112,6 +118,11 @@ public partial class ObjectBrowserControl : UserControl
             var index = _objectBrowserList.Items.IndexOf(row);
             if (index >= 0) _objectBrowserList.Selection.Select(index);
         }
+        foreach (var row in selected.OfType<ObjectBrowserLayerGroup>())
+        {
+            var index = _objectBrowserList.Items.IndexOf(row);
+            if (index >= 0) _objectBrowserList.Selection.Select(index);
+        }
     }
 
     public IEnumerable Items => _objectBrowserList.Items;
@@ -127,6 +138,8 @@ public partial class ObjectBrowserControl : UserControl
     private string _mergeLayersHeader = "Fusionner les calques sélectionnés";
     private string? _mergeLayersReason;
     internal ContextMenu? LayerContextMenu { get; private set; }
+    internal Action<ILayer, bool>? EditRasterMask { get; set; }
+    internal Action<bool>? EditSelectedObjects { get; set; }
 
     public void SetMergeLayersCommand(System.Windows.Input.ICommand command,
         string header = "Fusionner les calques sélectionnés", string? reason = null)
@@ -141,21 +154,9 @@ public partial class ObjectBrowserControl : UserControl
 
     private void OnLayerContextPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(_objectBrowserList).Properties.IsRightButtonPressed ||
-            FindRow<ObjectBrowserLayerRowViewModel>(e.Source) is not { } row) return;
-        // A selected row must keep the persistent selection, including over its name editor.
-        if (SelectedItems?.Contains(row) != true) _objectBrowserList.SelectedItem = row;
-        // Selecting an unselected layer can switch the shared footer command.
-        if (_mergeLayersCommand is not { } command) return;
-        LayerContextMenu?.Close();
-        // Share only the command. A fresh control is owned by each popup's visual tree.
-        var menu = new ContextMenu();
-        var item = new MenuItem { Header = _mergeLayersHeader, Command = command, IsEnabled = command.CanExecute(null) };
-        ToolTip.SetTip(item, _mergeLayersReason ?? _mergeLayersHeader);
-        menu.Items.Add(item);
-        ToolTip.SetTip(menu, _mergeLayersReason ?? _mergeLayersHeader);
-        LayerContextMenu = menu;
-        menu.Open(_objectBrowserList.ContainerFromItem(row) ?? _objectBrowserList);
+        if (!e.GetCurrentPoint(_objectBrowserList).Properties.IsRightButtonPressed || e.Source is not Visual source ||
+            source.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault() is not { DataContext: { } row }) return;
+        OpenLayerMenu(row);
         e.Handled = true;
     }
 
@@ -164,7 +165,9 @@ public partial class ObjectBrowserControl : UserControl
     private void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         // Rehydrating rows must not activate a layer or replay an object-selection gesture.
-        if (!_restoringSelection) BrowserSelectionChanged?.Invoke(this, e);
+        if (_restoringSelection) return;
+        UpdateLayerActions();
+        BrowserSelectionChanged?.Invoke(this, e);
     }
 
     private void OnBrowserDataContextChanged(object? sender, EventArgs e)
@@ -182,12 +185,15 @@ public partial class ObjectBrowserControl : UserControl
             _browser.RowsRebuilding += RememberLayerSelection;
             _browser.RowsRebuilt += RestoreBrowserSelection;
         }
+        UpdateLayerActions();
     }
 
     private void RememberLayerSelection()
     {
         _layersBeforeRebuild = (SelectedItems ?? Array.Empty<object>())
             .OfType<ObjectBrowserLayerRowViewModel>().Select(row => row.Layer.Id).ToArray();
+        _foldersBeforeRebuild = (SelectedItems ?? Array.Empty<object>())
+            .OfType<ObjectBrowserLayerGroup>().Select(row => row.Key).ToArray();
         _restoringSelection = true;
     }
 
@@ -199,12 +205,15 @@ public partial class ObjectBrowserControl : UserControl
             var layers = _browser.Rows.OfType<ObjectBrowserLayerRowViewModel>().ToDictionary(row => row.Layer.Id);
             // Object selection remains owned by the existing selection service via these row states.
             RestoreSelection(_layersBeforeRebuild.Where(layers.ContainsKey).Select(id => (object)layers[id])
-                .Concat(_browser.Rows.OfType<ObjectBrowserShapeRowViewModel>().Where(row => row.IsSelected)));
+                .Concat(_browser.Rows.OfType<ObjectBrowserShapeRowViewModel>().Where(row => row.IsSelected))
+                .Concat(_browser.Rows.OfType<ObjectBrowserLayerGroup>().Where(row => _foldersBeforeRebuild.Contains(row.Key))));
         }
         finally
         {
             _layersBeforeRebuild = Array.Empty<Guid>();
+            _foldersBeforeRebuild = [];
             _restoringSelection = false;
+            UpdateLayerActions();
         }
     }
 
@@ -222,7 +231,11 @@ public partial class ObjectBrowserControl : UserControl
 
     private void OnBrowserPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        _draggedRow = FindRow<ObjectBrowserShapeRowViewModel>(e.Source);
+        _draggedRow = null;
+        if (!e.GetCurrentPoint(_objectBrowserList).Properties.IsLeftButtonPressed) return;
+        if (e.Source is Visual source && source.GetSelfAndVisualAncestors().TakeWhile(item => item != _objectBrowserList).Any(item => item is Button or TextBox))
+            return;
+        _draggedRow = FindRow<ObjectBrowserRowViewModel>(e.Source);
         _dragPress = e;
         _dragStart = e.GetPosition(_objectBrowserList); _dragStarted = false;
     }
@@ -234,7 +247,9 @@ public partial class ObjectBrowserControl : UserControl
         if (Math.Abs(point.X - _dragStart.X) < 5 && Math.Abs(point.Y - _dragStart.Y) < 5) return;
         _dragStarted = true;
         if (_dragPress == null) return;
-        var item = new DataTransferItem(); item.Set(ShapeFormat, _draggedRow.Shape);
+        var item = new DataTransferItem();
+        if (_draggedRow.Shape is { } shape) item.Set(ShapeFormat, shape);
+        else item.Set(LayerFormat, _draggedRow.Layer);
         var data = new DataTransfer(); data.Add(item);
         await DragDrop.DoDragDropAsync(_dragPress, data, DragDropEffects.Move);
         _draggedRow = null; _dragPress = null; _dragStarted = false;
@@ -243,23 +258,42 @@ public partial class ObjectBrowserControl : UserControl
     private void OnBrowserDragOver(object? sender, DragEventArgs e)
     {
         var shape = e.DataTransfer.TryGetValue(ShapeFormat);
+        var source = e.DataTransfer.TryGetValue(LayerFormat);
         var row = FindRow<ObjectBrowserLayerRowViewModel>(e.Source);
         var layer = row?.Layer;
-        var allowed = shape != null && layer != null && DataContext is ObjectBrowserViewModel vm &&
-                      new LayerTransferService().CanMove(GetDocument(vm), shape, layer);
+        var group = FindRow<ObjectBrowserLayerGroup>(e.Source);
+        var allowed = _browser is { } vm && (source != null &&
+            (layer != null && vm.CanReorder(source, layer) || group != null && vm.CanMoveIntoFolder(source, group))
+            || shape != null && layer != null && new LayerTransferService().CanMove(vm.Document, shape, layer));
         SetDropTarget(allowed ? row : null);
+        SetFolderDropTarget(allowed && group != null ? _objectBrowserList.ContainerFromItem(group) as Control : null);
         e.DragEffects = allowed ? DragDropEffects.Move : DragDropEffects.None;
         e.Handled = true;
     }
 
-    private void OnBrowserDragLeave(object? sender, DragEventArgs e) => SetDropTarget(null);
+    private void OnBrowserDragLeave(object? sender, DragEventArgs e)
+    {
+        SetDropTarget(null);
+        SetFolderDropTarget(null);
+    }
 
     private void OnBrowserDrop(object? sender, DragEventArgs e)
     {
         var shape = e.DataTransfer.TryGetValue(ShapeFormat);
-        var layer = FindRow<ObjectBrowserLayerRowViewModel>(e.Source)?.Layer;
+        var row = FindRow<ObjectBrowserLayerRowViewModel>(e.Source);
+        var layer = row?.Layer;
+        if (_browser is { } browser && e.DataTransfer.TryGetValue(LayerFormat) is { } source)
+        {
+            if (row != null && _objectBrowserList.ContainerFromItem(row) is Control container)
+            {
+                var below = e.GetPosition(container).Y >= container.Bounds.Height / 2;
+                browser.ReorderLayer(source, row.Layer, below == (row.UpDirection < 0));
+            }
+            else if (FindRow<ObjectBrowserLayerGroup>(e.Source) is { } group) browser.MoveIntoFolder(source, group);
+        }
         if (shape != null && layer != null && DataContext is ObjectBrowserViewModel vm) vm.MoveShapeToLayer(shape, layer);
         SetDropTarget(null);
+        SetFolderDropTarget(null);
         e.Handled = true;
     }
 
@@ -269,14 +303,20 @@ public partial class ObjectBrowserControl : UserControl
         _dropTargetRow?.SetDropTarget(false); _dropTargetRow = row; _dropTargetRow?.SetDropTarget(true);
     }
 
+    private void SetFolderDropTarget(Control? control)
+    {
+        if (ReferenceEquals(_dropTargetFolder, control)) return;
+        _dropTargetFolder?.Classes.Remove("layer-folder-target");
+        _dropTargetFolder = control;
+        _dropTargetFolder?.Classes.Add("layer-folder-target");
+    }
+
     private static T? FindRow<T>(object? source) where T : class
     {
         for (var control = source as Control; control != null; control = control.Parent as Control)
             if (control.DataContext is T row) return row;
         return null;
     }
-
-    private static IDocument GetDocument(ObjectBrowserViewModel vm) => vm.Document;
 
     private void OnHideClick(object? sender, RoutedEventArgs e) =>
         HideRequested?.Invoke(this, e);
@@ -294,20 +334,15 @@ public partial class ObjectBrowserControl : UserControl
     private void OnLayerDownClick(object? sender, RoutedEventArgs e) => MoveBrowserLayer(sender, e, -1);
     private void MoveBrowserLayer(object? sender, RoutedEventArgs e, int direction)
     {
-        if (sender is Control { DataContext: ObjectBrowserLayerRowViewModel row })
-            (DataContext as ObjectBrowserViewModel)?.MoveLayer(row.Layer, direction * row.UpDirection);
+        _browser?.MoveLayers(ExplicitLayerSelection(), direction > 0);
         e.Handled = true;
     }
     private void OnDuplicateLayerClick(object? sender, RoutedEventArgs e)
     {
-        if (Layer(sender) is { } layer)
-        {
-            if (DuplicateLayerRequested != null) DuplicateLayerRequested.Invoke(this, new LayerRequestedEventArgs(layer));
-            else _browser?.DuplicateLayer(layer);
-        }
+        if (SelectedLayerRow is { } row) Duplicate(row.Layer);
         e.Handled = true;
     }
-    private void OnDeleteLayerClick(object? sender, RoutedEventArgs e) { if (Layer(sender) is { } layer) DeleteLayerRequested?.Invoke(this, new LayerRequestedEventArgs(layer)); e.Handled = true; }
+    private void OnDeleteLayerClick(object? sender, RoutedEventArgs e) { if (SelectedLayerRow is { } row) DeleteLayerRequested?.Invoke(this, new LayerRequestedEventArgs(row.Layer)); e.Handled = true; }
     private static ILayer? Layer(object? sender) => (sender as Control)?.DataContext is ObjectBrowserLayerRowViewModel row ? row.Layer : null;
 
     private void OnGroupToggleClick(object? sender, RoutedEventArgs e)

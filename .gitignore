@@ -53,7 +53,9 @@ AGENTS.md
 
 # Local qualification sources, projects, fixtures and recipes.
 /tests/
-/Preparation/ODG-Reprise/Tests/
+/Preparation/ODG-Reprise/Tests/*
+!/Preparation/ODG-Reprise/Tests/WorkshopHomeTests.cs
+!/Preparation/ODG-Reprise/Tests/WorkshopLayersTests.cs
 /Preparation/ODG-Reprise/TestVisibility.cs
 /Preparation/ODG-Reprise/MainWindow.StainedGlassDemo.cs
 **/TestData/

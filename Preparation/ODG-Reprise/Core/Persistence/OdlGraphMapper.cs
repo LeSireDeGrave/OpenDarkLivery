@@ -154,9 +154,11 @@ internal static class OdlGraphMapper
             Atlases = standaloneAtlas ? null : doc.StudioAtlases?.Capture(captureBlobs ? blobs : null),
             Presentation = standaloneAtlas || doc.Presentation == null ? null : OdlStoredStudio.Capture(doc.Presentation, captureBlobs ? blobs : null),
             LayeredSource = doc.LayeredSource,
+            BrowserFolders = doc.BrowserFolders.Length == 0 ? null : doc.BrowserFolders,
             Id = doc.OdlId, Title = doc.Title, Author = doc.Author, Created = doc.Created, Modified = doc.Modified,
             Page = new(doc.PageBounds.MinX, doc.PageBounds.MinY, doc.WidthMm, doc.HeightMm), ActiveLayer = doc.ActiveLayerId,
-            Layers = doc.Layers.Select(l => new OdlLayer(l.Id, l.Name, l.Color, l.IsVisible, l.IsLocked, l.Shapes.Select(s => s.Id).ToArray())).ToList(),
+            Layers = doc.Layers.Select(l => new OdlLayer(l.Id, l.Name, l.Color, l.IsVisible, l.IsLocked,
+                l.Shapes.Select(s => s.Id).ToArray(), l.ExportVisibility, l.BrowserFolder)).ToList(),
             Objects = nodes, Resources = resources,
             Guides = doc.Guides.Select(g => new WorkspaceGuideData { Id = g.Id, Orientation = g.Orientation,
                 PositionMm = g.PositionMm, IsVisible = g.IsVisible, IsLocked = g.IsLocked }).ToList()
@@ -314,7 +316,8 @@ internal static class OdlGraphMapper
             Created = s.Created, Modified = s.Modified, WidthMm = s.Page.Width, HeightMm = s.Page.Height,
             PageOriginXmm = s.Page.X, PageOriginYmm = s.Page.Y, ActiveLayerId = s.ActiveLayer, Guides = s.Guides,
             Layers = s.Layers.Select(l => new LayerData { Id = l.Id, Name = l.Name, Color = l.Color,
-                IsVisible = l.Visible, IsLocked = l.Locked, Shapes = null!, Nodes = l.Children.Select(id => Expand(id, 0)).ToList() }).ToList() };
+                IsVisible = l.Visible, IsLocked = l.Locked, ExportVisibility = l.ExportVisibility,
+                BrowserFolder = l.BrowserFolder, Shapes = null!, Nodes = l.Children.Select(id => Expand(id, 0)).ToList() }).ToList() };
         OdlArchive.Require(visited.Count == table.Count && s.Layers.Any(l => l.Id == s.ActiveLayer), "Nœud orphelin ou calque actif absent.");
         PersistenceValidation.Validate(validation, validation.FormatVersion, pixels);
         // Linked text supports must exist and must themselves be graphical paths.
@@ -369,7 +372,8 @@ internal static class OdlGraphMapper
         doc.Clear();
         foreach (var l in validation.Layers)
         {
-            var layer = new Layer(l.Name, l.Color, l.Id) { IsVisible = l.IsVisible, IsLocked = l.IsLocked };
+            var layer = new Layer(l.Name, l.Color, l.Id)
+            { IsVisible = l.IsVisible, IsLocked = l.IsLocked, ExportVisibility = l.ExportVisibility, BrowserFolder = l.BrowserFolder };
             foreach (var data in l.Nodes!)
             {
                 var root = RestoreNode(data);
@@ -394,6 +398,10 @@ internal static class OdlGraphMapper
         }
         doc.ActiveLayerId = s.ActiveLayer;
         doc.LayeredSource = s.LayeredSource;
+        doc.BrowserFolders = s.BrowserFolders ?? [];
+        OdlArchive.Require(doc.BrowserFolders.All(name => !string.IsNullOrWhiteSpace(name) && !name.Contains('\0'))
+            && doc.BrowserFolders.Distinct(StringComparer.Ordinal).Count() == doc.BrowserFolders.Length
+            && doc.Layers.All(layer => layer.BrowserFolder?.Contains('\0') != true), "Dossiers de calques invalides.");
         doc.PageBounds = new ShapeBounds(s.Page.X, s.Page.Y, s.Page.X + s.Page.Width, s.Page.Y + s.Page.Height);
         foreach (var g in s.Guides) doc.Guides.Add(new WorkspaceGuide(g.Orientation, g.PositionMm, g.Id) { IsLocked = g.IsLocked, IsVisible = g.IsVisible });
         foreach (var (id, bytes) in originals) doc.OdlOriginalImages.Add(id, bytes);

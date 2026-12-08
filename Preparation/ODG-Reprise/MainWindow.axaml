@@ -33,28 +33,78 @@
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
             <Setter Property="BorderThickness" Value="0,0,1,0" />
         </Style>
-        <Style Selector="Border.workshop-hero">
-            <Setter Property="Background" Value="{DynamicResource ShellRacingHeadingBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="BorderThickness" Value="3,0,0,0" />
-            <Setter Property="CornerRadius" Value="6" />
+        <Style Selector="ScrollViewer.workshop-home-canvas">
+            <Setter Property="Background" Value="{DynamicResource WorkshopHomeCanvas}" />
         </Style>
-        <Style Selector="Border.workshop-hero TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource ShellRacingHeadingInkBrush}" />
+        <Style Selector="Border.workshop-home-panel">
+            <Setter Property="Background" Value="{DynamicResource WorkshopHomeSurface}" />
+            <Setter Property="Margin" Value="15,14,18,11" />
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="CornerRadius" Value="13" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <Style Selector="Border.workshop-home-guide">
+            <Setter Property="Background" Value="{DynamicResource WorkshopHomeGuide}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,16,12,12" />
+            <Setter Property="MinHeight" Value="86" />
         </Style>
         <Style Selector="Button.workshop-command">
             <Setter Property="FontSize" Value="15" />
             <Setter Property="MinHeight" Value="42" />
             <Setter Property="Padding" Value="13,9" />
         </Style>
-        <Style Selector="Button.workshop-action">
-            <Setter Property="MinHeight" Value="140" />
-            <Setter Property="Padding" Value="18,14" />
+        <Style Selector="Button.workshop-home-card">
+            <Setter Property="Background" Value="{DynamicResource WorkshopHomeCard}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="MinHeight" Value="78" />
+            <Setter Property="Padding" Value="11,9" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="VerticalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter x:Name="PART_ContentPresenter"
+                        Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}"
+                        BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}"
+                        HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                        VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                        Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                </ControlTemplate>
+            </Setter>
         </Style>
-        <Style Selector="Button.workshop-nav, Button.workshop-entry, Button.workshop-game">
+        <Style Selector="Button.workshop-home-card.advanced">
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="MinHeight" Value="116" />
+            <Setter Property="Padding" Value="5,9,5,7" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+        </Style>
+        <Style Selector="Button.workshop-home-card:pointerover">
+            <Setter Property="Background" Value="{DynamicResource HoverBackground}" />
+        </Style>
+        <Style Selector="Button.workshop-home-card:pressed">
+            <Setter Property="Background" Value="{DynamicResource PressedBackground}" />
+        </Style>
+        <Style Selector="Button.workshop-home-card.primary">
+            <Setter Property="Background" Value="{DynamicResource WorkshopHomePrimary}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
+        </Style>
+        <Style Selector="Button.workshop-home-card.primary:pointerover">
+            <Setter Property="Background" Value="{DynamicResource AccentButtonBackgroundPointerOver}" />
+        </Style>
+        <Style Selector="Button.workshop-home-card.primary:pressed">
+            <Setter Property="Background" Value="{DynamicResource AccentButtonBackgroundPressed}" />
+        </Style>
+        <Style Selector="Button.workshop-home-card:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+        </Style>
+        <Style Selector="Button.workshop-nav, Button.workshop-entry">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
         </Style>

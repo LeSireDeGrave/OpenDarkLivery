@@ -45,7 +45,7 @@ public sealed record SvgExportOptions
         foreach (var layer in source.Layers)
         {
             if (Scope == SvgExportScope.Layer && layer.Id != LayerId) continue;
-            var copy = new Layer(layer.Name,layer.Color,layer.Id) { IsVisible=layer.IsVisible, IsLocked=layer.IsLocked, };
+            var copy = new Layer(layer.Name,layer.Color,layer.Id) { IsVisible=layer.IsVisibleForExport, IsLocked=layer.IsLocked, };
             foreach (var shape in layer.Shapes)
                 if (Copy(shape,Scope != SvgExportScope.Selection) is { } item) copy.AddShape(item);
             if (copy.Shapes.Count > 0 || Scope != SvgExportScope.Selection) result.AddLayer(copy);

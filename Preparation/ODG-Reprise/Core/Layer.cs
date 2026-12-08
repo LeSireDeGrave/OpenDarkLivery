@@ -39,6 +39,9 @@ public interface ILayer : INotifyPropertyChanged
 
     bool IsVisible { get; set; }
     bool IsLocked { get; set; }
+    bool? ExportVisibility { get; set; }
+    bool IsVisibleForExport => ExportVisibility ?? IsVisible;
+    string? BrowserFolder { get; set; }
 
 
 
@@ -61,6 +64,8 @@ public sealed class Layer : ILayer
     private string _color;
     private bool _isVisible;
     private bool _isLocked;
+    private bool? _exportVisibility;
+    private string? _browserFolder;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -127,6 +132,28 @@ public sealed class Layer : ILayer
                 _isLocked = value;
                 OnPropertyChanged(nameof(IsLocked));
             }
+        }
+    }
+
+    public bool? ExportVisibility
+    {
+        get => _exportVisibility;
+        set
+        {
+            if (_exportVisibility == value) return;
+            _exportVisibility = value;
+            OnPropertyChanged(nameof(ExportVisibility));
+        }
+    }
+
+    public string? BrowserFolder
+    {
+        get => _browserFolder;
+        set
+        {
+            if (_browserFolder == value) return;
+            _browserFolder = value;
+            OnPropertyChanged(nameof(BrowserFolder));
         }
     }
 

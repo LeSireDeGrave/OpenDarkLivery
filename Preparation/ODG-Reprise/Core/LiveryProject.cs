@@ -149,7 +149,7 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
     internal double LayerOpacity(ILayer layer) => LayerSettings?.FirstOrDefault(settings => settings.Layer == layer.Id)?.Opacity ?? 1;
 
     internal bool IsExportVisible(ILayer layer) =>
-        LayerSettings?.FirstOrDefault(settings => settings.Layer == layer.Id)?.Export ?? layer.IsVisible;
+        LayerSettings?.FirstOrDefault(settings => settings.Layer == layer.Id)?.Export ?? layer.IsVisibleForExport;
 
     internal bool IncludesPaintLayer(ILayer layer, LiveryVariant? variant) =>
         !IsTechnical(layer.Id) && !IsStudioChannel(layer.Id)

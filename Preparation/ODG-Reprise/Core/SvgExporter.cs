@@ -67,7 +67,7 @@ public sealed partial class SvgExporter : IExporter
             writer.WriteAttributeString("inkscape", "label", "http://www.inkscape.org/namespaces/inkscape", layer.Name);
             writer.WriteAttributeString("odg", "color", "https://opendarkgrave.org/namespaces/odg", layer.Color);
             writer.WriteAttributeString("odg", "locked", "https://opendarkgrave.org/namespaces/odg", layer.IsLocked ? "true" : "false");
-            if (!layer.IsVisible) writer.WriteAttributeString("display", "none");
+            if (!layer.IsVisibleForExport) writer.WriteAttributeString("display", "none");
             var rasterPlan=RasterComposition.Plan(layer.Shapes.ToArray());
             foreach (var shape in layer.Shapes) WriteShape(writer, shape, texts,rasterPlan);
             writer.WriteEndElement();

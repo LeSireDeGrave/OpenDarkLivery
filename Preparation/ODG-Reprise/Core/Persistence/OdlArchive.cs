@@ -35,8 +35,7 @@ internal static class OdlArchive
         var expected = JsonSerializer.SerializeToElement(snapshot.Scene, Json);
         var actual = JsonSerializer.SerializeToElement(rebuilt.Scene, Json);
         Require(Equivalent(expected, actual), "Propriété graphique non conservée : " + FirstDifference(expected, actual) + ". Sauvegarde refusée.");
-        var version = NeedsV5(snapshot.Scene) ? 5 : NeedsV4(snapshot.Scene)
-            ? 4 : snapshot.Scene.Livery == null ? 2 : 3;
+        var version = SceneVersion(snapshot.Scene);
         ValidateBlobs(snapshot.Blobs, version);
         var document = JsonSerializer.SerializeToUtf8Bytes(snapshot.Scene, Json);
         var manifest = new OdlManifest("OpenDarkLivery", version, snapshot.Scene.Id, Hash(document));
@@ -69,7 +68,7 @@ internal static class OdlArchive
             }
             Require(entries.ContainsKey("manifest.json") && entries.ContainsKey("document.json"), "Manifeste/document absent.");
             var manifest = Parse<OdlManifest>(ReadEntry(entries["manifest.json"]));
-            Require(manifest.Format == "OpenDarkLivery" && manifest.SchemaVersion is >= 1 and <= 5 && manifest.DocumentId != Guid.Empty, "Format ou version ODL non pris en charge.");
+            Require(manifest.Format == "OpenDarkLivery" && manifest.SchemaVersion is >= 1 and <= 6 && manifest.DocumentId != Guid.Empty, "Format ou version ODL non pris en charge.");
             Require(manifest.SchemaVersion != 1 || input.Length <= LegacyArchiveBytes, "Archive incompatible avec le lecteur historique V1.");
             using var memory = RasterMemoryBudget.Reserve(checked(expanded * 3 + entries["document.json"].Length * 8
                 + zip.Entries.Count * 256L + RasterMemoryBudget.WorkspaceBytes));
@@ -85,9 +84,7 @@ internal static class OdlArchive
             var scene = Parse<OdlScene>(bytes);
             Require(allowAtlases || scene.Atlases == null && scene.PortableModel == null && scene.Presentation == null
                 && scene.BlenderLink == null, "Atlas imbriqué ou modèle dupliqué.");
-            Require(NeedsV5(scene) == (manifest.SchemaVersion == 5)
-                && (manifest.SchemaVersion == 5 || NeedsV4(scene) == (manifest.SchemaVersion == 4))
-                && (manifest.SchemaVersion >= 4 || (scene.Livery != null) == (manifest.SchemaVersion == 3)), "Schéma des données de projet incohérent.");
+            Require(SceneVersion(scene) == manifest.SchemaVersion, "Schéma des données de projet incohérent.");
             scene.Livery?.Validate();
             Require(scene.Id == manifest.DocumentId, "Identité documentaire incohérente.");
             var doc = OdlGraphMapper.Restore(new(scene, blobs));
@@ -99,6 +96,15 @@ internal static class OdlArchive
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException or OverflowException or KeyNotFoundException or NullReferenceException)
         { throw new InvalidDataException("Projet ODL invalide : " + ex.Message, ex); }
+    }
+
+    private static int SceneVersion(OdlScene scene)
+    {
+        if (scene.BrowserFolders is { Length: > 0 } || scene.Layers.Any(l => l.ExportVisibility.HasValue || l.BrowserFolder != null))
+            return 6;
+        if (NeedsV5(scene)) return 5;
+        if (NeedsV4(scene)) return 4;
+        return scene.Livery == null ? 2 : 3;
     }
 
     private static bool NeedsV5(OdlScene scene) => scene.PortableModel != null || scene.UvProfile != null

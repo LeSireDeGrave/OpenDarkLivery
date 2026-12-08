@@ -92,6 +92,8 @@ public sealed class WorkspaceGuideData
 /// </summary>
 public sealed class LayerData
 {
+    public bool? ExportVisibility { get; set; }
+    public string? BrowserFolder { get; set; }
     public Guid Id { get; set; }
     public string Name { get; set; } = "";
     public string Color { get; set; } = "#FF0000";

@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.ViewModels;
+
+namespace OpenDarkLivery.Candidate.Views;
+
+public partial class ObjectBrowserControl
+{
+    private ILayer[] SelectedLayers() => (SelectedItems ?? Array.Empty<object>())
+        .Cast<object>().SelectMany<object, ILayer>(row => row switch
+        {
+            ObjectBrowserLayerRowViewModel layer => [layer.Layer],
+            ObjectBrowserLayerGroup group => group.Members,
+            ObjectBrowserShapeRowViewModel shape => [shape.Layer],
+            _ => Array.Empty<ILayer>()
+        }).Distinct().ToArray();
+
+    private ObjectBrowserLayerRowViewModel? SelectedLayerRow =>
+        (SelectedItems ?? Array.Empty<object>()).OfType<ObjectBrowserLayerRowViewModel>().LastOrDefault();
+
+    private ILayer[] ExplicitLayerSelection() => (SelectedItems ?? Array.Empty<object>())
+        .OfType<ObjectBrowserLayerRowViewModel>().Select(row => row.Layer).ToArray();
+
+    private void UpdateLayerActions()
+    {
+        var layer = SelectedLayerRow;
+        var selection = ExplicitLayerSelection();
+        var technical = layer != null && (_browser?.Document as Document)?.Livery?.IsTechnical(layer.Layer.Id) == true;
+        this.FindControl<Button>("IsolateLayersButton")!.IsEnabled = SelectedLayers().Length != 0;
+        this.FindControl<Button>("RestoreVisibilityButton")!.IsEnabled = _browser?.CanRestoreVisibility == true;
+        this.FindControl<Button>("RaiseLayerButton")!.IsEnabled = _browser?.CanMoveLayers(selection, true) == true;
+        this.FindControl<Button>("LowerLayerButton")!.IsEnabled = _browser?.CanMoveLayers(selection, false) == true;
+        this.FindControl<Button>("DuplicateLayerButton")!.IsEnabled = layer != null && !technical;
+        this.FindControl<Button>("DeleteLayerButton")!.IsEnabled = layer != null && !technical;
+    }
+
+    private void OnShowAll(object? sender, RoutedEventArgs e) => _browser?.SetAllVisible(true);
+    private void OnHideAll(object? sender, RoutedEventArgs e) => _browser?.SetAllVisible(false);
+    private void OnInvertLayers(object? sender, RoutedEventArgs e) => _browser?.InvertVisibility();
+    private void OnIsolateLayers(object? sender, RoutedEventArgs e) => _browser?.IsolateLayers(SelectedLayers());
+    private void OnRestoreVisibility(object? sender, RoutedEventArgs e) => _browser?.RestoreVisibility();
+    private void OnExpandTree(object? sender, RoutedEventArgs e) => _browser?.SetTreeExpanded(true);
+    private void OnCollapseTree(object? sender, RoutedEventArgs e) => _browser?.SetTreeExpanded(false);
+    private void OnNewGroup(object? sender, RoutedEventArgs e) => _browser?.CreateFolder(SelectedLayers());
+    internal Action? CreateRasterLayerRequested { get; set; }
+    internal Action? CreateBasePaintRequested { get; set; }
+    private void OnCreateRasterLayer(object? sender, RoutedEventArgs e) => CreateRasterLayerRequested?.Invoke();
+    private void OnCreateBasePaint(object? sender, RoutedEventArgs e) => CreateBasePaintRequested?.Invoke();
+
+    private void OnGroupVisibility(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: ObjectBrowserLayerGroup group }) _browser?.ToggleGroupVisibility(group);
+        e.Handled = true;
+    }
+
+    private void OnBrowserKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.Source is TextBox || _objectBrowserList.SelectedItem is not { } row) return;
+        switch (e.Key)
+        {
+            case Key.F2:
+                BeginRename(row);
+                break;
+            case Key.Apps:
+            case Key.F10 when e.KeyModifiers.HasFlag(KeyModifiers.Shift):
+                OpenLayerMenu(row);
+                break;
+            case Key.Right:
+            case Key.Left:
+                var expand = e.Key == Key.Right;
+                if (row is ObjectBrowserLayerGroup group && expand != group.IsExpanded) _browser?.ToggleLayerGroup(group.Key);
+                else if (row is ObjectBrowserLayerRowViewModel { CanExpand: true } layer &&
+                    expand != _browser?.LayerIsExpanded(layer.Layer)) _browser?.ToggleLayerContents(layer.Layer);
+                else if (row is ObjectBrowserShapeRowViewModel { Shape: IGroupShape objectGroup } shape &&
+                    expand != shape.IsExpanded) _browser?.ToggleGroup(objectGroup);
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
+    }
+
+    private void OnRenameDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is Control { DataContext: { } row })
+        {
+            BeginRename(row);
+            e.Handled = true;
+        }
+    }
+
+    private void BeginRename(object row)
+    {
+        if (_browser is not { } browser || _objectBrowserList.ContainerFromItem(row) is not Control item) return;
+        var editor = item.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(input => input.Classes.Contains("layer-name-editor"));
+        var label = item.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.Classes.Contains("layer-name"));
+        if (editor == null || label == null || editor.IsVisible) return;
+        editor.Text = row switch
+        {
+            ObjectBrowserLayerRowViewModel layer => layer.Layer.Name,
+            ObjectBrowserLayerGroup { IsSystem: false } group => group.Name,
+            ObjectBrowserShapeRowViewModel { Shape.IsLocked: false, Layer.IsLocked: false } shape => shape.Shape.Name,
+            _ => null
+        };
+        if (editor.Text == null) return;
+        label.IsVisible = false;
+        editor.IsVisible = true;
+        editor.KeyDown += OnEditorKeyDown;
+        editor.LostFocus += OnEditorLostFocus;
+        editor.Focus();
+        editor.SelectAll();
+
+        void OnEditorKeyDown(object? sender, KeyEventArgs args)
+        {
+            if (args.Key is not (Key.Enter or Key.Escape)) return;
+            args.Handled = true;
+            End(args.Key == Key.Enter);
+            item.Focus();
+        }
+
+        void OnEditorLostFocus(object? sender, RoutedEventArgs args) => End(true);
+
+        void End(bool commit)
+        {
+            editor.KeyDown -= OnEditorKeyDown;
+            editor.LostFocus -= OnEditorLostFocus;
+            var value = editor.Text?.Trim();
+            editor.IsVisible = false;
+            label.IsVisible = true;
+            if (!commit || string.IsNullOrEmpty(value)) return;
+            switch (row)
+            {
+                case ObjectBrowserLayerRowViewModel layer: browser.SetLayerName(layer.Layer, value); break;
+                case ObjectBrowserLayerGroup group: browser.RenameFolder(group, value); break;
+                case ObjectBrowserShapeRowViewModel shape: browser.RenameShape(shape.Shape, value); break;
+            }
+        }
+    }
+
+    private void OpenLayerMenu(object row)
+    {
+        if (_browser is not { } browser) return;
+        if (SelectedItems?.Contains(row) != true) _objectBrowserList.SelectedItem = row;
+        LayerContextMenu?.Close();
+        var menu = new ContextMenu();
+        if (row is not ObjectBrowserLayerGroup { IsSystem: true })
+            Add("Renommer · F2", () => Avalonia.Threading.Dispatcher.UIThread.Post(() => BeginRename(row)));
+        if (row is ObjectBrowserLayerRowViewModel layerRow)
+        {
+            var layer = layerRow.Layer;
+            var project = (browser.Document as Document)?.Livery;
+            Add("Dupliquer", () => Duplicate(layer), project?.IsTechnical(layer.Id) != true);
+            Add("Supprimer", () => DeleteLayerRequested?.Invoke(this, new(layer)), project?.IsTechnical(layer.Id) != true);
+            Add("Monter la sélection", () => browser.MoveLayers(ExplicitLayerSelection(), true), browser.CanMoveLayers(ExplicitLayerSelection(), true));
+            Add("Descendre la sélection", () => browser.MoveLayers(ExplicitLayerSelection(), false), browser.CanMoveLayers(ExplicitLayerSelection(), false));
+            Add("Définir comme calque actif", () => browser.SetActiveLayer(layer), ActiveLayerNavigation.IsValidCreationDestination(layer));
+            Add(layer.IsLocked ? "Déverrouiller" : "Verrouiller", () => browser.ToggleLayerLocked(layer));
+            Add("Afficher ou masquer la sélection", () => browser.ToggleVisibility(SelectedLayers()));
+            Add("Grouper la sélection", () => browser.CreateFolder(SelectedLayers()));
+            Add("Dégrouper la sélection", () => browser.Ungroup(SelectedLayers()), SelectedLayers().Any(item => browser.FolderOf(item) != null));
+            if (project?.IsRasterLayer(layer.Id) == true)
+            {
+                Add("Créer un masque depuis la sélection", () => EditRasterMask?.Invoke(layer, false), !layer.IsLocked);
+                Add("Retirer le masque", () => EditRasterMask?.Invoke(layer, true), !layer.IsLocked);
+            }
+            if (_mergeLayersCommand is { } merge)
+            {
+                var entry = new MenuItem { Header = _mergeLayersHeader, Command = merge, IsEnabled = merge.CanExecute(null) };
+                ToolTip.SetTip(entry, _mergeLayersReason ?? _mergeLayersHeader);
+                menu.Items.Add(entry);
+            }
+        }
+        else if (row is ObjectBrowserLayerGroup group)
+        {
+            Add("Afficher ou masquer le groupe", () => browser.ToggleGroupVisibility(group), group.Members.Length > 0);
+            Add(group.IsExpanded ? "Réduire le groupe" : "Développer le groupe", () => browser.ToggleLayerGroup(group.Key));
+            if (!group.IsSystem) Add("Dissoudre le groupe", () => browser.DeleteFolder(group));
+        }
+        else if (row is ObjectBrowserShapeRowViewModel shape)
+        {
+            Add("Dupliquer", () => EditSelectedObjects?.Invoke(true));
+            Add("Supprimer", () => EditSelectedObjects?.Invoke(false));
+            Add(shape.Shape.IsVisible ? "Masquer l’objet" : "Afficher l’objet", () => browser.ToggleVisibility(shape.Shape));
+            Add(shape.Shape.IsLocked ? "Déverrouiller" : "Verrouiller", () => browser.ToggleLocked(shape.Shape));
+            Add("Déplacer vers le calque précédent", () => browser.MoveShapeToAdjacentLayer(shape.Shape, -1), shape.CanMoveToPreviousLayer);
+            Add("Déplacer vers le calque suivant", () => browser.MoveShapeToAdjacentLayer(shape.Shape, 1), shape.CanMoveToNextLayer);
+            if (shape.Shape is IGroupShape objectGroup)
+                Add(shape.IsExpanded ? "Réduire le groupe" : "Développer le groupe", () => browser.ToggleGroup(objectGroup));
+            if (shape.Shape is LinkedCloneShape clone) Add("Sélectionner la source", () => SelectCloneSourceRequested?.Invoke(clone.Source));
+        }
+        Add("Isoler les calques sélectionnés", () => browser.IsolateLayers(SelectedLayers()), SelectedLayers().Length > 0);
+        Add("Restaurer les visibilités précédentes", browser.RestoreVisibility, browser.CanRestoreVisibility);
+        LayerContextMenu = menu;
+        menu.Open(_objectBrowserList.ContainerFromItem(row) ?? _objectBrowserList);
+
+        void Add(string header, Action action, bool enabled = true)
+        {
+            var entry = new MenuItem { Header = header, IsEnabled = enabled };
+            entry.Click += (_, _) => action();
+            menu.Items.Add(entry);
+        }
+    }
+
+    private void Duplicate(ILayer layer)
+    {
+        if (DuplicateLayerRequested != null) DuplicateLayerRequested.Invoke(this, new LayerRequestedEventArgs(layer));
+        else _browser?.DuplicateLayer(layer);
+    }
+}

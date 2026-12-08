@@ -662,9 +662,9 @@ public partial class MainWindow : Window
         _shellLayerContext = selectedLayer != null && selectedShapes.Count == 0;
         SetRasterLayerSelection(_viewModel?.Document as Document, selectedLayer);
         ShowStudioLayerProperties(_viewModel?.Document as Document, _shellLayerContext ? selectedLayer : null);
-        RefreshStudioGrouping();
-        if (_artworkIsolation != null)
-            _artworkIsolation.IsVisible = selectedLayer != null || selectedShapes.Count > 0 || _isolatedArtworkLayer.HasValue;
+        if (selectedLayer == null && selectedShapes.Count == 0 &&
+            (ObjectBrowserView.SelectedItems ?? Array.Empty<object>()).OfType<ObjectBrowserLayerGroup>().LastOrDefault() is { } folder)
+            ShowStudioGroupProperties(folder);
         if (selectedLayer != null && (_viewModel?.Document as Document)?.Livery is { } paintProject
             && paintProject.IsPaintLayer(selectedLayer.Id))
         {
@@ -769,6 +769,7 @@ public partial class MainWindow : Window
             if (selectedItems == null)
                 return;
             ObjectBrowserView.RestoreSelection(selectedItems.OfType<ObjectBrowserLayerRowViewModel>().Cast<object>()
+                .Concat(selectedItems.OfType<ObjectBrowserLayerGroup>())
                 .Concat(ObjectBrowserView.Items.OfType<ObjectBrowserShapeRowViewModel>()
                     .Where(row => _selectionService.IsSelected(row.Shape))));
         }
@@ -778,9 +779,17 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnHideObjectBrowserClick(object? sender, RoutedEventArgs e) => DockShell.ShowPanel("objects", false);
+    private void OnHideObjectBrowserClick(object? sender, RoutedEventArgs e)
+    {
+        if (_studioPanelsMounted) SetStudioInspectorVisibility("objects", false);
+        else DockShell.ShowPanel("objects", false);
+    }
     private void OnShowObjectBrowserClick(object? sender, RoutedEventArgs e) => DockShell.ShowPanel("objects");
-    private void OnHidePropertiesPanelClick(object? sender, RoutedEventArgs e) => DockShell.ShowPanel("properties", false);
+    private void OnHidePropertiesPanelClick(object? sender, RoutedEventArgs e)
+    {
+        if (_studioPanelsMounted) SetStudioInspectorVisibility("properties", false);
+        else DockShell.ShowPanel("properties", false);
+    }
     private void OnShowPropertiesPanelClick(object? sender, RoutedEventArgs e) => DockShell.ShowPanel("properties");
     // ============================================
     // UPDATE FORMES RECENTES AVEC COMPTEUR
@@ -4208,7 +4217,6 @@ public partial class MainWindow : Window
             RefreshWorkshopFooter(workshopDocument);
             RefreshBasePaintPanel(workshopDocument);
             RefreshStudioLayerProperties(workshopDocument);
-            RefreshStudioGrouping();
         }
         CanvasViewport.ClearImportFeedback();
         ImageDocumentChanged();

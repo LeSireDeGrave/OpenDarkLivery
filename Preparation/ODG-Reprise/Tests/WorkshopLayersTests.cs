@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.Media.Imaging;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Core.Persistence;
+using OpenDarkLivery.Candidate.Core.Services;
+using OpenDarkLivery.Candidate.Services;
+using OpenDarkLivery.Candidate.ViewModels;
+using OpenDarkLivery.Candidate.Views;
+using Xunit;
+using Point = OpenDarkLivery.Candidate.Core.Point;
+
+namespace OpenDarkLivery.Candidate.Tests;
+
+[Collection("Avalonia controls")]
+public sealed class WorkshopLayersTests
+{
+    [Fact]
+    public async Task WorkspaceVisibilityAndFoldersRoundTripWithoutChangingExport()
+    {
+        using var session = new LiveryRecipeTestSession();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        await session.Session.Dispatch(() =>
+        {
+            using var fixture = new LiveryRecipeTestWindow();
+            var document = new Document();
+            document.WidthMm = document.HeightMm = 32 * 25.4 / 96;
+            var decoration = document.ActiveLayer;
+            decoration.Name = "Numéros";
+            var raster = new Layer("Peinture raster");
+            var guide = new Layer("Guide UV") { IsLocked = true };
+            var material = new Layer("Régions de matériaux") { IsLocked = true, IsVisible = false };
+            var mask = new Layer("BODY PAINT MASK") { IsLocked = true, IsVisible = false };
+            foreach (var layer in new[] { raster, guide, material, mask }) document.AddLayer(layer);
+            var vector = new RectangleShape(new Point(2, 3), 2, 3);
+            vector.VisualStyle.FillEnabled = true;
+            vector.VisualStyle.FillColor = VectorColor.Parse("#E20032");
+            decoration.AddShape(vector);
+            var pixels = ImagePixels.TakeRgba(32, 32, Enumerable.Repeat((byte)255, 32 * 32 * 4).ToArray(),
+                96, 96, ImageDpiOrigin.Fallback, ImageDpiOrigin.Fallback, ImageOrientation.Normal);
+            guide.AddShape(new ImageShape(pixels, new Point(document.WidthMm / 2, document.HeightMm / 2)));
+            raster.AddShape(RasterPaintLayers.MakeTile(document, 32, 32, new PaintTile(0, 0), pixels, null));
+            document.Livery = new LiveryProject("acr", "Peugeot306IIMaxi", "Kit Car", "Peugeot306IIMaxi_Body",
+                32, 32, guide.Id, null, null, true, [], null, [], pixels.ContentKey, null, null,
+                TemplateLayers: [material.Id, mask.Id], LayerSettings: [new(raster.Id, Raster: new(32, 32))]);
+            using var browser = new ObjectBrowserViewModel(document, new SelectionService());
+            browser.CreateFolder([decoration, raster]);
+            browser.CreateFolder([]);
+            var group = browser.Rows.OfType<ObjectBrowserLayerGroup>().Single(row => !row.IsSystem && row.Members.Length == 2);
+            browser.RenameFolder(group, "Décoration");
+            Assert.Equal("Décoration", decoration.BrowserFolder);
+            var baseline = Export(false);
+            var workspace = Export(true);
+
+            browser.SetAllVisible(false);
+            Assert.All(document.Layers, layer => Assert.False(layer.IsVisible));
+            Assert.True(guide.IsLocked);
+            Assert.Equal(baseline, Export(false));
+            Assert.False(workspace.SequenceEqual(Export(true)));
+            browser.InvertVisibility();
+            Assert.All(document.Layers, layer => Assert.True(layer.IsVisible));
+            browser.IsolateLayers([decoration, raster]);
+            Assert.Equal(new ILayer[] { decoration, raster }, document.Layers.Where(layer => layer.IsVisible));
+            browser.RestoreVisibility();
+            Assert.False(material.IsVisible);
+            Assert.False(mask.IsVisible);
+            Assert.True(guide.IsVisible);
+            Assert.Equal(baseline, Export(false));
+
+            browser.ToggleLayerVisibility(guide);
+            browser.ToggleLayerVisibility(raster);
+            var mixed = browser.Rows.OfType<ObjectBrowserLayerGroup>().Single(row => row.Name == "Décoration");
+            Assert.Equal("partly-visible", mixed.VisibilityIcon);
+            browser.ToggleGroupVisibility(mixed);
+            Assert.True(raster.IsVisible);
+            document.History.Undo();
+            Assert.False(raster.IsVisible);
+            document.History.Redo();
+            Assert.True(raster.IsVisible);
+            browser.SetTreeExpanded(false);
+            Assert.DoesNotContain(browser.Rows, row => row is ObjectBrowserLayerRowViewModel);
+            browser.SetTreeExpanded(true);
+            Assert.Contains(browser.Rows, row => row is ObjectBrowserLayerRowViewModel layer && layer.Layer == mask);
+            browser.ReorderLayer(raster, decoration, insertAfter: false);
+            Assert.True(document.Layers.IndexOf(raster) < document.Layers.IndexOf(decoration));
+            document.History.Undo();
+            Assert.True(document.Layers.IndexOf(decoration) < document.Layers.IndexOf(raster));
+
+            using var archive = new MemoryStream();
+            OdlArchive.Write(archive, OdlGraphMapper.Capture(document));
+            var reopened = OdlArchive.Read(archive);
+            Assert.Equal(6, reopened.SchemaVersion);
+            var saved = reopened.Document;
+            Assert.False(saved.Layers.Single(layer => layer.Id == guide.Id).IsVisible);
+            Assert.True(saved.Layers.Single(layer => layer.Id == guide.Id).IsLocked);
+            Assert.Equal("Décoration", saved.Layers.Single(layer => layer.Id == raster.Id).BrowserFolder);
+            Assert.Contains("Groupe 2", saved.BrowserFolders);
+            Assert.Equal(baseline, fixture.Window.CaptureLiveryPaint(saved, saved.Livery!, null, 32, 32, preserveAlpha: true));
+
+            byte[] Export(bool working) => fixture.Window.CaptureLiveryPaint(document, document.Livery!, null, 32, 32,
+                preserveAlpha: true, matchWorkingVisibility: working);
+        }, timeout.Token);
+    }
+
+    [Fact]
+    public async Task WindowsNativeLayerAndPropertiesPanels()
+    {
+        var output = Environment.GetEnvironmentVariable("ODL_LAYERS_NATIVE_OUTPUT");
+        var project = Environment.GetEnvironmentVariable("ODL_LAYERS_NATIVE_PROJECT");
+        if (!OperatingSystem.IsWindows() || output == null || project == null) return;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var previous = CandidatePaths.DataDirectory;
+                CandidatePaths.UseDataDirectory(Path.Combine(output, "etat-isole"));
+                try
+                {
+                    Program.BuildAvaloniaApp().AfterSetup(_ => Dispatcher.UIThread.Post(async () =>
+                    {
+                        var app = (IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!;
+                        try { await CaptureNative((MainWindow)app.MainWindow!, project, output); }
+                        catch (Exception error) { completion.TrySetException(error); }
+                        finally { app.Shutdown(); }
+                    }, DispatcherPriority.ApplicationIdle)).StartWithClassicDesktopLifetime([], ShutdownMode.OnExplicitShutdown);
+                    completion.TrySetResult();
+                }
+                finally { CandidatePaths.UseDataDirectory(previous); }
+            }
+            catch (Exception error) { completion.TrySetException(error); }
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        await completion.Task.WaitAsync(TimeSpan.FromMinutes(2));
+    }
+
+    private static async Task CaptureNative(MainWindow window, string path, string output)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var app = (App)Application.Current!;
+        window.WindowState = WindowState.Normal;
+        window.Width = 1500;
+        window.Height = 880;
+        window.OdlConfirmForTests = (_, _) => Task.FromResult(true);
+        window.OdlMessageForTests = (title, error) => throw new InvalidOperationException(title + " — " + error);
+        Assert.NotEqual(IntPtr.Zero, window.TryGetPlatformHandle()!.Handle);
+        await (Task)typeof(MainWindow).GetMethod("OpenOdlProjectAsync", flags)!.Invoke(window, [path])!;
+        typeof(MainWindow).GetMethod("ShowStudioCreation", flags, null, Type.EmptyTypes, null)!.Invoke(window, null);
+        var browser = window.FindControl<ObjectBrowserControl>("ObjectBrowserView")!;
+        var list = browser.FindControl<ListBox>("ObjectBrowserList")!;
+        var viewModel = Assert.IsType<ObjectBrowserViewModel>(browser.DataContext);
+        viewModel.SetTreeExpanded(true);
+        var document = (Document)viewModel.Document;
+        var raster = list.Items.OfType<ObjectBrowserLayerRowViewModel>().First(row => document.Livery?.IsRasterLayer(row.Layer.Id) == true);
+        foreach (var row in list.Items.OfType<ObjectBrowserLayerRowViewModel>().Where(row => row.CanExpand).ToArray())
+            viewModel.ToggleLayerContents(row.Layer);
+        raster = list.Items.OfType<ObjectBrowserLayerRowViewModel>().Single(row => row.Layer == raster.Layer);
+        list.SelectedItem = raster;
+        list.ScrollIntoView(raster);
+        await Layout();
+        list.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.F2 });
+        var rename = list.GetVisualDescendants().OfType<TextBox>().Single(editor => editor.IsEffectivelyVisible);
+        var previousName = raster.Layer.Name;
+        rename.Text = "Peinture raster";
+        rename.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+        Assert.Equal("Peinture raster", raster.Layer.Name);
+        document.History.Undo();
+        Assert.Equal(previousName, raster.Layer.Name);
+        list.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Apps });
+        var actions = Assert.IsType<ContextMenu>(browser.LayerContextMenu);
+        Assert.Contains(actions.Items.OfType<MenuItem>(), item => Equals(item.Header, "Créer un masque depuis la sélection"));
+        Assert.Contains(actions.Items.OfType<MenuItem>(), item => Equals(item.Header, "Isoler les calques sélectionnés"));
+        actions.Close();
+        foreach (var mode in new[] { ThemeMode.Sport, ThemeMode.Light, ThemeMode.System })
+        {
+            app.ThemeService.SetMode(mode);
+            if (mode == ThemeMode.System) app.RequestedThemeVariant = ThemeVariant.Dark;
+            await Layout();
+            var (layers, properties) = Panels();
+            Assert.True(layers.X < properties.X);
+            Assert.Equal(layers.Y, properties.Y, 0);
+            Assert.Contains(browser.GetVisualDescendants().OfType<ListBoxItem>(), row => row.Bounds.Height is >= 23 and <= 27);
+            Assert.DoesNotContain(list.GetVisualDescendants().OfType<TextBox>(), editor => editor.IsEffectivelyVisible);
+            Capture($"calques-{mode.ToString().ToLowerInvariant()}.png");
+        }
+
+        typeof(MainWindow).GetMethod("SetStudioInspectorVisibility", flags)!.Invoke(window, ["objects", false]);
+        await Layout();
+        Assert.False(browser.IsEffectivelyVisible);
+        typeof(MainWindow).GetMethod("SetStudioInspectorVisibility", flags)!.Invoke(window, ["objects", true]);
+        typeof(MainWindow).GetMethod("SetStudioInspectorVisibility", flags)!.Invoke(window, ["properties", false]);
+        await Layout();
+        Assert.True(browser.IsEffectivelyVisible);
+        Assert.False(window.FindControl<ShapePropertiesControl>("ShapePropertiesView")!.IsEffectivelyVisible);
+        typeof(MainWindow).GetMethod("SetStudioInspectorVisibility", flags)!.Invoke(window, ["properties", true]);
+        window.Width = 930;
+        app.ThemeService.SetMode(ThemeMode.Sport);
+        await Layout();
+        var (top, bottom) = Panels();
+        Assert.Equal(top.X, bottom.X, 0);
+        Assert.True(top.Y < bottom.Y);
+        Capture("calques-sport-fenetre-etroite.png");
+
+        (Avalonia.Point Layers, Avalonia.Point Properties) Panels()
+        {
+            var hosts = window.GetVisualDescendants().OfType<ContentControl>().ToArray();
+            return (hosts.Single(host => host.Name == "StudioLayers").TranslatePoint(default, window)!.Value,
+                hosts.Single(host => host.Name == "StudioProperties").TranslatePoint(default, window)!.Value);
+        }
+
+        async Task Layout()
+        {
+            await Dispatcher.UIThread.InvokeAsync(window.UpdateLayout, DispatcherPriority.Background);
+            await Task.Delay(170);
+            window.UpdateLayout();
+        }
+
+        void Capture(string name)
+        {
+            var scale = window.RenderScaling;
+            using var image = new RenderTargetBitmap(new PixelSize((int)Math.Ceiling(window.ClientSize.Width * scale),
+                (int)Math.Ceiling(window.ClientSize.Height * scale)), new Vector(96 * scale, 96 * scale));
+            image.Render(window);
+            image.Save(Path.Combine(output, name), PngBitmapEncoderOptions.Default);
+        }
+    }
+}

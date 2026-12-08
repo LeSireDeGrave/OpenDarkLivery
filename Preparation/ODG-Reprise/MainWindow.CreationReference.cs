@@ -77,10 +77,8 @@ public partial class MainWindow
     private void AddCreationReference(List<Control> visuals)
     {
         if (_viewModel?.Document is not Document { Livery: { } project } document || IsFinalArtworkPreview
-            || (_isolatedArtworkLayer.HasValue && _isolatedArtworkLayer != project.GuideLayer)
             || (_artworkView == ArtworkView.Creation && _workshopDisplay != WorkshopDisplay.Composition)
-            || (_artworkView == ArtworkView.Creation && !_isolatedArtworkLayer.HasValue
-                && document.Layers.FirstOrDefault(layer => layer.Id == project.GuideLayer)?.IsVisible != true)) return;
+            || document.Layers.FirstOrDefault(layer => layer.Id == project.GuideLayer)?.IsVisible != true) return;
         var pixels = LiveryTextures.ArtworkGuide(document, project);
         if (pixels == null) return;
         var lightInk = CanvasViewport.BoundsOverlay.DocumentBackgroundBrush is ISolidColorBrush background &&

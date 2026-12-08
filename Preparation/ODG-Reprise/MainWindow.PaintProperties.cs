@@ -19,7 +19,6 @@ public partial class MainWindow
 {
     private enum PaintMaskTool { None, Polygon, Brush, Eraser }
 
-    private Button? _createBasePaint;
     private Document? _paintPropertiesDocument;
     private CompactColorPickerControl? _paintColor;
     private NumericUpDown? _paintOpacity;
@@ -179,7 +178,6 @@ public partial class MainWindow
 
     private void RefreshBasePaintPanel(Document document)
     {
-        if (_createBasePaint != null) _createBasePaint.IsVisible = document.Livery is { Paint: null };
         if (_paintColor == null || _paintPropertiesDocument != document || document.Livery is not { } project) return;
         var layer = document.Layers.FirstOrDefault(item => item.Id == project.Paint?.Layer);
         var image = layer?.Shapes.FirstOrDefault() as ImageShape;

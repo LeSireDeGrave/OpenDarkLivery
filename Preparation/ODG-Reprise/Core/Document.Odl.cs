@@ -19,6 +19,7 @@ public sealed partial class Document
     internal ShapeBounds? RasterChangeBounds { get; set; }
     internal bool PresentationOnlyChange { get; set; }
     internal LayeredSource? LayeredSource { get; set; }
+    internal string[] BrowserFolders { get; set; } = [];
     internal Dictionary<string, byte[]> OdlOriginalImages { get; private set; } = new();
     internal Dictionary<Guid, OdlOriginalImage> OdlOriginalImageObjects { get; private set; } = new();
 
@@ -43,6 +44,7 @@ public sealed partial class Document
         Presentation = prepared.Presentation;
         BlenderLink = prepared.BlenderLink;
         LayeredSource = prepared.LayeredSource;
+        BrowserFolders = prepared.BrowserFolders;
         OdlOriginalImages = prepared.OdlOriginalImages;
         OdlOriginalImageObjects = prepared.OdlOriginalImageObjects;
         _filePath = path;

@@ -510,7 +510,8 @@ public partial class MainWindow
 
     private void DuplicateRasterLayer(Document document, LiveryProject project, ILayer source)
     {
-        var layer = new Layer(source.Name + " copie", source.Color) { IsVisible = source.IsVisible, IsLocked = source.IsLocked };
+        var layer = new Layer(source.Name + " copie", source.Color) { IsVisible = source.IsVisible, IsLocked = source.IsLocked,
+            ExportVisibility = source.ExportVisibility, BrowserFolder = source.BrowserFolder };
         foreach (var shape in source.Shapes) layer.AddShape(shape.Clone());
         EditRasterLayerPresence(document, project, layer, document.Layers.IndexOf(source) + 1,
             WithRasterSettings(project, project.Settings(source) with { Layer = layer.Id }), create: true);

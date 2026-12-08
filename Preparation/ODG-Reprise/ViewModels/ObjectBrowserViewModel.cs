@@ -11,7 +11,7 @@ using OpenDarkLivery.Candidate.Core.Services;
 
 namespace OpenDarkLivery.Candidate.ViewModels;
 
-public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
+public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly IDocument _document;
     private readonly ISelectionService _selectionService;
@@ -25,7 +25,6 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
     private int _selectedObjectCount;
     private int _refreshDepth;
     private bool _rowsPending, _statePending;
-    private bool _technicalExpanded;
     private bool _fullLayerStructure;
     private bool _technicalOnly;
 
@@ -63,6 +62,7 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
     {
         using var performance=OpenDarkLivery.Candidate.Core.InteractionPerformance.Measure("ObjectBrowser.DocumentStateChanged");
         if (_refreshDepth > 0) { _statePending = true; return; }
+        PropertyChanged?.Invoke(this, new(nameof(CanCreateBasePaint)));
         var settings = (_document as Document)?.Livery?.LayerSettings;
         if (!ReferenceEquals(settings, _lastLayerSettings))
         {
@@ -87,6 +87,7 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
     public ObservableCollection<ObjectBrowserLayerRowViewModel> CreationLayers { get; } = new();
     internal IDocument Document => _document;
     public bool HasLiverySections => _document is Document { Livery: not null };
+    public bool CanCreateBasePaint => _document is Document { Livery: { Paint: null } };
     public bool FullLayerStructure
     {
         get => _fullLayerStructure;
@@ -101,15 +102,22 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
 
     internal void ToggleTechnicalSection()
     {
-        _technicalExpanded = !_technicalExpanded;
-        RebuildRows();
+        ToggleLayerGroup(TechnicalFolder);
     }
 
-    internal bool LayerIsExpandable(ILayer layer) => HasLiverySections && !FullLayerStructure && layer.Shapes.Count > 0
-        && _document is Document document && document.Livery?.IsRasterLayer(layer.Id) != true
-        && ArtworkLayerRoles.ForLayer(document, layer) == ArtworkLayerRole.Decoration;
+    internal bool LayerIsExpandable(ILayer layer) => layer.Shapes.Count > 0
+        && (_document as Document)?.Livery?.IsRasterLayer(layer.Id) != true
+        && (_document as Document)?.Livery?.IsPaintLayer(layer.Id) != true;
 
-    internal bool LayerIsExpanded(ILayer layer) => _expandedLayers.Contains(layer.Id);
+    internal bool LayerIsExpanded(ILayer layer) => !HasLiverySections || FullLayerStructure
+        ? !_expandedLayers.Contains(layer.Id)
+        : _expandedLayers.Contains(layer.Id);
+
+    private void SetLayerExpanded(ILayer layer)
+    {
+        if (LayerIsExpandable(layer) && !LayerIsExpanded(layer) && !_expandedLayers.Add(layer.Id))
+            _expandedLayers.Remove(layer.Id);
+    }
 
     internal void ToggleLayerContents(ILayer layer)
     {
@@ -166,7 +174,8 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
     public ILayer DuplicateLayer(ILayer source)
     {
         var copy = new Layer($"{source.Name} copie", source.Color)
-        { IsVisible = source.IsVisible, IsLocked = source.IsLocked, };
+        { IsVisible = source.IsVisible, IsLocked = source.IsLocked,
+            ExportVisibility = source.ExportVisibility, BrowserFolder = source.BrowserFolder };
         foreach (var shape in source.Shapes) copy.AddShape(shape.Clone());
         TextPathService.RemapCopies(source.Shapes.Zip(copy.Shapes).Select(pair => (pair.First, pair.Second)));
         var previousActive = _document.ActiveLayerId; var index = _document.Layers.IndexOf(source) + 1;
@@ -198,17 +207,7 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public void ToggleLayerVisibility(ILayer layer)
-    {
-        var previous = layer.IsVisible; var activeBefore = _document.ActiveLayerId;
-        layer.IsVisible = !layer.IsVisible;
-        if (ReferenceEquals(layer, _document.ActiveLayer) && !ActiveLayerNavigation.IsValidCreationDestination(layer))
-            ActiveLayerNavigation.TryActivateFirstValid(_document);
-        var activeAfter = _document.ActiveLayerId;
-        _document.History.Record(new UndoableAction("Modifier la visibilité du calque",
-            () => { layer.IsVisible = previous; RestoreActive(activeBefore); },
-            () => { layer.IsVisible = !previous; RestoreActive(activeAfter); }));
-        RebuildRows();
-    }
+        => ChangeVisibility("Modifier la visibilité du calque", [layer], item => !item.IsVisible);
     public void ToggleLayerLocked(ILayer layer)
     {
         var previous = layer.IsLocked; var activeBefore = _document.ActiveLayerId;
@@ -249,7 +248,7 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
         if (DocumentHierarchyLocator.Find(_document, shape) is not { } location) return;
         if (LayerIsExpandable(location.Layer))
         {
-            _expandedLayers.Add(location.Layer.Id);
+            SetLayerExpanded(location.Layer);
             if ((_document as Document)?.Livery?.Settings(location.Layer).Group is { } group)
                 _collapsedLayerGroups.Remove(group);
         }
@@ -328,6 +327,7 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
         RowsRebuilding?.Invoke();
         try
         {
+            ResetFolderStateForDocument();
             UnsubscribeLayers();
             Rows.Clear();
             CreationLayers.Clear();
@@ -350,33 +350,20 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
             }
             else if (HasLiverySections && !FullLayerStructure && _document is Document project)
             {
-                Rows.Add(new ObjectBrowserSection("Ma livrée", false));
-                var creation = layers.Where(layer => ArtworkLayerRoles.IsCreationLayer(project, layer)).ToArray();
-                var seenFolders = new HashSet<string>(StringComparer.Ordinal);
-                var livery = project.Livery!;
-                foreach (var layer in creation)
+                var decoration = layers.Where(layer => ArtworkLayerRoles.ForLayer(project, layer) == ArtworkLayerRole.Decoration).ToArray();
+                var vehicle = layers.Where(layer => ArtworkLayerRoles.ForLayer(project, layer) is
+                    ArtworkLayerRole.BasePaint or ArtworkLayerRole.UvReference or ArtworkLayerRole.Material).ToArray();
+                var technical = layers.Except(decoration).Except(vehicle).ToArray();
+                AddSystemFolder(DecorationFolder, "Mes calques", decoration, () => AddFolders(decoration, project, 1));
+                AddSystemFolder(VehicleFolder, "Calques du véhicule", vehicle.Concat(technical).ToArray(), () =>
                 {
-                    var group = livery.Settings(layer).Group;
-                    if (group == null) AddLayerRows(layer, project);
-                    else if (seenFolders.Add(group))
-                    {
-                        var expanded = !_collapsedLayerGroups.Contains(group);
-                        Rows.Add(new ObjectBrowserLayerGroup(group, expanded));
-                        if (expanded)
-                            foreach (var member in creation.Where(item => livery.Settings(item).Group == group))
-                                AddLayerRows(member, project);
-                    }
-                }
-                foreach (var layer in layers.Where(layer => layer.Id == project.Livery?.GuideLayer))
-                    AddLayerRows(layer, project);
-                Rows.Add(new ObjectBrowserSection(_technicalExpanded ? "▾  Références techniques" : "▸  Références techniques", true));
-                if (_technicalExpanded)
-                    foreach (var layer in layers.Where(layer => layer.Id != project.Livery?.GuideLayer
-                        && !ArtworkLayerRoles.IsCreationLayer(project, layer)))
-                        AddLayerRows(layer);
+                    foreach (var layer in vehicle) AddLayerRows(layer, depth: 1);
+                    AddSystemFolder(TechnicalFolder, "Références techniques", technical,
+                        () => { foreach (var layer in technical) AddLayerRows(layer, depth: 2); }, depth: 1);
+                });
             }
             else
-                foreach (var layer in layers) AddLayerRows(layer);
+                AddFolders(layers, null, 0);
 
             TotalObjectCount = HasLiverySections && !FullLayerStructure && _document is Document liveryDoc
                 ? liveryDoc.Layers.Where(layer => liveryDoc.Livery?.IsRasterLayer(layer.Id) != true
@@ -388,12 +375,12 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
         finally { RowsRebuilt?.Invoke(); }
     }
 
-    private void AddLayerRows(ILayer layer, Document? decorationOnly = null)
+    private void AddLayerRows(ILayer layer, Document? decorationOnly = null, int depth = 0)
     {
-        Rows.Add(new ObjectBrowserLayerRowViewModel(layer, _document, this));
+        Rows.Add(new ObjectBrowserLayerRowViewModel(layer, _document, this, depth));
         if ((_document as Document)?.Livery?.IsRasterLayer(layer.Id) == true) return;
         if (LayerIsExpandable(layer) && !LayerIsExpanded(layer)) return;
-        foreach (var shape in FrontFirst(layer.Shapes)) AddShapeRow(layer, shape, 0, decorationOnly);
+        foreach (var shape in FrontFirst(layer.Shapes)) AddShapeRow(layer, shape, depth, decorationOnly);
     }
 
     private void AddShapeRow(ILayer layer, IShape shape, int depth, Document? decorationOnly)
@@ -421,6 +408,11 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
 
     private void OnLayerPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ILayer.IsVisible))
+        {
+            RebuildRows();
+            return;
+        }
         if (e.PropertyName != nameof(ILayer.Name) || sender is not ILayer layer)
             return;
 
@@ -456,8 +448,12 @@ public sealed class ObjectBrowserViewModel : INotifyPropertyChanged, IDisposable
 
     internal void SetLayerName(ILayer layer, string value) => RecordLayerValue("Renommer un calque", layer.Name, value,
         current => layer.Name = current);
+    internal void RenameShape(IShape shape, string value) => RecordLayerValue("Renommer un objet", shape.Name, value,
+        current => { shape.Name = current; _document.NotifyModified(); RefreshShape(shape); });
     internal void SetLayerColor(ILayer layer, string value) => RecordLayerValue("Changer la couleur du calque", layer.Color, value,
         current => layer.Color = current);
+    internal void SetLayerExport(ILayer layer, bool value) => RecordLayerValue<bool?>("Participation du calque à l’export",
+        layer.ExportVisibility, value, current => layer.ExportVisibility = current);
 
     private void RecordLayerValue<T>(string name, T before, T after, Action<T> apply)
     {
@@ -483,6 +479,14 @@ public sealed record ObjectBrowserSection(string Title, bool IsTechnical)
 public sealed record ObjectBrowserLayerGroup(string Name, bool IsExpanded)
 {
     public string Caption => (IsExpanded ? "▾  " : "▸  ") + Name;
+    public string Key { get; init; } = Name;
+    public bool IsSystem { get; init; }
+    public ILayer[] Members { get; init; } = [];
+    public int Depth { get; init; }
+    public Avalonia.Thickness TreeIndent => new(Depth * 10, 0, 0, 0);
+    public string ExpansionIcon => IsExpanded ? "down" : "right";
+    public string VisibilityIcon => Members.Length == 0 || Members.All(layer => !layer.IsVisible)
+        ? "hidden" : Members.All(layer => layer.IsVisible) ? "visible" : "partly-visible";
 }
 
 public abstract class ObjectBrowserRowViewModel : INotifyPropertyChanged
@@ -513,10 +517,21 @@ public sealed class ObjectBrowserLayerRowViewModel : ObjectBrowserRowViewModel
     private readonly ObjectBrowserViewModel? _owner;
     private bool _isDropTarget;
     public bool IsDropTarget => _isDropTarget;
-    public ObjectBrowserLayerRowViewModel(ILayer layer, IDocument? document = null, ObjectBrowserViewModel? owner = null) : base(layer)
-    { _document = document; _owner = owner; }
+    public ObjectBrowserLayerRowViewModel(ILayer layer, IDocument? document = null, ObjectBrowserViewModel? owner = null, int depth = 0) : base(layer)
+    { _document = document; _owner = owner; TreeIndent = new(depth * 10, 0, 0, 0); }
 
     public override IShape? Shape => null;
+    public Avalonia.Thickness TreeIndent { get; }
+    public string TypeIcon => _document is Document document ? ArtworkLayerRoles.ForLayer(document, Layer) switch
+    {
+        ArtworkLayerRole.BasePaint => "fill",
+        ArtworkLayerRole.UvReference => "scan",
+        ArtworkLayerRole.Material => "cube",
+        ArtworkLayerRole.ExportMask => "mask",
+        ArtworkLayerRole.Reference or ArtworkLayerRole.Protection => "image",
+        _ when document.Livery?.IsRasterLayer(Layer.Id) == true => "raster-brush",
+        _ => "layers"
+    } : "layers";
     public string EditableName { get => Layer.Name; set { if (!string.IsNullOrWhiteSpace(value)) (_owner is null ? (Action)(() => Layer.Name = value.Trim()) : () => _owner.SetLayerName(Layer, value.Trim()))(); } }
     public string Color { get => Layer.Color; set { if (_owner == null) Layer.Color = value; else _owner.SetLayerColor(Layer, value); } }
     public string VisibilityGlyph => Layer.IsVisible ? "👁" : "◌";
@@ -544,7 +559,8 @@ public sealed class ObjectBrowserLayerRowViewModel : ObjectBrowserRowViewModel
         if (_isDropTarget == value) return; _isDropTarget = value; RaisePropertyChanged(nameof(DropTargetBackground)); RaisePropertyChanged(nameof(IsDropTarget));
     }
     public override string DisplayText => Layer.Name;
-    public override string ToolTip => $"{Layer.Name} — {Layer.Shapes.Count} objet(s)";
+    public override string ToolTip => string.Join("\n", new[] { Layer.Name, RoleText,
+        ActiveState ? "Calque actif pour la création" : "", $"{Layer.Shapes.Count} objet(s)" }.Where(text => text.Length != 0));
     public override void Refresh()
     {
         base.Refresh(); RaisePropertyChanged(nameof(EditableName)); RaisePropertyChanged(nameof(Color));
@@ -587,6 +603,7 @@ public sealed class ObjectBrowserShapeRowViewModel : ObjectBrowserRowViewModel
         ? ObjectBrowserThumbnail.Get(pixels) : null;
     public bool IsGroup => Shape is IGroupShape;
     public bool IsLinkedClone => Shape is LinkedCloneShape;
+    public bool HasExpansionAction => IsGroup || IsLinkedClone;
     public bool IsExpanded { get; }
     public bool CanMoveToPreviousLayer => CanMove(-1);
     public bool CanMoveToNextLayer => CanMove(1);
@@ -599,6 +616,7 @@ public sealed class ObjectBrowserShapeRowViewModel : ObjectBrowserRowViewModel
     public string ExpansionGlyph => !IsGroup ? "◇" : IsExpanded ? "▾" : "▸";
     public string ExpansionIcon => IsLinkedClone ? "select" : !IsGroup ? "rectangle" : IsExpanded ? "down" : "right";
     public string ExpansionToolTip => IsLinkedClone ? "Sélectionner la source" : "Développer / Réduire le groupe";
+    public string TypeIcon => Shape switch { IGroupShape => "folder-open", ITextShape => "text", ImageShape => "image", _ => "path" };
     public string VisibilityIcon => Shape.IsVisible ? "visible" : "hidden";
     public string LockIcon => Shape.IsLocked ? "locked" : "unlocked";
     public bool LockedState => Shape.IsLocked;

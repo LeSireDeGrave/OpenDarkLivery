@@ -53,7 +53,7 @@ internal sealed class RasterExportScene
         }
         var layers = (firstLayer.HasValue ? document.Layers.OrderBy(layer => layer.Id != firstLayer.Value)
             : document.Layers.AsEnumerable()).ToArray();
-        var leaves = layers.Where(l => (!respectLayerVisibility || l.IsVisible) && (includeLayer == null || includeLayer(l))
+        var leaves = layers.Where(l => (!respectLayerVisibility || l.IsVisibleForExport) && (includeLayer == null || includeLayer(l))
                 && (scope != RasterExportScope.Layer || l.Id == layerId))
             .SelectMany(layer => (rootShapes?.Invoke(layer) ?? layer.Shapes).SelectMany(shape => Visit(layer, shape))
                 .Select(item => (Layer: layer, item.Shape, item.Context)))

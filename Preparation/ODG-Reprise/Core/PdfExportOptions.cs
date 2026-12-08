@@ -51,7 +51,7 @@ public sealed record PdfExportOptions
             }
             var leaf=LinkedCloneShape.WithIdentity(shape.Clone(),shape.Id);leaf.Name=shape.Name;return leaf;
         }
-        foreach(var layer in source.Layers.Where(l=>l.IsVisible && (Scope!=PdfExportScope.Layer || l.Id==LayerId)))
+        foreach(var layer in source.Layers.Where(l=>l.IsVisibleForExport && (Scope!=PdfExportScope.Layer || l.Id==LayerId)))
         {
             var copy=new Layer(layer.Name,layer.Color,layer.Id);
             foreach(var shape in layer.Shapes)if(Copy(shape,Scope!=PdfExportScope.Selection) is { } item)copy.AddShape(item);

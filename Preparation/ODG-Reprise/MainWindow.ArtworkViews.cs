@@ -22,8 +22,6 @@ public partial class MainWindow
     private StackPanel? _artworkViewBar;
     private Border? _finalExportHost;
     private ComboBox? _artworkVariant;
-    private Button? _artworkIsolation;
-    private Guid? _isolatedArtworkLayer;
     private Bitmap? _finalExportBitmap;
     private Button[] _artworkViewButtons = [];
     private Button? _studio3dView;
@@ -35,8 +33,6 @@ public partial class MainWindow
         StopRasterTool(resetSelection: true);
         _artworkView = ArtworkView.Creation;
         _workshopDisplay = WorkshopDisplay.Composition;
-        _artworkIsolation = null;
-        _isolatedArtworkLayer = null;
         var workshop = document?.Livery != null;
         CanvasViewport.BoundsOverlay.NeutralSurface = workshop;
         CanvasViewport.BoundsOverlay.InvalidateVisual();
@@ -49,12 +45,9 @@ public partial class MainWindow
         ClearCreationReference();
         ClosePaintProperties();
         ShowStudioLayerProperties(null, null);
-        _createBasePaint = null;
         _artworkTechnicalViews = null;
         _studio3dView = null;
-        _groupStudioLayers = _ungroupStudioLayers = null;
         _referenceOptions = null;
-        _studioLayerActions?.Children.Clear();
         ClearFinalExport();
         SetArtworkEditingAvailability();
         if (_workshopLayout != 1) CanvasViewport.IsVisible = true;
@@ -97,23 +90,14 @@ public partial class MainWindow
                 {
                     ShowStudioCreation();
                     _workshopDisplay = display;
+                    _objectBrowser?.ShowLayers(document.Layers.Where(layer => display == WorkshopDisplay.Regions
+                        ? layer.Id == livery.RegionLayer
+                        : layer.Id != livery.RegionLayer && ArtworkLayerRoles.ForLayer(document, layer) == ArtworkLayerRole.Material));
                     CreationHint(title);
                     RedrawShapes();
                 };
                 maps.Items.Add(item);
             }
-            _artworkIsolation = WorkshopButton("Isoler", ToggleArtworkIsolation);
-            _artworkIsolation.IsVisible = false;
-            _studioLayerActions!.Children.Add(_artworkIsolation);
-            _studioLayerActions.Children.Add(WorkshopButton("+ Raster", () => AddRasterLayer()));
-            _groupStudioLayers = WorkshopButton("Grouper", () => GroupStudioLayers(false));
-            _ungroupStudioLayers = WorkshopButton("Dégrouper", () => GroupStudioLayers(true));
-            _groupStudioLayers.IsVisible = _ungroupStudioLayers.IsVisible = false;
-            _studioLayerActions.Children.Add(_groupStudioLayers);
-            _studioLayerActions.Children.Add(_ungroupStudioLayers);
-            _createBasePaint = WorkshopButton("Ajouter une peinture de base", CreateStudioBasePaint);
-            _createBasePaint.IsVisible = livery.Paint == null;
-            _studioLayerActions.Children.Add(_createBasePaint);
         }
         bar.Children.Add(row);
         bar.Children.Add(_artworkInteractionHint);
@@ -135,7 +119,6 @@ public partial class MainWindow
     {
         if (_artworkView != ArtworkView.Creation) SetArtworkView(ArtworkView.Creation);
         _workshopDisplay = WorkshopDisplay.Composition;
-        ClearArtworkIsolation();
         if (!keep3d && _workshopLayout == 1) SetWorkshopLayout(0);
         else if (!keep3d && _workshopMaximizedPane == 1)
         {
@@ -155,11 +138,11 @@ public partial class MainWindow
         if (view != ArtworkView.Creation) SelectCreationTool();
         _artworkView = view;
         _workshopDisplay = WorkshopDisplay.Composition;
-        ClearArtworkIsolation();
+        if (view == ArtworkView.TemplateUv)
+            _objectBrowser?.ShowLayers(document.Layers.Where(layer => IsUvOverlay(document, layer)));
         if (view == ArtworkView.FinalExport) ResetPaintMaskEdit();
         if (_referenceOptions != null) _referenceOptions.IsVisible = view != ArtworkView.FinalExport;
         if (_artworkTechnicalViews != null) _artworkTechnicalViews.IsVisible = view != ArtworkView.FinalExport;
-        if (_studioLayerActions != null) _studioLayerActions.IsEnabled = view != ArtworkView.FinalExport;
         SetArtworkEditingAvailability();
         SetWorkshopLayout(view != ArtworkView.Creation || _workshopLayout == 1 ? 0 : _workshopLayout);
         for (var i = 0; i < _artworkViewButtons.Length; i++)
@@ -179,38 +162,6 @@ public partial class MainWindow
             RedrawShapes();
             CanvasViewport.Focus();
         }
-    }
-
-    private void ToggleArtworkIsolation()
-    {
-        if (_viewModel?.Document is not Document document || _artworkIsolation == null || IsFinalArtworkPreview) return;
-        if (_isolatedArtworkLayer.HasValue)
-        {
-            ClearArtworkIsolation();
-            CreationHint("");
-        }
-        else
-        {
-            var selected = (ObjectBrowserView.SelectedItems ?? Array.Empty<object>())
-                .OfType<ViewModels.ObjectBrowserLayerRowViewModel>().LastOrDefault()?.Layer;
-            var shape = _selectionService.GetSelectedShapes().FirstOrDefault();
-            var layer = selected ?? (shape == null ? null : DocumentHierarchyLocator.Find(document, shape)?.Layer);
-            if (layer == null)
-            {
-                CreationHint("Sélectionnez un calque ou un objet à isoler.");
-                return;
-            }
-            _isolatedArtworkLayer = layer.Id;
-            _artworkIsolation.Content = "Réafficher les calques";
-            CreationHint("Calque isolé · " + layer.Name);
-        }
-        RedrawShapes();
-    }
-
-    private void ClearArtworkIsolation()
-    {
-        _isolatedArtworkLayer = null;
-        if (_artworkIsolation != null) _artworkIsolation.Content = "Isoler";
     }
 
     private void ClearFinalExport()
@@ -321,13 +272,11 @@ public partial class MainWindow
             return _viewModel!.GetTopLevelShapes();
         if (document.Livery is { } project)
         {
-            if (_isolatedArtworkLayer is { } layerId)
-                return document.Layers.Where(layer => layer.Id == layerId && layer.Id != project.GuideLayer).SelectMany(layer => layer.Shapes);
             if (_artworkView == ArtworkView.TemplateUv) return [];
             if (_workshopDisplay == WorkshopDisplay.Regions)
-                return document.Layers.Where(layer => layer.Id == project.RegionLayer).SelectMany(layer => layer.Shapes);
+                return document.Layers.Where(layer => layer.IsVisible && layer.Id == project.RegionLayer).SelectMany(layer => layer.Shapes);
             if (_workshopDisplay == WorkshopDisplay.Materials)
-                return document.Layers.Where(layer => layer.Id != project.RegionLayer
+                return document.Layers.Where(layer => layer.IsVisible && layer.Id != project.RegionLayer
                     && ArtworkLayerRoles.ForLayer(document, layer) == ArtworkLayerRole.Material).SelectMany(layer => layer.Shapes);
         }
         var visibleLayers = document.Layers.Where(layer => layer.IsVisible);
@@ -335,7 +284,7 @@ public partial class MainWindow
             visibleLayers = visibleLayers.OrderBy(layer => layer.Id != paint.Layer);
         var layers = visibleLayers.SelectMany(layer => layer.Shapes);
         if (_artworkView != ArtworkView.TemplateUv) return layers;
-        var guides = document.Layers.Where(layer => document.Livery == null && IsUvOverlay(document, layer)).SelectMany(layer => layer.Shapes);
+        var guides = visibleLayers.Where(layer => document.Livery == null && IsUvOverlay(document, layer)).SelectMany(layer => layer.Shapes);
         return layers.Where(shape => ArtworkRole(document, shape) != ArtworkLayerRole.UvReference).Concat(guides);
     }
 
@@ -345,12 +294,11 @@ public partial class MainWindow
             document.Livery == null && _artworkView != ArtworkView.TemplateUv) return true;
         var location = DocumentHierarchyLocator.Find(document, shape);
         if (location == null) return true;
-        if (_isolatedArtworkLayer is { } isolatedLayer) return location.Layer.Id == isolatedLayer;
         if (document.Livery == null && _artworkView == ArtworkView.TemplateUv && IsUvOverlay(document, location.Layer)) return true;
         var role = ArtworkLayerRoles.ForShape(document, location.Layer, shape);
         if (_workshopDisplay == WorkshopDisplay.Regions) return location.Layer.Id == document.Livery?.RegionLayer;
         if (_workshopDisplay == WorkshopDisplay.Materials) return role == ArtworkLayerRole.Material;
-        return role is ArtworkLayerRole.Decoration or ArtworkLayerRole.Protection
+        return role is ArtworkLayerRole.Decoration or ArtworkLayerRole.Protection or ArtworkLayerRole.ExportMask or ArtworkLayerRole.Reference or ArtworkLayerRole.Material
             || role == ArtworkLayerRole.BasePaint && document.Livery is { } project && project.Paint?.Layer == location.Layer.Id
                 && BasePaint.Pixels(document, project) != null;
     }
@@ -359,9 +307,6 @@ public partial class MainWindow
     {
         if (_viewModel?.Document is not Document document ||
             document.Livery == null && _artworkView != ArtworkView.TemplateUv) return true;
-        if (_isolatedArtworkLayer is { } isolatedLayer)
-            return DocumentHierarchyLocator.Find(document, shape)?.Layer.Id == isolatedLayer &&
-                ArtworkRole(document, shape) == ArtworkLayerRole.Decoration && !ShapeEditPolicy.IsGloballyLocked(document, shape);
         if (document.Livery != null && (_artworkView == ArtworkView.TemplateUv || _workshopDisplay != WorkshopDisplay.Composition))
             return false;
         if (document.Livery is { } project && DocumentHierarchyLocator.Find(document, shape) is { } rasterLocation

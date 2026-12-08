@@ -44,6 +44,13 @@ public sealed class WorkspaceLayout
     public Navigation3dPreferences Navigation3d { get; set; } = Navigation3dPreferences.Default;
     public double WorkshopSideBySideShare { get; set; } = .52;
     public double WorkshopStackedShare { get; set; } = .56;
+    public bool StudioLayersVisible { get; set; } = true;
+    public bool StudioPropertiesVisible { get; set; } = true;
+    public bool StudioInspectorsStacked { get; set; }
+    public double StudioLayersWidth { get; set; } = 242;
+    public double StudioPropertiesWidth { get; set; } = 298;
+    public double StudioInspectorStackShare { get; set; } = .54;
+    public double? StudioInspectorStackWidth { get; set; }
     // Reference proportions use logical units, never physical screen pixels.
     // Session moves and splitter sizes remain ordinary, mutable layout state.
     public static WorkspaceLayout Startup(double availableWidth)
@@ -97,6 +104,14 @@ public sealed class WorkspaceLayout
         result.Navigation3d = Navigation3d?.Normalize() ?? Navigation3dPreferences.Default;
         result.WorkshopSideBySideShare = Clamp(WorkshopSideBySideShare, .08, .92, .52);
         result.WorkshopStackedShare = Clamp(WorkshopStackedShare, .08, .92, .56);
+        result.StudioLayersVisible = StudioLayersVisible;
+        result.StudioPropertiesVisible = StudioPropertiesVisible;
+        result.StudioInspectorsStacked = StudioInspectorsStacked;
+        result.StudioLayersWidth = Clamp(StudioLayersWidth, 155, 1100, 242);
+        result.StudioPropertiesWidth = Clamp(StudioPropertiesWidth, 190, 1100, 298);
+        result.StudioInspectorStackShare = Clamp(StudioInspectorStackShare, .18, .82, .54);
+        result.StudioInspectorStackWidth = StudioInspectorStackWidth is { } stackWidth
+            ? Clamp(stackWidth, 190, 1100, 298) : null;
         if (StudioContext is { Id: "context" } context && Enum.IsDefined(context.Dock))
             result.StudioContext = context with { Order = 0 };
         result.LeftWidth = Clamp(LeftWidth,180,420,280); result.RightWidth=Clamp(RightWidth,220,460,300);

@@ -444,6 +444,7 @@ public sealed partial class Document : IDocument
         EmbeddedUvProfile = null;
         StudioAtlases = null;
         LayeredSource = null;
+        BrowserFolders = [];
 
         // The importer has completed. Transfer its native layers, keeping the document's
         // identity and existing UI subscriptions just as Load does.
@@ -493,6 +494,7 @@ public sealed partial class Document : IDocument
             EmbeddedUvProfile = null;
             StudioAtlases = null;
             LayeredSource = null;
+            BrowserFolders = [];
             OdlOriginalImages = new();
             OdlOriginalImageObjects = new();
             AddLayer(defaultLayer);
