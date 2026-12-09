@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace OpenDarkLivery.Candidate.Services;
 
-internal enum SurfaceUvStatus { Unverified, Projected, InterpolatedSeam, Distance, Normal, NonPaint, Ambiguous, Seam, Inverted, Distortion, Occluded, Degenerate }
+internal enum SurfaceUvStatus { Unverified, Projected, AnchoredSeam, InterpolatedSeam, Distance, Normal, NonPaint, Ambiguous, Seam, Inverted, Distortion, Occluded, Degenerate }
 
 internal sealed record SurfaceUvFace(SurfaceUvStatus Status, AdaptedUvTriangle? Uvs = null,
     SurfaceUvPatch[]? Patches = null, float Distance = 0, float Residual = 0);
@@ -27,6 +27,7 @@ internal sealed record SurfaceUvTransfer(SurfaceUvFace[] Faces, Dictionary<Surfa
     double ReferencePaintArea, Vector3 CandidateSpan, Vector3 ReferenceSpan, Vector3 CentreOffset)
 {
     internal double TransferredArea => Area.GetValueOrDefault(SurfaceUvStatus.Projected)
+        + Area.GetValueOrDefault(SurfaceUvStatus.AnchoredSeam)
         + Area.GetValueOrDefault(SurfaceUvStatus.InterpolatedSeam);
 
     internal IEnumerable<(DenseTriangle Triangle, int Chart)> Geometry(DenseTriangle[] candidate)
@@ -55,6 +56,7 @@ internal sealed class VehicleUvSurfaceMatch
     private readonly int[] _charts;
     private readonly AutoMeshSurfaceIndex.Face[] _faces;
     private readonly AutoMeshSurfaceIndex _index;
+    private readonly VehicleUvSeamAnchors _seams;
     private readonly SurfaceUvOptions _options;
     private readonly float _ambiguity;
     private const float EdgePrecision = .00002f;
@@ -74,6 +76,7 @@ internal sealed class VehicleUvSurfaceMatch
         _faces = reference.Select(Face).ToArray();
         _index = new(_faces);
         _ambiguity = Math.Max(EdgePrecision, options.DistanceMetres * .05f);
+        _seams = new(reference, charts, options.DistanceMetres, EdgePrecision);
     }
 
     internal static int[] Charts(StudioModel model, int uv, int material, int count)
@@ -107,13 +110,28 @@ internal sealed class VehicleUvSurfaceMatch
 
     private SurfaceUvFace Match(DenseTriangle source, AutoMeshSurfaceIndex? candidateIndex)
     {
+        var first = MatchCore(source, candidateIndex);
+        if (first.Uvs != null || first.Status is SurfaceUvStatus.InterpolatedSeam or SurfaceUvStatus.Occluded or SurfaceUvStatus.Degenerate
+            or SurfaceUvStatus.Distance or SurfaceUvStatus.NonPaint) return first;
+        if (_seams.Find(source) is not { } alignment) return first;
+        var anchored = MatchCore(source, candidateIndex, alignment);
+        if (anchored.Uvs == null) return first;
+        return anchored with { Status = SurfaceUvStatus.AnchoredSeam };
+    }
+
+    private SurfaceUvFace MatchCore(DenseTriangle source, AutoMeshSurfaceIndex? candidateIndex,
+        VehicleUvSeamAnchors.Alignment? alignment = null)
+    {
         var face = Face(source);
         var normal = face.Normal;
         if (!float.IsFinite(normal.X) || Area(source) <= 1e-12) return new(SurfaceUvStatus.Degenerate);
         var centre = face.Center;
-        var status = Locate(centre, normal, out var hit);
+        var status = Project(centre, out var hit);
+        if (status == SurfaceUvStatus.Seam && candidateIndex == null)
+            return TrySeam(SurfaceUvStatus.Ambiguous, requireMultipleCharts: true);
         if (status != SurfaceUvStatus.Projected) return new(status);
         var chart = _charts[hit.Triangle];
+        if (alignment is { } anchor && !anchor.Covers(chart)) return new(SurfaceUvStatus.Seam);
         var centreUv = Uv(hit.Triangle, hit.Point);
         if (candidateIndex != null && !VisibleFromCalibratedViews(centre, hit.Point, normal, chart, candidateIndex))
             return new(SurfaceUvStatus.Occluded);
@@ -126,7 +144,7 @@ internal sealed class VehicleUvSurfaceMatch
         var target = _reference[hit.Triangle];
         var originalCross = StudioModel.Cross(target.Ua!.Value, target.Ub!.Value, target.Uc!.Value);
         var cross = StudioModel.Cross(a, b, c);
-        if (cross * originalCross < 0) return new(SurfaceUvStatus.Inverted);
+        if (cross * originalCross < 0) return TrySeam(SurfaceUvStatus.Inverted, requireMultipleCharts: true);
         var ratio = Math.Abs(cross / originalCross) * Area(target) / Area(source);
         if (Math.Abs(cross) <= 1e-12 || !double.IsFinite(ratio) || ratio is < .25 or > 4)
             return TrySeam(SurfaceUvStatus.Distortion);
@@ -134,28 +152,39 @@ internal sealed class VehicleUvSurfaceMatch
         foreach (var weight in ProbeWeights)
         {
             var point = SurfaceUvTransfer.Point(source, weight);
-            status = Locate(point, normal, out var probe);
+            status = Project(point, out var probe);
+            if (status == SurfaceUvStatus.Seam) return TrySeam(SurfaceUvStatus.Ambiguous, requireMultipleCharts: true);
             if (status != SurfaceUvStatus.Projected) return new(status);
             if (_charts[probe.Triangle] != chart) return TrySeam();
             residual = Math.Max(residual, Vector2.Distance(a * weight.X + b * weight.Y + c * weight.Z, Uv(probe.Triangle, probe.Point)));
         }
         return residual <= _options.MaximumUvResidual
-            ? new(SurfaceUvStatus.Projected, new(chart, a, b, c), Distance: hit.Distance, Residual: residual)
+            ? new(SurfaceUvStatus.Projected, new(chart, a, b, c), Distance: Vector3.Distance(centre, hit.Point), Residual: residual)
             : TrySeam(SurfaceUvStatus.Distortion);
+
+        SurfaceUvStatus Project(Vector3 original, out AutoMeshSurfaceIndex.Hit projected)
+        {
+            var status = Locate(alignment?.Convert(original) ?? original, normal, out projected);
+            if (status != SurfaceUvStatus.Projected || alignment == null) return status;
+            return Vector3.DistanceSquared(original, projected.Point) <= _options.DistanceMetres * _options.DistanceMetres
+                ? status : SurfaceUvStatus.Distance;
+        }
 
         Vector2? Corner(Vector3 point)
         {
             // Corners on a seam may legitimately have two coordinates. The interior selects the side.
+            // Use the same coordinates on shared vertices as the already verified faces in this chart.
             if (_index.Nearest(point, _options.DistanceMetres, eligible: i => _charts[i] == chart) is not { } corner)
                 return null;
             return Uv(corner.Triangle, corner.Point);
         }
 
-        SurfaceUvFace TrySeam(SurfaceUvStatus reason = SurfaceUvStatus.Seam)
+        SurfaceUvFace TrySeam(SurfaceUvStatus reason = SurfaceUvStatus.Seam, bool requireMultipleCharts = false)
         {
+            if (alignment != null) return new(reason);
             // Only reconstruct cuts that can be traced to a complete, nonoverlapping planar partition.
             var patches = VehicleUvSeamClip.Cut(source, normal, _reference, _charts, _index,
-                Math.Max(EdgePrecision, _options.DistanceMetres * .45f));
+                Math.Max(EdgePrecision, _options.DistanceMetres * .45f), requireMultipleCharts);
             return patches == null ? new(reason) : new(SurfaceUvStatus.InterpolatedSeam, Patches: patches);
         }
     }
@@ -178,8 +207,10 @@ internal sealed class VehicleUvSurfaceMatch
         {
             // Distance ties on a real adjoining edge are handled by the face or its seam partition.
             var sameContact = Vector3.DistanceSquared(aligned.Point, alternate.Point) < EdgePrecision * EdgePrecision;
-            var adjoining = OnEdge(alternate) && aligned.Distance < alternate.Distance
-                && ShareVertex(_faces[aligned.Triangle], _faces[alternate.Triangle]);
+            var shared = SharedVertices(_faces[aligned.Triangle], _faces[alternate.Triangle]);
+            var adjoining = OnEdge(alternate) && aligned.Distance < alternate.Distance && shared > 0;
+            if (!adjoining && shared == 2 && !(sameContact && OnEdge(aligned) && OnEdge(alternate)))
+                return SurfaceUvStatus.Seam;
             if (!adjoining && !(sameContact && OnEdge(aligned) && OnEdge(alternate))) return SurfaceUvStatus.Ambiguous;
         }
         hit = aligned;
@@ -213,9 +244,11 @@ internal sealed class VehicleUvSurfaceMatch
         return Math.Min(bary.X, Math.Min(bary.Y, bary.Z)) <= .0001f;
     }
 
-    private static bool ShareVertex(AutoMeshSurfaceIndex.Face a, AutoMeshSurfaceIndex.Face b) =>
-        a.A == b.A || a.A == b.B || a.A == b.C || a.B == b.A || a.B == b.B || a.B == b.C
-        || a.C == b.A || a.C == b.B || a.C == b.C;
+    private static int SharedVertices(AutoMeshSurfaceIndex.Face a, AutoMeshSurfaceIndex.Face b) =>
+        ContainsVertex(b, a.A) + ContainsVertex(b, a.B) + ContainsVertex(b, a.C);
+
+    private static int ContainsVertex(AutoMeshSurfaceIndex.Face face, Vector3 point) =>
+        face.A == point || face.B == point || face.C == point ? 1 : 0;
 
     private Vector2 Uv(int index, Vector3 point) => Vector2.Clamp(Uv(_reference[index], point), Vector2.Zero, Vector2.One);
 

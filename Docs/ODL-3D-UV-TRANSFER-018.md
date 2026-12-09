@@ -30,7 +30,21 @@ Les seuils minimaux de couverture des étapes A, B et C sont respectivement de 9
 
 Le dossier `E:\OpenDarkLivery\Development\qualification\ODL-3D-UV-TRANSFER-018` contient les JSON et les comparatifs UV. Les vues utilisent la même caméra pour la référence et le transfert. Le quadrillage d’atlas, les bandes définies en 3D qui traversent plusieurs panneaux, le logo asymétrique, les cercles, les textes et le numéro 37 proviennent d’une même mire. La méthode est reproductible avec `ODL_UV_TRANSFER_LAB` pointant sur `artifacts/hybrid017-lab`, `ODL_UV_TRANSFER_OUTPUT` sur le dossier E: ci-dessus et `ODL_UV_TRANSFER_STAGE` réglé successivement à A, B, C puis D. Le filtre de test est `QualifyAuthorizedVehicleStage018`.
 
-La Release Windows a compilé sans avertissement. Les dix contrôles ciblés comprennent la vérification des coutures, les exports GLB et OBJ et l’adaptation UV dans le Studio Windows natif. L’installation de référence existante sur E: a été mise à jour en place. Le SHA-256 du binaire installé et testé est `329ac033ce29a305f0f5aa9540efebeea2dd6f8b20b287a82a2087c8cd999594`.
+À la livraison initiale, la Release Windows a compilé sans avertissement. Les dix contrôles ciblés comprenaient la vérification des coutures, les exports GLB et OBJ et l’adaptation UV dans le Studio Windows natif. Le SHA-256 du binaire initial est `329ac033ce29a305f0f5aa9540efebeea2dd6f8b20b287a82a2087c8cd999594`.
+
+## Clôture et contrôle des raccords
+
+Une face rejetée peut maintenant être contrôlée à l’aide d’une arête de référence partagée exactement par deux faces d’îlots différents. Les deux sommets candidats doivent correspondre sans ambiguïté aux extrémités de cette arête. Le recalage déplace les points de contrôle de la projection et vérifie leur distance dans le repère d’origine. Les coordonnées de coin suivent la même projection que celles des faces déjà vérifiées dans l’îlot. La géométrie et les faces déjà vérifiées gardent leurs coordonnées. Les découpes utilisent un même plan de projection pour les deux côtés du raccord et contrôlent l’écart géométrique sur la région effectivement couverte. Les seuils de distance, de normales et d’erreur UV de la recette initiale restent ceux du lot 018.
+
+| Étape | Paires retrouvées GT, initial → clôture | Paires retrouvées berline, initial → clôture | Surface utilisable à la clôture GT / berline |
+|---|---:|---:|---:|
+| A | 1 208 → 1 209 sur 1 211 | 2 510 → 2 510 sur 2 595 | 99,67 % / 99,98 % |
+| B | 1 157 → 1 174 sur 1 211 | 2 345 → 2 424 sur 2 595 | 99,48 % / 99,83 % |
+| C | 760 → 1 029 sur 1 211 | 1 739 → 2 061 sur 2 595 | 98,04 % / 98,56 % |
+
+En C, l’erreur UV p95 est de 0,73 px et 0,67 px sur 1 024. L’écart de raccord p95, calculé sur l’ensemble plus large des paires retrouvées, passe de 1,78 à 2,07 mm sur la GT et de 1,25 à 1,53 mm sur la berline. Le meilleur des quatre GLB TRELLIS réutilisés atteint 24,95 % de surface utilisable. Le verdict D reste insuffisant pour une livrée complète. Le dossier `E:\OpenDarkLivery\Development\qualification\ODL-3D-UV-TRANSFER-018\cloture` contient les JSON, les mires et les planches de clôture. Les mesures initiales restent au niveau supérieur.
+
+La Release Windows de clôture a compilé sans avertissement. Les onze contrôles ciblés, la recette Windows native incluse, et les vérifications B à D ont réussi. L’installation de référence sur E: a été mise à jour en place. Le SHA-256 de l’assembly installé et testé est `ae9e428f39b9c104f1491aee3beb49568cd581ea9bbbba68a59e4bb522306d91`. Le laboratoire IA et le SBOM d’origine s’appliquent aux mêmes GLB d’essai.
 
 ## Composants AutoMesh
 

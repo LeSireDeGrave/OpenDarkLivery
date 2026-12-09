@@ -1,6 +1,6 @@
 # Registre fonctionnel OpenDarkLivery
 
-État consolidé jusqu’au lot 013. **Opérationnel** désigne un parcours utilisable et exercé sur un périmètre défini. **Expérimental** désigne une méthode accessible dont les résultats dépendent fortement des entrées. **À qualifier** signale une validation manquante ou limitée.
+État consolidé jusqu'au lot 018. **Opérationnel** désigne un parcours utilisable et exercé sur un périmètre défini. **Expérimental** désigne une méthode accessible dont les résultats dépendent fortement des entrées. **À qualifier** signale une validation manquante ou limitée.
 
 | Domaine | État | Périmètre et preuves |
 | --- | --- | --- |
@@ -12,9 +12,10 @@
 | Studio Photo & Vidéo | Opérationnel selon la configuration | Rendu de photos et trajectoires, vidéo selon le codec et la disponibilité de FFmpeg. [Studio](ODL-3D-006.md) |
 | ODL Connect | Opérationnel sur le périmètre essayé | Échange local via l’extension Blender facultative. [Protocole](ODL-3D-007-ODL-CONNECT.md) |
 | Adaptateurs de simulateurs | Opérationnels selon profils et voitures | LMU et AMS2 ont des recettes de transfert sur des voitures choisies. EVO a une transaction isolée documentée. Pour Rally, l’utilisateur a confirmé l’affichage en jeu de la livrée Peugeot 306 II Maxi. iRacing prend en charge les formats de peinture testés. [Architecture](ODL-ARCHITECTURE.md), [recette Rally](ODL-3D-AUTONOMIE-010.md), [iRacing](ODL-V1-031-IRACING.md) |
-| Bibliothèque et UV Match | Opérationnel | Paquets locaux par empreinte, liens au véhicule et à l’atlas, contrôles et réutilisation. [Lot 009](ODL-3D-AUTONOMIE-009.md) |
-| Model Finder et Sketchfab | Mixte | Import et réutilisation hors connexion d’un modèle autorisé exercés. OAuth et téléchargement authentifié de bout en bout à qualifier avec un compte configuré. Les pistes par voiture restent à vérifier. [Lot 008](ODL-AUTOMESH-008.md), [lot 009](ODL-3D-AUTONOMIE-009.md) |
-| AutoMesh 001–011 | Expérimental | Silhouettes, reconstruction dense, modes surfaciques, acquisition adaptative, IA locale et panneaux UV. 007 est le choix initial. 010 associe les panneaux 009 et des compléments multivue. 011 calibre des pièces et permet de corriger les proportions. La fidélité globale des véhicules reconstruits reste à améliorer. [Lot 010](ODL-3D-AUTONOMIE-010.md), [lot 011](ODL-3D-FORM-011.md) |
+| Bibliothèque et UV Match | Opérationnel sur le périmètre vérifié | Paquets locaux par empreinte, liens au véhicule et à l’atlas, transfert à topologie différente validé sur les cas A à C. La référence et les UV sources sont conservées. [Lot 009](ODL-3D-AUTONOMIE-009.md) · [Lot 018](ODL-3D-UV-TRANSFER-018.md) |
+| Model Finder et Sketchfab | Mixte | Import et réutilisation hors connexion d’un modèle autorisé exercés. Pistes par variante et sources de moddeurs documentées. OAuth et téléchargement authentifié de bout en bout à qualifier avec un compte configuré. [Lot 008](ODL-AUTOMESH-008.md) · [Modèles automobiles recherchés](ODL-MODEL-FINDER-MODELES-REELS.md) |
+| AutoMesh | Expérimental | Silhouettes, reconstruction dense, modes surfaciques, acquisition adaptative et panneaux UV. Les pare-brise 016 et la vitre gauche GT du 017 sont qualifiés dans les assemblages d’essai. [AutoMesh 016](ODL-3D-SIMULATOR-PROVIDER-016.md) · [AutoMesh 017](ODL-3D-HYBRID-017.md) |
+| TRELLIS local | Laboratoire | Exécution locale qualifiée sur la RTX 5070. Les GLB testés restent insuffisants pour une livrée complète. [Laboratoire 017](ODL-3D-HYBRID-017.md) · [Contrôle UV 018](ODL-3D-UV-TRANSFER-018.md) |
 | ArmorPaint, PBR et sculpture | Opérationnel sur les chemins testés | Éclairage, graphe, cuisson et canaux, vernis, sculpture locale avec protection des faces mesurées. [Portages](ODL-3D-ARMORPAINT-001.md), [lot 009](ODL-3D-AUTONOMIE-009.md) |
 
 ## Échecs historiques

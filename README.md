@@ -12,16 +12,15 @@ le canvas et les outils vectoriels issus d’OpenDarkGrave.
   continuité graphique et peinture directe sur la carrosserie.
 - Showroom GPU avec repli CPU, Studio Photo & Vidéo, matériaux PBR et sculpture.
 - Bibliothèque automobile locale, import 3D, UV Match et recherche de modèles autorisés.
-  Sketchfab et l’échange ODL Connect avec Blender sont facultatifs.
+  UV Match transfère un atlas de référence sur un maillage retriangulé dans le même repère. Sketchfab et l'échange ODL Connect avec Blender sont facultatifs. [Transfert UV](Docs/ODL-3D-UV-TRANSFER-018.md)
 - Préflight, export et transfert local pour LMU, AMS2, Assetto Corsa EVO,
   Assetto Corsa Rally et iRacing selon le profil et le véhicule.
 
-AutoMesh propose plusieurs méthodes expérimentales, de l’enveloppe multivue
-aux panneaux UV sous contraintes. Le lot 010 conserve la peinture UV du 009
-et filtre les compléments multivue sur les surfaces non peintes. Le 011 ajoute
-les pièces calibrées, les profils de cotes et la correction native. La fidélité
-des véhicules reconstruits reste à améliorer. Les associations 3D sont
-qualifiées par véhicule et par gabarit.
+AutoMesh propose plusieurs méthodes expérimentales, de l'enveloppe multivue
+aux panneaux UV sous contraintes et aux vitrages reconstruits par pièce.
+TRELLIS a été testé en laboratoire pour la géométrie. Sa couverture UV reste
+insuffisante pour une livrée complète. Les associations 3D sont qualifiées
+par véhicule et par gabarit. [AutoMesh et TRELLIS](Docs/ODL-3D-HYBRID-017.md) · [Modèles automobiles recherchés](Docs/ODL-MODEL-FINDER-MODELES-REELS.md)
 
 L’utilisateur a confirmé l’affichage en jeu de la livrée **Peugeot 306 II Maxi
 Kit Car** dans Assetto Corsa Rally. Cette recette couvre la livrée exportée et

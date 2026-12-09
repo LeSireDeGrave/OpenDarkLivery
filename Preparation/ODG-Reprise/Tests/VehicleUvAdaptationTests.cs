@@ -110,7 +110,8 @@ public sealed class VehicleUvAdaptationTests
             Assert.Throws<InvalidDataException>(() => catalog.SavePreparedModel(wrong,pack,origin,proof));
             var lookalike = new WorkshopVehicle("iracing","Race","mazda-mx-5-cup-2010","Global Mazda MX-5 Cup");
             Assert.Empty(VehicleModelFinder.ForVehicle(lookalike));
-            Assert.Single(VehicleModelFinder.ForVehicle(lookalike with { Id = WorkshopCatalog.IRacingMazdaId }));
+            Assert.Contains(VehicleModelFinder.ForVehicle(lookalike with { Id = WorkshopCatalog.IRacingMazdaId }),
+                lead => lead.Source.Host == "www.iracing.com");
         }
         finally { Directory.Delete(folder,recursive:true); }
     }

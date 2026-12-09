@@ -1,8 +1,11 @@
 # Historique OpenDarkLivery
 
-## ODL-3D-UV-TRANSFER-018
+## Consolidation des lots 014 à 018
 
+- **AutoMesh 014 à 016**. Panneaux ajustés sous contraintes UV, diagnostic des géométries concurrentes et reconstruction calibrée des pare-brise. [Panneaux](Docs/ODL-3D-FORM-014.md) · [Maillage](Docs/ODL-3D-MESH-015.md) · [Pare-brise](Docs/ODL-3D-SIMULATOR-PROVIDER-016.md)
+- **AutoMesh 017**. Qualification de la vitre latérale gauche de la GT et exécution locale de TRELLIS en laboratoire. [Lot 017](Docs/ODL-3D-HYBRID-017.md)
 - UV Match projette l’atlas d’un modèle autorisé sur une géométrie retriangulée, avec vérification des îlots, reconstruction des coutures établies et conservation des UV d’origine. Les comparatifs sur références autorisées couvrent les étapes A à D. [Résultats et limites du transfert surfacique](Docs/ODL-3D-UV-TRANSFER-018.md)
+- Model Finder enrichit les pistes par variante et conserve la provenance des modèles de moddeurs. Les demandes d’un maillage extérieur doté des UV officiels sont prêtes pour les cinq simulateurs. [Pistes](Docs/ODL-MODEL-FINDER-MODELES-REELS.md) · [Courriers](Docs/ODL-3D-UV-TRANSFER-018-PROVIDERS.md)
 
 ## Consolidation jusqu’au lot 013
 

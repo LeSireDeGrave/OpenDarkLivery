@@ -1,76 +1,103 @@
-# Demandes d’autorisation pour Simulator Model Provider
+# Courriers d’autorisation pour Simulator Model Provider
 
-Textes soumis à la validation de l’utilisateur. Envoyer un message par destinataire avec le corps commun à la suite de son introduction.
+Cinq courriers complets soumis à la validation de l’utilisateur. Les liens sous chaque courrier documentent le véhicule, le canal de contact et le parcours de livrée.
 
-## Peugeot 306 Maxi Kit Car dans Assetto Corsa Rally
+## Assetto Corsa Rally
 
-Destinataires proposés · 505 Games et Supernova Games Studios.
+**Destinataires proposés** · 505 Games et Supernova Games Studios, via 505 Games.
 
-**Subject — Authorized local livery preview for the Peugeot 306 Maxi Kit Car**
+**Subject — Authorized livery preview mesh for the 1997 Peugeot 306 Maxi Kit Car**
 
 Hello 505 Games and Supernova Games Studios,
 
-We are preparing a livery preview for the 1997 Peugeot 306 Maxi Kit Car as represented in Assetto Corsa Rally. We have already validated the in-game livery using the official Body template and would like to match the car’s shape and paint layout in our editor. Is there a supported way to obtain a preview mesh that matches that exact template and vehicle variant?
+We develop OpenDarkLivery, a GPL-3.0-or-later editor for racing liveries. We have tested a custom livery in Assetto Corsa Rally using the supplied Body template for the 1997 Peugeot 306 Maxi Kit Car. We would like to give painters an accurate preview before they open the game.
 
-[Annonce du véhicule](https://assettocorsa.gg/assetto-corsa-rally-ea-04-out-now/) · [Parcours officiel des livrées](https://support.505games.com/hc/en/assetto-corsa-rally/articles/assetto-corsa-rally-0-6-update-steam-6) · [Contact 505 Games](https://support.505games.com/support/tickets/new)
+Could you authorize access to one simplified exterior mesh for that car? A low-detail body with the exact body-paint UV coordinates used by the official template is enough. An ordinary GLB or glTF file or a documented local preview interface would work. We only need paintable exterior panels. Please include the vehicle ID, applicable game build and template revision, paint material and UV channel, units and axes, and any test image you use to verify alignment.
 
-## Porsche 911 RSR-19 GTE dans Le Mans Ultimate
-
-Destinataire proposé · Studio 397.
-
-**Subject — Authorized local livery preview for the Porsche 911 RSR-19 GTE**
-
-Hello Studio 397,
-
-We would like to use the official Porsche 911 RSR-19 GTE livery template with a matching vehicle preview in OpenDarkLivery. Could your team provide the preview geometry and the paint UV layout used for that exact GTE model, together with the relevant template and showroom revisions? We would also welcome a documented local interface to the same preview geometry.
-
-[Voitures GTE dans LMU](https://lemansultimate.com/car-category/gte/) · [Guide officiel des livrées](https://guide.lemansultimate.com/hc/en-gb/articles/13211180344719-How-to-Create-Upload-and-Manage-custom-liveries-in-Le-Mans-Ultimate) · [Contact Studio 397](https://guide.lemansultimate.com/hc/en-gb/requests/new)
-
-## Assetto Corsa EVO
-
-Destinataires proposés · Kunos Simulazioni et 505 Games.
-
-**Subject — Supported local preview geometry for Assetto Corsa EVO liveries**
-
-Hello Kunos Simulazioni and 505 Games,
-
-We are evaluating a local vehicle preview provider for Assetto Corsa EVO liveries. Could the SDK expose an authorized preview of a production vehicle from the game, including the paint surfaces and the corresponding official template? One vehicle sample would be sufficient to qualify the integration.
-
-[Conditions publiées du SDK](https://store.steampowered.com/eula/4813350_eula_0)
-
-## Automobilista 2
-
-Destinataire proposé · Reiza Studios.
-
-**Subject — Local preview geometry matching Automobilista 2 livery templates**
-
-Hello Reiza Studios,
-
-Could the official Automobilista 2 livery override templates be paired with a licensed local preview mesh, an SDK export, or an authorized interface for an installed game? One example car and its matching Body template would let us qualify the integration. If the rules differ for game vehicles and user-created mods, please identify the permitted workflow for each.
-
-[Documentation des gabarits et overrides](https://forum.reizastudios.com/threads/ams2-user-livery-overrides.14819/) · [Coordonnées Reiza publiées sur Steam](https://help.steampowered.com/en/wizard/HelpWithGameTechnicalIssue/?appid=1066890)
-
-## Corps commun
-
-OpenDarkLivery is a GPL-3.0-or-later editor for racing liveries. Our intended use is to preview the livery and verify the placement of paint and decals against the game’s official atlas. A GLB or glTF preview would work for us. An interface that keeps the mesh within the local game installation would also suit this workflow.
-
-For one authorized sample, could you confirm the vehicle ID and game build, body paint material and UV channel, template revision, units and axis conventions, and which paintable components are included? We would also appreciate a reference screenshot or a test pattern that confirms that the preview UVs align with the in-game livery.
-
-Could you specify which of the following you permit separately for this sample?
-
-- Reading and displaying the geometry on the owner’s local machine.
-- Caching a derived preview and calculating UV correspondences locally.
-- Embedding a local preview in a private project.
-- Sharing a project containing the preview, or redistributing the preview itself.
-
-Please include applicable attribution, vehicle manufacturer, trademark, access, and retention conditions. We can keep the geometry outside the application distribution and store a reference to the local asset.
+Please confirm whether we may display the geometry locally, cache a derived mesh and adapt it while preserving its paint UVs. If private project embedding, project sharing or redistribution is allowed, please state those permissions separately and include attribution and any manufacturer conditions. We can keep the geometry outside the application distribution and refer to it locally.
 
 Thank you,
 
 OpenDarkLivery
 
-## Pistes Model Finder examinées
+[Annonce du véhicule](https://assettocorsa.gg/assetto-corsa-rally-ea-04-out-now/) · [Parcours officiel des livrées](https://support.505games.com/hc/en/assetto-corsa-rally/articles/assetto-corsa-rally-0-6-update-steam-6) · [Contact 505 Games](https://support.505games.com/support/tickets/new)
 
-La fiche Porsche 911 RSR GTE (2020) de Keijibi affiche CC Attribution et propose un téléchargement. Elle ne documente ni la provenance du maillage ni son atlas. La version officielle du véhicule et le PSD LMU constituent les références à demander à Studio 397. [Fiche Keijibi](https://sketchfab.com/3d-models/porsche-911-rsr-gte-2020-8ed2267ab5a745f695e4ea9bf0272712) · [Liste des GTE LMU](https://lemansultimate.com/car-category/gte/)
+## Le Mans Ultimate
 
-Les pistes publiques de la Peugeot comprennent des pièces CAO, des objets destinés à l’impression et un modèle généré avec Meshy. Les éléments examinés ne documentent pas un maillage complet dont la variante et l’atlas correspondent au Body officiel de Rally. [Index des pistes CAO et impression](https://www.stlfinder.com/3dmodels/peugeot-306-maxi/) · [Fiche du modèle généré](https://www.meshy.ai/fr/posts/306-maxi-s-loeb-01a198a8-d3de-771b-9b68-c130053ccca6)
+**Destinataire proposé** · Studio 397.
+
+**Subject — Authorized livery preview mesh for the Porsche 911 RSR-19 GTE**
+
+Hello Studio 397,
+
+We develop OpenDarkLivery, a GPL-3.0-or-later editor for racing liveries. We would like to check decal placement against the official Porsche 911 RSR-19 GTE livery template before opening the Le Mans Ultimate showroom.
+
+Could you provide or authorize a simplified exterior preview for the exact GTE model? A low-detail shell with the original body-paint UV coordinates is enough. A GLB or glTF file from you, or a supported interface providing equivalent geometry locally, would work. Please confirm the vehicle ID, body or aero variant, matching game and PSD revisions, paint material and UV channel, units and axes. A test pattern compared in the showroom would help us verify the mapping.
+
+Please specify permission for local display, caching and adapting the preview, embedding it in a private project, and sharing projects or redistributing the preview. We can keep the geometry outside the OpenDarkLivery distribution and reference an authorized local copy. Please include any attribution, manufacturer or access conditions.
+
+Thank you,
+
+OpenDarkLivery
+
+[Voitures GTE dans LMU](https://lemansultimate.com/car-category/gte/) · [Guide officiel des livrées](https://guide.lemansultimate.com/hc/en-gb/articles/13211180344719-How-to-Create-Upload-and-Manage-custom-liveries-in-Le-Mans-Ultimate) · [Contact Studio 397](https://guide.lemansultimate.com/hc/en-gb/requests/new)
+
+## Assetto Corsa EVO
+
+**Destinataires proposés** · Kunos Simulazioni et 505 Games, via 505 Games.
+
+**Subject — Local livery preview for the 1994 Mazda MX-5 NA in Assetto Corsa EVO**
+
+Hello Kunos Simulazioni and 505 Games,
+
+We develop OpenDarkLivery, a GPL-3.0-or-later editor for racing liveries. Does the SDK or another supported interface allow an external editor to preview a shipped vehicle locally? We would start with the 1994 Mazda MX-5 NA in the EVO roster.
+
+A simplified exterior mesh with the exact production body-paint UV coordinates and the matching livery template is enough. We can use a GLB or glTF sample, or an interface that keeps the mesh within the local game installation. Please identify the exact vehicle and build, the template revision, its paint material and UV channel, the units and axes, and any supported method of testing a livery against that atlas.
+
+Could you confirm permission for local display, caching and adapting a preview, private project embedding, and any sharing or redistribution? Please include conditions for shipped vehicles, including applicable attribution and manufacturer requirements. We can package the editor separately from the geometry.
+
+Thank you,
+
+OpenDarkLivery
+
+[Catalogue EVO](https://assettocorsa.gg/assetto-corsa-evo/) · [Conditions du SDK](https://store.steampowered.com/eula/4813350_eula_0) · [Contact 505 Games](https://support.505games.com/support/tickets/new)
+
+## Automobilista 2
+
+**Destinataire proposé** · Reiza Studios.
+
+**Subject — Exterior preview matching the Automobilista 2 BMW M Hybrid V8 livery template**
+
+Hello Reiza Studios,
+
+We develop OpenDarkLivery, a GPL-3.0-or-later editor for racing liveries. We would like to check externally designed DDS liveries against the BMW M Hybrid V8 Body template you publish for Automobilista 2.
+
+Could you provide an authorized preview asset, SDK export or local interface for that specific car? A simplified exterior shell carrying the exact body-paint UV coordinates used by the official template is enough. A GLB or glTF preview would suit our workflow. Please confirm the car ID, build and template revision, paint material and UV channel, units and axes, and any alignment test pattern.
+
+Please indicate separately if local display, derived cache or UV adaptation, private project embedding, and sharing or redistribution are permitted. If there is a separate route for a modder-owned car, we would also appreciate the procedure for obtaining and documenting the modder’s permission. We can keep the preview outside the editor distribution.
+
+Thank you,
+
+OpenDarkLivery
+
+[Documentation des gabarits et overrides](https://forum.reizastudios.com/threads/ams2-user-livery-overrides.14819/) · [Contact Reiza publié sur Steam](https://help.steampowered.com/en/wizard/HelpWithGameTechnicalIssue/?appid=1066890)
+
+## iRacing
+
+**Destinataire proposé** · équipe iRacing, `support@iracing.com`.
+
+**Subject — Request for an authorized exterior livery preview for the Global Mazda MX-5 Cup**
+
+Hello iRacing Support,
+
+We develop OpenDarkLivery, a GPL-3.0-or-later racing livery editor. Painters can already use the iRacing template and the documented custom-paint workflow. We would like your written permission to add an external preview for the Global Mazda MX-5 Cup, using an asset or interface that you provide or explicitly authorize.
+
+A simplified exterior shell with the genuine body-paint UV coordinates matching the iRacing template is enough. A GLB or glTF asset, or a documented local preview interface, would suit our workflow. The editor would display the preview independently while the final paint follows the normal iRacing workflow. Please specify the car ID, build and PSD revision, paint material and UV channel, units and axes, and a way to confirm alignment.
+
+Could you confirm the terms for local display, deriving or caching a preview, private project embedding, and any sharing or redistribution? We can keep the geometry outside the application distribution and use only a supported local path. Please let us know if this request should go to another team or if manufacturer approval is required.
+
+Thank you,
+
+OpenDarkLivery
+
+[Global Mazda MX-5 Cup](https://www.iracing.com/cars/global-mazda-mx-5-cup/) · [Guide officiel des livrées](https://support.iracing.com/support/solutions/articles/31000133480) · [Politique de peinture et contact](https://support.iracing.com/support/solutions/articles/31000133481-iracing-com-custom-paint-policy) · [Politique sur les modifications](https://support.iracing.com/support/solutions/articles/31000133507-is-there-any-content-that-we-re-allowed-to-mod-)

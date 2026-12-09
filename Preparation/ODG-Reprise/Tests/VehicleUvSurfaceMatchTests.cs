@@ -86,6 +86,25 @@ public sealed class VehicleUvSurfaceMatchTests
     }
 
     [Fact]
+    public void SeamAnchorsRequireTwoOppositeFacesAndKeepTheCandidateGeometry()
+    {
+        var a = Vector3.Zero;
+        var b = Vector3.UnitX;
+        var left = new DenseTriangle(a, b, Vector3.UnitY, new(.1f, .1f), new(.4f, .1f), new(.1f, .4f));
+        var right = new DenseTriangle(b, a, -Vector3.UnitY, new(.6f, .9f), new(.9f, .9f), new(.6f, .6f));
+        var candidate = Map(left, point => point + new Vector3(.003f, -.002f, .002f));
+        var anchors = new VehicleUvSeamAnchors([left, right], [0, 1], SurfaceUvOptions.Default.DistanceMetres, .00002f);
+        var alignment = Assert.IsType<VehicleUvSeamAnchors.Alignment>(anchors.Find(candidate));
+        Assert.Equal(a, alignment.Convert(candidate.A));
+        Assert.Equal(b, alignment.Convert(candidate.B));
+        Assert.NotEqual(a, candidate.A);
+        Assert.Null(anchors.Find(Map(candidate, point => point + .02f * Vector3.UnitZ)));
+        var nonManifold = new VehicleUvSeamAnchors([left, right, right with { C = -Vector3.UnitY + Vector3.UnitZ }],
+            [0, 1, 2], SurfaceUvOptions.Default.DistanceMetres, .00002f);
+        Assert.Null(nonManifold.Find(candidate));
+    }
+
+    [Fact]
     public void QualifyAuthorizedVehicleStage018()
     {
         var stage = Environment.GetEnvironmentVariable("ODL_UV_TRANSFER_STAGE");
@@ -138,15 +157,26 @@ public sealed class VehicleUvSurfaceMatchTests
             {
                 var (geometry, flips) = Retriangulate(truth, charts, warp);
                 Assert.True(flips > 0);
-                var score = Evaluate("surfacique", geometry, SurfaceUvOptions.Default, render: true, flips);
+                var (score, seams) = Evaluate("surfacique", geometry, SurfaceUvOptions.Default, render: true, flips);
                 var minimum = stage == "A" ? .98 : stage == "B" ? .97 : .94;
                 Assert.True(score.UsableArea / score.ReferenceArea >= minimum,
                     $"{tag} {stage}: {score.UsableArea / score.ReferenceArea:P3}");
                 Assert.InRange(score.InvertedArea / score.ReferenceArea, 0, .000001);
                 Assert.InRange(score.P95AtlasPixels!.Value, 0, 2);
+                var previous = (stage, tag) switch
+                {
+                    ("A", "gt") => 1208,
+                    ("A", _) => 2510,
+                    ("B", "gt") => 1157,
+                    ("B", _) => 2345,
+                    ("C", "gt") => 760,
+                    _ => 1739
+                };
+                Assert.True(seams.MatchedPairs >= previous, $"{tag} {stage}: {seams.MatchedPairs} raccords contre {previous} en 018.");
             }
 
-            VehicleUvCoverage Evaluate(string name, DenseTriangle[] candidate, SurfaceUvOptions options, bool render, int flips = 0)
+            (VehicleUvCoverage Coverage, DenseSeamBenchmark Seams) Evaluate(string name, DenseTriangle[] candidate,
+                SurfaceUvOptions options, bool render, int flips = 0)
             {
                 var transfer = new VehicleUvSurfaceMatch(truth, charts, options).Transfer(candidate, token);
                 var after = transfer.Geometry(candidate).ToArray();
@@ -174,7 +204,7 @@ public sealed class VehicleUvSurfaceMatchTests
                     options.MaximumUvResidual, CalibratedViews = options.Cameras?.Count ?? 0
                 }, new JsonSerializerOptions { WriteIndented = true }));
                 if (render) VehicleUvTransferPlates.Write(destination, name, truth, decoration, cameras, token);
-                return coverage;
+                return (coverage, seams);
             }
         }
     }

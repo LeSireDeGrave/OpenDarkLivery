@@ -35,6 +35,10 @@ internal static class VehicleModelFinder
         {
             ("lmu","porsche-911-rsr-19") =>
             [
+                new("Porsche 911 RSR-19 GTE · Le Mans Ultimate",
+                    new("https://lemansultimate.com/cars/porsche-911-rsr-19/"),
+                    "Variante GTE confirmée par Studio 397. PSD officiel dans l’installation LMU.",
+                    "Maillage extérieur et concordance avec le PSD à obtenir auprès de Studio 397."),
                 new("Porsche 911 RSR GTE (2020)",new("https://sketchfab.com/3d-models/porsche-911-rsr-gte-2020-8ed2267ab5a745f695e4ea9bf0272712"),
                     "Licence CC BY affichée sur la fiche.", "Origine de la géométrie, variante 2019 et atlas LMU à vérifier.")
             ],
@@ -56,17 +60,26 @@ internal static class VehicleModelFinder
             ("acevo","mazda-mx-5-na-1994") =>
             [
                 new("Mazda Miata MX-5 NA par Lexyc16",new("https://sketchfab.com/3d-models/mazda-miata-mx-5-na-d51fcd44b74f4daf8012c41e0400c041"),
-                    "Licence CC BY 4.0 et auteur identifiés.", "Millésime, dimensions de la carrosserie et atlas Kunos à vérifier.")
+                    "Modèle Blender sous CC BY 4.0. La fiche comporte la mention NoAI.",
+                    "Millésime, dimensions de la carrosserie et atlas Kunos à vérifier."),
+                new("XM-5 94 · mod Live for Speed 78B46C", new("https://www.lfs.net/files/vehmods/78B46C"),
+                    "Dérivés autorisés sous CC BY. Le mod cite le modèle Lexyc16 et le portage de Federico Testa.",
+                    "Obtenir une source importable et son gabarit propre. L’alignement avec l’atlas EVO reste à établir.")
             ],
             ("acr","peugeot-306-maxi-kit-car-1997") or ("acr","Peugeot306IIMaxi") =>
             [
                 new("Peugeot 306 Maxi Kit Car",new("https://support.505games.com/hc/en/assetto-corsa-rally/articles/assetto-corsa-rally-0-4-update-steam-3"),
                     "Véhicule confirmé par l'éditeur. Gabarit de livrée disponible dans le jeu.", "Aucun maillage de la variante exacte avec droits d'adaptation établis."),
-                new("306 Maxi S. Loeb · Meshy", new("https://www.meshy.ai/fr/posts/306-maxi-s-loeb-01a198a8-d3de-771b-9b68-c130053ccca6"),
-                    "Aperçu généré par IA et publié comme CC0.", "Géométrie approximative. Entrées de génération et correspondance avec l'atlas Rally à établir.")
+                new("Peugeot 306 Maxi Kit Car · gabarit Body Rally",
+                    new("https://support.505games.com/hc/en/assetto-corsa-rally/articles/assetto-corsa-rally-0-6-update-steam-6"),
+                    "Le guide officiel indique le dossier des gabarits de livrée.",
+                    "Maillage extérieur de la variante exacte avec les UV Body à obtenir auprès de l’éditeur.")
             ],
             ("iracing","global-mazda-mx-5-cup") or ("iracing",WorkshopCatalog.IRacingMazdaId) =>
             [
+                new("Global Mazda MX-5 Cup · iRacing", new("https://www.iracing.com/cars/global-mazda-mx-5-cup/"),
+                    "Variante confirmée par iRacing. Gabarit de peinture fourni dans le parcours officiel.",
+                    "Demander un maillage extérieur et ses UV à iRacing. La fiche du véhicule ne donne pas de droit sur la géométrie."),
                 new("Mazda MX-5 2016 CUP Race Car",new("https://www.cgtrader.com/3d-models/car/racing-car/mazda-mx-5-2016-cup-race-car"),
                     "Fiche commerciale de la version Cup 2016.", "Droits pour l’usage envisagé, version actuelle du jeu et correspondance UV à vérifier.")
             ],

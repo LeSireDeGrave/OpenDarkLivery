@@ -19,7 +19,7 @@ internal sealed partial class StudioModel
     internal (byte[] Bytes, int UvSet) ExportAdaptedUv(int originalUv,
         IReadOnlyDictionary<int, AdaptedUvTriangle> adapted, bool allowMissingOriginal = false,
         IReadOnlyDictionary<int, AdaptedUvTriangle>? projected = null, IReadOnlyDictionary<int, SurfaceUvPatch[]>? seams = null,
-        SurfaceUvReference? reference = null)
+        SurfaceUvReference? reference = null, IReadOnlySet<int>? anchoredSeams = null)
     {
         if (_gltf == null || adapted.Count + (projected?.Count ?? 0) + (seams?.Count ?? 0) == 0)
             throw new InvalidDataException("L'adaptation exige un atlas glTF et au moins un îlot.");
@@ -100,6 +100,7 @@ internal sealed partial class StudioModel
 
         AdaptedUvTriangle? Coordinates(int index) => adapted.GetValueOrDefault(index) ?? projected?.GetValueOrDefault(index);
         string? Provenance(int index) => seams?.ContainsKey(index) == true ? "interpolated-seam"
+            : anchoredSeams?.Contains(index) == true ? "projected-on-seam"
             : projected?.ContainsKey(index) == true ? "projected" : adapted.ContainsKey(index) && projected != null ? "coincident" : null;
 
         Vector2[]? Gather(int[] indices, PrimitiveOrigin origin)

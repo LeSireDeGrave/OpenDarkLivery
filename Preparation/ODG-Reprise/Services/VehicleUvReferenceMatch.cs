@@ -40,12 +40,14 @@ internal static class VehicleUvReferenceMatch
             .Transfer(candidate, token, exact.Matches.Keys.ToHashSet());
         var projected = new Dictionary<int, AdaptedUvTriangle>();
         var seams = new Dictionary<int, SurfaceUvPatch[]>();
+        var anchoredSeams = new HashSet<int>();
         var splittable = source.SurfaceUvSplittableFaces();
         for (var i = 0; i < transfer.Faces.Length; i++)
         {
             var face = transfer.Faces[i];
             if (exact.Matches.TryGetValue(i, out var original)) transfer.Faces[i] = new(SurfaceUvStatus.Projected, original);
             if (face.Uvs is { } mapped) projected.Add(i, mapped);
+            if (face.Status == SurfaceUvStatus.AnchoredSeam) anchoredSeams.Add(i);
             if (face.Patches is { } patches && splittable[i]) seams.Add(i, patches);
             if (face.Patches != null && !splittable[i]) transfer.Faces[i] = new(SurfaceUvStatus.Seam);
         }
@@ -54,7 +56,8 @@ internal static class VehicleUvReferenceMatch
         var coverage = VehicleUvCoverageCheck.Measure(target, charts, transfer.Geometry(candidate),
             new Vector2(1024), SurfaceUvOptions.Default, token);
         var saved = source.ExportAdaptedUv(source.UvSets.FirstOrDefault(), exact.Matches, allowMissingOriginal: true,
-            projected: projected, seams: seams, reference: new(reference.Sha256, uv, material, reference.GltfAttribution, coverage));
+            projected: projected, seams: seams, reference: new(reference.Sha256, uv, material, reference.GltfAttribution, coverage),
+            anchoredSeams: anchoredSeams);
         return new(saved.Bytes, saved.UvSet, exact.Matches.Count, projected.Count, seams.Count, coverage);
     }
 
