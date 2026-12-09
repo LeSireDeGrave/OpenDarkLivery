@@ -6,7 +6,7 @@ Les dimensions et le nombre de ressources doivent être déterminés par le form
 
 Le showroom utilise le moteur GPU lorsque le contexte graphique compatible est disponible. La voie logicielle conserve le rendu dans les environnements dépourvus de ce contexte.
 
-## Candidate produit jusqu’au lot 013
+## Candidate produit jusqu’au lot 018
 
 La candidate `Preparation/ODG-Reprise/OpenDarkLivery.Candidate.csproj` intègre
 la chaîne de création de livrées dans la fenêtre principale et le
@@ -59,17 +59,22 @@ flowchart LR
   les associations préparées et V5 peut emporter le modèle avec le projet.
   Le picking relie les îlots, objets et texels à la sélection 2D. Les opérations
   de peinture et de continuité restent éditables dans le document.
-- **UV Match et bibliothèque.** La correspondance exacte de références 3D ou
-  les repères UV contrôlés alimentent une association liée à l’identité de la
-  voiture, à l’empreinte du guide et aux dimensions d’atlas. Les sources et
-  licences des modèles récupérés accompagnent leur stockage local.
+- **UV Match et bibliothèque.** La coïncidence de faces, les repères UV
+  contrôlés et la projection surfacique alimentent une association liée à
+  l’identité de la voiture, à l’empreinte du guide et aux dimensions d’atlas.
+  Le transfert 018 conserve les UV sources et ajoute un canal avec une
+  provenance par primitive pour les coordonnées coïncidentes, projetées ou
+  interpolées aux coutures. Les faces non vérifiées gardent leurs matériaux
+  d’origine. Model Finder conserve les pistes par véhicule et la provenance
+  des actifs dans la bibliothèque locale. [UV Match](ODL-3D-UV-TRANSFER-018.md) · [Model Finder](ODL-MODEL-FINDER-MODELES-REELS.md)
 - **AutoMesh.** La chaîne expérimentale conserve les observations, les caméras,
-  les UV et la provenance des compléments. Le 010 reprend les panneaux UV du
-  009 et complète les surfaces non peintes avec des éléments filtrés du 007.
-  Le 011 ajoute les pièces calibrées, les profils de cotes et des corrections
-  éditables. COLMAP, Open3D et l’inférence ONNX restent facultatifs. Les
-  contrôles sur des vues indépendantes mesurent la couverture, les raccords et
-  les écarts de forme. [Lot 010](ODL-3D-AUTONOMIE-010.md) · [Lot 011](ODL-3D-FORM-011.md)
+  les UV et la provenance des compléments. Les lots 012 et 014 ajustent les
+  panneaux courbes et leurs bords, le 015 diagnostique les surfaces
+  concurrentes et le 016 reconstruit les pare-brise par pièce. Le 017
+  qualifie aussi la vitre gauche de la GT. Les observations et le
+  remplacement de pièces sont contrôlés sur des vues indépendantes.
+  COLMAP, Open3D et l’inférence ONNX restent facultatifs. TRELLIS et TripoSR
+  appartiennent au laboratoire externe. [Panneaux](ODL-3D-FORM-014.md) · [Diagnostic](ODL-3D-MESH-015.md) · [Pare-brise](ODL-3D-SIMULATOR-PROVIDER-016.md) · [Laboratoire](ODL-3D-HYBRID-017.md)
 - **Présentation et auxiliaires.** Le Studio Photo & Vidéo partage le rendu
   et la caméra du showroom. Le graphe PBR et les canaux peints sont évalués
   avant la composition et l’export 3D. ODL Connect échange des paquets locaux

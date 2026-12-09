@@ -20,3 +20,5 @@
 La BMW M4 GT3 EVO G82 de Ddiaz Design est issue d’un jeu commercial selon sa fiche. Le marquage CC BY-NC-SA de la publication laisse à établir les droits sur la géométrie d’origine. La piste reste écartée pour ODL. [Fiche Ddiaz Design](https://sketchfab.com/3d-models/2025-bmw-m4-gt3-evo-g82-113f83dd87064697a5ec2511d280b9d5)
 
 Model Finder présente les pistes liées à la variante choisie comme liens documentaires. La qualification d’un modèle requiert un fichier importable obtenu par un canal autorisé, la provenance de la géométrie et la vérification du canal UV contre le gabarit correspondant. Un atlas de mod reste lié à ce mod. Aucun maillage de la recherche n’a été ajouté au dépôt ni au catalogue de téléchargement direct. [Courriers d’autorisation](ODL-3D-UV-TRANSFER-018-PROVIDERS.md)
+
+Les étapes A à C de la recette UV vérifient le transfert entre maillages à atlas connu. La qualification d’une voiture de simulateur requiert toujours une référence autorisée de la variante exacte. [Recette UV](ODL-3D-UV-TRANSFER-018.md)

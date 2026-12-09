@@ -36,8 +36,8 @@
     <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Resources/VehicleCatalog/*.json" LogicalName="ODL.VehicleCatalog.%(Filename)" />
     <None Update="Notices/**/*" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="$(PkgMagick_NET_Q8_AnyCPU)/Notice.txt" Link="Notices/Magick.NET-Notice.txt"
-          Condition="'$(PkgMagick_NET_Q8_AnyCPU)' != ''" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PkgMagick_NET-Q8-AnyCPU)/Notice.txt" Link="Notices/Magick.NET-Notice.txt"
+          Condition="'$(PkgMagick_NET-Q8-AnyCPU)' != ''" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../Docs/THIRD_PARTY_NOTICES.md" Link="BOOTSTRAP-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../Docs/Licenses/**" Link="Licenses/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

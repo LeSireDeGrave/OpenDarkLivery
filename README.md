@@ -27,6 +27,13 @@ Kit Car** dans Assetto Corsa Rally. Cette recette couvre la livrée exportée et
 installée à partir du guide officiel. La géométrie 3D de la Peugeot reste à
 qualifier. [Recettes des lots 010 et 011](Docs/ODL-3D-FORM-011.md)
 
+Le transfert UV surfacique a été qualifié sur une géométrie retriangulée, une
+retopologie proche et une légère déformation. Sur cette dernière, la recette
+initiale mesure **97,74 à 98,39 %** de surface peignable exploitable. Les
+maillages TRELLIS ne couvrent que **24,95 %** au mieux à la clôture.
+Les autorisations d’utiliser des géométries natives des simulateurs sont en
+attente. [Recette UV 018](Docs/ODL-3D-UV-TRANSFER-018.md) · [Consolidation et audit](Docs/ODL-GIT-CONSOLIDATION-004.md)
+
 Le [registre fonctionnel](Docs/REGISTRE-FONCTIONNEL.md) précise les parcours
 opérationnels, les essais et les validations restantes.
 L’ergonomie du lot 013 a été validée par l’utilisateur et s’applique aux

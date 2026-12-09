@@ -1,0 +1,68 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "bom-ref": "odl-local-lab-016-018",
+      "name": "OpenDarkLivery qualification lab",
+      "version": "016–018",
+      "licenses": [{ "expression": "GPL-3.0-or-later" }]
+    },
+    "properties": [
+      { "name": "odl:scope", "value": "Supplement to ODL-3D-HYBRID-017.cdx.json. This inventory documents separately obtained experimental tooling and weights. Neither the tools nor the weights are release components." }
+    ]
+  },
+  "components": [
+    {
+      "type": "library", "bom-ref": "triposr-code", "name": "TripoSR",
+      "version": "107cefdc244c39106fa830359024f6a2f1c78871", "scope": "excluded",
+      "licenses": [{ "license": { "id": "MIT" } }],
+      "externalReferences": [{ "type": "vcs", "url": "https://github.com/VAST-AI-Research/TripoSR/tree/107cefdc244c39106fa830359024f6a2f1c78871" }]
+    },
+    {
+      "type": "file", "bom-ref": "triposr-checkpoint", "name": "stabilityai/TripoSR model.ckpt",
+      "version": "5b521936b01fbe1890f6f9baed0254ab6351c04a", "scope": "excluded",
+      "licenses": [{ "license": { "id": "MIT" } }],
+      "hashes": [{ "alg": "SHA-256", "content": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee" }],
+      "externalReferences": [{ "type": "website", "url": "https://huggingface.co/stabilityai/TripoSR/tree/5b521936b01fbe1890f6f9baed0254ab6351c04a" }]
+    },
+    {
+      "type": "file", "bom-ref": "triposr-config", "name": "stabilityai/TripoSR config.yaml",
+      "version": "5b521936b01fbe1890f6f9baed0254ab6351c04a", "scope": "excluded",
+      "licenses": [{ "license": { "id": "MIT" } }],
+      "hashes": [{ "alg": "SHA-256", "content": "74ca708ce086bf68e97709ea6b3d91f14717921c04691e84043f0eb8fcc68e62" }]
+    },
+    {
+      "type": "library", "bom-ref": "torch-cpu", "name": "PyTorch CPU", "version": "2.6.0+cpu", "scope": "excluded",
+      "licenses": [{ "license": { "id": "BSD-3-Clause" } }],
+      "externalReferences": [{ "type": "license", "url": "https://github.com/pytorch/pytorch/blob/v2.6.0/LICENSE" }]
+    },
+    {
+      "type": "library", "bom-ref": "skimage", "name": "scikit-image", "version": "0.24.0", "scope": "excluded",
+      "purl": "pkg:pypi/scikit-image@0.24.0", "licenses": [{ "license": { "id": "BSD-3-Clause" } }],
+      "properties": [{ "name": "odl:usage", "value": "TripoSR CPU marching cubes. The torchmcubes extension was not installed for this experiment." }]
+    },
+    {
+      "type": "application", "bom-ref": "colmap", "name": "COLMAP", "version": "4.2.1", "scope": "excluded",
+      "licenses": [{ "license": { "id": "BSD-3-Clause" } }],
+      "externalReferences": [{ "type": "license", "url": "https://github.com/colmap/colmap/blob/4.2.1/doc/license.rst" }],
+      "properties": [{ "name": "odl:licence:scope", "value": "Upstream code license. Native binary dependencies retain their own terms." }]
+    },
+    {
+      "type": "library", "bom-ref": "open3d", "name": "Open3D", "version": "0.20.0", "scope": "excluded",
+      "purl": "pkg:pypi/open3d@0.20.0", "licenses": [{ "license": { "id": "MIT" } }],
+      "externalReferences": [{ "type": "license", "url": "https://github.com/isl-org/Open3D/blob/v0.20.0/LICENSE" }]
+    },
+    {
+      "type": "library", "bom-ref": "xatlas", "name": "xatlas for Python", "version": "0.0.11", "scope": "excluded",
+      "purl": "pkg:pypi/xatlas@0.0.11", "licenses": [{ "license": { "id": "MIT" } }],
+      "externalReferences": [{ "type": "license", "url": "https://github.com/jpcy/xatlas/blob/master/LICENSE" }]
+    }
+  ],
+  "dependencies": [
+    { "ref": "odl-local-lab-016-018", "dependsOn": ["triposr-code", "colmap", "open3d", "xatlas"] },
+    { "ref": "triposr-code", "dependsOn": ["triposr-checkpoint", "triposr-config", "torch-cpu", "skimage"] }
+  ]
+}

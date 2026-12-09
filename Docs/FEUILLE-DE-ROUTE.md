@@ -14,6 +14,7 @@
 - Réutiliser la recette UV 018 comme contrôle de référence sur les cas A à C. La faible couverture des GLB TRELLIS du cas D clôt cette qualification. Toute nouvelle expérimentation générative fera l’objet d’une décision distincte. [Lot 018](ODL-3D-UV-TRANSFER-018.md)
 - Étendre la bibliothèque à partir d’actifs dont la provenance, les droits et la correspondance avec le véhicule sont vérifiés.
 - Maintenir une installation de référence et des recettes reproductibles. Les composants externes restent facultatifs.
+- Réserver les modèles reconstruits aux usages que leurs contrôles de forme et d’UV démontrent. Les pare-brise reconstruits et l’amélioration des raccords UV sont validés sur les références de qualification. La fidélité complète des véhicules des simulateurs reste à établir. [Périmètre consolidé](ODL-GIT-CONSOLIDATION-004.md)
 - Préserver l’organisation validée du lot 013 pour l’accueil et les panneaux de l’atelier. Toute évolution de cette organisation requiert l’accord explicite de l’utilisateur. [Charte UX](CHARTE-UX.md)
 
 La qualification conditionne la publication de la V1. La feuille de route ne fixe aucune date de publication.

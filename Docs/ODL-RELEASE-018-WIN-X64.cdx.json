@@ -1,0 +1,1688 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "OpenDarkLivery",
+      "version": "018",
+      "bom-ref": "odl-018-release-x64",
+      "licenses": [
+        {
+          "expression": "GPL-3.0-or-later"
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "odl:scope",
+        "value": "Windows x64 candidate; packages in the net10.0 NuGet lock, including build dependencies and alternate-platform assets."
+      },
+      {
+        "name": "odl:nuget:lock",
+        "value": "Preparation/ODG-Reprise/packages.lock.json"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "opendark.documentcontracts",
+      "bom-ref": "project:opendark.documentcontracts",
+      "licenses": [
+        {
+          "expression": "GPL-3.0-or-later"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "opendark.pluginsdk",
+      "bom-ref": "project:opendark.pluginsdk",
+      "licenses": [
+        {
+          "expression": "GPL-3.0-or-later"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "UglyToad.PdfPig.Rendering.Skia",
+      "bom-ref": "project:UglyToad.PdfPig.Rendering.Skia",
+      "licenses": [
+        {
+          "expression": "GPL-3.0-or-later"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/ACadSharp@3.7.16",
+      "name": "ACadSharp",
+      "version": "3.7.16",
+      "purl": "pkg:nuget/ACadSharp@3.7.16",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "dc9ab306b8dbd1a03df57b547894e043a42aef51cf675e9a9782d479893f2a0bb01bdfa584cfe0015ca9a0206624e180c5e3fbfbee6ecac70aa16df4ec44a95e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Direct"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "oS6cK3c8Su80KBZjJAZK7Aj1ELtbsODEIF6OxxGdQvACHEFrBvdsWpP9MYebqWV88I9ZHGspdhlP9jhXtEeCpg=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "3feabba4b2cbcb226f10b288aaee32442b03af6f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia@12.1.1",
+      "name": "Avalonia",
+      "version": "12.1.1",
+      "purl": "pkg:nuget/Avalonia@12.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4533adf6191243087fb92c401f719c3f670865e419bd67977dc7a79c1063b72d63abcef4cef9cfe5bfa40054565eef1a46677a29e98e493f707de5d83a067777"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Direct"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "o8pZ1oE9AQ6gklpGM0lnOBp/JlVH0J/0mYszBf0GsSAcEnzHNCLM9NnrPZwKu4j2q9oNbVHYzzEPkszQeuqaKw=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "e33eaed9c106846b200680751022385d9cc5dc6f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.Desktop@12.1.1",
+      "name": "Avalonia.Desktop",
+      "version": "12.1.1",
+      "purl": "pkg:nuget/Avalonia.Desktop@12.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "efaf661c3557ecd3cfd9a6c15d7797b49230b90c56949db04b19e4c84637f412ad837ee95a34d54632b510bb6bd9682d36161cc63996a016938de120953e7a10"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Direct"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "qZIw0njeXs1ziGJBz2WNduPI38zm9UqOksNrl2lALO2JkuzzMElYGQ3+4+Nl7VEnZSvmcbAZnOdvNYfnXGlOSw=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "e33eaed9c106846b200680751022385d9cc5dc6f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.Fonts.Inter@12.1.1",
+      "name": "Avalonia.Fonts.Inter",
+      "version": "12.1.1",
+      "purl": "pkg:nuget/Avalonia.Fonts.Inter@12.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e83bcac22fd95ea8110512776b6408cd90c647cbe82db272f5202832b89d5337f193b71807732ce0d228a923c452ee3ce3856a90906e63dab9e62d5a7f30ce36"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Direct"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "V2d7OM1jybcl31KThdhf8XSl5SjQ6Ll/tXIfwQ00kMeWuPegRcOx8DLVpECHOOEKO9JZelXW0enuUu1D7Svikg=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "e33eaed9c106846b200680751022385d9cc5dc6f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.ReactiveUI@11.3.8",
+      "name": "Avalonia.ReactiveUI",
+      "version": "11.3.8",
+      "purl": "pkg:nuget/Avalonia.ReactiveUI@11.3.8",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7cc74e982df4ce1002ae5919a7ce7f04399bc0206626747506e5e1edc269d3c21d2e15413d109e4630234c84af9b8a7f6db03888874189afaddf841140505fb7"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Direct"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "nD7U8UhJcng9OEunDt5bFRDvo+UHxtVi/a+BNLH2dxQuNJnqtXpLp/2rEzrzJDtV8X2FU7fHTwTrDhNOyYjWxw=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "6dd9eb473b74a56cc42e5bc118cfe918b48a940b"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.Skia@12.1.1.1-odg.3",
+      "name": "Avalonia.Skia",
+      "version": "12.1.1.1-odg.3",
+      "purl": "pkg:nuget/Avalonia.Skia@12.1.1.1-odg.3",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f2523ae9bf49a5ae57d63ef205d1c542b6fce200756d1a5b0ba4ef04b5bda9cf5e332572987f1828626dd661f3d46edbe4946c98e6f020b1c84e73caf901f82b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Direct"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "8lI66b9Jpa5X1j7yBdHFQrb84gB1bRpbC6TvBLW9qc9eMyVymH8YKGJt1mHz1G7b5JRsmObwILHITnPK+QH4Kw=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "e33eaed9c106846b200680751022385d9cc5dc6f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.Themes.Fluent@12.1.1",
+      "name": "Avalonia.Themes.Fluent",
+      "version": "12.1.1",
+      "purl": "pkg:nuget/Avalonia.Themes.Fluent@12.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "574d683f5a026cde39376ebd6f110cc774335f5f1127ed9f80b5bab3e65c7094cd36cab48cfe68cfa66d055142b047d6819560132867d81ad2e125b9aa81a677"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Direct"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "7vdtZsM9o8I8LpU9dyiB/Ah7WB8a5V3JHLsExe4T433ynn5x57F+DBskctZuNOxml8hbe1GmtNUNkBDsqSVKVg=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "e33eaed9c106846b200680751022385d9cc5dc6f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Clipper2@2.0.0",
+      "name": "Clipper2",
+      "version": "2.0.0",
+      "purl": "pkg:nuget/Clipper2@2.0.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "License.txt",
+            "url": "https://aka.ms/deprecateLicenseUrl"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "fa11dcf44548700820c412c753e1003069c439b03d102b39053c5a19156df0d98767836dd788830b0f6afd3fe2402b8928b5fb7d4b72a0eb7b697b3733b2f317"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Direct"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "2X23RZxJrjRjOSZc20aqXY9jpmHLekDRy4PIMfrsi2LPNzxFYlnuqzX/nLdk77fbURHUeX+gMhUn2a1z9/wMTQ=="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/HarfBuzzSharp.NativeAssets.Linux@8.3.1.5",
+      "name": "HarfBuzzSharp.NativeAssets.Linux",
+      "version": "8.3.1.5",
+      "purl": "pkg:nuget/HarfBuzzSharp.NativeAssets.Linux@8.3.1.5",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "876d691f7e218ff6ac5302e0f6bf60f685248409883657977f3d5d56f70f3abd01bced1807bf71599d7cafdc633bd108d134a712e4e97b174b2dc7027cc6290b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Direct"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "Rvm05tL7QTNEGrhcrfvN/J5j7SGjGclp8J70JTQW4498U4+4cPC5yovn5V1l6ngSGufK6Ck47JVp6alYwhkGKg=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Magick.NET-Q8-AnyCPU@15.1.0",
+      "name": "Magick.NET-Q8-AnyCPU",
+      "version": "15.1.0",
+      "purl": "pkg:nuget/Magick.NET-Q8-AnyCPU@15.1.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7813794686c08b4d4286546ed0bc289678cad59152521ee651ea2c8dd413091acc3d4cd4c885129b999eedfeffffdb12e33c2be1a53db2197568e12b204704fc"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Direct"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "nHJpUfEkhiDu5XJAymHWQBCinVQJABTK2j6haHqs650UPUP9iEMqN73VNu8m+YyoyEp5gGwO65hqivhgzzpfnQ=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "80d8318173db37bd2ee9f3b53c4c736a1267e689"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/OpenDark.VectorCore@0.1.0-advancedcompact001.1",
+      "name": "OpenDark.VectorCore",
+      "version": "0.1.0-advancedcompact001.1",
+      "purl": "pkg:nuget/OpenDark.VectorCore@0.1.0-advancedcompact001.1",
+      "licenses": [
+        {
+          "expression": "GPL-3.0-or-later"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6f3344b97fccc160cdad3f5568792a00653ae9b9d875b44eb2c163839272b024939f4caf89c0a1e06ae2aa56533c7beddc3d6eb9e51c2321b64c0bfc55b44b2a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Direct"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "bzNEuX/MwWDNrT9VaHkqAGU66bnYdbROssFjg5JysCSTn0yvicCh4GriqlZTPHvt3D1uueUcIyG2TAv8VbRLKg=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "3fdee9000967a8fcc1b7f5db0d382c0309d079a4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/PdfPig@0.1.16",
+      "name": "PdfPig",
+      "version": "0.1.16",
+      "purl": "pkg:nuget/PdfPig@0.1.16",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7253c047aeb4bbba063063b4f88e0902ade896bb1b21c28eda6dc9b40b8ea30f886d2eb63f27e1d341859c6d743609769e2cd34b9f83b024a59dd5bab0bbcd05"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Direct"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "qQcbsNMYVY+K5ELptax2S8thNMk0+rSQq3H/KdYj3LLcko8yTCz8y5KIvsKxIyAuTN0ZYNnfsZkM+0EvxTwHVA=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "a7bb35662bbbf405efddad50aedc9bcdcf515afc"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/SkiaSharp@3.119.4",
+      "name": "SkiaSharp",
+      "version": "3.119.4",
+      "purl": "pkg:nuget/SkiaSharp@3.119.4",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "712925fbacdfbd34c5d7c06bce5b2ae19c5062dcf4000aa57ec2c446b4b6cd6827c58153027e1c6090ec264f0997b347f4459995c88c21db094c4d9240ca95a5"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Direct"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "53NOSUZ1Us+91Sm0uCkIivh/k7jOowRErZT2sIWwPFN9mLUvdxnE6rS4sWo4255+Rd2MWUSF+j0NMZHD6Cke+Q=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.Angle.Windows.Natives@2.1.27548.20260419",
+      "name": "Avalonia.Angle.Windows.Natives",
+      "version": "2.1.27548.20260419",
+      "purl": "pkg:nuget/Avalonia.Angle.Windows.Natives@2.1.27548.20260419",
+      "licenses": [
+        {
+          "license": {
+            "name": "LICENSE",
+            "url": "https://aka.ms/deprecateLicenseUrl"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8f74325403c40e4238fe3a77ac4a5bbe2e50e02c014492d5d233bf42546e0d4f2def8d7985ead670dc5c8e1ed567ac53a53c78819bf3fae9e705ee21f3a3ddc8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "l17nI3XVDN3oMnpjf2pnmJg0YTwK4m6NLsn/itAjDMdObTFxN77D5F1M9sRMSfViSY3KKcse1ROczwgoWLJsnA=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "1c89805903c1482166356d3b950d474973180e61"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.BuildServices@11.3.2",
+      "name": "Avalonia.BuildServices",
+      "version": "11.3.2",
+      "purl": "pkg:nuget/Avalonia.BuildServices@11.3.2",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "233f868e74ab91e56818004ad0aa7d0bb6e978044ddcf0061e373ada06a1846b17a82e94c777ab907ba484c1873d2212b47d3539d2694e89a415f1af047c3045"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "qHDToxto1e3hci5YqbG9n0Ty8mlp3zBUN5wT66wKqaDVzXyQ0do3EnRILd4Ke9jpvsktaPpgE0YjEk7hornryQ=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "777f975b0a0cecf0311273711d56697212c558c0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.FreeDesktop@12.1.1",
+      "name": "Avalonia.FreeDesktop",
+      "version": "12.1.1",
+      "purl": "pkg:nuget/Avalonia.FreeDesktop@12.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "abb487873e4959b0f938ed636e12cab2b587f41947ebdda897bb7a117917ca487b75a17edd22cd8c30023edaf9504ab2aae8b0ebc16785777f77e1cdbc0abf4f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "dMMW6vJGsaUD+3e5lA3dGYyNu+Tv/yl0sSrUQLlOQ2RVhmNLkybWdgebHx94lznV3RF9cRGUd9Q+J5XpJ7xfJw=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "e33eaed9c106846b200680751022385d9cc5dc6f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.FreeDesktop.AtSpi@12.1.1",
+      "name": "Avalonia.FreeDesktop.AtSpi",
+      "version": "12.1.1",
+      "purl": "pkg:nuget/Avalonia.FreeDesktop.AtSpi@12.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "39c3b8e3ee5cf82b46164781d6e974eccda4ba1dcf8592d376ae54fb2e87e99b2cbdece3598edb31c9a065cceb523960aac29eb3df210bc7bdc770182f3d791b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "BJ2oGBM6pSayLvjhliMPph4LYhPmzDCRjyXQ4jdttrK7cetTViyniW0gMVpNAPNjr4sn6rbN4EHiWknPQq2pLg=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "e33eaed9c106846b200680751022385d9cc5dc6f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.HarfBuzz@12.1.1",
+      "name": "Avalonia.HarfBuzz",
+      "version": "12.1.1",
+      "purl": "pkg:nuget/Avalonia.HarfBuzz@12.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "dc1f125a47b2800ab428c4f4ae140d6c3f0bd70b81cd774501c4d2ff8ff0397d8374f334756bdbcb260f366e1f9743aaddc88e6f648abfdfb7e86eb6fee0fca3"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "vgd/Fl4bIXgv3QtYk6WCd6iGAag4i3OOAozo6/DW3xPr5dWjpi1MmJaeE9MYoZBEDJ4egD0gfHz6nYhkDADz9g=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "e33eaed9c106846b200680751022385d9cc5dc6f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.Native@12.1.1",
+      "name": "Avalonia.Native",
+      "version": "12.1.1",
+      "purl": "pkg:nuget/Avalonia.Native@12.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a4e10fd99d6868b718ced4872e139150a5afeeedf1913dc43047634876b542e524a35ad9761f3ab68922b1c22822878a20f3aa35694661ec60a9488fda08e54f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "jbgCUIhgQGD7d9mLN1oe4J8EpzDa0aY9PS77PZuRUDcNyr/V+vFNdyYXSJs3imrm0NOzTsCcFtK2NSXGDmJ1dw=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "e33eaed9c106846b200680751022385d9cc5dc6f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.Remote.Protocol@12.1.1",
+      "name": "Avalonia.Remote.Protocol",
+      "version": "12.1.1",
+      "purl": "pkg:nuget/Avalonia.Remote.Protocol@12.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2a66d241c593b66985e21d96f2fedd19c4e27d4a0c1d26c7aad8a925a155f08d86f0aabbf69803fa505417924cf024bda8efdb9677584604d62fdf6e9d41911a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "0u77tnOwJnHtVLu+WBY7T56fN9W8n7++Uq9kHW6J+bfv5y13WZUMVS+PBzoBe32taYvz/oSomDGO1V41AHaFcQ=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "e33eaed9c106846b200680751022385d9cc5dc6f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.Win32@12.1.1",
+      "name": "Avalonia.Win32",
+      "version": "12.1.1",
+      "purl": "pkg:nuget/Avalonia.Win32@12.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c40cabcd87ea3a9ac6dead15a38d0c1e32efb1630fddcca26e5b28e68910b2931501a66ff91c7ddac33eec304e67350e11b711738bcc258cdfc28f839b06ffc2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "W7FKmHqoyI09dlCnrt0T9QSLk92qVJwXEHPwMI4zIM09Q6H5NzKfvwoadwxIc8S5gydvFypop3DfKX8x9SILug=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "e33eaed9c106846b200680751022385d9cc5dc6f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Avalonia.X11@12.1.1",
+      "name": "Avalonia.X11",
+      "version": "12.1.1",
+      "purl": "pkg:nuget/Avalonia.X11@12.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9d5c4ed1816a8b21118c9f8dada63a54624b9ee7d6db02d3a29b0800007565f0fe27e4842a50a779104014756d133d6f49ee9704d4f5515b8925366843a2c402"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "s7eRJO+QHTmuyGZ7ZClljdgOVTT2OhfEc+Hk5hTgsjI7y84uM5skTvnm+M+Qzlmr1Ru6MLeFUQaTlFA4Aea35Q=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "e33eaed9c106846b200680751022385d9cc5dc6f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/DynamicData@8.4.1",
+      "name": "DynamicData",
+      "version": "8.4.1",
+      "purl": "pkg:nuget/DynamicData@8.4.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e5c76134ffbc36bf9a90b5b33091c324c65686726d3aaf22810d73ffdd26dc8a34d1b0dd96f18d17f15efe09236b3125b6979cc783062ac82559a50d1798f3de"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "Mn1+fU/jqxgONEJq8KLQPGWEi7g/hUVTbjZyn4QM0sWWDAVOHPO9WjXWORSykwdfg/6S3GM15qsfz+2EvO+QAQ=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "5114d01a0f36868aeefcad760fa544185173b7e7"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/HarfBuzzSharp@8.3.1.5",
+      "name": "HarfBuzzSharp",
+      "version": "8.3.1.5",
+      "purl": "pkg:nuget/HarfBuzzSharp@8.3.1.5",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4c604cc1221304044eed65dc4d752dfacef1a8f093a6fe6816d6cf2d5c6b12bc051a07a0ed6e12ef344ed255643ff3f72e414e63a19201b7c3914b99b5a90a07"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "K0+U7592Ne10BCuHZrZYIbaYUQy20CsYM9A3+Xjz3UpLPjs6nosbQtDYp2PueWJ7AQ5/htbyO8WqnUe+uf8AAQ=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/HarfBuzzSharp.NativeAssets.macOS@8.3.1.5",
+      "name": "HarfBuzzSharp.NativeAssets.macOS",
+      "version": "8.3.1.5",
+      "purl": "pkg:nuget/HarfBuzzSharp.NativeAssets.macOS@8.3.1.5",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "cc0f50a6c583074b829eda9eafe40952d150a1124ef613e86fb7c16f80f3588d3c72ab2700b1244919df4b8c7f98aeca5aa1c84f6e00b3bb786bb8541badb604"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "TWSbMOIBiGvCTnR2MUlmhnP92L7qwYmpDXSNOkYQUh6Iuc7W7Y3z/Q+X3N6scvbZbDmfbZjqbNUqDEz/JzpwBg=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/HarfBuzzSharp.NativeAssets.WebAssembly@8.3.1.3",
+      "name": "HarfBuzzSharp.NativeAssets.WebAssembly",
+      "version": "8.3.1.3",
+      "purl": "pkg:nuget/HarfBuzzSharp.NativeAssets.WebAssembly@8.3.1.3",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a7991dc993e42ef2e10785d41193cdd731c03c135e8db4c09cb493a3d364a634a07f47ab035cb63ada41e643ff089cd461f1ab5844402f4cd30eecd3ad68b200"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "w2QfdNm9Uz/sUa0B5D+OnVQhyq3G/fBq6ibQMdWBlQqqwh0g0/5j3RFvYqZAmRZ5+RzvjVe8o8SFFnWYUSkuxA=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "2888c737ad016d584c74525e2d35db5097ea8576"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/HarfBuzzSharp.NativeAssets.Win32@8.3.1.5",
+      "name": "HarfBuzzSharp.NativeAssets.Win32",
+      "version": "8.3.1.5",
+      "purl": "pkg:nuget/HarfBuzzSharp.NativeAssets.Win32@8.3.1.5",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e8f9a57e0def9fea23ae1b3a9e0944fca30e89604e66d302b5ca16d3c90a4a2e94eb6611aca43a33948bbc958684f7423bf1f754c79ecdb537c6cdd1d4d847dc"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "p95FW4SwP50qD4cq6e2/P5DP7As6c6aQU5qHvsdCKorX5GFLHUMIx/zQgiLvB871xQrhdN24sZyMbCufnTHvsQ=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Magick.NET.Core@15.1.0",
+      "name": "Magick.NET.Core",
+      "version": "15.1.0",
+      "purl": "pkg:nuget/Magick.NET.Core@15.1.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "dc906af8f1eb88bcaf54dd54364c2dadac1d1a07fdfeacd2a6b9e8ecd79f60c3fcc02d29e09f155dddd1149c96554253ac34e4ca2d7d468d65797f32567c8a5c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "WIaemRN4tJvw5BNUfsO8/V3LojV5FOCojQ/sQ4ruXme1o2frRYfcvHPhKV5E6TbYoEdVEvtGX+8Wbut0F2lJHg=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "80d8318173db37bd2ee9f3b53c4c736a1267e689"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/MicroCom.Runtime@0.11.6",
+      "name": "MicroCom.Runtime",
+      "version": "0.11.6",
+      "purl": "pkg:nuget/MicroCom.Runtime@0.11.6",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6357e26e35bdcc31a1adb458f1eba1273026e138865b7f7098ce0cdf29135c317f58afa0a8c015b64c5b6315ce02c496413bc178bfd726935d8d32af63f732c1"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "NdNWGDiZ6eS/Mf/9+QHR91cj1K7Hy+PX9yrHI/zM7xFYuj9IWT2uxtB6sCHjrnxAeLV9fut1R6zHDUGKX6f9lQ=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "76785efcafd91b5902fd19dd11145f6dd655b7b4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/PdfPig.Filters.Dct.JpegLibrary@0.1.16.1",
+      "name": "PdfPig.Filters.Dct.JpegLibrary",
+      "version": "0.1.16.1",
+      "purl": "pkg:nuget/PdfPig.Filters.Dct.JpegLibrary@0.1.16.1",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "977cf93b87208a2897251313e779863d70533873a395b22f306d5a12f3fe59265dfc0ecfedb7729ea11106537d6888677f1d069cf367918e4bfa4aabdde6dae8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "hrRFum/uUkc0hTSy2NR/R8GgER1wu/b70/7CqsQ6S7DXpNVEJHZP1xBhNfobY6jkX3Y8NOhHfjx2oAQOAoZ6nQ=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "3085d5ce409dece935706a843f6f661b34f1c00d"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/PdfPig.Filters.Jbig2.PdfboxJbig2@0.1.16.1",
+      "name": "PdfPig.Filters.Jbig2.PdfboxJbig2",
+      "version": "0.1.16.1",
+      "purl": "pkg:nuget/PdfPig.Filters.Jbig2.PdfboxJbig2@0.1.16.1",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6d15b2a9844ab06b7579630badc808f721ecd3aa64783bd8f830422ab147bebd0b023cceb236e79030a1f094cf9d2d25e1b7a5d4f5fbaf3383b81ebe731d97d2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "1VaDXuPIZnI5hUo+y6Fk7OSM1gdcl/jjEWQWzyYYW7heaH6eI0S0yWKlJ/u5mJ6qZcGk3DR7tZXdlL8N/g4oxg=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "11ba7df6e2ee15cfb207f7630108091c22a5d908"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/PdfPig.Filters.Jpx.OpenJpeg@0.1.16",
+      "name": "PdfPig.Filters.Jpx.OpenJpeg",
+      "version": "0.1.16",
+      "purl": "pkg:nuget/PdfPig.Filters.Jpx.OpenJpeg@0.1.16",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2c08baec6565b84b17715e9e12395b6b3a49adc69b1b3b698dc8b34e3496d26602af7b6bf9ce21afdb8bc8b2341eb7756ffa058d77f7222a8b95c6bc3ba92688"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "bWollTj45suRrd+GqAEu3PLLVfO84EszwBKbQ/WfOSMTKBYirvGGwhed4sbMjlevRzG9EtTHaCkCQiJnwDvPZg=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "91a40b54b82da2326c91459c156e2e4f19f2a0ec"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/ReactiveUI@20.1.1",
+      "name": "ReactiveUI",
+      "version": "20.1.1",
+      "purl": "pkg:nuget/ReactiveUI@20.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "40f7e936c81b1ee8a1f60e3c33627dc09b402b156c6e1c7e8d4ec6a2d5af80fc40938090367b0613d222ef4266ac185f2c51a2baff4e41f2b76ed39bbf26ab37"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "9hNPknWjijnaSWs6auypoXqUptPZcRpUypF+cf1zD50fgW+SEoQda502N3fVZ2eWPcaiUad+z6GaLwOWmUVHNw=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "b5149620adef1abc99816bc3a9798bd39f8195fe"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/SkiaSharp.HarfBuzz@3.119.4",
+      "name": "SkiaSharp.HarfBuzz",
+      "version": "3.119.4",
+      "purl": "pkg:nuget/SkiaSharp.HarfBuzz@3.119.4",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "20f810855cb1cbed5d940b08fd643d1377e78f80a49652a91494e1588aaf0c1eca611af0e63fcb814bc9871a49aebd28e79849e0ebf040f76f199cfd0161fb59"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "YkN+X5fW9hXFlkoYaxDfYHuSE7SzIHlYMdWarmk03WOad1Rur8zJqGp1dkYp69FGpFxBVgnd/euiJnDPfr3WZQ=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/SkiaSharp.NativeAssets.Linux@3.119.4",
+      "name": "SkiaSharp.NativeAssets.Linux",
+      "version": "3.119.4",
+      "purl": "pkg:nuget/SkiaSharp.NativeAssets.Linux@3.119.4",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f839cc35826b865ad45180427a16e2d7797be838192335aafcf3dcfda8b110ca04d7cf1aebf5f300c4adbf875454638d476fe8c44e9b32b388562bde0d558f72"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "UAyVzbqNfZsZbKbzj68zXLyUyF/SbTKmzTfOO6qDu++dtIUMMTzPBe8oOuzU/DiewpfKoUUlOSsJmqWc6blxBw=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/SkiaSharp.NativeAssets.macOS@3.119.4",
+      "name": "SkiaSharp.NativeAssets.macOS",
+      "version": "3.119.4",
+      "purl": "pkg:nuget/SkiaSharp.NativeAssets.macOS@3.119.4",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "518871337537a3fa204530d70265b8fdcc81be29de8c8871b6a20526982372cc4f56e218e552e0c6cf3778fb8e05f341bbbb7f59e85317ec3810be6c7620640e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "fgBOWEqbY012x7gMfJU4ezgz6dfhJb30Z6YdW35h85Zoe39+a8YNbAAwL29ihPfWoppg5AjvyKNzD1oCvlqWwA=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/SkiaSharp.NativeAssets.WebAssembly@3.119.4",
+      "name": "SkiaSharp.NativeAssets.WebAssembly",
+      "version": "3.119.4",
+      "purl": "pkg:nuget/SkiaSharp.NativeAssets.WebAssembly@3.119.4",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7290a28edd9634635ad098cf839498d1ad5d437ef3ab66b22b6f4cb2616403d2e3d057bf0dc3d9653bce4133b49a3396f493db4da350ff8b8c1c115dd56e2851"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "S1HOxtBbD4bYDtA2e9WH5TX+lxqRrTPvKjrjttRhxnHNNu7YY8VFo/LeCP7tNqoTA6PV+8vsvNbmRUEC2ip8RQ=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/SkiaSharp.NativeAssets.Win32@3.119.4",
+      "name": "SkiaSharp.NativeAssets.Win32",
+      "version": "3.119.4",
+      "purl": "pkg:nuget/SkiaSharp.NativeAssets.Win32@3.119.4",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "445bfd7c9305522e385110a672a43f15acbfb36b5c985c5af540db534f99ceb3a7ddf933a20587ee0527b14edf1b19cb9b167e781bea275ca2b3b77d9a0259cf"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "XOpbx/4CReO2wYsq2s6rbvdauc6dntG4Zv499sHGTJ87bwZaFXszFkwql3+FIZMc8kUPeaj3Mx2ezIJmo8a1Kg=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Splat@15.1.1",
+      "name": "Splat",
+      "version": "15.1.1",
+      "purl": "pkg:nuget/Splat@15.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6641234f0986b60a918a7f9d617e67f90ee1018711f093242b1e9eec143554de633e20c5923061a9c2cbf6a958e19c03d463a332234bcafeacb09c7f7ae891e3"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "RHDTdF90FwVbRia2cmuIzkiVoETqnXSB2dDBBi/I35HWXqv4OKGqoMcfcd6obMvO2OmmY5PjU1M62K8LkJafAA=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "45068e99eee3290678a8585ca1a14d20d84e38c6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/System.ComponentModel.Annotations@5.0.0",
+      "name": "System.ComponentModel.Annotations",
+      "version": "5.0.0",
+      "purl": "pkg:nuget/System.ComponentModel.Annotations@5.0.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "589aac4c669701ce7910f1a327294f15788d3ecff1d6df5d9255651e5201c5411c2312286fab111a6f549fb4de864c8414cfaf2a365deeb6f068c1ffce7c353c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "dMkqfy2el8A8/I76n2Hi1oBFEbG1SfxD2l5nhwXV3XjlnOmwxJlQbYpJH4W51odnU9sARCSAgv7S3CyAFMkpYg=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "cf258a14b70ad9069470a108f13765e0e5988f51"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/System.Reactive@6.0.1",
+      "name": "System.Reactive",
+      "version": "6.0.1",
+      "purl": "pkg:nuget/System.Reactive@6.0.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5b7af637b4a167f66a29cb96f3339bc8bb1f1cd279b5cb5ff9579d8a56e8e6747c6231580a83e8c905999e82586c01fde00f2f4f3826cb0c11d2933a074977f4"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "rHaWtKDwCi9qJ3ObKo8LHPMuuwv33YbmQi7TcUK1C264V3MFnOr5Im7QgCTdLniztP3GJyeiSg5x8NqYJFqRmg=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "1cfc6465d1c9c6144d5b4e6420240f2767c8f85c"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Tmds.DBus.Protocol@0.94.1",
+      "name": "Tmds.DBus.Protocol",
+      "version": "0.94.1",
+      "purl": "pkg:nuget/Tmds.DBus.Protocol@0.94.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "97a1d09bf372e13ca01fb7715294e3f46f56a22206090b9c788df337681706b2a14b3d92a5be499716fda40449ad23dbc72496eb9848cbd92aeaed576465398c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "odl:nuget:relationship",
+          "value": "Transitive"
+        },
+        {
+          "name": "odl:nuget:content-sha512",
+          "value": "11YMr7FnAbL83bQmVxlhbIKHvSLxjO81D12Ej0QMSGXMDTxNA9MTOa4MQxx43nv5el/efuPHwzyrj6a5ha2gug=="
+        },
+        {
+          "name": "odl:upstream:commit",
+          "value": "b4a7fed0b878f74cb54f7cca84d2889af4e596ba"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "odl-018-release-x64",
+      "dependsOn": [
+        "pkg:nuget/ACadSharp@3.7.16",
+        "pkg:nuget/Avalonia@12.1.1",
+        "pkg:nuget/Avalonia.Desktop@12.1.1",
+        "pkg:nuget/Avalonia.Fonts.Inter@12.1.1",
+        "pkg:nuget/Avalonia.ReactiveUI@11.3.8",
+        "pkg:nuget/Avalonia.Skia@12.1.1.1-odg.3",
+        "pkg:nuget/Avalonia.Themes.Fluent@12.1.1",
+        "pkg:nuget/Clipper2@2.0.0",
+        "pkg:nuget/HarfBuzzSharp.NativeAssets.Linux@8.3.1.5",
+        "pkg:nuget/Magick.NET-Q8-AnyCPU@15.1.0",
+        "pkg:nuget/OpenDark.VectorCore@0.1.0-advancedcompact001.1",
+        "pkg:nuget/PdfPig@0.1.16",
+        "pkg:nuget/SkiaSharp@3.119.4",
+        "project:opendark.documentcontracts",
+        "project:opendark.pluginsdk",
+        "project:UglyToad.PdfPig.Rendering.Skia"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/ACadSharp@3.7.16",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Avalonia@12.1.1",
+      "dependsOn": [
+        "pkg:nuget/Avalonia.BuildServices@11.3.2",
+        "pkg:nuget/Avalonia.Remote.Protocol@12.1.1",
+        "pkg:nuget/MicroCom.Runtime@0.11.6"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Avalonia.Desktop@12.1.1",
+      "dependsOn": [
+        "pkg:nuget/Avalonia@12.1.1",
+        "pkg:nuget/Avalonia.HarfBuzz@12.1.1",
+        "pkg:nuget/Avalonia.Native@12.1.1",
+        "pkg:nuget/Avalonia.Skia@12.1.1.1-odg.3",
+        "pkg:nuget/Avalonia.Win32@12.1.1",
+        "pkg:nuget/Avalonia.X11@12.1.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Avalonia.Fonts.Inter@12.1.1",
+      "dependsOn": [
+        "pkg:nuget/Avalonia@12.1.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Avalonia.ReactiveUI@11.3.8",
+      "dependsOn": [
+        "pkg:nuget/Avalonia@12.1.1",
+        "pkg:nuget/ReactiveUI@20.1.1",
+        "pkg:nuget/System.Reactive@6.0.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Avalonia.Skia@12.1.1.1-odg.3",
+      "dependsOn": [
+        "pkg:nuget/Avalonia@12.1.1",
+        "pkg:nuget/HarfBuzzSharp@8.3.1.5",
+        "pkg:nuget/HarfBuzzSharp.NativeAssets.Linux@8.3.1.5",
+        "pkg:nuget/HarfBuzzSharp.NativeAssets.WebAssembly@8.3.1.3",
+        "pkg:nuget/SkiaSharp@3.119.4",
+        "pkg:nuget/SkiaSharp.NativeAssets.Linux@3.119.4",
+        "pkg:nuget/SkiaSharp.NativeAssets.WebAssembly@3.119.4"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Avalonia.Themes.Fluent@12.1.1",
+      "dependsOn": [
+        "pkg:nuget/Avalonia@12.1.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Clipper2@2.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/HarfBuzzSharp.NativeAssets.Linux@8.3.1.5",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Magick.NET-Q8-AnyCPU@15.1.0",
+      "dependsOn": [
+        "pkg:nuget/Magick.NET.Core@15.1.0"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/OpenDark.VectorCore@0.1.0-advancedcompact001.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/PdfPig@0.1.16",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/SkiaSharp@3.119.4",
+      "dependsOn": [
+        "pkg:nuget/SkiaSharp.NativeAssets.Win32@3.119.4",
+        "pkg:nuget/SkiaSharp.NativeAssets.macOS@3.119.4"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Avalonia.Angle.Windows.Natives@2.1.27548.20260419",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Avalonia.BuildServices@11.3.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Avalonia.FreeDesktop@12.1.1",
+      "dependsOn": [
+        "pkg:nuget/Avalonia@12.1.1",
+        "pkg:nuget/Tmds.DBus.Protocol@0.94.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Avalonia.FreeDesktop.AtSpi@12.1.1",
+      "dependsOn": [
+        "pkg:nuget/Avalonia@12.1.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Avalonia.HarfBuzz@12.1.1",
+      "dependsOn": [
+        "pkg:nuget/Avalonia@12.1.1",
+        "pkg:nuget/HarfBuzzSharp@8.3.1.5",
+        "pkg:nuget/HarfBuzzSharp.NativeAssets.Linux@8.3.1.5",
+        "pkg:nuget/HarfBuzzSharp.NativeAssets.WebAssembly@8.3.1.3"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Avalonia.Native@12.1.1",
+      "dependsOn": [
+        "pkg:nuget/Avalonia@12.1.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Avalonia.Remote.Protocol@12.1.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Avalonia.Win32@12.1.1",
+      "dependsOn": [
+        "pkg:nuget/Avalonia@12.1.1",
+        "pkg:nuget/Avalonia.Angle.Windows.Natives@2.1.27548.20260419"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/Avalonia.X11@12.1.1",
+      "dependsOn": [
+        "pkg:nuget/Avalonia@12.1.1",
+        "pkg:nuget/Avalonia.FreeDesktop@12.1.1",
+        "pkg:nuget/Avalonia.FreeDesktop.AtSpi@12.1.1",
+        "pkg:nuget/Avalonia.Skia@12.1.1.1-odg.3"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/DynamicData@8.4.1",
+      "dependsOn": [
+        "pkg:nuget/System.Reactive@6.0.1"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/HarfBuzzSharp@8.3.1.5",
+      "dependsOn": [
+        "pkg:nuget/HarfBuzzSharp.NativeAssets.Win32@8.3.1.5",
+        "pkg:nuget/HarfBuzzSharp.NativeAssets.macOS@8.3.1.5"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/HarfBuzzSharp.NativeAssets.macOS@8.3.1.5",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/HarfBuzzSharp.NativeAssets.WebAssembly@8.3.1.3",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/HarfBuzzSharp.NativeAssets.Win32@8.3.1.5",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Magick.NET.Core@15.1.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/MicroCom.Runtime@0.11.6",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/PdfPig.Filters.Dct.JpegLibrary@0.1.16.1",
+      "dependsOn": [
+        "pkg:nuget/PdfPig@0.1.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/PdfPig.Filters.Jbig2.PdfboxJbig2@0.1.16.1",
+      "dependsOn": [
+        "pkg:nuget/PdfPig@0.1.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/PdfPig.Filters.Jpx.OpenJpeg@0.1.16",
+      "dependsOn": [
+        "pkg:nuget/PdfPig@0.1.16"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/ReactiveUI@20.1.1",
+      "dependsOn": [
+        "pkg:nuget/DynamicData@8.4.1",
+        "pkg:nuget/Splat@15.1.1",
+        "pkg:nuget/System.ComponentModel.Annotations@5.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/SkiaSharp.HarfBuzz@3.119.4",
+      "dependsOn": [
+        "pkg:nuget/HarfBuzzSharp@8.3.1.5",
+        "pkg:nuget/SkiaSharp@3.119.4"
+      ]
+    },
+    {
+      "ref": "pkg:nuget/SkiaSharp.NativeAssets.Linux@3.119.4",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/SkiaSharp.NativeAssets.macOS@3.119.4",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/SkiaSharp.NativeAssets.WebAssembly@3.119.4",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/SkiaSharp.NativeAssets.Win32@3.119.4",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Splat@15.1.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/System.ComponentModel.Annotations@5.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/System.Reactive@6.0.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:nuget/Tmds.DBus.Protocol@0.94.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "project:opendark.documentcontracts",
+      "dependsOn": []
+    },
+    {
+      "ref": "project:opendark.pluginsdk",
+      "dependsOn": [
+        "project:opendark.documentcontracts"
+      ]
+    },
+    {
+      "ref": "project:UglyToad.PdfPig.Rendering.Skia",
+      "dependsOn": [
+        "pkg:nuget/PdfPig@0.1.16",
+        "pkg:nuget/PdfPig.Filters.Dct.JpegLibrary@0.1.16.1",
+        "pkg:nuget/PdfPig.Filters.Jbig2.PdfboxJbig2@0.1.16.1",
+        "pkg:nuget/PdfPig.Filters.Jpx.OpenJpeg@0.1.16",
+        "pkg:nuget/SkiaSharp@3.119.4",
+        "pkg:nuget/SkiaSharp.HarfBuzz@3.119.4"
+      ]
+    }
+  ]
+}

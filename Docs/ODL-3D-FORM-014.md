@@ -1,5 +1,7 @@
 # ODL-3D-FORM-014
 
+Le lot prolonge le travail FORM-012 sur les surfaces courbes. Les validations de pièces indépendantes et la qualification UV surfacique figurent dans le bilan 012 à 018. [Consolidation](ODL-GIT-CONSOLIDATION-004.md)
+
 ## Construction
 
 Le dialogue de reconstruction AutoMesh propose le mode **014 · Courbes directrices et panneaux paramétriques**. Il utilise le filaire tracé aux dimensions du gabarit. Un panneau associe un contour UV à une surface Bézier bicubique en mètres. Ses quatre lignes et quatre colonnes sont des courbes de contrôle. Les bords sont interpolés et les courbes internes contrôlent la forme de la surface. Le découpage conserve l’adresse UV des sommets du contour et la triangulation affine les triangles là où la surface s’écarte de leur approximation plane.

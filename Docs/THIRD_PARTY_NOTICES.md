@@ -1,6 +1,10 @@
 ﻿# Third-party notices
 
 The current application lists its packages and notices in [Candidate dependencies](../Preparation/ODG-Reprise/Notices/README.md).
+The [Windows x64 SBOM](ODL-RELEASE-018-WIN-X64.cdx.json) records the exact
+direct and transitive NuGet packages checked against the candidate lock file.
+The [consolidation audit](ODL-GIT-CONSOLIDATION-004.md) records the source
+publication scope and the separate laboratory inventories.
 
 The Studio 3D contains modified C# and GLSL ports from ArmorPaint revision
 `f6b4bbe6fe6526a24308961884adb684a33f868f`. See the [source inventory](ODL-3D-ARMORPAINT-001.md)
@@ -12,6 +16,8 @@ and the [original zlib notice](Licenses/ArmorPaint-license.md).
 |---|---|
 | COLMAP | External structure-from-motion and stereo. COLMAP uses BSD-3-Clause and its binaries may include separately licensed dependencies. [COLMAP licence](https://github.com/colmap/colmap/blob/main/doc/license.rst) |
 | Open3D | External Poisson, Delaunay and Ball Pivoting comparisons. Open3D uses MIT. [Open3D licence](https://github.com/isl-org/Open3D/blob/main/LICENSE) |
+| xatlas | External preparation of qualification atlases. Native xatlas and its Python bindings stay in the qualification environment. [xatlas licence](https://github.com/jpcy/xatlas/blob/master/LICENSE) |
+| TRELLIS, TripoSR, DINO and FlexiCubes | Local experiments and reviewed candidates. Code, checkpoint terms and native runtime components are identified separately. Model checkpoints, Python environments and CUDA libraries stay outside the source publication and Windows product. [017 laboratory inventory](ODL-3D-HYBRID-017.cdx.json) · [Laboratory supplement](ODL-3D-LAB-016-018.cdx.json) |
 | Depth Anything V2 Small | Optional local inference. The Small checkpoint and the pinned ONNX conversion use Apache-2.0. Other checkpoints have separate terms. The model files remain in the local runtime. [Model sources and hashes](ODL-AUTOMESH-008.md), [upstream](https://github.com/DepthAnything/Depth-Anything-V2), [ONNX conversion](https://huggingface.co/onnx-community/depth-anything-v2-small-ONNX) |
 | ONNX Runtime and DirectML | Optional inference providers. The bundled local packages retain their upstream notices. [ONNX Runtime licence](https://github.com/microsoft/onnxruntime/blob/main/LICENSE), [provider documentation](https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html) |
 | FFmpeg and Blender | Optional external programs. FFmpeg licensing depends on the selected build and codec configuration. The ODL Connect extension carries its own licence text. [FFmpeg licensing](https://ffmpeg.org/legal.html), [Blender licensing](https://www.blender.org/about/license/), [ODL Connect](../Extensions/ODLConnect/LICENSE) |
