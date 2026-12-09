@@ -343,19 +343,19 @@ internal static class AutoMeshWindscreen
         bool Hits(Vector3 point, float radius) => replacement.FirstHit(point + outward * radius, -outward, radius * 2) != null;
     }
 
-    private static Mask ReadMask(DenseCapture capture, DenseCamera camera, string path)
+    internal static Mask ReadMask(DenseCapture capture, DenseCamera camera, string path)
     {
         using var bitmap = AutoMeshDensePattern.ReadBitmap(path);
         if (bitmap.Width != camera.Width || bitmap.Height != camera.Height)
-            throw new InvalidDataException($"Le contour du pare-brise {capture.Name} doit avoir la résolution de la caméra.");
+            throw new InvalidDataException($"Le contour {capture.Name} doit avoir la résolution de la caméra.");
         var pixels = new byte[checked(bitmap.Width * bitmap.Height)];
         var rgba = bitmap.GetPixelSpan();
         for (var i = 0; i < pixels.Length; i++) pixels[i] = rgba[i * 4];
-        if (!pixels.Any(pixel => pixel >= 128)) throw new InvalidDataException($"Contour de pare-brise vide. {capture.Name}");
+        if (!pixels.Any(pixel => pixel >= 128)) throw new InvalidDataException($"Contour vide. {capture.Name}");
         return new(capture.Name, capture.Holdout, camera, pixels);
     }
 
-    private sealed record Mask(string Name, bool Independent, DenseCamera Camera, byte[] Pixels)
+    internal sealed record Mask(string Name, bool Independent, DenseCamera Camera, byte[] Pixels)
     {
         internal bool Supports(Vector3 point)
         {

@@ -1,5 +1,9 @@
 # Historique OpenDarkLivery
 
+## ODL-3D-UV-TRANSFER-018
+
+- UV Match projette l’atlas d’un modèle autorisé sur une géométrie retriangulée, avec vérification des îlots, reconstruction des coutures établies et conservation des UV d’origine. Les comparatifs sur références autorisées couvrent les étapes A à D. [Résultats et limites du transfert surfacique](Docs/ODL-3D-UV-TRANSFER-018.md)
+
 ## Consolidation jusqu’au lot 013
 
 - **ODL-3D-AUTONOMIE-010**. Reconstruction hybride qui combine les panneaux UV du 009 et les compléments multivue sans UV de peinture. Contrôles de placement, d’orientation, d’échelle et de raccord des décors. Le Model Finder peut rouvrir une correspondance UV documentée pour le même véhicule et le même atlas. [Lot 010](Docs/ODL-3D-AUTONOMIE-010.md)

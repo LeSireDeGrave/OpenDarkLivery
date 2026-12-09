@@ -45,7 +45,8 @@ internal sealed class AutoMeshSurfaceIndex
             yield return new(part.Points[part.Indices[i]], part.Points[part.Indices[i + 1]], part.Points[part.Indices[i + 2]]);
     }
 
-    internal Hit? Nearest(Vector3 point, float radius = float.PositiveInfinity, Vector3? normal = null, float minimumNormalDot = .12f)
+    internal Hit? Nearest(Vector3 point, float radius = float.PositiveInfinity, Vector3? normal = null,
+        float minimumNormalDot = .12f, Predicate<int>? eligible = null)
     {
         var maximum = radius * radius;
         var nearest = Vector3.Zero;
@@ -66,6 +67,7 @@ internal sealed class AutoMeshSurfaceIndex
             for (var i = node.Start; i < node.Start + node.Count; i++)
             {
                 var which = _order[i];
+                if (eligible != null && !eligible(which)) continue;
                 if (normal is { } n && !(Vector3.Dot(n, _normals[which]) > minimumNormalDot)) continue;
                 var p = Closest(_faces[which], point);
                 var distance = Vector3.DistanceSquared(p, point);
@@ -143,10 +145,16 @@ internal sealed class AutoMeshSurfaceIndex
 
     internal (Vector3 Point, Vector3 Normal)? FirstHit(Vector3 eye, Vector3 direction, float maximum)
     {
+        var hit = FirstSurfaceHit(eye, direction, maximum);
+        return hit is { } h ? (h.Point, _normals[h.Triangle]) : null;
+    }
+
+    internal Hit? FirstSurfaceHit(Vector3 eye, Vector3 direction, float maximum)
+    {
         var best = maximum;
         var found = -1;
         Trace(_root);
-        return found < 0 ? null : (eye + direction * best, _normals[found]);
+        return found < 0 ? null : new(eye + direction * best, best, found);
 
         void Trace(Node node)
         {
@@ -177,6 +185,28 @@ internal sealed class AutoMeshSurfaceIndex
                 if (!WorkshopSurfacePicking.Intersect(eye, direction, f.A, f.B, f.C, out _, out var t) || t >= best) continue;
                 found = index;
                 best = t;
+            }
+        }
+    }
+
+    internal void Nearby(Vector3 point, float radius, List<int> results)
+    {
+        var squared = radius * radius;
+        Visit(_root);
+
+        void Visit(Node node)
+        {
+            if (node.Bounds.DistanceSquared(point) > squared) return;
+            if (node.Left is { } left && node.Right is { } right)
+            {
+                Visit(left);
+                Visit(right);
+                return;
+            }
+            for (var i = node.Start; i < node.Start + node.Count; i++)
+            {
+                var which = _order[i];
+                if (Vector3.DistanceSquared(Closest(_faces[which], point), point) <= squared) results.Add(which);
             }
         }
     }

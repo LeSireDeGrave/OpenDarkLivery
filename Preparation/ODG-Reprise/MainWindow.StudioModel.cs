@@ -242,7 +242,10 @@ public partial class MainWindow
                 && source.HasUsableAtlas(maps[slot], selected))
                 map.SelectedIndex = slot;
             if (suggestedUv is { } suggested && Array.IndexOf(maps,suggested) is var imported && imported >= 0)
+            {
                 map.SelectedIndex = imported;
+                material.SelectedIndex = 0;
+            }
             var texture = new CheckBox { Content = "Reprendre la texture couleur d’origine" };
             var generateSelections = new CheckBox { Content = "Créer les sélections dans le profil UV local", IsChecked = true };
             var match = new CheckBox { Content = "J’ai vérifié le calage, l’orientation et les surfaces sur le guide de la livrée" };
@@ -303,10 +306,12 @@ public partial class MainWindow
                         var referenceMaterial = guide.PreferredBodyMaterial() ?? Enumerable.Range(0,guide.Materials.Count)
                             .MaxBy(i => guide.GeometryForQualification(guide.Material(i).TextureUv,i,0).Count(t => t.Ua.HasValue));
                         var uv = guide.Material(referenceMaterial).TextureUv;
-                        var result = VehicleUvReferenceMatch.Apply(source,guide,uv,referenceMaterial,CancellationToken.None);
+                        var result = VehicleUvReferenceMatch.ApplySurface(source,guide,uv,referenceMaterial,CancellationToken.None);
                         var derived = VehicleUvAdaptation.StoreGlb(result.Glb);
+                        var coverage = result.Coverage.UsableArea / result.Coverage.ReferenceArea;
                         var credit = (downloaded?.Source ?? Path.GetFileName(path))
-                            + $" · UV Match référence {Path.GetFileName(target)} ({result.MatchedSourceFaces}/{result.ReferenceFaces} faces, {result.Ambiguous} ambiguïtés)";
+                            + $" · UV Match référence {Path.GetFileName(target)} ({coverage:P1} de surface peignable à 2 px sur 1 024, "
+                            + $"{result.ExactFaces} coïncidences, {result.ProjectedFaces} projections, {result.SeamFaces} faces découpées)";
                         return (Derived:WorkshopAsset.Read(derived,credit),result.UvSet);
                     });
                     if (Current() && (document == null || document.Livery == existing))

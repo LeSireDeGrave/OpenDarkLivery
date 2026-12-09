@@ -53,7 +53,7 @@ public sealed partial class StudioModelTests
         var originalHash = document.Livery!.GuideHash;
         var origin = WorkshopAsset.Read(sample.PathObj, "Maillage témoin synthétique");
         var adaptation = (Task)typeof(MainWindow).GetMethod("AdaptVehicleModel", flags)!
-            .Invoke(window, [document, document.Livery, sample.Source, 0, 0, origin])!;
+            .Invoke(window, [document, document.Livery, sample.Source, 0, 0, origin, null])!;
         var dialog = await Until(() => window.OwnedWindows.FirstOrDefault(item => item.Title == "Adapter les UV au gabarit du véhicule"),
             () => adaptation.Exception?.GetBaseException().Message);
         await Dispatcher.UIThread.InvokeAsync(dialog.UpdateLayout, DispatcherPriority.ApplicationIdle);

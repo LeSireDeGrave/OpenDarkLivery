@@ -10,6 +10,8 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal sealed record VehicleUvReferenceResult(byte[] Glb,int UvSet,int MatchedSourceFaces,int ReferenceFaces,int Ambiguous,
     IReadOnlyDictionary<int,int> SourceMaterials);
+internal sealed record VehicleUvSurfaceResult(byte[] Glb, int UvSet, int ExactFaces, int ProjectedFaces,
+    int SeamFaces, VehicleUvCoverage Coverage);
 
 internal static class VehicleUvReferenceMatch
 {
@@ -20,16 +22,61 @@ internal static class VehicleUvReferenceMatch
 
     internal static VehicleUvReferenceResult Apply(StudioModel source,StudioModel reference,int uv,int material,CancellationToken token)
     {
+        var exact = FindExact(source, reference, uv, material, token);
+        if (exact.Matches.Count == 0)
+            throw new InvalidDataException("Aucune face du modèle ne coïncide avec l’atlas de référence dans le même repère.");
+        var saved = source.ExportAdaptedUv(source.UvSets.FirstOrDefault(), exact.Matches, allowMissingOriginal: true);
+        return new(saved.Bytes, saved.UvSet, exact.Matches.Count, exact.ReferenceFaces, exact.Ambiguous, exact.Materials);
+    }
+
+    internal static VehicleUvSurfaceResult ApplySurface(StudioModel source, StudioModel reference, int uv, int material,
+        CancellationToken token)
+    {
+        var target = reference.GeometryForQualification(uv, material, 0).ToArray();
+        var candidate = source.GeometryForQualification(0, -2, 0).ToArray();
+        var charts = VehicleUvSurfaceMatch.Charts(reference, uv, material, target.Length);
+        var exact = FindExact(candidate, target, charts, token);
+        var transfer = new VehicleUvSurfaceMatch(target, charts, SurfaceUvOptions.Default)
+            .Transfer(candidate, token, exact.Matches.Keys.ToHashSet());
+        var projected = new Dictionary<int, AdaptedUvTriangle>();
+        var seams = new Dictionary<int, SurfaceUvPatch[]>();
+        var splittable = source.SurfaceUvSplittableFaces();
+        for (var i = 0; i < transfer.Faces.Length; i++)
+        {
+            var face = transfer.Faces[i];
+            if (exact.Matches.TryGetValue(i, out var original)) transfer.Faces[i] = new(SurfaceUvStatus.Projected, original);
+            if (face.Uvs is { } mapped) projected.Add(i, mapped);
+            if (face.Patches is { } patches && splittable[i]) seams.Add(i, patches);
+            if (face.Patches != null && !splittable[i]) transfer.Faces[i] = new(SurfaceUvStatus.Seam);
+        }
+        if (exact.Matches.Count + projected.Count + seams.Count == 0)
+            throw new InvalidDataException("Aucune correspondance UV établie dans le repère du modèle de référence.");
+        var coverage = VehicleUvCoverageCheck.Measure(target, charts, transfer.Geometry(candidate),
+            new Vector2(1024), SurfaceUvOptions.Default, token);
+        var saved = source.ExportAdaptedUv(source.UvSets.FirstOrDefault(), exact.Matches, allowMissingOriginal: true,
+            projected: projected, seams: seams, reference: new(reference.Sha256, uv, material, reference.GltfAttribution, coverage));
+        return new(saved.Bytes, saved.UvSet, exact.Matches.Count, projected.Count, seams.Count, coverage);
+    }
+
+    private static (Dictionary<int, AdaptedUvTriangle> Matches, int ReferenceFaces, int Ambiguous, Dictionary<int, int> Materials)
+        FindExact(StudioModel source, StudioModel reference, int uv, int material, CancellationToken token)
+    {
         var target = reference.GeometryForQualification(uv,material,0).ToArray();
-        var guideMesh = reference.Mesh(uv,material);
+        var charts = VehicleUvSurfaceMatch.Charts(reference, uv, material, target.Length);
+        return FindExact(source.GeometryForQualification(0, -2, 0), target, charts, token);
+    }
+
+    internal static (Dictionary<int, AdaptedUvTriangle> Matches, int ReferenceFaces, int Ambiguous, Dictionary<int, int> Materials)
+        FindExact(IEnumerable<DenseTriangle> candidateMesh, DenseTriangle[] target, int[] charts, CancellationToken token)
+    {
         var baselines = new Dictionary<(long X, long Y, long Z), List<Reference>>();
         var referenceFaces = 0;
         for (var i = 0; i < target.Length; i++)
         {
             token.ThrowIfCancellationRequested();
             var t = target[i];
-            if (t.Ua is not { } a || t.Ub is not { } b || t.Uc is not { } c || !VehicleUvAdaptation.UsableTriangle(a,b,c)) continue;
-            var face = new Reference([t.A, t.B, t.C], [a, b, c], guideMesh.Islands[i]);
+            if (charts[i] < 0 || t.Ua is not { } a || t.Ub is not { } b || t.Uc is not { } c) continue;
+            var face = new Reference([t.A, t.B, t.C], [a, b, c], charts[i]);
             foreach (var key in face.Positions.Select(KeyOf).Distinct())
             {
                 if (!baselines.TryGetValue(key, out var same)) baselines.Add(key, same = []);
@@ -43,7 +90,7 @@ internal static class VehicleUvReferenceMatch
         var cursor = 0;
         var candidates = new HashSet<Reference>();
         var matches = new HashSet<AdaptedUvTriangle>();
-        foreach (var t in source.GeometryForQualification(0,-2,0))
+        foreach (var t in candidateMesh)
         {
             token.ThrowIfCancellationRequested();
             var index = cursor++;
@@ -68,10 +115,7 @@ internal static class VehicleUvReferenceMatch
             replacements.Add(index, matches.Single());
             materials[t.Material] = materials.GetValueOrDefault(t.Material)+1;
         }
-        if (replacements.Count == 0)
-            throw new InvalidDataException("Aucune face du modèle ne coïncide avec l’atlas de référence dans le même repère.");
-        var saved = source.ExportAdaptedUv(source.UvSets.FirstOrDefault(),replacements,allowMissingOriginal:true);
-        return new(saved.Bytes,saved.UvSet,replacements.Count,referenceFaces,ambiguous,materials);
+        return (replacements, referenceFaces, ambiguous, materials);
     }
 
     private static bool Close(Vector3 point, Vector3 reference) =>

@@ -1,0 +1,78 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "bom-ref": "odl-018",
+      "name": "OpenDarkLivery",
+      "version": "018",
+      "licenses": [{ "license": { "id": "GPL-3.0-or-later" } }]
+    },
+    "properties": [
+      { "name": "odl:scope", "value": "Delta 018. Existing application dependencies are recorded in the unchanged NuGet lock files." },
+      { "name": "odl:qualification:inference-executed", "value": "false" },
+      { "name": "odl:qualification:ai-checkpoints-loaded", "value": "0" },
+      { "name": "odl:qualification:weights-sbom-sha256", "value": "b8354a42dc756a07400179f5a42f2646982333db7747e91860b597f2587428db" }
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "skiasharp",
+      "name": "SkiaSharp",
+      "version": "3.119.4",
+      "purl": "pkg:nuget/SkiaSharp@3.119.4",
+      "licenses": [{ "license": { "id": "MIT" } }],
+      "properties": [{ "name": "odl:usage", "value": "Existing dependency. Rasterizes diagnostic plates." }]
+    },
+    {
+      "type": "library",
+      "bom-ref": "skiasharp-win32",
+      "name": "SkiaSharp.NativeAssets.Win32",
+      "version": "3.119.4",
+      "purl": "pkg:nuget/SkiaSharp.NativeAssets.Win32@3.119.4",
+      "licenses": [{ "license": { "id": "MIT" } }],
+      "properties": [{ "name": "odl:usage", "value": "Existing Windows dependency. Package license expression as declared, with bundled notices in the distribution." }]
+    },
+    {
+      "type": "file",
+      "bom-ref": "reference-gt",
+      "name": "GT Race Car by vinish.dev, reference-atlas.glb",
+      "scope": "excluded",
+      "hashes": [{ "alg": "SHA-256", "content": "311e0f21a1908be879ec2f33c483343fa43fa18af83d7eb978fd4c679f48d005" }],
+      "licenses": [{ "license": { "id": "CC-BY-4.0" } }],
+      "externalReferences": [{ "type": "website", "url": "https://vinish.dev/free-3d-models/racing" }]
+    },
+    {
+      "type": "file",
+      "bom-ref": "reference-sedan",
+      "name": "Executive Sedan by vinish.dev, reference-atlas.glb",
+      "scope": "excluded",
+      "hashes": [{ "alg": "SHA-256", "content": "4db60672c21abf2f39b73964a2bbfa1268b9cb579735b50c8c266f0072f4d843" }],
+      "licenses": [{ "license": { "id": "CC-BY-4.0" } }],
+      "externalReferences": [{ "type": "website", "url": "https://vinish.dev/free-3d-models/realistic-cars" }]
+    },
+    {
+      "type": "file", "bom-ref": "trellis-gt-one", "name": "gt-one-recalé.glb", "scope": "excluded",
+      "hashes": [{ "alg": "SHA-256", "content": "b858f73c809f32c74b4b551c9d83d058f041e3b848918b2ace91b789d0ecc89e" }]
+    },
+    {
+      "type": "file", "bom-ref": "trellis-gt-multi", "name": "gt-multi-recalé.glb", "scope": "excluded",
+      "hashes": [{ "alg": "SHA-256", "content": "ae5d473a1d946e0432647ea450d0e3ecb4c950ea8d3fd49e3353fbf469bc4731" }]
+    },
+    {
+      "type": "file", "bom-ref": "trellis-sedan-one", "name": "sedan-one-recalé.glb", "scope": "excluded",
+      "hashes": [{ "alg": "SHA-256", "content": "80b77647ed301f7ec54474aed5cf2fd4fb982481382a800528c3ec375cc9b2c9" }]
+    },
+    {
+      "type": "file", "bom-ref": "trellis-sedan-multi", "name": "sedan-multi-recalé.glb", "scope": "excluded",
+      "hashes": [{ "alg": "SHA-256", "content": "cfbd09e4dd7de28ebbc790ab0ca72beb9637742cb0166715e1a3a700fdaaa503" }]
+    }
+  ],
+  "dependencies": [
+    { "ref": "odl-018", "dependsOn": ["skiasharp"] },
+    { "ref": "skiasharp", "dependsOn": ["skiasharp-win32"] }
+  ]
+}

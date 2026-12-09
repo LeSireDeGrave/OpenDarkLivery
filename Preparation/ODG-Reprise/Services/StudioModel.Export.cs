@@ -41,9 +41,11 @@ internal sealed partial class StudioModel
         foreach (var p in _positions) obj.AppendLine(FormattableString.Invariant($"v {p.X:R} {p.Y:R} {p.Z:R}"));
         foreach (var coord in _uvs.Skip(1)) obj.AppendLine(FormattableString.Invariant($"vt {coord.X:R} {1 - coord.Y:R}"));
         foreach (var n in _normals) obj.AppendLine(FormattableString.Invariant($"vn {n.X:R} {n.Y:R} {n.Z:R}"));
-        var used = _triangles.Select(t => t.Material).Distinct().Order().ToArray();
-        var names = used.ToDictionary(i => i, i => SafeName(GetMaterial(i).Name, "Material") + "_" + (i + 1));
-        var bound = used.ToDictionary(i => i, i => paints.FirstOrDefault(paint => paint.Material == null || paint.Material == i));
+        var bound = _triangles.Select(t => t.Material).Distinct()
+            .ToDictionary(i => i, i => paints.FirstOrDefault(paint => paint.Material == null || paint.Material == i));
+        var used = _triangles.Select(Binding).Distinct().OrderBy(item => item.Material).ToArray();
+        var names = used.ToDictionary(item => item, item => SafeName(GetMaterial(item.Material).Name, "Material")
+            + "_" + (item.Material + 1) + (item.Paint == null && bound[item.Material] != null ? "_original" : ""));
         var paintNames = new Dictionary<ModelPaint, string>();
         foreach (var paint in paints)
         {
@@ -51,13 +53,12 @@ internal sealed partial class StudioModel
             paintNames.Add(paint, name);
             files.Add(name, paint.Png);
         }
-        foreach (var i in used)
+        foreach (var (i, binding) in used)
         {
             var m = GetMaterial(i);
-            var binding = bound[i];
             var painted = binding != null;
             var color = painted ? Vector4.One with { W = m.Color.W } : m.Color;
-            mtl.AppendLine($"newmtl {names[i]}")
+            mtl.AppendLine($"newmtl {names[(i, binding)]}")
                 .AppendLine(FormattableString.Invariant($"Kd {color.X:R} {color.Y:R} {color.Z:R}"))
                 .AppendLine(FormattableString.Invariant($"d {color.W:R}"))
                 .AppendLine(FormattableString.Invariant($"Pm {m.Metallic:R}"))
@@ -79,7 +80,7 @@ internal sealed partial class StudioModel
             mtl.AppendLine();
         }
         string? lastObject = null, lastGroup = null;
-        var lastMaterial = int.MinValue;
+        (int Material, ModelPaint? Paint)? lastMaterial = null;
         foreach (var t in _triangles)
         {
             if (t.Object != lastObject)
@@ -89,13 +90,20 @@ internal sealed partial class StudioModel
                 lastGroup = null;
             }
             if (t.Group != lastGroup) { obj.AppendLine("g " + SafeName(t.Group)); lastGroup = t.Group; }
-            if (t.Material != lastMaterial) { obj.AppendLine("usemtl " + names[t.Material]); lastMaterial = t.Material; }
-            var map = bound[t.Material]?.Uv ?? GetMaterial(t.Material).TextureUv;
+            var binding = Binding(t);
+            if (binding != lastMaterial) { obj.AppendLine("usemtl " + names[binding]); lastMaterial = binding; }
+            var map = binding.Paint?.Uv ?? GetMaterial(t.Material).TextureUv;
             obj.AppendLine("f " + string.Join(" ", t.Corners.Select(c => Corner(c, map))));
         }
         files.Add(lib, Encoding.UTF8.GetBytes(mtl.ToString()));
         files.Add(fileName, Encoding.UTF8.GetBytes(obj.ToString()));
         return files;
+
+        (int Material, ModelPaint? Paint) Binding(ModelTriangle triangle)
+        {
+            var paint = bound[triangle.Material];
+            return (triangle.Material, paint != null && triangle.Corners.All(corner => Map(corner, paint.Uv) != 0) ? paint : null);
+        }
 
         string Corner(ModelCorner corner, int map)
         {
@@ -150,7 +158,7 @@ internal sealed partial class StudioModel
                     grayscale[offset] = grayscale[offset + 1] = grayscale[offset + 2] = value;
                     grayscale[offset + 3] = 255;
                 }
-                files.Add(name, LiveryTextures.EncodePng(data.Width, data.Height, grayscale));
+                files.TryAdd(name, LiveryTextures.EncodePng(data.Width, data.Height, grayscale));
                 mtl.AppendLine($"map_{kind} {name}");
             }
         }

@@ -77,7 +77,8 @@ public sealed partial class StudioModelTests
         foreach (var name in new[] { "scene-odl.obj", "scene-odl.glb", "scene-odl.gltf" })
         {
             var files = source.Export(name, 0, 0, texture);
-            var output = Path.Combine(root, name);
+            var directory = Directory.CreateDirectory(Path.Combine(root, Path.GetExtension(name)[1..])).FullName;
+            var output = Path.Combine(directory, name);
             MainWindow.WriteStudioModelFiles(output, files);
             var reopened = StudioModel.Read(output);
             var mesh = reopened.Mesh(0, null);
