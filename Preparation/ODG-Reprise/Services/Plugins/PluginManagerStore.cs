@@ -8,6 +8,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using OpenDark.PluginSdk;
 
 namespace OpenDarkLivery.Candidate.Services.Plugins;
 
@@ -165,7 +166,8 @@ internal sealed class PluginManagerStore
         var receipt = new PluginOwnedBundle(review.Manifest.Id, review.Hash, Guid.NewGuid(), review.Files, false);
         var preparing = Json(ledger with { Plugins = ledger.Plugins.Add(receipt) }, 2 * 1024 * 1024);
         var ready = Json(ledger with { Plugins = ledger.Plugins.Add(receipt with { Complete = true }) }, 2 * 1024 * 1024);
-        var approved = Json(WithApproval(policy, receipt.Id, receipt.Hash, true), 32 * 1024);
+        var enabled = !review.Manifest.Capabilities.Contains(PluginApi.DesktopSession);
+        var approved = Json(WithApproval(policy, receipt.Id, receipt.Hash, enabled), 32 * 1024);
         bool moved = false, wrotePolicy = false, wroteLedger = false;
         try
         {

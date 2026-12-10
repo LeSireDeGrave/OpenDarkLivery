@@ -1,0 +1,36 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RootNamespace>OpenDarkLivery.Candidate</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <Version>0.5.0-persistence002</Version>
+    <OdlDesktopSources>$(MSBuildThisFileDirectory)</OdlDesktopSources>
+    <OdlXatlasCompiler Condition="'$(OdlXatlasCompiler)' == ''">C:/msys64/ucrt64/bin/g++.exe</OdlXatlasCompiler>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="SourceOdgCommit" Value="2dabfe991218a9e9dd4c382f516265d6786faefb" />
+    <AssemblyMetadata Include="BuildCommit" Value="local-persistence-002" />
+    <InternalsVisibleTo Include="OpenDarkLivery.Candidate.Tests"
+                         Condition="'$(EnableOdlLocalTests)' != 'false' and Exists('$(OdlDesktopSources)Tests/OpenDarkLivery.Candidate.Tests.csproj')" />
+    <PackageReference Include="Avalonia" Version="12.1.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.1" />
+    <PackageReference Include="Avalonia.Skia" Version="[12.1.1.1-odg.3]" />
+    <PackageReference Include="Avalonia.ReactiveUI" Version="11.3.8" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.1" />
+    <PackageReference Include="OpenDark.VectorCore" Version="[0.1.0-advancedcompact001.1]" />
+    <PackageReference Include="Clipper2" Version="2.0.0" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="[15.1.0]" GeneratePathProperty="true" />
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="8.3.1.5" />
+    <PackageReference Include="ACadSharp" Version="3.7.16" />
+    <ProjectReference Include="$(OdlDesktopSources)ThirdParty/PdfPig.Rendering.Skia/PdfPig.Rendering.Skia.ODG.csproj" />
+    <ProjectReference Include="$(OdlDesktopSources)Contracts/OpenDark.DocumentContracts/OpenDark.DocumentContracts.csproj" />
+    <ProjectReference Include="$(OdlDesktopSources)PluginSdk/OpenDark.PluginSdk/OpenDark.PluginSdk.csproj" />
+    <EmbeddedResource Include="$(OdlDesktopSources)Resources/VehicleCatalog/*.json" LogicalName="ODL.VehicleCatalog.%(Filename)" />
+  </ItemGroup>
+</Project>

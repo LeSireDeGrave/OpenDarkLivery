@@ -13,10 +13,12 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal readonly record struct MeshCorner(int Position, int Uv, int Normal = -1, int MaterialUv = -1);
 internal readonly record struct MeshFace(MeshCorner A, MeshCorner B, MeshCorner C, string Surface,
-    int Material = -1, bool ActiveUv = true, int SourceTriangle = -1);
+    int Material = -1, bool ActiveUv = true, int SourceTriangle = -1, VehicleAtlasPanel? Panel = null);
 internal sealed record LiveryObjMesh(Vector3[] Positions, Vector2[] Uvs, MeshFace[] Faces, int[] Islands, string Sha256)
 {
     internal StudioModel? Source { get; init; }
+    internal LibreCorsaFace?[]? LibreCorsaFaces { get; init; }
+    internal Vector4 ModelSpace { get; init; } = new(0, 0, 0, 1);
     internal IReadOnlyDictionary<int, ModelMaterial>? SceneryMaterials { get; init; }
     internal SceneryContact? ContactShadow { get; init; }
     internal bool IsScenery(int material) => SceneryMaterials?.ContainsKey(material) == true;
@@ -101,10 +103,13 @@ internal sealed record LiveryObjMesh(Vector3[] Positions, Vector2[] Uvs, MeshFac
         var triangles = faces.Where(f => Vector3.Cross(normalized[f.B.Position] - normalized[f.A.Position],
             normalized[f.C.Position] - normalized[f.A.Position]).LengthSquared() > 1e-18f).ToArray();
         if (triangles.Length == 0) throw new InvalidDataException("Aucune face de surface non nulle.");
-        return new(normalized, uv, triangles, IdentifyIslands(triangles), hash);
+        return new(normalized, uv, triangles, IdentifyIslands(triangles), hash)
+        {
+            ModelSpace = new(center, radius)
+        };
     }
 
-    private static int[] IdentifyIslands(MeshFace[] faces)
+    internal static int[] IdentifyIslands(MeshFace[] faces)
     {
         var parents = Enumerable.Range(0, faces.Length).ToArray();
         var ranks = new byte[faces.Length];

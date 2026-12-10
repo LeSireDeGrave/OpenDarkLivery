@@ -36,6 +36,7 @@ public partial class MainWindow
         App.LanguageChanged += RefreshCreationsLanguage;
         Closed += (_, _) => App.LanguageChanged -= RefreshCreationsLanguage;
         InitializePlugins();
+        RefreshStudio3dMenu();
     }
 
     private void RefreshCreationsLanguage()

@@ -343,11 +343,19 @@ public partial class MainWindow
         var selection=_selectionService.GetSelectedShapes();var kind=selection.Count>1?"Sélection multiple":selection.FirstOrDefault() switch { ITextShape=>"Texte",ITypedPathShape=>"Chemin",IGroupShape=>"Groupe",null=>_shellLayerContext?"Calque":"Document",_=>"Forme" };
         if (_rasterContext != null)
         {
+#if ODL_STUDIO_3D
             _rasterContext.IsVisible = RasterActive || SurfaceRasterEnabled;
+#else
+            _rasterContext.IsVisible = RasterActive;
+#endif
             _contextFrame?.WrapExtras(_rasterContext.IsVisible);
             ContextExtras.Orientation = _rasterContext.IsVisible ? Avalonia.Layout.Orientation.Vertical : Avalonia.Layout.Orientation.Horizontal;
         }
+#if ODL_STUDIO_3D
         ContextToolBar.IsVisible = !(RasterActive || SurfaceRasterEnabled);
+#else
+        ContextToolBar.IsVisible = !RasterActive;
+#endif
         CanvasViewport.FindControl<MenuItem>("EditPathNodesDirectContextMenuItem")!.IsVisible = selection is [ITypedPathShape] && _pathNodeEditing == null;
         RefreshTextPathCommands();
         ShellContextLabel.Text=selection is [CompoundPathShape]?"Chemin composé":kind;ShellContextLabel.IsVisible=!RasterActive && Bounds.Width>=900;

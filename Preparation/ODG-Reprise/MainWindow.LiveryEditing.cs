@@ -109,9 +109,10 @@ public partial class MainWindow
         var actions = LiveryRow(LiveryButton("Enregistrer la correspondance", () => Apply(move: false)),
             LiveryButton("Placer la sélection", () => Apply(move: true)));
         body.Children.Add(actions);
+#if ODL_STUDIO_3D
         LiveryPreviewControl? preview = null;
         Grid? previewHost = null;
-        if (_liveryMesh is { HasActiveUvs: true } mesh && _liveryMeshDocument == document.OdlId
+        if (Studio3dEnabled && _liveryMesh is { HasActiveUvs: true } mesh && _liveryMeshDocument == document.OdlId
             && mesh.Sha256 == project.Model?.Sha256)
         {
             void InvalidatePreview() { if (previewHost != null) previewHost.IsVisible = false; }
@@ -155,6 +156,7 @@ public partial class MainWindow
             }));
         }
 
+#endif
         (LiverySymmetry Pair, LiveryZone From, LiveryZone To) ReadPair(bool requireConfirmed)
         {
             if (source.SelectedIndex < 0 || target.SelectedIndex < 0 || source.SelectedIndex == target.SelectedIndex
@@ -200,7 +202,12 @@ public partial class MainWindow
             catch (Exception ex) { error.Text = ex.Message; }
         }
         try { await dialog.ShowDialog(this); }
-        finally { preview?.Dispose(); }
+        finally
+        {
+#if ODL_STUDIO_3D
+            preview?.Dispose();
+#endif
+        }
     }
 
     private async void OnLiveryZones(object? sender, RoutedEventArgs e)

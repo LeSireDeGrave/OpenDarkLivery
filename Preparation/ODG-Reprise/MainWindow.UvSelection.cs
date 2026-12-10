@@ -68,6 +68,8 @@ public partial class MainWindow
             var (candidates, selfOverlap) = resource.CandidatesAt(x, y, project);
             if (selfOverlap && candidates.Length <= 1)
                 return (candidates, "Autochevauchement UV · une même carte recouvre plusieurs faces du même îlot.", true);
+            if (candidates.Length != 0 && project.Game == "studio3d" && resource.PanelsAt(x, y) is { Length: > 0 } panels)
+                return Describe(panels);
             if (candidates.Length != 0) return Describe(candidates);
         }
         if (CurrentUvProfile(document, project) is { } profile)
@@ -202,7 +204,9 @@ public partial class MainWindow
             _uvSelectionOrigin = mask == null ? UvEntryOrigin.UserSelection : source;
             _rasterScope = scope;
             if (!RasterSelectionTool && _rasterScopeChoice != null) _rasterScopeChoice.SelectedIndex = (int)scope;
+#if ODL_STUDIO_3D
             _refreshWorkshopUvSelection?.Invoke();
+#endif
         }
     }
 

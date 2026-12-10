@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+﻿// SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -36,6 +36,7 @@ internal sealed record VehicleUvQualification(VehicleUvPlan Plan, int Controlled
     double MaxDistortion, double? MaxCheckError, int Seams, double MaxSeamGap, bool SharedUvReviewed);
 internal sealed record AdaptedUvTriangle(int Island, Vector2 A, Vector2 B, Vector2 C);
 
+#if ODL_STUDIO_3D
 internal static class VehicleUvAdaptation
 {
     internal static VehicleUvResult Apply(StudioModel source, LiveryObjMesh original, UvProfileKey expected, VehicleUvPlan plan)
@@ -145,3 +146,4 @@ internal static class VehicleUvAdaptation
 
     private static double Pixels(Vector2 delta, UvProfileKey atlas) => double.Hypot(delta.X * atlas.Width, delta.Y * atlas.Height);
 }
+#endif

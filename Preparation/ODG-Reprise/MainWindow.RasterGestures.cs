@@ -41,7 +41,11 @@ public partial class MainWindow
         if (!RasterActive || CanvasViewport.IsPanning || !pointer.Properties.IsLeftButtonPressed
             || _viewModel?.Document is not Document { Livery: { } project } document) return false;
         e.Handled = true;
+#if ODL_STUDIO_3D
         if (_rasterPointer != null || _cancelSurfaceStroke != null) return true;
+#else
+        if (_rasterPointer != null) return true;
+#endif
         surface.Focus();
         RasterStatus("");
         var size = RasterSize(project);
@@ -306,7 +310,9 @@ public partial class MainWindow
         _rasterPointer = null;
         _rasterPoints.Clear();
         pointer?.Capture(null);
+#if ODL_STUDIO_3D
         if (dirty is { } region) _refreshRasterWorkshop?.Invoke(region);
+#endif
         if (redraw) RedrawShapes();
     }
 
@@ -316,8 +322,11 @@ public partial class MainWindow
             || _viewModel?.Document is not Document { Livery: { } project } document) return false;
         if (e.Key == Key.Escape)
         {
+#if ODL_STUDIO_3D
             if (_cancelSurfaceStroke is { } stop) stop();
-            else if (_rasterPointer != null || _rasterPoints.Count > 0) { CancelRasterGesture(); CanvasViewport.RefreshPaintOverlay(); }
+            else
+#endif
+            if (_rasterPointer != null || _rasterPoints.Count > 0) { CancelRasterGesture(); CanvasViewport.RefreshPaintOverlay(); }
             else if (_pixelSelection != null) SetPixelSelection(null);
             else StopRasterTool();
             return e.Handled = true;
@@ -412,7 +421,9 @@ public partial class MainWindow
             : ReferenceEquals(selection, _uvHoverSelection) ? _uvHoverOutline : SelectionOutline(selection);
         if (selection == null) _uvSelectionOrigin = UvEntryOrigin.UserSelection;
         CanvasViewport.RefreshPaintOverlay();
+#if ODL_STUDIO_3D
         _refreshWorkshopUvSelection?.Invoke();
+#endif
     }
 
     private static StreamGeometry SelectionOutline(PixelSelection selection)
@@ -454,10 +465,11 @@ public partial class MainWindow
         if ((!RasterActive && _pixelOutline == null) || _viewModel?.Document is not Document { Livery: { } project } document) return;
         var size = RasterSize(project);
         var origin = RasterScreen(new(0, 0), document, size);
-        var far = RasterScreen(new(size.Width, size.Height), document, size);
+        var x = RasterScreen(new(size.Width, 0), document, size) - origin;
+        var y = RasterScreen(new(0, size.Height), document, size) - origin;
         var overlay = CanvasViewport.InteractionOverlayCanvas;
-        var transform = new MatrixTransform(new Matrix((far.X - origin.X) / size.Width, 0, 0,
-            (far.Y - origin.Y) / size.Height, origin.X, origin.Y));
+        var transform = new MatrixTransform(new Matrix(x.X / size.Width, x.Y / size.Width,
+            y.X / size.Height, y.Y / size.Height, origin.X, origin.Y));
         if (_rasterTool == RasterTool.Island && _uvHoverOutline is { } preview && !ReferenceEquals(preview, _pixelOutline))
         {
             preview.Transform = transform;
@@ -493,8 +505,8 @@ public partial class MainWindow
         if (RasterDabTool)
         {
             var diameter = _rasterBrush.Diameter * Math.Sqrt(_rasterBrush.Pressure ? _rasterPressure : 1);
-            var width = Math.Max(2, diameter * (far.X - origin.X) / size.Width);
-            var height = Math.Max(2, diameter * (far.Y - origin.Y) / size.Height);
+            var width = Math.Max(2, diameter * (Math.Abs(x.X) / size.Width + Math.Abs(y.X) / size.Height));
+            var height = Math.Max(2, diameter * (Math.Abs(x.Y) / size.Width + Math.Abs(y.Y) / size.Height));
             DrawEllipse(screen, width, height, Brushes.Black, 2.5);
             DrawEllipse(screen, width, height, Brushes.White, 1);
         }

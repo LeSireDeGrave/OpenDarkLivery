@@ -10,6 +10,7 @@ namespace OpenDarkLivery.Candidate.Services;
 internal sealed record VehicleUvCoverage(double ReferenceArea, double MappedArea, double UsableArea,
     double? P95AtlasPixels, double? P95PlacementMillimetres, double InvertedArea);
 
+#if ODL_STUDIO_3D
 internal static class VehicleUvCoverageCheck
 {
     private static readonly Vector3[] Weights =
@@ -74,3 +75,4 @@ internal static class VehicleUvCoverageCheck
         return values[^1].Error;
     }
 }
+#endif

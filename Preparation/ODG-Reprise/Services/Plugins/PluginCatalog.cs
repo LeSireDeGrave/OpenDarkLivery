@@ -25,7 +25,7 @@ internal static class PluginCatalog
     { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, MaxDepth = 16 };
     private static readonly Regex IdPattern = new("^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+$", RegexOptions.CultureInvariant);
     private static readonly Regex TypePattern = new("^[A-Za-z_][A-Za-z0-9_.+]*$", RegexOptions.CultureInvariant);
-    private static readonly string[] Capabilities = { PluginApi.DocumentRead, PluginApi.DocumentInsert, PluginApi.Commands, PluginApi.MenuCreations };
+    private static readonly string[] Capabilities = { PluginApi.DocumentRead, PluginApi.DocumentInsert, PluginApi.Commands, PluginApi.MenuCreations, PluginApi.DesktopSession };
     internal static bool ValidId(string? id) => id is { Length: >= 4 and <= 96 } && IdPattern.IsMatch(id);
     private static bool Version3(string? s) => s != null && Regex.IsMatch(s, "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$");
     internal static bool Compatible(string? api) => api == PluginApi.Version; // Host 1.0 accepts 1.0 only; no speculative compatibility.
@@ -84,7 +84,8 @@ internal static class PluginCatalog
             m.ApiVersion == null || m.ApiVersion.Length > 16 || m.Description?.Length > 1024 ||
             string.IsNullOrWhiteSpace(m.EntryType) || m.EntryType.Length > 256 || !TypePattern.IsMatch(m.EntryType) ||
             m.Capabilities.IsDefault || m.Capabilities.Length > Capabilities.Length || m.Capabilities.Distinct().Count() != m.Capabilities.Length ||
-            m.Capabilities.Any(c => !Capabilities.Contains(c, StringComparer.Ordinal))) throw new InvalidDataException();
+            m.Capabilities.Any(c => !Capabilities.Contains(c, StringComparer.Ordinal))
+            || m.Capabilities.Contains(PluginApi.DesktopSession) && m.Capabilities.Length != 1) throw new InvalidDataException();
         if (string.IsNullOrWhiteSpace(m.Assembly) || Path.GetFileName(m.Assembly) != m.Assembly || !m.Assembly.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ||
             m.Assembly.IndexOfAny(new[] { '/', '\\', ':', '\0' }) >= 0) throw new InvalidDataException();
         _ = LocalFile(directory, Path.Combine(directory, m.Assembly));

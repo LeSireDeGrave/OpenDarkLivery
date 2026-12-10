@@ -67,10 +67,12 @@ public partial class MainWindow
     {
         if (_plugins == null) return ImmutableArray<PluginRunningState>.Empty;
         var runtime = _plugins.Runtime;
-        return runtime.Discoveries.Select(d => new PluginRunningState(d.Id, d.BundleSha256,
+        var running = runtime.Discoveries.Where(d => d.Id != DesktopExtensionStartup.Active?.Id)
+            .Select(d => new PluginRunningState(d.Id, d.BundleSha256,
             runtime.Scopes.Any(s => s.Identity.Id == d.Id && s.Active),
             runtime.Diagnostics.LastOrDefault(e => e.PluginId == d.Id &&
                 (e.Code.EndsWith("Failed", StringComparison.Ordinal) || e.Code.EndsWith("Timeout", StringComparison.Ordinal) || e.Code == "InitializationCancelled"))?.Code)).ToImmutableArray();
+        return DesktopExtensionStartup.Active is { } desktop ? running.Add(desktop) : running;
     }
     internal async Task ConfigurePluginManager(PluginLocations locations, Func<Task<string?>>? picker = null)
     {

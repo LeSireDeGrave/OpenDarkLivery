@@ -112,6 +112,8 @@ internal sealed record LiveryLayerSettings(Guid Layer, double Opacity = 1, bool?
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     StudioPaintChannel? StudioChannel = null);
 
+internal sealed record LibreCorsaCredit(string Name, string Author, string License);
+
 internal sealed record LiveryProject(string Game, string Vehicle, string VehicleClass, string Template, int Width, int Height,
     Guid GuideLayer, Guid? RegionLayer, Guid? ProtectedLayer, bool LevelsPrepared,
     LiveryZone[] Zones, LiveryModel? Model, LiveryVariant[] Variants, string GuideHash,
@@ -134,7 +136,9 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     StudioChannelNode[]? StudioMaterialNodes = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    StudioMaterialGraph? StudioGraph = null)
+    StudioMaterialGraph? StudioGraph = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    LibreCorsaCredit? LibreCorsa = null)
 {
     internal bool IsTechnical(Guid id) => id == GuideLayer || id == RegionLayer || id == ProtectedLayer
         || UvCoverage?.Layer == id || TemplateLayers?.Contains(id) == true;
@@ -160,6 +164,8 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
         _ = StudioGraph?.Order();
         static bool Text(string? value) => value is { Length: <= 256 };
         static bool Hash(string? value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);
+        if (LibreCorsa is { } credit && (Game != "librecorsa" || !Text(credit.Name) || !Text(credit.Author) || !Text(credit.License)))
+            throw new System.IO.InvalidDataException("Crédit LibreCorsa invalide.");
         bool ValidPaint(LiveryBasePaint? paint) => paint != null && paint.Layer != Guid.Empty && !IsTechnical(paint.Layer)
             && Variants?.Any(variant => variant?.CustomLayer == paint.Layer) != true
             && Text(paint.Game) && Text(paint.Vehicle) && Text(paint.TextureRole)

@@ -34,21 +34,13 @@ public readonly record struct WorkspaceBoundsLayout(
             viewportSize.Width < 0 || viewportSize.Height < 0)
             throw new ArgumentOutOfRangeException(nameof(viewportSize));
 
-        var origin = viewportState.WorldToScreen(default);
         if (!double.IsFinite(documentOriginXmm) || !double.IsFinite(documentOriginYmm))
             throw new ArgumentOutOfRangeException(nameof(documentOriginXmm));
-        var documentOrigin = viewportState.WorldToScreen(new ScreenPoint(documentOriginXmm, documentOriginYmm));
-        var documentEnd = viewportState.WorldToScreen(new ScreenPoint(documentOriginXmm + documentWidthMm, documentOriginYmm + documentHeightMm));
-        var machineEnd = viewportState.WorldToScreen(
-            new ScreenPoint(machineWorkspace.WidthMm, machineWorkspace.HeightMm));
-        var visibleTopLeft = viewportState.ScreenToWorld(default);
-        var visibleBottomRight = viewportState.ScreenToWorld(
-            new ScreenPoint(viewportSize.Width, viewportSize.Height));
-
         return new WorkspaceBoundsLayout(
-            new Rect(origin, machineEnd),
-            new Rect(documentOrigin, documentEnd),
-            new Rect(visibleTopLeft, visibleBottomRight));
+            viewportState.WorldToScreenBounds(default, new(machineWorkspace.WidthMm, machineWorkspace.HeightMm)),
+            viewportState.WorldToScreenBounds(new(documentOriginXmm, documentOriginYmm),
+                new(documentOriginXmm + documentWidthMm, documentOriginYmm + documentHeightMm)),
+            viewportState.ScreenToWorldBounds(default, new(viewportSize.Width, viewportSize.Height)));
     }
 
     private static void ValidateDimension(double value, string parameterName)

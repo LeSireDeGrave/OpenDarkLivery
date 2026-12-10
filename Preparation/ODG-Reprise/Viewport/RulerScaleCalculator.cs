@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace OpenDarkLivery.Candidate.Viewport;
 
@@ -21,8 +22,14 @@ public static class RulerScaleCalculator
     public static RulerLayout Calculate(
         double screenLength,
         double effectivePixelsPerMillimeter,
-        double screenOrigin)
+        double screenOrigin, bool reverse = false)
     {
+        if (reverse)
+        {
+            var layout = Calculate(screenLength, effectivePixelsPerMillimeter, screenLength - screenOrigin);
+            return layout with { Ticks = layout.Ticks.Reverse().Select(tick =>
+                tick with { ScreenPosition = screenLength - tick.ScreenPosition }).ToArray() };
+        }
         ValidateFinite(screenLength, nameof(screenLength));
         ValidateFinite(effectivePixelsPerMillimeter, nameof(effectivePixelsPerMillimeter));
         ValidateFinite(screenOrigin, nameof(screenOrigin));

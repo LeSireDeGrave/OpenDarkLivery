@@ -56,6 +56,7 @@ internal sealed class PluginRuntime(string directory, IPluginUiHost host, Plugin
             foreach (var item in Discoveries)
             {
                 if (_stop.IsCancellationRequested) break;
+                if (item.Manifest?.Capabilities.Contains(PluginApi.DesktopSession) == true) continue;
                 if (!item.CanLoad) { Report(item.Id, item.Code); continue; }
                 PluginScope? scope = null;
                 try

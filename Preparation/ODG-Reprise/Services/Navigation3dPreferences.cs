@@ -17,6 +17,7 @@ public sealed record Navigation3dPreferences(
         RotationPercent = Normalize(RotationPercent), PanPercent = Normalize(PanPercent), ZoomPercent = Normalize(ZoomPercent)
     };
 
+#if ODL_STUDIO_3D
     internal LiveryCamera Drag(LiveryCamera camera, bool pan, double dx, double dy, double width, double height)
     {
         if (pan)
@@ -39,6 +40,7 @@ public sealed record Navigation3dPreferences(
         Distance = Math.Clamp(camera.Distance * MathF.Pow(.88f, (float)delta * Signed(ZoomPercent / 100f, InvertWheel)), 1.25f, 15f)
     };
 
-    private static int Normalize(int percent) => percent >= MinPercent && percent <= MaxPercent ? percent : 100;
     private static float Signed(float value, bool inverted) => inverted ? -value : value;
+#endif
+    private static int Normalize(int percent) => percent >= MinPercent && percent <= MaxPercent ? percent : 100;
 }

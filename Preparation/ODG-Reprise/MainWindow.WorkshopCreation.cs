@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -79,7 +79,10 @@ public partial class MainWindow
 
     private void SetWorkshopScreen(Control content, bool isHome = false)
     {
+        _refreshLibreCorsaStudioOptions = null;
+#if ODL_STUDIO_3D
         _cancelWorkshopOperation?.Invoke();
+#endif
         WorkshopStartContent.Content = content;
         MainMenu.IsVisible = !isHome;
         WorkspaceGrid.IsVisible = false;
@@ -268,7 +271,7 @@ public partial class MainWindow
         body.Children.Add(results);
         body.Children.Add(psdPreview);
         body.Children.Add(summary);
-        body.Children.Add(modelStatus);
+        if (Studio3dEnabled) body.Children.Add(modelStatus);
         void Update()
         {
             next.IsEnabled = inputs.Guide != null;
@@ -331,11 +334,10 @@ public partial class MainWindow
                     results.Children.Add(WorkshopSecondary($"{name} · PNG · {width} × {height} px"));
                     results.Children.Add(WorkshopButton("Choisir " + name, () =>
                     {
-                        var officialRally = game.Id == "acr" && installed != null && string.Equals(Path.GetFullPath(path),
-                            Path.Combine(installed, "acr", "Content", "LiveryTemplates", vehicle.Id, vehicle.Template + ".png"),
-                            StringComparison.OrdinalIgnoreCase);
+                        var officialRally = IsInstalledRallyBody(path, width, height);
                         SetGuide(path, officialRally ? "505 Games / Supernova Games Studios · gabarit Body installé par Steam"
                             : "Dossier de ressources · PNG");
+                        inputs.Prepared = officialRally;
                         inputs.Template = null;
                         RenderWorkshopCreation();
                     }));
@@ -398,9 +400,9 @@ public partial class MainWindow
             inputs.Protection = value;
             inputs.PsdParts = null;
         });
-        if (game.Id == "iracing")
+        if (Studio3dEnabled && game.Id == "iracing")
             body.Children.Add(WorkshopSecondary("Commencez sur le guide UV. Un modèle autorisé peut être associé dans le Studio après comparaison des atlas."));
-        else Resource("Modèle 3D OBJ", inputs.Model, ObjWorkshopFiles, value =>
+        else if (Studio3dEnabled) Resource("Modèle 3D OBJ", inputs.Model, ObjWorkshopFiles, value =>
         {
             inputs.Model = value;
             inputs.ModelConfirmed = false;
@@ -419,16 +421,17 @@ public partial class MainWindow
             inputs.Thumbnail = WorkshopAsset.Read(path, "Image de véhicule importée par l’utilisateur");
             thumbnail.Text = ThumbnailSummary();
         })));
-        if (inputs.Model != null)
+        if (Studio3dEnabled && inputs.Model != null)
         {
             var confirmation = new CheckBox { IsChecked = inputs.ModelConfirmed,
                 Content = LiveryLabel("Je suis autorisé à utiliser cet OBJ et j’ai vérifié sa correspondance avec le guide UV.") };
             details.Children.Add(confirmation);
             confirmation.IsCheckedChanged += (_, _) => { inputs.ModelConfirmed = confirmation.IsChecked == true; Update(); };
         }
-        else details.Children.Add(LiveryLabel("Sans OBJ compatible, l’atelier s’ouvre en UV 2D."));
-        body.Children.Add(new Expander { Header = "Ajouter des ressources · matériaux, protections, OBJ et vignette",
-            IsExpanded = (game.Id == "lmu" && inputs.Guide == null) || inputs.Model != null,
+        else if (Studio3dEnabled) details.Children.Add(LiveryLabel("Sans OBJ compatible, l'atelier s'ouvre en UV 2D."));
+        body.Children.Add(new Expander { Header = Studio3dEnabled ? "Ajouter des ressources · matériaux, protections, OBJ et vignette"
+                : "Ajouter des ressources · matériaux, protections et vignette",
+            IsExpanded = (game.Id == "lmu" && inputs.Guide == null) || Studio3dEnabled && inputs.Model != null,
             Content = details });
         Update();
         _ = Run(async () =>
@@ -454,7 +457,7 @@ public partial class MainWindow
                 {
                     inputs.Guide = entry.Guide.Path;
                     inputs.Source = entry.Guide.Source;
-                    inputs.Prepared = entry.Prepared;
+                    inputs.Prepared = entry.Prepared || IsInstalledRallyBody(entry.Guide.Path, entry.Width, entry.Height);
                     inputs.Regions = await MatchingPath(entry.Regions);
                     inputs.Protection = await MatchingPath(entry.Protection);
                     inputs.Paint = await MatchingPath(entry.Paint);
@@ -474,6 +477,12 @@ public partial class MainWindow
         });
         static Task<string?> MatchingPath(WorkshopAsset? asset) =>
             Task.Run(() => asset?.Matches() == true ? asset.Path : null);
+        bool IsInstalledRallyBody(string path, int width, int height) =>
+            game.Id == "acr" && installed != null && vehicle.Width > 0 && vehicle.Height > 0
+            && (width, height) == (vehicle.Width, vehicle.Height)
+            && string.Equals(Path.GetFullPath(path),
+                Path.GetFullPath(Path.Combine(installed, "acr", "Content", "LiveryTemplates", vehicle.Id, vehicle.Template + ".png")),
+                StringComparison.OrdinalIgnoreCase);
         Task Preview(string path) => Path.GetExtension(path).Equals(".xcf", StringComparison.OrdinalIgnoreCase)
             ? ShowXcfTemplatePreview(draft, psdPreview, path, Run, (prepared, companions) => Associate(path, prepared, companions),
                 () => CreateWorkshopDocument(draft, body, error))
@@ -522,9 +531,10 @@ public partial class MainWindow
         }
     }
 
-    private static string WorkshopResourceStatus(WorkshopInputs inputs)
+    private string WorkshopResourceStatus(WorkshopInputs inputs)
     {
         if (inputs.Guide == null) return "Ressources à importer";
+        if (!Studio3dEnabled) return "Guide UV prêt";
         if (inputs.Model == null) return "UV seulement · Aucun modèle 3D associé";
         if (!inputs.ModelConfirmed) return "Guide UV prêt · Autorisation et correspondance de l’OBJ à confirmer";
         return inputs.ModelGuide != null
@@ -557,7 +567,7 @@ public partial class MainWindow
         recap.Children.Add(WorkshopSecondary(inputs.Source));
         if (inputs.Protection != null) recap.Children.Add(WorkshopSecondary("Calque de protections inclus"));
         if (inputs.Regions != null) recap.Children.Add(WorkshopSecondary("Carte des matériaux incluse"));
-        if (inputs.Model != null) recap.Children.Add(WorkshopSecondary($"Modèle OBJ · {Path.GetFileName(inputs.Model)}"));
+        if (Studio3dEnabled && inputs.Model != null) recap.Children.Add(WorkshopSecondary($"Modèle OBJ · {Path.GetFileName(inputs.Model)}"));
         body.Children.Add(WorkshopPanel(recap, 14));
         var title = LiveryField(body, "Nom du projet", inputs.Title ?? (draft.Derive
             ? ((Document)_viewModel!.Document).Title + " · " + draft.Vehicle!.Label : draft.Vehicle!.Label));
@@ -633,6 +643,7 @@ public partial class MainWindow
             var templateSource = options.Template ?? options.Guide!;
             if (WorkshopCatalog.KnownTemplateConflict(vehicle, templateSource) is { } conflict)
                 throw new InvalidDataException(conflict);
+            var studio = Studio3dEnabled;
             var resources = await Task.Run(() =>
             {
                 if (options.Template is { } psd && Path.GetExtension(psd).Equals(".psd", StringComparison.OrdinalIgnoreCase))
@@ -640,7 +651,7 @@ public partial class MainWindow
                     WorkshopCatalog.ValidateLmuPsd(vehicle, psd);
                     if (vehicle.Game == "acevo") AceEvoGarage.ValidateTemplate(vehicle.Id, psd);
                 }
-                return ReadWorkshopResources(vehicle, options);
+                return ReadWorkshopResources(vehicle, options, studio);
             });
             if (_workshopDraft != draft || draft.Step != step) return;
             var designPath = draft.Derive ? OdlSession.CurrentPath : options.Design;
@@ -656,9 +667,8 @@ public partial class MainWindow
             if (draft.Derive) design = OdlGraphMapper.Restore(OdlGraphMapper.Capture(current));
             var derived = design ?? new Document();
             var designArtwork = derived.LayeredSource;
-            var oldPage = derived.PageBounds;
-            var designLayers = derived.Layers.ToArray();
             var (guide, paint, regions, protection, mesh, entry) = resources;
+            if (!Studio3dEnabled) mesh = null;
             if (derived.LayeredSource == null && options.Template is { } layeredTemplate && LayeredArtwork.Supports(layeredTemplate))
             {
                 var format = Path.GetExtension(layeredTemplate).Equals(".xcf", StringComparison.OrdinalIgnoreCase) ? "XCF" : "PSD";
@@ -666,32 +676,13 @@ public partial class MainWindow
                     [$"Guide UV et références techniques issus de {Path.GetFileName(layeredTemplate)}."]);
             }
             derived.Title = string.IsNullOrWhiteSpace(options.Title) ? vehicle.Label : options.Title.Trim();
-            derived.PageBounds = new(0, 0, guide.WidthMm, guide.HeightMm);
-            if (design != null)
-            {
-                derived.SetOdlMetadata(Guid.NewGuid(), DateTime.Now, DateTime.Now);
-                var page = derived.PageBounds;
-                var visible = designLayers.Where(layer => layer.IsVisible).SelectMany(layer => layer.Shapes)
-                    .Where(shape => shape.IsVisible).Select(shape => shape.GetWorldBounds()).ToArray();
-                var bounds = visible.Length == 0 ? oldPage : new ShapeBounds(visible.Min(b => b.MinX), visible.Min(b => b.MinY),
-                    visible.Max(b => b.MaxX), visible.Max(b => b.MaxY));
-                var scale = .80 * Math.Min(page.Width / Math.Max(1, bounds.Width), page.Height / Math.Max(1, bounds.Height));
-                var usesSameGrid = designArtwork is { } artwork && artwork.Width == guide.Width && artwork.Height == guide.Height
-                    && Math.Abs(page.Width - oldPage.Width) < 1e-6 && Math.Abs(page.Height - oldPage.Height) < 1e-6;
-                var transform = usesSameGrid
-                    ? DocumentAffine.Translation(page.MinX - oldPage.MinX, page.MinY - oldPage.MinY)
-                    : DocumentAffine.Translation(page.CenterX, page.CenterY) * DocumentAffine.Scale(scale, scale)
-                        * DocumentAffine.Translation(-bounds.CenterX, -bounds.CenterY);
-                foreach (var shape in designLayers.SelectMany(layer => layer.Shapes))
-                    shape.DocumentTransform = transform * shape.DocumentTransform;
-                derived.Guides.Clear();
-            }
-            else if (vehicle.IsPorscheRsr && options.PsdParts?.Length > 0)
+            PlaceWorkshopDesign(derived, guide, design != null, designArtwork);
+            if (design == null && vehicle.IsPorscheRsr && options.PsdParts?.Length > 0)
             {
                 derived.ActiveLayer.Name = "Bandes";
                 foreach (var name in new[] { "Logos", "Textes", "Numéros" }) derived.AddLayer(new Layer(name));
             }
-            else derived.ActiveLayer.Name = "Décoration";
+            else if (design == null) derived.ActiveLayer.Name = "Décoration";
             var guideLayer = AddTechnicalImage(derived, guide, vehicle.IsPorscheRsr && options.PsdParts?.Length > 0
                 ? "Guide UV · Wireframe" : "Guide UV", true);
             derived.Layers.Move(derived.Layers.IndexOf(guideLayer), 0);
@@ -744,7 +735,8 @@ public partial class MainWindow
                     VectorColor.Parse(options.BaseColor), null, recordHistory: false);
             }
             if (_workshopDraft != draft || draft.Step != step) return;
-            await Task.Run(() => _workshopCatalog.Save(vehicle, entry));
+            var preserveModel = !Studio3dEnabled;
+            await Task.Run(() => _workshopCatalog.Save(vehicle, entry, preserveModel));
             if (_workshopDraft != draft || draft.Step != step) return;
             OdlSession.Reset();
             current.AdoptOdl(derived, null);
@@ -761,8 +753,32 @@ public partial class MainWindow
         finally { body.IsEnabled = true; }
     }
 
+    private static void PlaceWorkshopDesign(Document document, ImagePixels guide, bool derive, LayeredSource? designArtwork)
+    {
+        var oldPage = document.PageBounds;
+        var page = new ShapeBounds(0, 0, guide.WidthMm, guide.HeightMm);
+        document.PageBounds = page;
+        if (!derive) return;
+
+        document.SetOdlMetadata(Guid.NewGuid(), DateTime.Now, DateTime.Now);
+        var visible = document.Layers.Where(layer => layer.IsVisible).SelectMany(layer => layer.Shapes)
+            .Where(shape => shape.IsVisible).Select(shape => shape.GetWorldBounds()).ToArray();
+        var bounds = visible.Length == 0 ? oldPage : new ShapeBounds(visible.Min(b => b.MinX), visible.Min(b => b.MinY),
+            visible.Max(b => b.MaxX), visible.Max(b => b.MaxY));
+        var scale = .80 * Math.Min(page.Width / Math.Max(1, bounds.Width), page.Height / Math.Max(1, bounds.Height));
+        var usesSameGrid = designArtwork is { } artwork && artwork.Width == guide.Width && artwork.Height == guide.Height
+            && Math.Abs(page.Width - oldPage.Width) < 1e-6 && Math.Abs(page.Height - oldPage.Height) < 1e-6;
+        var transform = usesSameGrid
+            ? DocumentAffine.Translation(page.MinX - oldPage.MinX, page.MinY - oldPage.MinY)
+            : DocumentAffine.Translation(page.CenterX, page.CenterY) * DocumentAffine.Scale(scale, scale)
+                * DocumentAffine.Translation(-bounds.CenterX, -bounds.CenterY);
+        foreach (var shape in document.Layers.SelectMany(layer => layer.Shapes))
+            shape.DocumentTransform = transform * shape.DocumentTransform;
+        document.Guides.Clear();
+    }
+
     private static (ImagePixels Guide, ImagePixels? Paint, ImagePixels? Regions, ImagePixels? Protection,
-        LiveryObjMesh? Mesh, WorkshopResources Entry) ReadWorkshopResources(WorkshopVehicle vehicle, WorkshopInputs options)
+        LiveryObjMesh? Mesh, WorkshopResources Entry) ReadWorkshopResources(WorkshopVehicle vehicle, WorkshopInputs options, bool studio)
     {
         if (options.Guide == null) throw new InvalidDataException("Un guide UV est requis.");
         var asset = WorkshopAsset.Read(options.Guide, options.Source);
@@ -787,7 +803,7 @@ public partial class MainWindow
         var protectionAsset = Record(options.Protection);
         WorkshopAsset? modelAsset = null;
         LiveryObjMesh? mesh = null;
-        if (options.ModelConfirmed && matchingModelGuide)
+        if (studio && options.ModelConfirmed && matchingModelGuide)
         {
             try
             {

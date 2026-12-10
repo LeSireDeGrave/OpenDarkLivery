@@ -2528,7 +2528,11 @@ public partial class MainWindow : Window
         if (IsFinalArtworkPreview) return;
         if (WorkshopOperation.IsVisible)
         {
+#if ODL_STUDIO_3D
             if (e.Key == Key.Escape) { _cancelWorkshopOperation?.Invoke(); e.Handled = true; }
+#else
+            if (e.Key == Key.Escape) e.Handled = true;
+#endif
             return;
         }
         if (WorkshopStart.IsVisible)
@@ -3044,7 +3048,9 @@ public partial class MainWindow : Window
             UpdateWindowTitle();
             _recentFiles.RecordUsed(path);
             if (OdlSession.Warning is { } warning) await OdlMessage("Enregistrement ODL", warning);
+#if ODL_STUDIO_3D
             await PublishConnectOnSaveAsync();
+#endif
             return true;
         }
         catch (Exception ex) { await OdlMessage("Enregistrement ODL non confirmé", ex.Message); return false; }

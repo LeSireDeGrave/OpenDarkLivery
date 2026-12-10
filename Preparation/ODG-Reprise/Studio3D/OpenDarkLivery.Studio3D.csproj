@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../OpenDarkLivery.Desktop.props" />
+  <PropertyGroup>
+    <AssemblyName>OpenDarkLivery.Studio3D</AssemblyName>
+    <DefineConstants>$(DefineConstants);ODL_STUDIO_3D</DefineConstants>
+    <OdlXatlasDirectory>$(OdlDesktopSources)Native/Xatlas</OdlXatlasDirectory>
+    <OdlXatlasBinary>$(BaseIntermediateOutputPath)native/$(Configuration)/OdlXatlas.dll</OdlXatlasBinary>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../*.cs;../Core/**/*.cs;../Services/**/*.cs;../Views/**/*.cs;../ViewModels/**/*.cs;../Viewport/**/*.cs"
+             Exclude="../MainWindow.StainedGlassDemo.cs;../TestVisibility.cs" />
+    <Compile Include="StudioDesktopExtension.cs;Implementation/**/*.cs" />
+    <ProjectReference Include="../OpenDarkLivery.Candidate.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <AvaloniaXaml Include="../*.axaml" Link="%(Filename)%(Extension)" />
+    <AvaloniaXaml Include="../Views/**/*.axaml" Link="Views/%(RecursiveDir)%(Filename)%(Extension)" />
+    <AvaloniaXaml Include="../Resources/**/*.axaml" Link="Resources/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../Resources/VehicleKnowledge.json" LogicalName="ODL.VehicleKnowledge" />
+    <None Include="../LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Notices/GCC-*.txt;../Notices/MinGW-w64-*.txt"
+          Link="Notices/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OS)' == 'Windows_NT'">
+    <OdlXatlasSource Include="$(OdlXatlasDirectory)/*.cpp" />
+    <OdlXatlasHeader Include="$(OdlXatlasDirectory)/*.h" />
+    <None Include="$(OdlXatlasDirectory)/LICENSE" Link="runtimes/win-x64/native/Studio3D/xatlas-LICENSE.txt"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(OdlXatlasBinary)" Link="runtimes/win-x64/native/Studio3D/OdlXatlas.dll"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(_OdlArtifactDirectory)obj/OpenDarkLivery.Candidate/native/$(Configuration)/OdlMeshNative.dll"
+          Link="runtimes/win-x64/native/OdlMeshNative.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="BuildOdlXatlas" BeforeTargets="PrepareForBuild" Condition="'$(OS)' == 'Windows_NT'"
+          Inputs="@(OdlXatlasSource);@(OdlXatlasHeader);$(MSBuildProjectFullPath)" Outputs="$(OdlXatlasBinary)">
+    <Error Condition="!Exists('$(OdlXatlasCompiler)')" Text="Set OdlXatlasCompiler to a Windows x64 GCC C++ compiler." />
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(OdlXatlasBinary)'))" />
+    <Exec Command="set &quot;PATH=$([System.IO.Path]::GetDirectoryName('$(OdlXatlasCompiler)'));%PATH%&quot;&#xA;&quot;$(OdlXatlasCompiler)&quot; -O2 -std=c++17 -shared -static -o &quot;$(OdlXatlasBinary)&quot; @(OdlXatlasSource->'&quot;%(FullPath)&quot;', ' ')" />
+  </Target>
+  <Target Name="PackageStudio3D" DependsOnTargets="Build">
+    <PropertyGroup>
+      <StudioBundle>$(IntermediateOutputPath)odl.studio3d/</StudioBundle>
+      <StudioZip Condition="'$(StudioZip)' == ''">$(TargetDir)odl.studio3d.zip</StudioZip>
+    </PropertyGroup>
+    <ItemGroup>
+      <StudioBundleFile Include="plugin.json;../LICENSE" />
+      <StudioBundleNotice Include="../Notices/GCC-*.txt;../Notices/MinGW-w64-*.txt" />
+    </ItemGroup>
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(StudioBundle)" />
+    <Copy SourceFiles="@(StudioBundleFile)" DestinationFolder="$(StudioBundle)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(StudioBundleNotice)" DestinationFolder="$(StudioBundle)Notices" SkipUnchangedFiles="true" />
+    <Copy Condition="'$(OS)' == 'Windows_NT'" SourceFiles="$(OdlXatlasBinary);$(TargetDir)runtimes/win-x64/native/Studio3D/xatlas-LICENSE.txt"
+          DestinationFolder="$(StudioBundle)runtimes/win-x64/native/Studio3D" SkipUnchangedFiles="true" />
+    <ZipDirectory SourceDirectory="$(StudioBundle)" DestinationFile="$(StudioZip)" Overwrite="true" />
+  </Target>
+</Project>

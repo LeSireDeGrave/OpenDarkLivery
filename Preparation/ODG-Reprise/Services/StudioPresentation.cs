@@ -17,6 +17,7 @@ internal sealed record StudioShot(Guid Id, string Name, double Azimuth, double E
     bool Shadows, bool Reflections, StudioBackdrop Backdrop, Guid? Background, Guid? Hdri, Guid? Environment,
     double TrackX = 0, double TrackY = 0, double KeyDistance = 0, double FillDistance = 0)
 {
+#if ODL_STUDIO_3D
     internal static StudioShot From(LiveryCamera camera) => new(Guid.NewGuid(), "Caméra", Degrees(camera.Yaw),
         Degrees(camera.Pitch), Degrees(camera.Roll), camera.Distance, camera.Pan.X, camera.Pan.Y,
         37.8 * camera.FramingScale, camera.Orthographic, .3, 6500, -35, 44, 1, 6500, 110, 22, 1.24, 6500,
@@ -24,6 +25,7 @@ internal sealed record StudioShot(Guid Id, string Name, double Azimuth, double E
 
     internal LiveryCamera Camera => new(Radians(Azimuth), Radians(Elevation), (float)Distance, new((float)PanX, (float)PanY),
         Orthographic, (float)(Focal / 37.8), Radians(Roll), Translation: new((float)TrackX, (float)TrackY));
+#endif
 
     internal bool IsValid => Id != Guid.Empty && !string.IsNullOrWhiteSpace(Name) && Enum.IsDefined(Backdrop)
         && new[] { Azimuth, Elevation, Roll, Distance, PanX, PanY, Focal, Exposure, WhiteBalance, KeyAngle, KeyHeight, KeyPower,
@@ -64,6 +66,7 @@ internal sealed record StudioPresentation(StudioShot[] Shots, StudioKey[] Keys, 
 
     private bool Has(Guid? id, StudioAssetKind kind) => id == null || Assets.Any(a => a.Id == id && a.Kind == kind);
 
+#if ODL_STUDIO_3D
     internal StudioShot At(double seconds, StudioShot fallback)
     {
         if (Keys.Length == 0) return fallback with { Azimuth = fallback.Azimuth + seconds / Duration * 360 };
@@ -101,4 +104,5 @@ internal sealed record StudioPresentation(StudioShot[] Shots, StudioKey[] Keys, 
             throw new InvalidOperationException("La durée et la cadence dépassent la capacité du compteur vidéo.");
         return (long)frames;
     }
+#endif
 }

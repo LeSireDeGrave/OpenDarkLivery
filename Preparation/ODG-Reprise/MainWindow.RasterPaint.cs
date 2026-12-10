@@ -57,7 +57,11 @@ public partial class MainWindow
 
     private bool RasterSelectionTool => _rasterTool >= RasterTool.Rectangle;
     private bool RasterDabTool => _rasterTool is RasterTool.Brush or RasterTool.Spray or RasterTool.Smudge or RasterTool.Eraser;
+#if ODL_STUDIO_3D
     private bool RasterActive => RasterToolsAvailable && _workshopLayout != 1 && _workshopMaximizedPane != 1;
+#else
+    private bool RasterActive => RasterToolsAvailable;
+#endif
     private bool RasterToolsAvailable => _rasterTool != RasterTool.None && !IsFinalArtworkPreview && _artworkView == ArtworkView.Creation
         && _workshopDisplay == WorkshopDisplay.Composition
         && !WorkshopStart.IsVisible && !WorkshopOperation.IsVisible;
@@ -126,8 +130,12 @@ public partial class MainWindow
         EndColorTool();
         EndMeasurement();
         if (_symmetryActive) CancelSymmetry();
+#if ODL_STUDIO_3D
         ShowStudioCreation(_surfacePaintEnabled && _activeWorkshop3d is { CanPaintSurface: true, IsEffectivelyVisible: true }
             && tool is >= RasterTool.Brush and <= RasterTool.Gradient);
+#else
+        ShowStudioCreation();
+#endif
         if (tool == RasterTool.None) return;
         _rasterTool = tool;
         _selectionService.DeselectAll();
@@ -143,7 +151,9 @@ public partial class MainWindow
     private void StopRasterTool(bool resetSelection = false)
     {
         var wasActive = _rasterTool != RasterTool.None;
+#if ODL_STUDIO_3D
         _cancelSurfaceStroke?.Invoke();
+#endif
         CancelRasterGesture();
         _rasterTool = RasterTool.None;
         _rasterPosition = null;
@@ -202,7 +212,9 @@ public partial class MainWindow
             dirty = MergeRasterBounds(dirty, bounds);
         }
         gesture.DraftBounds = MergeRasterBounds(gesture.DraftBounds, dirty!.Value);
+#if ODL_STUDIO_3D
         if (ReferenceEquals(gesture.Document, _viewModel?.Document)) _refreshRasterWorkshop?.Invoke(dirty.Value);
+#endif
         return dirty;
     }
 
@@ -316,12 +328,17 @@ public partial class MainWindow
         mask.Click += async (_, _) => await ImportRasterUvCoverage();
         var trace = new MenuItem { Header = "Tracer puis confirmer une zone…" };
         trace.Click += (_, _) => SetRasterTool(RasterTool.UvAssist);
-        var model = new MenuItem { Header = "Associer un modèle 3D…" };
-        model.Click += (_, _) => OnLiveryPreview(null, new Avalonia.Interactivity.RoutedEventArgs());
         assistance.Items.Add(import);
         assistance.Items.Add(mask);
         assistance.Items.Add(trace);
-        assistance.Items.Add(model);
+#if ODL_STUDIO_3D
+        if (Studio3dEnabled)
+        {
+            var model = new MenuItem { Header = "Associer un modèle 3D…" };
+            model.Click += (_, _) => OnLiveryPreview(null, new Avalonia.Interactivity.RoutedEventArgs());
+            assistance.Items.Add(model);
+        }
+#endif
         panel.Children.Add(_rasterStatus);
         panel.Children.Add(_rasterUvHelp);
         panel.IsVisible = true;
@@ -443,8 +460,7 @@ public partial class MainWindow
             : _uvProfileError ?? (CurrentUvProfile(document, project) is { Entries.Length: > 0 }
                 ? "Le profil UV ne contient aucune zone utilisable confirmée."
                 : project.UvCoverage != null ? "Le masque enregistré est vide, introuvable ou ne correspond plus au guide."
-                : project.Model is { UvConfirmed: true } ? "Le maillage associé n’est pas chargé ou ne fournit aucun pixel UV exploitable."
-                : "Filaire chargé, sans masque vérifié, maillage confirmé chargé ni profil UV avec zones confirmées.");
+                : "Le guide est chargé. Associez un masque vérifié ou confirmez une zone UV.");
         RasterStatus("Couverture UV indisponible. " + detail, resolveUv: true);
     }
 
@@ -452,11 +468,20 @@ public partial class MainWindow
     {
         var model = project.Model is { UvConfirmed: true } verified && _liveryMesh?.Sha256 == verified.Sha256 ? _liveryMesh : null;
         var source = model == null ? RasterUvCoverage.CoverageResource(document, project).Resource : null;
+        // A linked mesh can supply UV coverage to 2D tools without creating a preview or a renderer.
+        var readForUv = !Studio3dEnabled && project.Model is { UvConfirmed: true };
+        var modelKey = model?.Sha256 ?? (readForUv ? project.Model!.Sha256 : null);
         if (_uvPaintCache is { } cached && cached.Document == document.OdlId && cached.Guide == project.GuideHash
-            && ReferenceEquals(cached.Source, source) && cached.Model == model?.Sha256 && (cached.Width, cached.Height) == size)
+            && ReferenceEquals(cached.Source, source) && cached.Model == modelKey && (cached.Width, cached.Height) == size)
             return cached.Result;
+        if (readForUv)
+        {
+            try { model = ReadWorkshopMesh(project, document.PortableModel, document.FilePath); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException
+                or ArgumentException or FormatException or System.Text.Json.JsonException) { }
+        }
         var result = RasterUvCoverage.Load(document, project, model, size.Width, size.Height);
-        _uvPaintCache = (document.OdlId, project.GuideHash, source, model?.Sha256, size.Width, size.Height, result);
+        _uvPaintCache = (document.OdlId, project.GuideHash, source, modelKey, size.Width, size.Height, result);
         return result;
     }
 
@@ -488,7 +513,9 @@ public partial class MainWindow
     {
         if (_viewModel?.Document is not Document { Livery: { } project } document || IsFinalArtworkPreview) return;
         var layer = NewRasterLayer(document);
+#if ODL_STUDIO_3D
         if (channel is { } material) layer.Name = "PBR · " + StudioMaterialBaking.Name(material);
+#endif
         var size = RasterSize(project);
         var settings = new LiveryLayerSettings(layer.Id, Raster: new(size.Width, size.Height), StudioChannel: channel);
         var updated = WithRasterSettings(project, settings);

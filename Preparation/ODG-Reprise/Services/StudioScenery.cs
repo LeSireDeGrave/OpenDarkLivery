@@ -24,6 +24,7 @@ internal sealed record SceneryContact(Vector2 Center, Vector2 Radius, float Grou
     }
 }
 
+#if ODL_STUDIO_3D
 internal static class StudioScenery
 {
     internal static LiveryObjMesh ClipForSoftware(LiveryObjMesh mesh, LiveryCamera camera)
@@ -172,3 +173,4 @@ internal static class StudioScenery
         }
     }
 }
+#endif

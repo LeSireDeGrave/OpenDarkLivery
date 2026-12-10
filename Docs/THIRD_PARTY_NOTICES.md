@@ -1,5 +1,8 @@
 ﻿# Third-party notices
 
+The [permanent licence policy](POLITIQUE-LICENCES.md) applies to all ODL code,
+dependencies, extensions and assets. OpenDarkLivery remains GPL-3.0-or-later.
+
 The current application lists its packages and notices in [Candidate dependencies](../Preparation/ODG-Reprise/Notices/README.md).
 The [Windows x64 SBOM](ODL-RELEASE-018-WIN-X64.cdx.json) records the exact
 direct and transitive NuGet packages checked against the candidate lock file.
@@ -10,13 +13,23 @@ The Studio 3D contains modified C# and GLSL ports from ArmorPaint revision
 `f6b4bbe6fe6526a24308961884adb684a33f868f`. See the [source inventory](ODL-3D-ARMORPAINT-001.md)
 and the [original zlib notice](Licenses/ArmorPaint-license.md).
 
+The optional Windows x64 atlas module links xatlas at
+`f700c7790aaa030e794b52ba7791a05c085faf0c`. Its MIT notice is shipped beside the module.
+The separate Windows x64 geometry decoder links the meshoptimizer v1.0 decoders.
+Both are MIT and their copyright and permission notices accompany the build.
+ODL modifies xatlas packing so that a rotated chart keeps its original winding.
+The GCC 16.2.0 runtime uses the GCC Runtime Library Exception 3.1.
+The statically linked MinGW-w64 runtime and winpthreads notices are shipped in
+`Notices`. The system UCRT is loaded from Windows. [xatlas notice](../Preparation/ODG-Reprise/Native/Xatlas/LICENSE) · [meshoptimizer notice](../Preparation/ODG-Reprise/Native/Meshoptimizer/LICENSE.md) · [GCC exception](../Preparation/ODG-Reprise/Notices/GCC-Runtime-Exception.txt) · [MinGW-w64 runtime](../Preparation/ODG-Reprise/Notices/MinGW-w64-runtime.txt) · [winpthreads](../Preparation/ODG-Reprise/Notices/MinGW-w64-winpthreads.txt)
+
 ## Optional tools and qualification assets
 
 | Component | Use and provenance |
 |---|---|
 | COLMAP | External structure-from-motion and stereo. COLMAP uses BSD-3-Clause and its binaries may include separately licensed dependencies. [COLMAP licence](https://github.com/colmap/colmap/blob/main/doc/license.rst) |
 | Open3D | External Poisson, Delaunay and Ball Pivoting comparisons. Open3D uses MIT. [Open3D licence](https://github.com/isl-org/Open3D/blob/main/LICENSE) |
-| xatlas | External preparation of qualification atlases. Native xatlas and its Python bindings stay in the qualification environment. [xatlas licence](https://github.com/jpcy/xatlas/blob/master/LICENSE) |
+| xatlas Python | MIT Python bindings, version 0.0.11, used for the earlier optional CLI recipe. [Automobile atlas recipe](ODL-LIBRECORSA-001.md) |
+| LibreCorsa | Official AGPL-3.0-or-later validation and projection tools run locally at the referenced revision. The third-party model and guide data retain their separate CC BY 4.0 attribution. [Recipe and credits](ODL-LIBRECORSA-001.md) |
 | TRELLIS, TripoSR, DINO and FlexiCubes | Local experiments and reviewed candidates. Code, checkpoint terms and native runtime components are identified separately. Model checkpoints, Python environments and CUDA libraries stay outside the source publication and Windows product. [017 laboratory inventory](ODL-3D-HYBRID-017.cdx.json) · [Laboratory supplement](ODL-3D-LAB-016-018.cdx.json) |
 | Depth Anything V2 Small | Optional local inference. The Small checkpoint and the pinned ONNX conversion use Apache-2.0. Other checkpoints have separate terms. The model files remain in the local runtime. [Model sources and hashes](ODL-AUTOMESH-008.md), [upstream](https://github.com/DepthAnything/Depth-Anything-V2), [ONNX conversion](https://huggingface.co/onnx-community/depth-anything-v2-small-ONNX) |
 | ONNX Runtime and DirectML | Optional inference providers. The bundled local packages retain their upstream notices. [ONNX Runtime licence](https://github.com/microsoft/onnxruntime/blob/main/LICENSE), [provider documentation](https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html) |

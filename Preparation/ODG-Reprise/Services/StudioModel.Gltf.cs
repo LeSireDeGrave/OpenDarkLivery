@@ -44,10 +44,10 @@ internal sealed partial class StudioModel
         if (S(root["asset"]?["version"]) != "2.0") throw new InvalidDataException("Seul glTF 2.0 est pris en charge.");
         foreach (var extension in Array(root, "extensionsRequired"))
             if (S(extension) is not ("KHR_materials_unlit" or "KHR_texture_transform"
-                or "KHR_materials_clearcoat" or "KHR_materials_emissive_strength"))
+                or "KHR_materials_clearcoat" or "KHR_materials_emissive_strength" or MeshoptExtension))
                 throw new InvalidDataException($"Extension glTF requise non prise en charge · {S(extension)}");
         var extensions = Array(root, "extensionsUsed").Select(extension => S(extension))
-            .Where(extension => extension != "KHR_texture_transform").ToArray();
+            .Where(extension => extension is not ("KHR_texture_transform" or MeshoptExtension)).ToArray();
         if (extensions.Length != 0)
             _warnings.Add("Extensions conservées à l’export glTF. L’aperçu peut différer · " + string.Join(", ", extensions));
         if (root["animations"] != null || root["skins"] != null)
@@ -58,10 +58,13 @@ internal sealed partial class StudioModel
             var uri = definition!["uri"];
             var data = uri != null ? ReadReference(path, S(uri)) : index == 0 ? binary : null;
             var length = I(definition["byteLength"], -1);
+            if (data == null && definition["extensions"]?[MeshoptExtension]?["fallback"]?.GetValue<bool>() == true)
+                return [];
             if (data == null || length < 0 || length > data.Length)
                 throw new InvalidDataException("Buffer glTF absent ou tronqué.");
             return data.Length == length ? data : data[..length];
         }).ToArray();
+        DecodeMeshoptViews(root);
         _gltfImages = Array(root, "images").Select(image =>
         {
             var uri = image!["uri"];
@@ -219,6 +222,15 @@ internal sealed partial class StudioModel
         var count = indices?.Count ?? vertices.Length;
         if (mode == 4 && count % 3 != 0) throw new InvalidDataException("Indices de triangles glTF incomplets.");
         var material = I(primitive["material"], -1);
+        var extras = primitive["extras"] as JsonObject;
+        var generatedUv = I(extras?["odlGeneratedUvSet"], -1);
+        var coincidentSets = (extras?["odlCoincidentUvSets"] as JsonArray)?.Select(value => I(value, -1))
+            .Where(set => set >= 0).ToArray();
+        var generatedRegion = S(extras?["odlGeneratedUvRegion"]);
+        var panelId = I(extras?["odlVehiclePanelId"], -1);
+        var panel = panelId >= 0 && generatedUv >= 0 && generatedRegion.Length is > 0 and <= 100
+            && Enum.TryParse<PanelEvidence>(S(extras?["odlVehiclePanelEvidence"]), out var evidence) && Enum.IsDefined(evidence)
+            ? new VehicleAtlasPanel(panelId, generatedRegion, evidence) : null;
         if (material < -1 || material >= _materials.Count) throw new InvalidDataException("Indice de matériau glTF invalide.");
         var mirror = transform.GetDeterminant() < 0;
         for (var i = 2; i < count; i += mode == 4 ? 3 : 1)
@@ -228,7 +240,7 @@ internal sealed partial class StudioModel
             var c = Vertex(i);
             if (mirror ^ (mode == 5 && (i & 1) != 0)) (b, c) = (c, b);
             if (a.Position != b.Position && a.Position != c.Position && b.Position != c.Position)
-                AddTriangle(new(a, b, c, name, group, material));
+                AddTriangle(new(a, b, c, name, group, material, generatedUv, generatedRegion, panel, coincidentSets));
         }
         _primitiveOrigins.Add(new(node, primitiveIndex, firstVertex, position.Count, firstTriangle,
             _triangles.Count - firstTriangle, mirror, transform));
@@ -304,6 +316,7 @@ internal sealed partial class StudioModel
         private readonly ReadOnlyMemory<byte> _data;
         private readonly int _stride, _offset, _type, _size;
         internal int Count { get; }
+        internal int ComponentSize => _size;
         internal bool Normalized { get; }
         internal ModelAccessor? Sparse { get; set; }
         internal Dictionary<int, int>? SparseOffsets { get; set; }
@@ -320,6 +333,16 @@ internal sealed partial class StudioModel
         }
 
         private ReadOnlySpan<byte> Bytes(int index, int axis) => _data.Span.Slice(_offset + index * _stride + axis * _size, _size);
+
+        internal void WriteComponent(BinaryWriter writer, int index, int axis)
+        {
+            if (SparseOffsets?.TryGetValue(index, out var sparse) == true)
+                Sparse!.WriteComponent(writer, sparse, axis);
+            else if (!_data.IsEmpty)
+                writer.Write(Bytes(index, axis));
+            else
+                for (var i = 0; i < _size; i++) writer.Write((byte)0);
+        }
 
         internal int Index(int index)
         {

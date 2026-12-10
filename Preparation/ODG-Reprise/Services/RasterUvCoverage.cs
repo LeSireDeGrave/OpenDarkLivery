@@ -15,6 +15,8 @@ internal sealed class RasterUvCoverage(int width, int height, byte[] coverage, L
     internal bool HasPixels { get; } = coverage.AsSpan().IndexOfAnyExcept((byte)0) >= 0;
     private PixelSelection? _recentIsland;
     private int? _recentIslandId;
+    private int? _recentPanelId;
+    private PixelSelection? _recentPanel;
     private MeshLookup? _meshLookup;
     private int _recentComponent = -1;
 
@@ -96,6 +98,12 @@ internal sealed class RasterUvCoverage(int width, int height, byte[] coverage, L
 
     internal UvIslandCandidate? Resolve(string id)
     {
+        if (id.StartsWith("panel:", StringComparison.Ordinal) && mesh != null
+            && int.TryParse(id.AsSpan(6), out var panelId))
+        {
+            var panel = mesh.Faces.FirstOrDefault(face => face.ActiveUv && face.Panel?.Id == panelId).Panel;
+            if (panel != null) return PanelCandidate(panel);
+        }
         if (id.StartsWith("mesh:", StringComparison.Ordinal) && mesh != null
             && int.TryParse(id.AsSpan(5), out var island) && island >= 0 && mesh.Islands.Contains(island))
             return MeshIsland(island);
@@ -105,6 +113,33 @@ internal sealed class RasterUvCoverage(int width, int height, byte[] coverage, L
                 () => ComponentAt(seed % width, seed / width));
         return null;
     }
+
+    internal UvIslandCandidate? PanelAtFace(int index) =>
+        mesh != null && (uint)index < mesh.Faces.Length
+        && mesh.Faces[index] is { ActiveUv: true, Panel: { } panel } ? PanelCandidate(panel) : null;
+
+    internal UvIslandCandidate[] PanelsAt(int x, int y)
+    {
+        if (mesh == null || (uint)x >= width || (uint)y >= height || Pixels[y * width + x] == 0) return [];
+        _meshLookup ??= new MeshLookup(mesh, width, height);
+        var point = new SKPoint(x + .5f, y + .5f);
+        return _meshLookup.At(x, y).Select(index => mesh.Faces[index])
+            .Where(face => face.ActiveUv && face.Panel != null
+                && Inside(point, Uv(mesh, face.A, width, height), Uv(mesh, face.B, width, height), Uv(mesh, face.C, width, height), out _))
+            .Select(face => face.Panel!).DistinctBy(panel => panel.Id).OrderBy(panel => panel.Id)
+            .Select(PanelCandidate).ToArray();
+    }
+
+    private UvIslandCandidate PanelCandidate(VehicleAtlasPanel panel) =>
+        new($"panel:{panel.Id}", panel.Label, UvEntryOrigin.ConfirmedMesh, () =>
+        {
+            if (_recentPanelId != panel.Id)
+            {
+                _recentPanel = new(width, height, Rasterize(mesh!, width, height, null, face => face.Panel?.Id == panel.Id));
+                _recentPanelId = panel.Id;
+            }
+            return _recentPanel!;
+        });
 
     private PixelSelection ComponentAt(int x, int y)
     {

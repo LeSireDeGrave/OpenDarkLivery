@@ -96,7 +96,9 @@ public partial class MainWindow
             }
             finally { SetOdlBusy(false); }
             OdlSession.AcceptOpen(path, prepared);
+#if ODL_STUDIO_3D
             _preferBodyAtlasOnOpen = true;
+#endif
             RefreshOpenedDocument();
             CanvasViewport.CancelPendingImportedFit();
             RefreshDocumentBackground();

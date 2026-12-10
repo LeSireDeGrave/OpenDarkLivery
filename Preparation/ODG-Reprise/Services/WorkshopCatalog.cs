@@ -57,14 +57,27 @@ internal sealed record WorkshopResources(WorkshopAsset Guide, string GuideConten
     bool Prepared, WorkshopAsset? Template = null, WorkshopAsset? Thumbnail = null, string? PaintFolder = null,
     PsdTemplatePart[]? PsdParts = null, LiveryLevels? PsdLevels = null);
 
+internal sealed record SimulatorSurfaceMatch(UvProfileKey Atlas, string ReferenceModelHash, int ReferenceUvSet,
+    int? ReferenceMaterial, int DerivedUvSet, VehicleUvCoverage Coverage, bool ReferenceFromLibrary);
+
 internal sealed record PreparedVehicleModel(LiveryModel Binding, string PackageHash, WorkshopAsset Origin,
-    VehicleUvQualification? UvQualification = null);
+    VehicleUvQualification? UvQualification = null, SimulatorSurfaceMatch? SurfaceMatch = null)
+{
+    internal bool IsSurfaceReference => SurfaceMatch == null && (UvQualification != null ||
+        Binding.AutoMesh == null && !Binding.DenseReconstruction);
+}
 
 internal sealed class WorkshopCatalog
 {
     private sealed record Data(int Version, string? SearchDirectory, Dictionary<string, WorkshopResources> Vehicles,
         Dictionary<string, WorkshopAsset>? Models = null, string? ProjectDirectory = null,
-        Dictionary<string, PreparedVehicleModel>? PreparedModels = null);
+        Dictionary<string, PreparedVehicleModel>? PreparedModels = null,
+        Dictionary<string, PreparedVehicleModel>? SurfaceReferences = null,
+#if ODL_STUDIO_3D
+        Dictionary<string, VehicleKnowledge>? Knowledge = null);
+#else
+        JsonElement? Knowledge = null);
+#endif
     private readonly string _path;
     private readonly object _writeGate = new();
 
@@ -86,6 +99,7 @@ internal sealed class WorkshopCatalog
 
     internal static Uri? OfficialSource(string game) => game switch
     {
+        LibreCorsaProfile.GameId => LibreCorsaProfile.TemplatesSource,
         "lmu" => new("https://guide.lemansultimate.com/hc/en-gb/articles/13211180344719-How-to-Create-Upload-and-Manage-custom-liveries-in-Le-Mans-Ultimate"),
         "ams2" => new("https://forum.reizastudios.com/threads/ams2-user-livery-overrides.14819/"),
         "acr" => new("https://support.505games.com/hc/en/assetto-corsa-rally/articles/assetto-corsa-rally-0-6-update-steam-6"),
@@ -105,13 +119,57 @@ internal sealed class WorkshopCatalog
     internal IReadOnlyDictionary<string, WorkshopResources> KnownVehicles => Read().Vehicles;
     internal IReadOnlyDictionary<string, WorkshopAsset> KnownModels => Read().Models ?? new(StringComparer.Ordinal);
     internal IReadOnlyDictionary<string, PreparedVehicleModel> KnownPreparedModels => Read().PreparedModels ?? new(StringComparer.Ordinal);
+#if ODL_STUDIO_3D
+    internal VehicleKnowledge? FindKnowledge(WorkshopVehicle vehicle) => ResolveKnowledge(vehicle, Read());
+
+    private static VehicleKnowledge? ResolveKnowledge(WorkshopVehicle vehicle, Data data)
+    {
+        var shipped = VehicleKnowledgeCatalog.Find(vehicle);
+        var local = data.Knowledge?.GetValueOrDefault(KnowledgeKey(vehicle));
+        if (local == null) return shipped;
+        var merged = shipped?.Merge(local) ?? local;
+        try { merged.Validate(); }
+        catch (InvalidDataException) { return shipped; }
+        return merged;
+    }
+
+    internal void SaveKnowledge(WorkshopVehicle vehicle, VehicleKnowledge addition)
+    {
+        var id = VehicleKnowledgeCatalog.Id(vehicle);
+        if (addition.Game != vehicle.Game || addition.Vehicle != id)
+            throw new InvalidDataException("La fiche ne correspond pas au véhicule du catalogue.");
+        lock (_writeGate)
+        {
+            var data = Read(strict: true);
+            var local = data.Knowledge ?? new(StringComparer.Ordinal);
+            var key = KnowledgeKey(vehicle);
+            var merged = local.GetValueOrDefault(key)?.Merge(addition) ?? addition;
+            (VehicleKnowledgeCatalog.Find(vehicle)?.Merge(merged) ?? merged).Validate();
+            local[key] = merged;
+            Write(data with { Knowledge = local });
+        }
+    }
+
+    private static string KnowledgeKey(WorkshopVehicle vehicle) => $"{vehicle.Game}/{VehicleKnowledgeCatalog.Id(vehicle)}";
+#endif
+
     internal void SetSearchDirectory(string directory) { lock (_writeGate) Write(Read() with { SearchDirectory = directory }); }
     internal void SetProjectDirectory(string directory) { lock (_writeGate) Write(Read() with { ProjectDirectory = directory }); }
-    internal void Save(WorkshopVehicle vehicle, WorkshopResources entry)
+    internal void Save(WorkshopVehicle vehicle, WorkshopResources entry, bool preserveModel = false)
     {
         lock (_writeGate)
         {
             var data = Read();
+            if (preserveModel && data.Vehicles.GetValueOrDefault(vehicle.Key) is { Model: { } model } previous)
+            {
+                if (previous.GuideContentKey == entry.GuideContentKey) entry = entry with { Model = model };
+                else
+                {
+                    var models = data.Models ?? new(StringComparer.Ordinal);
+                    models.TryAdd($"{vehicle.Key}/{previous.GuideContentKey}/{model.Sha256}", model);
+                    data = data with { Models = models };
+                }
+            }
             data.Vehicles[vehicle.Key] = entry;
             Write(data);
         }
@@ -139,13 +197,16 @@ internal sealed class WorkshopCatalog
     }
 
     internal void SavePreparedModel(LiveryProject project, OdlAttachment package, WorkshopAsset origin,
-        VehicleUvQualification? uvQualification = null)
+        VehicleUvQualification? uvQualification = null, SimulatorSurfaceMatch? surfaceMatch = null)
     {
         if (project.Game == "studio3d" || project.Model is not { UvConfirmed: true, UvSet: not null } binding)
             throw new InvalidDataException("Le modèle doit être vérifié contre l’atlas d’un véhicule.");
         if (uvQualification is { } proof && (!UvProfileKey.For(project,(project.Width,project.Height)).Matches(proof.Plan.Atlas)
             || binding.Material != proof.Plan.Material || proof.ControlledIslands != proof.TotalIslands))
             throw new InvalidDataException("Les contrôles UV ne correspondent pas au véhicule ou à son gabarit.");
+        var atlas = UvProfileKey.For(project, (project.Width, project.Height));
+        if (surfaceMatch != null && (!atlas.Matches(surfaceMatch.Atlas) || binding.UvSet != surfaceMatch.DerivedUvSet))
+            throw new InvalidDataException("Le transfert surfacique vise un autre gabarit ou un autre canal UV.");
         var digest = Convert.ToHexString(SHA256.HashData(package.Bytes));
         var file = ModelPackagePath(digest);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
@@ -161,8 +222,15 @@ internal sealed class WorkshopCatalog
                 }
                 var data = Read();
                 var prepared = data.PreparedModels ?? new(StringComparer.Ordinal);
-                prepared[VehicleAtlasKey(project)] = new(binding, digest, origin, uvQualification);
-                Write(data with { PreparedModels = prepared });
+                var key = VehicleAtlasKey(project);
+                var next = new PreparedVehicleModel(binding, digest, origin, uvQualification, surfaceMatch);
+                var references = data.SurfaceReferences;
+                if (next.IsSurfaceReference)
+                    references?.Remove(key);
+                else if (prepared.GetValueOrDefault(key) is { IsSurfaceReference: true } previous)
+                    (references ??= new(StringComparer.Ordinal))[key] = previous;
+                prepared[key] = next;
+                Write(data with { PreparedModels = prepared, SurfaceReferences = references });
             }
             finally { File.Delete(pending); }
         }
@@ -170,6 +238,15 @@ internal sealed class WorkshopCatalog
 
     internal PreparedVehicleModel? FindPreparedModel(LiveryProject project) => project.Game == "studio3d" ? null
         : Read().PreparedModels?.GetValueOrDefault(VehicleAtlasKey(project));
+
+    internal PreparedVehicleModel? FindSurfaceReference(LiveryProject project)
+    {
+        if (project.Game is "studio3d" or LibreCorsaProfile.GameId) return null;
+        var data = Read();
+        var key = VehicleAtlasKey(project);
+        var active = data.PreparedModels?.GetValueOrDefault(key);
+        return active is { IsSurfaceReference: true } ? active : data.SurfaceReferences?.GetValueOrDefault(key);
+    }
 
     internal (LiveryObjMesh Mesh, OdlAttachment Package) LoadPreparedModel(PreparedVehicleModel prepared)
     {
@@ -217,6 +294,8 @@ internal sealed class WorkshopCatalog
 
     internal static WorkshopVehicle Resolve(string game, string category, string id)
     {
+        if (game == LibreCorsaProfile.GameId && LibreCorsaProfile.Templates.FirstOrDefault(template => template.Car == id) is { } libreCorsa)
+            return new(game, category, id, libreCorsa.Label, Width: LibreCorsaProfile.AtlasSize, Height: LibreCorsaProfile.AtlasSize);
         if (game == "ams2" && Ams2Vehicle.Find(id) is { } ams2) id = ams2.CatalogId;
         if (game == "lmu")
         {
@@ -402,7 +481,7 @@ internal sealed class WorkshopCatalog
         return (BinaryPrimitives.ReadInt32BigEndian(header[16..20]), BinaryPrimitives.ReadInt32BigEndian(header[20..24]));
     }
 
-    private Data Read()
+    private Data Read(bool strict = false)
     {
         try
         {
@@ -410,11 +489,12 @@ internal sealed class WorkshopCatalog
             {
                 using var catalog = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
                 if (JsonSerializer.Deserialize<Data>(catalog) is { Version: 1, Vehicles: not null } data) return data;
+                if (strict) throw new InvalidDataException("La version du catalogue local ne permet pas cet enregistrement.");
             }
         }
-        catch (JsonException) { }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+        catch (JsonException) when (!strict) { }
+        catch (IOException) when (!strict) { }
+        catch (UnauthorizedAccessException) when (!strict) { }
         return new(1, null, new(StringComparer.Ordinal));
     }
 

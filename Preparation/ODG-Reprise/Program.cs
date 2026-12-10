@@ -21,6 +21,7 @@ using Avalonia;
 using Avalonia.ReactiveUI;
 using OpenDarkLivery.Candidate.Core;
 using OpenDarkLivery.Candidate.Services;
+using OpenDarkLivery.Candidate.Services.Plugins;
 
 namespace OpenDarkLivery.Candidate;
 
@@ -29,11 +30,17 @@ static class Program
     [System.STAThread]
     public static void Main(string[] args)
     {
+        var coreOnly = args is ["--no-desktop-extension", ..];
+        if (coreOnly) args = args[1..];
+        var launchArguments = args;
         if (args is ["--candidate-state", var state, ..])
         {
             CandidatePaths.UseDataDirectory(state);
             args = args[2..];
         }
+#if !ODL_STUDIO_3D
+        if (!coreOnly && DesktopExtensionStartup.TryRun(launchArguments, PluginLocations.Default)) return;
+#endif
         using var diagnostics = new CrashDiagnosticsRuntime(new CrashDiagnostics(
             CrashDiagnostics.DefaultDirectory("OpenDarkLivery.Candidate"), "OpenDarkLivery.Candidate", BuildIdentity.Current));
         try

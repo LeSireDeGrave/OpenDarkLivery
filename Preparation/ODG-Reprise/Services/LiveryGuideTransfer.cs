@@ -55,6 +55,21 @@ internal static class LiveryGuideTransfer
                 Same(first.Files!, RallyDelivery.Inspect(sandbox.FullName, document, project.Vehicle).Files!);
                 return;
             }
+            if (profile is LibreCorsaProfile)
+            {
+                Directory.CreateDirectory(Path.Combine(sandbox.FullName, "mods"));
+                var targetPackage = LibreCorsaDelivery.Inspect(sandbox.FullName, document);
+                LibreCorsaDelivery.Install(sandbox.FullName, document, targetPackage, files);
+                LiveryDelivery.VerifyExport(targetPackage.Path, files);
+                var first = LibreCorsaDelivery.Inspect(sandbox.FullName, document);
+                var previous = LibreCorsaDelivery.Install(sandbox.FullName, document, first, files)
+                    ?? throw new IOException("Sauvegarde LibreCorsa isolée manquante.");
+                var current = LibreCorsaDelivery.Inspect(sandbox.FullName, document);
+                LibreCorsaDelivery.Restore(sandbox.FullName, document, current,
+                    LibreCorsaDelivery.InspectBackup(sandbox.FullName, document, previous));
+                Same(first.Files!, LibreCorsaDelivery.Inspect(sandbox.FullName, document).Files!);
+                return;
+            }
             var target = sandbox.FullName;
             if (profile is Automobilista2Profile { Car: { } ams2 })
             {

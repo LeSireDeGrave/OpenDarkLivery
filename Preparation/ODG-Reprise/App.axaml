@@ -1,4 +1,4 @@
-<Application xmlns="https://github.com/avaloniaui"
+﻿<Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="OpenDarkLivery.Candidate.App" xmlns:views="using:OpenDarkLivery.Candidate.Views"
              xmlns:app="using:OpenDarkLivery.Candidate">
@@ -140,34 +140,34 @@
         <Style Selector="Separator">
             <Setter Property="Background" Value="{DynamicResource SeparatorBrush}" />
         </Style>
-        <StyleInclude Source="avares://OpenDarkLivery.Candidate/Resources/OpenDarkDesignSystem.axaml" />
+        <StyleInclude Source="Resources/OpenDarkDesignSystem.axaml" />
     </Application.Styles>
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Default">
                     <ResourceDictionary.MergedDictionaries>
-                        <ResourceInclude Source="avares://OpenDarkLivery.Candidate/Resources/RallyLightTheme.axaml" />
+                        <ResourceInclude Source="Resources/RallyLightTheme.axaml" />
                     </ResourceDictionary.MergedDictionaries>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Light">
                     <ResourceDictionary.MergedDictionaries>
-                        <ResourceInclude Source="avares://OpenDarkLivery.Candidate/Resources/RallyLightTheme.axaml" />
+                        <ResourceInclude Source="Resources/RallyLightTheme.axaml" />
                     </ResourceDictionary.MergedDictionaries>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <ResourceDictionary.MergedDictionaries>
-                        <ResourceInclude Source="avares://OpenDarkLivery.Candidate/Resources/RallyDarkTheme.axaml" />
+                        <ResourceInclude Source="Resources/RallyDarkTheme.axaml" />
                     </ResourceDictionary.MergedDictionaries>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="{x:Static app:App.SportTheme}">
                     <ResourceDictionary.MergedDictionaries>
-                        <ResourceInclude Source="avares://OpenDarkLivery.Candidate/Resources/SportTheme.axaml" />
+                        <ResourceInclude Source="Resources/SportTheme.axaml" />
                     </ResourceDictionary.MergedDictionaries>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceInclude Source="avares://OpenDarkLivery.Candidate/Resources/Strings.en.axaml" />
+                <ResourceInclude Source="Resources/Strings.en.axaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

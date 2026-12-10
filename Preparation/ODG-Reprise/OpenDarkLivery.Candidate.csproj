@@ -1,44 +1,32 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="OpenDarkLivery.Desktop.props" />
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <AssemblyName>OpenDarkLivery.Candidate</AssemblyName>
-    <RootNamespace>OpenDarkLivery.Candidate</RootNamespace>
-    <IsPackable>false</IsPackable>
-    <Version>0.5.0-persistence002</Version>
+    <OdlMeshoptDirectory>$(MSBuildProjectDirectory)/Native/Meshoptimizer</OdlMeshoptDirectory>
+    <OdlMeshoptBinary>$(BaseIntermediateOutputPath)native/$(Configuration)/OdlMeshNative.dll</OdlMeshoptBinary>
   </PropertyGroup>
   <ItemGroup>
-    <AssemblyMetadata Include="SourceOdgCommit" Value="2dabfe991218a9e9dd4c382f516265d6786faefb" />
-    <AssemblyMetadata Include="BuildCommit" Value="local-persistence-002" />
     <Compile Include="*.cs;Core/**/*.cs;Services/**/*.cs;Views/**/*.cs;ViewModels/**/*.cs;Viewport/**/*.cs"
              Exclude="MainWindow.StainedGlassDemo.cs;TestVisibility.cs" />
-    <InternalsVisibleTo Include="OpenDarkLivery.Candidate.Tests"
-                         Condition="'$(EnableOdlLocalTests)' != 'false' and Exists('Tests/OpenDarkLivery.Candidate.Tests.csproj')" />
-    <PackageReference Include="Avalonia" Version="12.1.1" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.1.1" />
-    <PackageReference Include="Avalonia.Skia" Version="[12.1.1.1-odg.3]" />
-    <PackageReference Include="Avalonia.ReactiveUI" Version="11.3.8" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.1" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.1" />
-    <PackageReference Include="OpenDark.VectorCore" Version="[0.1.0-advancedcompact001.1]" />
-    <PackageReference Include="Clipper2" Version="2.0.0" />
-    <PackageReference Include="SkiaSharp" Version="3.119.4" />
-    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="[15.1.0]" GeneratePathProperty="true" />
-    <PackageReference Include="PdfPig" Version="0.1.16" />
-    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="8.3.1.5" />
-    <PackageReference Include="ACadSharp" Version="3.7.16" />
-    <ProjectReference Include="ThirdParty/PdfPig.Rendering.Skia/PdfPig.Rendering.Skia.ODG.csproj" />
-    <ProjectReference Include="Contracts/OpenDark.DocumentContracts/OpenDark.DocumentContracts.csproj" />
-    <ProjectReference Include="PluginSdk/OpenDark.PluginSdk/OpenDark.PluginSdk.csproj" />
     <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" />
-    <EmbeddedResource Include="Resources/VehicleCatalog/*.json" LogicalName="ODL.VehicleCatalog.%(Filename)" />
     <None Update="Notices/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(OdlMeshoptDirectory)/LICENSE.md" Link="Notices/meshoptimizer-LICENSE.md"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <OdlMeshoptSource Include="$(OdlMeshoptDirectory)/*.cpp" />
+    <OdlMeshoptHeader Include="$(OdlMeshoptDirectory)/*.h" />
+    <None Include="$(OdlMeshoptBinary)" Link="runtimes/win-x64/native/OdlMeshNative.dll" Condition="'$(OS)' == 'Windows_NT'"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(PkgMagick_NET-Q8-AnyCPU)/Notice.txt" Link="Notices/Magick.NET-Notice.txt"
           Condition="'$(PkgMagick_NET-Q8-AnyCPU)' != ''" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../Docs/THIRD_PARTY_NOTICES.md" Link="BOOTSTRAP-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../Docs/Licenses/**" Link="Licenses/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="BuildOdlMeshopt" BeforeTargets="PrepareForBuild" Condition="'$(OS)' == 'Windows_NT'"
+          Inputs="@(OdlMeshoptSource);@(OdlMeshoptHeader);$(MSBuildProjectFullPath)"
+          Outputs="$(OdlMeshoptBinary)">
+    <Error Condition="!Exists('$(OdlXatlasCompiler)')" Text="Set OdlXatlasCompiler to a Windows x64 GCC C++ compiler." />
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(OdlMeshoptBinary)'))" />
+    <Exec Command="set &quot;PATH=$([System.IO.Path]::GetDirectoryName('$(OdlXatlasCompiler)'));%PATH%&quot;&#xA;&quot;$(OdlXatlasCompiler)&quot; -O2 -std=c++17 -shared -static -o &quot;$(OdlMeshoptBinary)&quot; @(OdlMeshoptSource->'&quot;%(FullPath)&quot;', ' ')" />
+  </Target>
 </Project>

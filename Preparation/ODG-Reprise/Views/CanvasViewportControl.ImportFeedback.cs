@@ -54,10 +54,9 @@ public partial class CanvasViewportControl
                 size.Width <= 0 || size.Height <= 0) return;
             _pendingImportFeedback = null;
             InteractionSurface.LayoutUpdated -= OnImportFeedbackLayoutUpdated;
-            var first = ViewportState.WorldToScreen(new Avalonia.Point(bounds.MinX, bounds.MinY));
-            var last = ViewportState.WorldToScreen(new Avalonia.Point(bounds.MaxX, bounds.MaxY));
+            var frame = ViewportState.WorldToScreenBounds(new(bounds.MinX, bounds.MinY), new(bounds.MaxX, bounds.MaxY));
             // A partially visible import is already locatable: preserve the camera.
-            if (last.X < 0 || first.X > size.Width || last.Y < 0 || first.Y > size.Height)
+            if (frame.Right < 0 || frame.Left > size.Width || frame.Bottom < 0 || frame.Top > size.Height)
             {
                 static double Pan(double min, double max, double extent)
                 {
@@ -66,7 +65,7 @@ public partial class CanvasViewportControl
                     if (max - min > extent - 2 * margin) return extent / 2 - (min + max) / 2;
                     return max < margin ? margin - min : min > extent - margin ? extent - margin - max : 0;
                 }
-                ViewportState.PanBy(new Avalonia.Point(Pan(first.X, last.X, size.Width), Pan(first.Y, last.Y, size.Height)));
+                ViewportState.PanBy(new(Pan(frame.Left, frame.Right, size.Width), Pan(frame.Top, frame.Bottom, size.Height)));
                 ApplyViewportTransform();
                 ZoomChanged?.Invoke(this, EventArgs.Empty);
             }
@@ -80,12 +79,11 @@ public partial class CanvasViewportControl
     private void DrawImportFeedback()
     {
         if (ImportFeedbackBounds is not { } bounds) return;
-        var first = ViewportState.WorldToScreen(new Avalonia.Point(bounds.MinX, bounds.MinY));
-        var last = ViewportState.WorldToScreen(new Avalonia.Point(bounds.MaxX, bounds.MaxY));
+        var projected = ViewportState.WorldToScreenBounds(new(bounds.MinX, bounds.MinY), new(bounds.MaxX, bounds.MaxY));
         var size = InteractionSurface.Bounds.Size;
         // Keep the outline locatable even when the import spans the entire viewport.
-        var left = Math.Max(2, first.X - 4); var top = Math.Max(2, first.Y - 4);
-        var right = Math.Min(size.Width - 2, last.X + 4); var bottom = Math.Min(size.Height - 2, last.Y + 4);
+        var left = Math.Max(2, projected.Left - 4); var top = Math.Max(2, projected.Top - 4);
+        var right = Math.Min(size.Width - 2, projected.Right + 4); var bottom = Math.Min(size.Height - 2, projected.Bottom + 4);
         if (right <= left || bottom <= top) return;
         var frame = new Avalonia.Controls.Shapes.Rectangle
         {

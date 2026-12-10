@@ -486,11 +486,16 @@ public partial class MainWindow
         panel.Children.Clear();
         panel.Children.Add(WorkshopHeading("Ressources de la livrée", 17));
         panel.Children.Add(WorkshopSecondary(project.Template));
-        panel.Children.Add(LiveryLabel(hasModel ? project.Model?.UvConfirmed == true ? "UV + 3D compatible" : "Aperçu 3D" : "UV seulement"));
+#if ODL_STUDIO_3D
+        if (Studio3dEnabled) panel.Children.Add(LiveryLabel(Workshop3dStatus(hasModel ? project.Model : null)));
         if (hasModel) panel.Children.Add(WorkshopSecondary(project.Model!.Path));
+#endif
         if (project.RegionLayer != null) panel.Children.Add(WorkshopSecondary("Carte de matériaux associée"));
         if (project.ProtectedLayer != null) panel.Children.Add(WorkshopSecondary("Protections du gabarit associées"));
-        panel.Children.Add(WorkshopButton(hasModel ? "Changer de modèle…" : "Associer un modèle 3D…", () => OnLiveryPreview(null, new RoutedEventArgs())));
+#if ODL_STUDIO_3D
+        if (Studio3dEnabled)
+            panel.Children.Add(WorkshopButton(hasModel ? "Changer de modèle…" : "Associer un modèle 3D…", () => OnLiveryPreview(null, new RoutedEventArgs())));
+#endif
         panel.Children.Add(WorkshopButton("Template et matériaux…", () => OnLiveryMaterials(null, new RoutedEventArgs())));
         panel.Children.Add(WorkshopButton("Associer un masque de couverture UV vérifié…", () => _ = ImportRasterUvCoverage()));
         var padding = new NumericUpDown { Minimum = 0, Maximum = 32, Increment = 1, Value = project.UvPadding, FormatString = "0" };
@@ -512,10 +517,25 @@ public partial class MainWindow
     {
         if (_workshopFooterContext == null || document.Livery is not { } project) return;
         var (width, height) = LiveryGames.Get(project).OutputSize(project);
-        var compatible = project.Model is { UvConfirmed: true } model && _liveryMesh?.Sha256 == model.Sha256;
-        var modelLoaded = project.Model != null && _liveryMesh?.Sha256 == project.Model.Sha256;
-        var status = compatible ? "UV + 3D compatible" : modelLoaded ? "Aperçu 3D" : "UV seulement";
+#if ODL_STUDIO_3D
+        var status = Studio3dEnabled
+            ? Workshop3dStatus(project.Model?.Sha256 == _liveryMesh?.Sha256 ? project.Model : null)
+            : "Atelier UV";
+#else
+        const string status = "Atelier UV";
+#endif
         _workshopFooterContext.Text = $"{document.Title} · {status} · "
             + $"{width} × {height} px";
     }
+
+#if ODL_STUDIO_3D
+    private static string Workshop3dStatus(LiveryModel? model) => model switch
+    {
+        null => "UV seulement",
+        { AutoMesh: { } reconstruction } => AutoMeshDescription(reconstruction.Fidelity),
+        { DenseReconstruction: true } => "AutoMesh · aperçu 3D reconstruit",
+        { UvConfirmed: true } => "UV + 3D compatible",
+        _ => "Aperçu 3D"
+    };
+#endif
 }

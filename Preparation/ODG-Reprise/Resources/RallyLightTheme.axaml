@@ -1,4 +1,4 @@
-<ResourceDictionary xmlns="https://github.com/avaloniaui"
+﻿<ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <SolidColorBrush x:Key="PanelBackground" Color="#FFFFFF" />
     <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="PanelBackground" />
@@ -230,6 +230,6 @@
         </DrawingBrush.Drawing>
     </DrawingBrush>
     <ResourceDictionary.MergedDictionaries>
-        <ResourceInclude Source="avares://OpenDarkLivery.Candidate/Resources/RallyGeometry.axaml" />
+        <ResourceInclude Source="RallyGeometry.axaml" />
     </ResourceDictionary.MergedDictionaries>
 </ResourceDictionary>

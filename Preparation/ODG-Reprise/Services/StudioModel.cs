@@ -7,6 +7,7 @@ using System.Linq;
 using System.Numerics;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Nodes;
 using OpenDarkLivery.Candidate.Core;
 using SkiaSharp;
 
@@ -68,7 +69,9 @@ internal sealed record ModelImage(string Mime, byte[] Bytes)
     }
 }
 internal readonly record struct ModelCorner(int Position, int Normal, int[] Maps);
-internal sealed record ModelTriangle(ModelCorner A, ModelCorner B, ModelCorner C, string Object, string Group, int Material)
+internal sealed record ModelTriangle(ModelCorner A, ModelCorner B, ModelCorner C, string Object, string Group, int Material,
+    int GeneratedUv = -1, string? GeneratedRegion = null, VehicleAtlasPanel? GeneratedPanel = null,
+    int[]? CoincidentUvSets = null)
 {
     internal string Surface => Group.Length != 0 ? Group : Object;
     internal ModelCorner[] Corners => [A, B, C];
@@ -168,15 +171,21 @@ internal sealed partial class StudioModel
             uvMapping[i] = mapped;
         }
         var faces = new List<MeshFace>(_triangles.Count);
-        foreach (var triangle in _triangles)
+        for (var index = 0; index < _triangles.Count; index++)
         {
+            var triangle = _triangles[index];
+            // A covered coincident face competes for depth with the paint surface. Retain the
+            // geometry for every original channel and omit it only for its generated atlas.
+            if (triangle.CoincidentUvSets?.Contains(uvSet) == true) continue;
             var map = triangle.Material >= 0 ? _materials[triangle.Material].TextureUv : 0;
             var a = Corner(triangle.A);
             var b = Corner(triangle.B);
             var c = Corner(triangle.C);
             var active = enablePainting && (material == null || material == triangle.Material)
                 && UsableUvTriangle(triangle, uvSet);
-            faces.Add(new(a, b, c, triangle.Surface, triangle.Material, active, faces.Count));
+            var surface = uvSet == triangle.GeneratedUv ? triangle.GeneratedRegion ?? triangle.Surface : triangle.Surface;
+            faces.Add(new(a, b, c, surface, triangle.Material, active, index,
+                active && uvSet == triangle.GeneratedUv ? triangle.GeneratedPanel : null));
 
             MeshCorner Corner(ModelCorner corner)
             {
@@ -302,4 +311,16 @@ internal sealed partial class StudioModel
     private static IEnumerable<string> Lines(byte[] bytes) =>
         new UTF8Encoding(false, true).GetString(bytes).TrimStart('\ufeff').Split('\n')
             .Select(line => line.Split('#', 2)[0].Trim()).Where(line => line.Length != 0);
+
+    private ModelMaterial GetMaterial(int index) => index >= 0 ? _materials[index]
+        : new("", new(.65f, .68f, .73f, 1), 0, .6f, "OPAQUE", .5f, null);
+    internal ModelMaterial Material(int index) => GetMaterial(index);
+
+    private static JsonArray EnsureArray(JsonObject node, string key)
+    {
+        if (node[key] is JsonArray array) return array;
+        var created = new JsonArray();
+        node[key] = created;
+        return created;
+    }
 }

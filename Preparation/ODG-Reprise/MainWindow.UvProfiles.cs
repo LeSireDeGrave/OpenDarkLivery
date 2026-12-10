@@ -159,7 +159,9 @@ public partial class MainWindow
         _chosenUvAtlas = entry.Islands?.Atlas;
         _uvSelectionOrigin = UvEntryOrigin.ProfileSelection;
         UseUvSelectionScope();
+#if ODL_STUDIO_3D
         _refreshWorkshopUvSelection?.Invoke();
+#endif
     }
 
     private byte[] ProtectRasterScope(Document document, LiveryProject project, (int Width, int Height) size, byte[] scope)

@@ -165,7 +165,9 @@ public partial class MainWindow
         var advancedHeading = WorkshopHeading("Création avancée et importation", 14);
         advancedHeading.Margin = new Thickness(0, 0, 0, 3);
         main.Children.Add(advancedHeading);
-        var advancedCards = HomeCardRow("workshop-home-advanced",
+        var advancedCards = new List<Button>();
+#if ODL_STUDIO_3D
+        if (Studio3dEnabled) advancedCards.AddRange([
             HomeCard("Importer un modèle 3D", "cube", async () => await ChooseStudioModel(), "OBJ, GLB, glTF"),
             HomeCard("AutoMesh", "scan", async () => await ReconstructFromStandaloneUv(), "Reconstruire en 3D"),
             HomeCard("Model Finder", "search", async () =>
@@ -173,13 +175,14 @@ public partial class MainWindow
                 if (await FindVehicleModel() is { } asset)
                     await ShowStudioModelBinding(asset.Path, null, null, null, asset);
             }, "Banques de modèles"),
-            HomeCard("ODL Connect", "arrows-opposite", async () => await ShowConnectAsync(), "Import Blender"),
-            HomeCard("Importer un gabarit", "landscape", async () =>
+            HomeCard("ODL Connect", "arrows-opposite", async () => await ShowConnectAsync(), "Import Blender")]);
+#endif
+        advancedCards.Add(HomeCard("Importer un gabarit", "landscape", async () =>
             {
                 if (await PickWorkshopFile("Ouvrir un PSD ou XCF", LayeredFiles) is { } source)
                     await OpenLayeredArtworkAsync(source);
             }, "PSD / XCF"));
-        main.Children.Add(advancedCards);
+        main.Children.Add(HomeCardRow("workshop-home-advanced", advancedCards.ToArray()));
 
         var steps = new Grid { Classes = { "workshop-home-steps" }, ColumnDefinitions = new("Auto,*,Auto,*,Auto,*,Auto,*,Auto") };
         for (var i = 0; i < WorkshopSteps.Length; i++)
@@ -223,11 +226,12 @@ public partial class MainWindow
         help.Children.Add(WorkshopSecondary("Choisissez un véhicule. ODL recherche les gabarits et associations déjà connus."));
         help.Children.Add(new Separator());
         help.Children.Add(WorkshopHeading("Disponibilité des ressources", 15));
-        AddStatus("UV + 3D compatible", "Le guide et le modèle autorisé sont associés et vérifiés.");
-        AddStatus("UV seulement", "Le gabarit permet de dessiner et de préparer l’export.");
+        if (Studio3dEnabled) AddStatus("UV + 3D compatible", "Le guide et le modèle autorisé sont associés et vérifiés.");
+        AddStatus(Studio3dEnabled ? "UV seulement" : "Gabarit UV", "Le gabarit permet de dessiner et de préparer l'export.");
         AddStatus("Ressources à importer", "Un guide PNG compatible est requis.");
         help.Children.Add(WorkshopButton("Démarrer la création", () => BeginWorkshopCreation(false), true));
         if (_workshopEditorOpened) help.Children.Add(WorkshopButton("Revenir au projet en cours", ResumeWorkshopEditor));
+        help.Children.Add(WorkshopButton(WindowUx.Text("Extensions.Title"), () => OpenPluginManager()));
         var context = WorkshopPanel(help, 15);
         Grid.SetColumn(context, 2);
         body.Children.Add(context);

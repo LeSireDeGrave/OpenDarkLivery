@@ -33,7 +33,7 @@ public partial class MainWindow
         var local = known.Keys.Select(key => key.Split('/', 3))
             .Where(key => key.Length == 3 && key[0] == draft.Game?.Id)
             .Select(key => WorkshopCatalog.Resolve(key[0], key[1], key[2])).ToArray();
-        var (gameDeck, games) = WorkshopDeck(205, 5, maxWidth: 1820);
+        var (gameDeck, games) = WorkshopDeck(205, 6, maxWidth: 1820);
         var refreshGameLogos = new List<Action>();
         var manageLogos = WorkshopButton("Logos locaux…",
             () => ShowWorkshopGameLogos(draft.Game, () => refreshGameLogos.ForEach(refresh => refresh())));
@@ -68,6 +68,14 @@ public partial class MainWindow
         }
 
         Control? categoryFocus = null;
+        var libreCorsa = new LibreCorsaProfile();
+        var libreCorsaHelp = WorkshopButton(GuideCaption, () => OpenLiveryGuide(libreCorsa.Id));
+        AutomationProperties.SetName(libreCorsaHelp, $"{GuideCaption} · {libreCorsa.Name}");
+        games.Children.Add(new StackPanel { Spacing = 4, Children =
+        {
+            WorkshopGameCard(libreCorsa, false, () => ShowLibreCorsaCreation(draft.Derive), refreshGameLogos.Add),
+            libreCorsaHelp
+        } });
         Control? vehicleFocus = null;
         if (draft.Game is { } selectedGame)
         {
@@ -161,20 +169,22 @@ public partial class MainWindow
 
             var roots = WorkshopCatalog.InstalledRoot(selectedGame);
             var searchFolder = _workshopCatalog.SearchDirectory;
-            var models = _workshopCatalog.KnownModels;
-            var preparedModels = _workshopCatalog.KnownPreparedModels;
+            var models = Studio3dEnabled ? _workshopCatalog.KnownModels : null;
+            var preparedModels = Studio3dEnabled ? _workshopCatalog.KnownPreparedModels : null;
+            if (!Studio3dEnabled && draft.ResourceFilter == "Modèle 3D associé") draft.ResourceFilter = "Toutes";
             var presence = allCars.ToDictionary(car => car.Key, car =>
             {
                 var assets = known.GetValueOrDefault(car.Key);
                 var hasGuide = assets != null && File.Exists(assets.Guide.Path);
                 var foundTemplate = hasGuide || car.Template != null
                     && WorkshopCatalog.Discover(car, roots, searchFolder).Length > 0;
-                var model = assets == null ? null : assets.Model ?? WorkshopCatalog.UniqueModel(models, car, assets.GuideContentKey);
-                var match = assets == null ? null : preparedModels.GetValueOrDefault(
+                var model = assets == null || models == null ? null : assets.Model ?? WorkshopCatalog.UniqueModel(models, car, assets.GuideContentKey);
+                var match = assets == null ? null : preparedModels?.GetValueOrDefault(
                     WorkshopCatalog.VehicleAtlasKey(car, assets.GuideContentKey, assets.Width, assets.Height));
                 var prepared = _workshopCatalog.IsPreparedModelAvailable(match);
                 return (HasUv: foundTemplate, HasModel: prepared || hasGuide && model != null && File.Exists(model.Path),
-                    HasUvQualification: prepared && match?.UvQualification != null);
+                    HasUvQualification: prepared && match?.UvQualification != null,
+                    HasSurfaceMatch: prepared && match?.SurfaceMatch != null);
             });
             var galleryCards = new Dictionary<string, ToggleButton>(StringComparer.Ordinal);
             void UpdateAvailability()
@@ -182,6 +192,7 @@ public partial class MainWindow
                 availability.Children.Clear();
                 foreach (var filter in new[] { "Toutes", "UV détecté", "Modèle 3D associé", "Ressources à importer" })
                 {
+                    if (!Studio3dEnabled && filter == "Modèle 3D associé") continue;
                     var button = WorkshopButton(filter, () =>
                     {
                         draft.ResourceFilter = filter;
@@ -220,6 +231,7 @@ public partial class MainWindow
                     {
                         var files = presence[car.Key];
                         var detail = car.DisplayCategory + " · " + (files.HasUvQualification ? "Modèle 3D · UV Match contrôlé"
+                            : files.HasSurfaceMatch ? "Modèle 3D · transfert UV mesuré"
                             : files.HasModel ? "Modèle 3D associé · recette UV non qualifiée"
                             : files.HasUv ? "Gabarit UV détecté" : "Guide à importer");
                         var thumb = draft.Entries.GetValueOrDefault(car.Key)?.Thumbnail ?? known.GetValueOrDefault(car.Key)?.Thumbnail;

@@ -32,10 +32,11 @@ public partial class CanvasViewportControl
         var p = ViewportState.WorldToScreen(new Avalonia.Point(d.Position.X, d.Position.Y));
         var dot = new Ellipse { Name = "AgentDiagnosticMarker", Width = 14, Height = 14, Stroke = GetSemanticBrush("AccentBrush"), StrokeThickness = 3, IsHitTestVisible = false };
         Canvas.SetLeft(dot, p.X - 7); Canvas.SetTop(dot, p.Y - 7); InteractionOverlayCanvas.Children.Add(dot);
-        var b = d.Bounds; var a = ViewportState.WorldToScreen(new Avalonia.Point(b.MinX, b.MinY)); var z = ViewportState.WorldToScreen(new Avalonia.Point(b.MaxX, b.MaxY));
-        var frame = new Rectangle { Name = "AgentDiagnosticFrame", Width = Math.Max(4, z.X - a.X + 6), Height = Math.Max(4, z.Y - a.Y + 6),
+        var b = d.Bounds;
+        var bounds = ViewportState.WorldToScreenBounds(new(b.MinX, b.MinY), new(b.MaxX, b.MaxY));
+        var frame = new Rectangle { Name = "AgentDiagnosticFrame", Width = Math.Max(4, bounds.Width + 6), Height = Math.Max(4, bounds.Height + 6),
             Stroke = GetSemanticBrush("AccentBrush"), StrokeThickness = 2, StrokeDashArray = new Avalonia.Collections.AvaloniaList<double> { 3, 3 }, IsHitTestVisible = false };
-        Canvas.SetLeft(frame, a.X - 3); Canvas.SetTop(frame, a.Y - 3); InteractionOverlayCanvas.Children.Add(frame);
+        Canvas.SetLeft(frame, bounds.Left - 3); Canvas.SetTop(frame, bounds.Top - 3); InteractionOverlayCanvas.Children.Add(frame);
     }
     internal void NavigateToAgentDiagnostic()
     {

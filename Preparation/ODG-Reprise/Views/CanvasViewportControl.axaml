@@ -28,6 +28,7 @@
             BorderThickness="1">
         <Grid>
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="25" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
@@ -38,7 +39,11 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Row="0" Grid.Column="1"
+            <Viewbox x:Name="TemplateOrientationHost" Grid.Row="0" Grid.ColumnSpan="3"
+                     Margin="4,2" HorizontalAlignment="Right" StretchDirection="DownOnly"
+                     IsVisible="False" />
+
+            <Border Grid.Row="1" Grid.Column="1"
                     Background="{DynamicResource CanvasRulerBackground}"
                     BorderBrush="{DynamicResource CanvasFrameBorderBrush}"
                     BorderThickness="0,0,0,1">
@@ -46,7 +51,7 @@
                         Background="Transparent" />
             </Border>
 
-            <Border Grid.Row="1" Grid.Column="0"
+            <Border Grid.Row="2" Grid.Column="0"
                     Background="{DynamicResource CanvasRulerBackground}"
                     BorderBrush="{DynamicResource CanvasFrameBorderBrush}"
                     BorderThickness="0,0,1,0">
@@ -54,12 +59,12 @@
                         Background="Transparent" />
             </Border>
 
-            <Border Grid.Row="0" Grid.Column="0"
+            <Border Grid.Row="1" Grid.Column="0"
                     Background="{DynamicResource CanvasRulerBackground}"
                     BorderBrush="{DynamicResource CanvasFrameBorderBrush}"
                     BorderThickness="0,0,1,1" />
 
-            <Border Grid.Row="1" Grid.Column="1"
+            <Border Grid.Row="2" Grid.Column="1"
                     Background="{DynamicResource CanvasSurroundBackground}">
                 <Grid ClipToBounds="True">
                     <views:AdaptiveGridControl x:Name="AdaptiveGrid"
@@ -352,11 +357,11 @@
                     </Border>
                 </Grid>
             </Border>
-            <ScrollBar x:Name="CanvasHorizontalScrollBar" Grid.Row="2" Grid.Column="1"
+            <ScrollBar x:Name="CanvasHorizontalScrollBar" Grid.Row="3" Grid.Column="1"
                        Classes="canvas-navigation" Orientation="Horizontal" Height="18" MinHeight="0"
                        AllowAutoHide="False" Focusable="True" Visibility="Visible"
                        AutomationProperties.Name="{DynamicResource Canvas.NavigationHorizontal}" ToolTip.Tip="{DynamicResource Canvas.NavigationHorizontal}" />
-            <ScrollBar x:Name="CanvasVerticalScrollBar" Grid.Row="1" Grid.Column="2"
+            <ScrollBar x:Name="CanvasVerticalScrollBar" Grid.Row="2" Grid.Column="2"
                        Classes="canvas-navigation" Orientation="Vertical" Width="18" MinWidth="0"
                        AllowAutoHide="False" Focusable="True" Visibility="Visible"
                        AutomationProperties.Name="{DynamicResource Canvas.NavigationVertical}" ToolTip.Tip="{DynamicResource Canvas.NavigationVertical}" />

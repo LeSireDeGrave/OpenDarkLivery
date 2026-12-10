@@ -23,7 +23,7 @@ public partial class MainWindow
             return;
         }
         var dialog = LiveryDialog(title, out var body);
-        var profile = LiveryGames.Get(project);
+        var profile = LiveryGames.Get(project, Studio3dEnabled);
         body.Children.Add(LiveryLabel(profile.Status));
         Func<LiveryProject> update;
         ImagePixels? pendingBodyAlpha = null;

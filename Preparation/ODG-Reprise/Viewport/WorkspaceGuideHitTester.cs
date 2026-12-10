@@ -21,15 +21,14 @@ public static class WorkspaceGuideHitTester
         ArgumentNullException.ThrowIfNull(guides);
         ArgumentNullException.ThrowIfNull(viewport);
         if (!guidesVisible) return null;
+        var world = viewport.ScreenToWorld(screenPoint);
         WorkspaceGuide? closest = null;
         var closestDistance = HitToleranceScreenPx;
         foreach (var guide in guides)
         {
             if (!guide.IsVisible) continue;
-            var screen = viewport.WorldToScreen(guide.Orientation == GuideOrientation.Horizontal
-                ? new ScreenPoint(0, guide.PositionMm) : new ScreenPoint(guide.PositionMm, 0));
-            var distance = guide.Orientation == GuideOrientation.Horizontal
-                ? Math.Abs(screenPoint.Y - screen.Y) : Math.Abs(screenPoint.X - screen.X);
+            var coordinate = guide.Orientation == GuideOrientation.Horizontal ? world.Y : world.X;
+            var distance = Math.Abs(coordinate - guide.PositionMm) * viewport.EffectivePixelsPerMillimeter;
             if (distance <= closestDistance)
             {
                 closest = guide;

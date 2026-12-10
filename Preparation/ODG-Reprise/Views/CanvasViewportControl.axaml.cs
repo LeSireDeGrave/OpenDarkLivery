@@ -101,6 +101,8 @@ public partial class CanvasViewportControl : UserControl
             ?? throw new InvalidOperationException("Le nom du calque actif est introuvable dans le viewport.");
         TopRuler = this.FindControl<Canvas>("TopRulerCanvas")
             ?? throw new InvalidOperationException("TopRulerCanvas est introuvable dans le viewport.");
+        _templateOrientationHost = this.FindControl<Viewbox>("TemplateOrientationHost")
+            ?? throw new InvalidOperationException("Le support des commandes d'orientation est introuvable.");
         LeftRuler = this.FindControl<Canvas>("LeftRulerCanvas")
             ?? throw new InvalidOperationException("LeftRulerCanvas est introuvable dans le viewport.");
         PointerWheelChanged += OnPointerWheelChanged;
@@ -295,7 +297,10 @@ public partial class CanvasViewportControl : UserControl
         if (IsMeasuring) return;
         var ruler = orientation == GuideOrientation.Horizontal ? TopRuler : LeftRuler;
         if (!e.GetCurrentPoint(ruler).Properties.IsLeftButtonPressed) return;
-        _draftGuide = WorkspaceGuideEditor.Create(orientation, e.GetPosition(InteractionSurface), ViewportState);
+        var worldOrientation = ViewportState.SwapsAxes
+            ? orientation == GuideOrientation.Horizontal ? GuideOrientation.Vertical : GuideOrientation.Horizontal
+            : orientation;
+        _draftGuide = WorkspaceGuideEditor.Create(worldOrientation, e.GetPosition(InteractionSurface), ViewportState);
         _guidePointer = e.Pointer;
         _areGuidesVisible = true;
         e.Pointer.Capture(InteractionSurface);
@@ -586,10 +591,7 @@ public partial class CanvasViewportControl : UserControl
 
     private void ApplyViewportTransform()
     {
-        var scale = ViewportState.EffectivePixelsPerMillimeter;
-        var origin = ViewportState.ScreenOrigin;
-        DrawingCanvas.RenderTransform = new MatrixTransform(
-            new Matrix(scale, 0, 0, scale, origin.X, origin.Y));
+        DrawingCanvas.RenderTransform = new MatrixTransform(ViewportState.Transform);
         RefreshNavigation();
         if (VisualRoot != null)
             RefreshViewportDecorations();
@@ -617,11 +619,11 @@ public partial class CanvasViewportControl : UserControl
         DrawHorizontalRuler(RulerScaleCalculator.Calculate(
             InteractionSurface.Bounds.Width,
             ViewportState.EffectivePixelsPerMillimeter,
-            ViewportState.ScreenOrigin.X));
+            ViewportState.ScreenOrigin.X, ViewportState.QuarterTurns is 1 or 2));
         DrawVerticalRuler(RulerScaleCalculator.Calculate(
             InteractionSurface.Bounds.Height,
             ViewportState.EffectivePixelsPerMillimeter,
-            ViewportState.ScreenOrigin.Y));
+            ViewportState.ScreenOrigin.Y, ViewportState.QuarterTurns is 2 or 3));
     }
 
     private void DrawHorizontalRuler(RulerLayout layout)
@@ -768,9 +770,8 @@ public partial class CanvasViewportControl : UserControl
             // continue to use the documentary layout calculated above.
             if (_resizePreviewLayout == null && _selectionVisualBounds is { } visualBounds)
             {
-                var topLeft = ViewportState.WorldToScreen(new Point(visualBounds.MinX, visualBounds.MinY));
-                var bottomRight = ViewportState.WorldToScreen(new Point(visualBounds.MaxX, visualBounds.MaxY));
-                frame = new Rect(topLeft, bottomRight);
+                frame = ViewportState.WorldToScreenBounds(new(visualBounds.MinX, visualBounds.MinY),
+                    new(visualBounds.MaxX, visualBounds.MaxY));
             }
             if (_selectionVisualBounds == null && layout.FrameCorners is { Count: 4 } corners)
             {
@@ -1040,20 +1041,24 @@ public partial class CanvasViewportControl : UserControl
             if (!guide.IsVisible) continue;
             var active = ReferenceEquals(guide, _activeGuide) || ReferenceEquals(guide, _draftGuide);
             var hovered = ReferenceEquals(guide, _hoveredGuide);
-            var coordinate = ViewportState.WorldToScreen(guide.Orientation == GuideOrientation.Horizontal
-                ? new Point(0, guide.PositionMm) : new Point(guide.PositionMm, 0));
+            var (start, end) = WorldAxisLine(guide.Orientation == GuideOrientation.Horizontal, guide.PositionMm);
             InteractionOverlayCanvas.Children.Add(new Line
             {
-                StartPoint = guide.Orientation == GuideOrientation.Horizontal ? new Point(0, coordinate.Y) : new Point(coordinate.X, 0),
-                EndPoint = guide.Orientation == GuideOrientation.Horizontal
-                    ? new Point(InteractionSurface.Bounds.Width, coordinate.Y)
-                    : new Point(coordinate.X, InteractionSurface.Bounds.Height),
+                StartPoint = start, EndPoint = end,
                 Stroke = active || hovered ? accentBrush : guide.IsLocked ? lockedBrush : normalBrush,
                 StrokeThickness = active || hovered ? 2 : 1,
                 StrokeDashArray = guide.IsLocked ? new Avalonia.Collections.AvaloniaList<double> { 4, 3 } : null,
                 IsHitTestVisible = false
             });
         }
+    }
+
+    private (Point Start, Point End) WorldAxisLine(bool horizontal, double coordinate)
+    {
+        var location = ViewportState.WorldToScreen(horizontal ? new(0, coordinate) : new(coordinate, 0));
+        return horizontal != ViewportState.SwapsAxes
+            ? (new(0, location.Y), new(InteractionSurface.Bounds.Width, location.Y))
+            : (new(location.X, 0), new(location.X, InteractionSurface.Bounds.Height));
     }
 
     private void DrawSnapFeedback()
@@ -1063,19 +1068,19 @@ public partial class CanvasViewportControl : UserControl
         var accent = GetCanvasSelectionBrush();
         if (feedback.X.TargetPosition is { } x)
         {
-            var screenX = ViewportState.WorldToScreen(new Point(x, 0)).X;
+            var (start, end) = WorldAxisLine(false, x);
             InteractionOverlayCanvas.Children.Add(new Line
             {
-                StartPoint = new Point(screenX, 0), EndPoint = new Point(screenX, InteractionSurface.Bounds.Height),
+                StartPoint = start, EndPoint = end,
                 Stroke = accent, StrokeThickness = 1, Opacity = 0.8, IsHitTestVisible = false
             });
         }
         if (feedback.Y.TargetPosition is { } y)
         {
-            var screenY = ViewportState.WorldToScreen(new Point(0, y)).Y;
+            var (start, end) = WorldAxisLine(true, y);
             InteractionOverlayCanvas.Children.Add(new Line
             {
-                StartPoint = new Point(0, screenY), EndPoint = new Point(InteractionSurface.Bounds.Width, screenY),
+                StartPoint = start, EndPoint = end,
                 Stroke = accent, StrokeThickness = 1, Opacity = 0.8, IsHitTestVisible = false
             });
         }
@@ -1100,7 +1105,8 @@ public partial class CanvasViewportControl : UserControl
         var center=ViewportState.WorldToScreen(new Point(reference.Position.X,reference.Position.Y));
         var length=Math.Sqrt(candidate.Direction.X*candidate.Direction.X+candidate.Direction.Y*candidate.Direction.Y);
         if(length==0) return;
-        var nx=-candidate.Direction.Y/length*11; var ny=candidate.Direction.X/length*11;
+        var normal = ViewportState.WorldToView(new(-candidate.Direction.Y/length*11, candidate.Direction.X/length*11));
+        var (nx, ny) = (normal.X, normal.Y);
         var accent=GetCanvasSelectionBrush();
         InteractionOverlayCanvas.Children.Add(new Line { StartPoint=new Point(center.X-nx,center.Y-ny),
             EndPoint=new Point(center.X+nx,center.Y+ny),Stroke=accent,StrokeThickness=1.5,IsHitTestVisible=false,Tag=candidate });
@@ -1147,12 +1153,11 @@ public partial class CanvasViewportControl : UserControl
             if (line.Axis == SmartGuideAxis.Oblique)
             {
                 var anchor = ViewportState.WorldToScreen(new Point(line.Anchor.X, line.Anchor.Y));
-                // Uniform viewport scale preserves direction. Clip the infinite axis
-                // in screen space, without rounding or very large offscreen visuals.
-                var x0 = -anchor.X / line.Direction.X;
-                var x1 = (InteractionSurface.Bounds.Width - anchor.X) / line.Direction.X;
-                var y0 = -anchor.Y / line.Direction.Y;
-                var y1 = (InteractionSurface.Bounds.Height - anchor.Y) / line.Direction.Y;
+                var direction = ViewportState.WorldToView(new(line.Direction.X, line.Direction.Y));
+                var x0 = -anchor.X / direction.X;
+                var x1 = (InteractionSurface.Bounds.Width - anchor.X) / direction.X;
+                var y0 = -anchor.Y / direction.Y;
+                var y1 = (InteractionSurface.Bounds.Height - anchor.Y) / direction.Y;
                 var from = Math.Max(Math.Min(x0, x1), Math.Min(y0, y1));
                 var to = Math.Min(Math.Max(x0, x1), Math.Max(y0, y1));
                 if (editing != null)
@@ -1167,16 +1172,12 @@ public partial class CanvasViewportControl : UserControl
                     to = Math.Min(to, maximum*ViewportState.EffectivePixelsPerMillimeter + 24);
                 }
                 if (from > to) continue;
-                start = new Point(anchor.X + from * line.Direction.X, anchor.Y + from * line.Direction.Y);
-                end = new Point(anchor.X + to * line.Direction.X, anchor.Y + to * line.Direction.Y);
+                start = new Point(anchor.X + from * direction.X, anchor.Y + from * direction.Y);
+                end = new Point(anchor.X + to * direction.X, anchor.Y + to * direction.Y);
             }
             else
             {
-                var coordinate = line.Axis == SmartGuideAxis.Vertical
-                    ? ViewportState.WorldToScreen(new Point(line.PositionMm, 0)).X
-                    : ViewportState.WorldToScreen(new Point(0, line.PositionMm)).Y;
-                start = line.Axis == SmartGuideAxis.Vertical ? new Point(coordinate, 0) : new Point(0, coordinate);
-                end = line.Axis == SmartGuideAxis.Vertical ? new Point(coordinate, InteractionSurface.Bounds.Height) : new Point(InteractionSurface.Bounds.Width, coordinate);
+                (start, end) = WorldAxisLine(line.Axis == SmartGuideAxis.Horizontal, line.PositionMm);
             }
             if (batch != null)
             {

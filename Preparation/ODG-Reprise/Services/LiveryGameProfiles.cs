@@ -37,12 +37,15 @@ internal static class LiveryGames
         new AssettoCorsaRallyProfile(),
         new IRacingProfile()
     ];
-    internal static LiveryGameProfile Get(string id) =>
-        id == "studio3d" ? new UnavailableGame(id, "Studio 3D", "Exportez le modèle en OBJ, GLB ou glTF depuis l’aperçu 3D.")
+    internal static LiveryGameProfile Get(string id, bool studioEnabled = true) =>
+        id == LibreCorsaProfile.GameId ? new LibreCorsaProfile()
+        : id == "studio3d" ? studioEnabled
+            ? new UnavailableGame(id, "Studio 3D", "Exportez le modèle en OBJ, GLB ou glTF depuis l’aperçu 3D.")
+            : new UnavailableGame(id, "Projet UV", "Aucun simulateur associé à ce projet.")
         : System.Linq.Enumerable.FirstOrDefault(Profiles, profile => profile.Id == id)
         ?? new UnavailableGame(id, id, "Profil de jeu inconnu.");
-    internal static LiveryGameProfile Get(LiveryProject project) => project.Game == "ams2"
-        ? new Automobilista2Profile(Ams2Vehicle.Find(project.Vehicle)) : Get(project.Game);
+    internal static LiveryGameProfile Get(LiveryProject project, bool studioEnabled = true) => project.Game == "ams2"
+        ? new Automobilista2Profile(Ams2Vehicle.Find(project.Vehicle)) : Get(project.Game, studioEnabled);
     private sealed record UnavailableGame(string Key, string Label, string Description) : LiveryGameProfile(Key, Label, Description);
 }
 

@@ -10,6 +10,7 @@ public static class PluginApi
     public const int ManifestSchema = 1;
     public const string DocumentRead = "document.read", DocumentInsert = "document.insert",
         Commands = "commands", MenuCreations = "menu.creations";
+    public const string DesktopSession = "desktop.session";
 }
 public sealed record PluginIdentity(string Id, string Name, string Version);
 /// <summary>JSON camelCase. Capabilities are explicit; unknown values are rejected.</summary>
@@ -53,4 +54,10 @@ public interface IPlugin : IAsyncDisposable
 {
     PluginIdentity Identity { get; }
     ValueTask InitializeAsync(IPluginContext context, CancellationToken cancellationToken);
+}
+
+/// <summary>Starts the desktop session on the host's entry thread after explicit bundle approval.</summary>
+public interface IDesktopExtension
+{
+    void Run(string[] arguments, PluginIdentity identity, string bundleSha256);
 }

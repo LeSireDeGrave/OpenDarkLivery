@@ -24,7 +24,9 @@ public partial class MainWindow
     private ComboBox? _artworkVariant;
     private Bitmap? _finalExportBitmap;
     private Button[] _artworkViewButtons = [];
+#if ODL_STUDIO_3D
     private Button? _studio3dView;
+#endif
     private DispatcherTimer? _finalExportRefresh;
 
     private void ConfigureArtworkViews(Document? document)
@@ -46,8 +48,11 @@ public partial class MainWindow
         ClosePaintProperties();
         ShowStudioLayerProperties(null, null);
         _artworkTechnicalViews = null;
+#if ODL_STUDIO_3D
         _studio3dView = null;
+#endif
         _referenceOptions = null;
+        RestoreTemplateOrientation(document);
         ClearFinalExport();
         SetArtworkEditingAvailability();
         if (_workshopLayout != 1) CanvasViewport.IsVisible = true;
@@ -72,9 +77,11 @@ public partial class MainWindow
         var row = LiveryRow(_artworkViewButtons);
         if (document?.Livery is { } livery)
         {
+#if ODL_STUDIO_3D
             _studio3dView = WorkshopButton("Aperçu 3D", () => { ShowStudioCreation(); SetWorkshopLayout(1); });
             _studio3dView.IsVisible = false;
             row.Children.Add(_studio3dView);
+#endif
             _referenceOptions = CreateReferenceOptions(document, livery);
             row.Children.Add(_referenceOptions);
             var maps = new MenuFlyout();
@@ -120,11 +127,13 @@ public partial class MainWindow
         if (_artworkView != ArtworkView.Creation) SetArtworkView(ArtworkView.Creation);
         _workshopDisplay = WorkshopDisplay.Composition;
         if (!keep3d && _workshopLayout == 1) SetWorkshopLayout(0);
+#if ODL_STUDIO_3D
         else if (!keep3d && _workshopMaximizedPane == 1)
         {
             _workshopMaximizedPane = null;
             UpdateWorkshopLayout();
         }
+#endif
         CreationHint("");
         RedrawShapes();
     }
@@ -204,7 +213,7 @@ public partial class MainWindow
             {
                 if (project.AceEvo is { CarGuid: not null } target && AceEvoGarage.Find(EvoGarageRoot(), target) == null)
                     project = project with { AceEvo = target with { CarGuid = null, Profile = null } };
-                var profile = LiveryGames.Get(project);
+                var profile = LiveryGames.Get(project, Studio3dEnabled);
                 var vehicle = WorkshopCatalog.Resolve(project.Game, project.VehicleClass, project.Vehicle);
                 var chosen = _artworkVariant == null ? null : SelectedLiveryVariant(project, _artworkVariant);
                 var errors = PrepareLiveryOutput(document, project, profile, chosen, out var paint, out var regions, out var bc3);
@@ -231,7 +240,9 @@ public partial class MainWindow
                     }
                 }
                 else png = LiveryTextures.EncodePng(width, height, paint!);
-                label = $"{profile.Name} · {vehicle.Label} ({vehicle.DisplayCategory}) · {width} × {height} px";
+                label = !Studio3dEnabled && project.Game == "studio3d"
+                    ? $"{profile.Name} · {width} × {height} px"
+                    : $"{profile.Name} · {vehicle.Label} ({vehicle.DisplayCategory}) · {width} × {height} px";
             }
             else if (document.LayeredSource is { } source)
             {

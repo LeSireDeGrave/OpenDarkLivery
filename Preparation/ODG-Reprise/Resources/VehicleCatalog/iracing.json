@@ -1148,6 +1148,7 @@
         {
           "id": "ray-ff1600",
           "name": "Ray FF1600",
+          "nativeId": "raygr22",
           "source": "https://www.iracing.com/cars/ray-ff1600/",
           "conditions": "Inclus avec l’abonnement",
           "manufacturer": "Ray",

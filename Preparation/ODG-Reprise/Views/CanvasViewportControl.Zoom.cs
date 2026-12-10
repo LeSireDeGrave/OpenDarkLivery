@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using Avalonia;
+using Avalonia.Controls;
 using OpenDarkLivery.Candidate.Core;
 using OpenDarkLivery.Candidate.Viewport;
 using Point = Avalonia.Point;
@@ -9,6 +10,7 @@ namespace OpenDarkLivery.Candidate.Views;
 
 public partial class CanvasViewportControl
 {
+    private readonly Viewbox _templateOrientationHost;
     public double MinimumZoomPercentage=>OpenDarkLivery.Candidate.Viewport.ViewportState.MinZoom/ViewportState.ReferenceZoom*100;
     public double MaximumZoomPercentage=>OpenDarkLivery.Candidate.Viewport.ViewportState.MaxZoom*100;
     public bool SetZoomPercentage(double percentage)
@@ -25,8 +27,24 @@ public partial class CanvasViewportControl
         ViewportState.FitWorldSize(width,height,InteractionSurface.Bounds.Size,margin);
         if(ViewportState.Zoom>ViewportState.MaximumZoom)
             ViewportState.ZoomAt(new Point(InteractionSurface.Bounds.Width/2,InteractionSurface.Bounds.Height/2),ViewportState.MaximumZoom/ViewportState.Zoom);
-        ViewportState.PanBy(new Point(-(bounds.CenterX-width/2)*ViewportState.EffectivePixelsPerMillimeter,
-            -(bounds.CenterY-height/2)*ViewportState.EffectivePixelsPerMillimeter));
+        ViewportState.AnchorAt(new(bounds.CenterX, bounds.CenterY),
+            new(InteractionSurface.Bounds.Width / 2, InteractionSurface.Bounds.Height / 2));
         ApplyViewportTransform();ZoomChanged?.Invoke(this,EventArgs.Empty);return true;
+    }
+
+    internal bool SetViewOrientation(int turns)
+    {
+        if (turns == ViewportState.QuarterTurns) return false;
+        var area = InteractionSurface.Bounds;
+        ViewportState.SetQuarterTurns(turns, new(area.Width / 2, area.Height / 2));
+        _navigationDomain = null;
+        ApplyViewportTransform();
+        return true;
+    }
+
+    internal void SetTemplateOrientationControls(Control? controls)
+    {
+        _templateOrientationHost.Child = controls;
+        _templateOrientationHost.IsVisible = controls != null;
     }
 }

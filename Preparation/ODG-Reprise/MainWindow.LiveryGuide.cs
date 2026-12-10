@@ -19,9 +19,15 @@ public partial class MainWindow
     private Window? _liveryGuide;
     private Action? _refreshLiveryGuide;
 
-    private void ShowWorkshopLiveryGuide()
+    private async void ShowWorkshopLiveryGuide()
     {
-        if (_viewModel?.Document is Document { Livery: { } project } document) OpenLiveryGuide(project.Game, document);
+        if (_viewModel?.Document is not Document { Livery: { } project } document) return;
+        if (project.Game == "studio3d")
+        {
+            await ShowMessage(GuideCaption, "Aucun simulateur associé à ce projet.");
+            return;
+        }
+        OpenLiveryGuide(project.Game, document);
     }
 
     private void OpenLiveryGuide(string game, Document? document = null, int? requestedStep = null)
@@ -89,9 +95,10 @@ public partial class MainWindow
                     break;
                 case 1:
                     Text(instructions.Template);
-                    Text(project?.Paint == null
-                        ? "Masque complet de carrosserie non vérifié. Chargez un masque adapté à cet atlas ou délimitez les seules zones que vous pouvez confirmer. Vous pouvez continuer à décorer."
-                        : "La peinture utilise les zones confirmées de ce projet. La couverture complète de la carrosserie reste non vérifiée.");
+                    if (game != LibreCorsaProfile.GameId)
+                        Text(project?.Paint == null
+                            ? "Masque complet de carrosserie non vérifié. Chargez un masque adapté à cet atlas ou délimitez les seules zones que vous pouvez confirmer. Vous pouvez continuer à décorer."
+                            : "La peinture utilise les zones confirmées de ce projet. La couverture complète de la carrosserie reste non vérifiée.");
                     if (project != null) Action("Peindre ma voiture", () => { SetArtworkView(ArtworkView.Creation); OpenPaintProperties(); });
                     break;
                 case 2:
@@ -254,6 +261,11 @@ public partial class MainWindow
             }
             if (!profile.CanInstall) return (root, null, profile.Status);
             if (root == null) return (null, null, "Dossier du simulateur introuvable. Choisissez la racine réelle pour vérifier la destination.");
+            if (profile is LibreCorsaProfile)
+            {
+                var target = LibreCorsaDelivery.Inspect(root, document.OdlId);
+                return (root, target.Path, $"Cible vérifiée · {target.Path}");
+            }
             if (profile is Automobilista2Profile ams2)
             {
                 var build = Ams2SlotCatalog.ReadBuild(root);

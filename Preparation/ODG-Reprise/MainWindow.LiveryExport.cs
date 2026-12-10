@@ -31,7 +31,7 @@ public partial class MainWindow
         }
         EndInlineTextEditing();
         EndImagePreview(true);
-        var profile = LiveryGames.Get(project);
+        var profile = LiveryGames.Get(project, Studio3dEnabled);
         var (width, height) = profile.OutputSize(project);
         var heading = intent switch
         {
@@ -148,7 +148,7 @@ public partial class MainWindow
         {
             const string hint = "Miniature facultative pour l’export unitaire ou l’installation. Utilisez une vue recadrée de la voiture.";
             var source = LiveryLabel(hint);
-            if (_workshopThumbnail is { } capture && capture.Document == document.OdlId)
+            if (Studio3dEnabled && _workshopThumbnail is { } capture && capture.Document == document.OdlId)
             {
                 var useCamera = LiveryButton("Utiliser la capture 3D", () =>
                 {
@@ -229,7 +229,9 @@ public partial class MainWindow
         }
         var export = LiveryButton("Exporter vers un dossier…", () => dialog.Close("export"));
         var zip = LiveryButton("Exporter un ZIP…", () => dialog.Close("zip"));
-        zip.IsVisible = evoNative;
+        var libreCorsaZip = profile is LibreCorsaProfile;
+        zip.IsVisible = evoNative || libreCorsaZip;
+        export.IsVisible = !libreCorsaZip;
         var isolated = LiveryButton("Tester en dossier isolé", () => dialog.Close("isolated"));
         var batch = LiveryButton("Exporter les variantes…", () => dialog.Close("batch"));
         batch.IsVisible = profile.CanExport && project.Variants.Length != 0;
@@ -271,7 +273,7 @@ public partial class MainWindow
                     status.Text = "Prêt à exporter. Dimensions, ressources et règles du profil vérifiées. " + detail;
                     export.IsEnabled = true;
                     batch.IsEnabled = batch.IsVisible;
-                    zip.IsEnabled = evoNative;
+                    zip.IsEnabled = evoNative || libreCorsaZip;
                     install.IsEnabled = canInstall;
                     isolated.IsEnabled = profile is not AssettoCorsaEvoProfile || canInstall;
                     installPreview.IsEnabled = canInstall && materials?.ContainsKey(Ams2Preview.ExportName) == true;
@@ -282,7 +284,8 @@ public partial class MainWindow
         dialog.Opened += (_, _) =>
         {
             Preflight();
-            if (intent == LiveryDeliveryIntent.Export && export.IsEnabled) export.Focus();
+            if (intent == LiveryDeliveryIntent.Export && libreCorsaZip && zip.IsEnabled) zip.Focus();
+            else if (intent == LiveryDeliveryIntent.Export && export.IsEnabled) export.Focus();
             else if (intent == LiveryDeliveryIntent.Install && install.IsEnabled) install.Focus();
         };
         variant.SelectionChanged += (_, _) => Preflight();
@@ -302,6 +305,7 @@ public partial class MainWindow
             if (action == "restore")
             {
                 if (profile is AssettoCorsaEvoProfile) await TransferAceEvo(document, project, null, null, restore: true, key);
+                else if (profile is LibreCorsaProfile libreCorsa) await TransferLibreCorsa(document, project, libreCorsa, null, key);
                 else await RestoreLivery(document, project, profile, key, selectedVariant);
                 return;
             }
@@ -324,7 +328,9 @@ public partial class MainWindow
                 var destination = GuideDestination(document, project);
                 await RunLiveryIo(() =>
                 {
-                    var files = EncodeLivery(profile, project, paint, regions, materials, bc3);
+                    var files = profile is LibreCorsaProfile libreCorsa
+                        ? libreCorsa.PackageFiles(project, paint, LibreCorsaDelivery.PackageId(document.OdlId))
+                        : EncodeLivery(profile, project, paint, regions, materials, bc3);
                     LiveryGuideTransfer.VerifyIsolated(project, profile, destination.Root, destination.Destination,
                         document.OdlId, document.Title, files);
                     return true;
@@ -337,6 +343,33 @@ public partial class MainWindow
             }
             if (action == "zip")
             {
+                if (libreCorsaZip)
+                {
+                    var target = await StorageProvider.SaveFilePickerAsync(new()
+                    {
+                        Title = "Exporter un paquet LibreCorsa",
+                        SuggestedFileName = profile.TextureNames(exportProject)[0],
+                        DefaultExtension = "zip",
+                        ShowOverwritePrompt = true,
+                        FileTypeChoices = [new FilePickerFileType("Paquet ZIP") { Patterns = ["*.zip"] }]
+                    });
+                    if (target?.TryGetLocalPath() is not { } zipPath) return;
+                    await RunLiveryIo(() =>
+                    {
+                        var bytes = EncodeLivery(profile, exportProject, paint, regions, null).Single().Value;
+                        var stage = Path.Combine(Path.GetDirectoryName(zipPath)!, ".odl-zip-" + Guid.NewGuid().ToString("N"));
+                        try
+                        {
+                            LiveryDelivery.Write(stage, bytes);
+                            File.Move(stage, zipPath, overwrite: true);
+                        }
+                        finally { if (File.Exists(stage)) File.Delete(stage); }
+                        return zipPath;
+                    });
+                    await ShowMessage("Paquet LibreCorsa exporté", zipPath + "\n\n" + profile.Status
+                        + UpdateGuideEvidence(document, key, log => log with { Export = new(DateTimeOffset.Now, zipPath) }));
+                    return;
+                }
                 var name = AceEvoDelivery.Name(document.OdlId, document.Title);
                 var file = await StorageProvider.SaveFilePickerAsync(new()
                 {
@@ -376,6 +409,7 @@ public partial class MainWindow
                 await ShowMessage("Livrée exportée", folder + "\n\n" + profile.Status + warning);
             }
             else if (profile is AssettoCorsaEvoProfile) await TransferAceEvo(document, project, paint, materials, restore: false, key);
+            else if (profile is LibreCorsaProfile libreCorsa) await TransferLibreCorsa(document, project, libreCorsa, paint, key);
             else await InstallLivery(document, project, profile, paint, regions, materials, key, bc3, selectedVariant);
         }
         catch (Exception ex) { await ShowMessage("Livrée non transférée", ex.Message); }

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * OpenDarkGrave - Logiciel de gravure laser open-source
  * 
  * Copyright (C) 2026 LeSireDeGrave (Pinel S.)
@@ -28,6 +28,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using OpenDarkLivery.Candidate.Services;
+using OpenDarkLivery.Candidate.Services.Plugins;
 using OpenDarkLivery.Candidate.Views;
 
 namespace OpenDarkLivery.Candidate;
@@ -38,24 +39,33 @@ public partial class App : Application
     private static string _currentLanguage = "fr";
     private static readonly Dictionary<string, string> LanguageFiles = new()
     {
-        { "fr", "avares://OpenDarkLivery.Candidate/Resources/Strings.fr.axaml" },
-        { "en", "avares://OpenDarkLivery.Candidate/Resources/Strings.en.axaml" },
-        { "de", "avares://OpenDarkLivery.Candidate/Resources/Strings.de.axaml" },
-        { "es", "avares://OpenDarkLivery.Candidate/Resources/Strings.es.axaml" },
-        { "it", "avares://OpenDarkLivery.Candidate/Resources/Strings.it.axaml" },
-        { "pt", "avares://OpenDarkLivery.Candidate/Resources/Strings.pt.axaml" },
-        { "nl", "avares://OpenDarkLivery.Candidate/Resources/Strings.nl.axaml" },
-        { "pl", "avares://OpenDarkLivery.Candidate/Resources/Strings.pl.axaml" },
-        { "ja", "avares://OpenDarkLivery.Candidate/Resources/Strings.ja.axaml" },
-        { "zh", "avares://OpenDarkLivery.Candidate/Resources/Strings.zh.axaml" }
+        { "fr", "Resources/Strings.fr.axaml" },
+        { "en", "Resources/Strings.en.axaml" },
+        { "de", "Resources/Strings.de.axaml" },
+        { "es", "Resources/Strings.es.axaml" },
+        { "it", "Resources/Strings.it.axaml" },
+        { "pt", "Resources/Strings.pt.axaml" },
+        { "nl", "Resources/Strings.nl.axaml" },
+        { "pl", "Resources/Strings.pl.axaml" },
+        { "ja", "Resources/Strings.ja.axaml" },
+        { "zh", "Resources/Strings.zh.axaml" }
     };
 
     public static string CurrentLanguage => _currentLanguage;
     public static event Action? LanguageChanged;
     private static ShellPreferenceStore? _shellPreferences;
     private Core.EditingGuidePreferences _editingGuideVisibility = new();
+    private System.Collections.Generic.Dictionary<string, int> _templateOrientations = new(StringComparer.Ordinal);
     public RecentFileService RecentFiles { get; } = new();
     internal FileBrowserWindowSize FileBrowserSize { get; private set; } = new();
+    internal bool Studio3dEnabled { get; private set; }
+    internal void SetStudio3dEnabled(bool enabled)
+    {
+        if (Studio3dEnabled == enabled) return;
+        Studio3dEnabled = enabled;
+        SaveShellPreferences();
+    }
+
     internal System.Collections.Generic.IReadOnlyList<DockSide> HiddenDockSides { get; private set; } = Array.Empty<DockSide>();
     internal void SetHiddenDockSides(System.Collections.Generic.IReadOnlyList<DockSide> sides)
     {
@@ -92,6 +102,10 @@ public partial class App : Application
         DocumentBackground = shell.DocumentBackground;
         FileBrowserSize = FileBrowserWindowSize.Normalize(shell.FileBrowser);
         HiddenDockSides=shell.HiddenDockSides??Array.Empty<DockSide>();
+        _templateOrientations = shell.TemplateOrientations ?? new(StringComparer.Ordinal);
+#if ODL_STUDIO_3D
+        Studio3dEnabled = DesktopExtensionStartup.Active != null || shell.Studio3dEnabled;
+#endif
         _editingGuideVisibility = shell.EditingGuides ?? new();
         RecentFiles.Load(shell.RecentFiles);
         RecentFiles.Changed += SaveShellPreferences;
@@ -143,7 +157,9 @@ public partial class App : Application
             };
             var window = new MainWindow();
             desktop.MainWindow = window;
+#if ODL_STUDIO_3D
             window.SetConnectStartupArguments(desktop.Args);
+#endif
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -159,11 +175,21 @@ public partial class App : Application
         {
             foreach(var resource in app.Resources.MergedDictionaries.OfType<Avalonia.Markup.Xaml.Styling.ResourceInclude>().Where(r=>r.Source?.OriginalString.Contains("/Strings.")==true).ToArray())
                 app.Resources.MergedDictionaries.Remove(resource);
-            app.Resources.MergedDictionaries.Add(new Avalonia.Markup.Xaml.Styling.ResourceInclude(new Uri("avares://OpenDarkLivery.Candidate/")) { Source=new Uri(LanguageFiles[culture]) });
+            app.Resources.MergedDictionaries.Add(new Avalonia.Markup.Xaml.Styling.ResourceInclude(new Uri($"avares://{typeof(App).Assembly.GetName().Name}/")) { Source=new Uri($"avares://{typeof(App).Assembly.GetName().Name}/{LanguageFiles[culture]}") });
         }
         SaveShellPreferences();LanguageChanged?.Invoke();
     }
-    private static void SaveShellPreferences()=>_shellPreferences?.Save(new(_currentLanguage,CompactColorPickerControl.RecentColors.Colors.ToArray(), (Current as App)?._editingGuideVisibility, (Current as App)?.RecentFiles.Files, (Current as App)?.DocumentBackground ?? DocumentBackgroundMode.Auto, (Current as App)?.FileBrowserSize, (Current as App)?.HiddenDockSides));
+    private static void SaveShellPreferences()=>_shellPreferences?.Save(new(_currentLanguage,CompactColorPickerControl.RecentColors.Colors.ToArray(), (Current as App)?._editingGuideVisibility, (Current as App)?.RecentFiles.Files, (Current as App)?.DocumentBackground ?? DocumentBackgroundMode.Auto, (Current as App)?.FileBrowserSize, (Current as App)?.HiddenDockSides, (Current as App)?._templateOrientations, (Current as App)?.Studio3dEnabled == true));
+
+    internal int TemplateOrientation(string key) => _templateOrientations.TryGetValue(key, out var turns) ? turns : 0;
+
+    internal void RememberTemplateOrientation(string key, int turns)
+    {
+        if (TemplateOrientation(key) == turns) return;
+        if (turns == 0) _templateOrientations.Remove(key);
+        else _templateOrientations[key] = turns;
+        SaveShellPreferences();
+    }
     internal static void LoadEditingGuideVisibility(Core.EditingGuidePreferences target)
     {
         if (Current is App app) target.CopyVisibilityFrom(app._editingGuideVisibility);

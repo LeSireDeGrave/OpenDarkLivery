@@ -53,7 +53,7 @@ public partial class CanvasViewportControl
     {
         if(_syncingNavigation||_horizontalNavigation==null||InteractionSurface.Bounds.Width<=0||InteractionSurface.Bounds.Height<=0)return;
         var size=InteractionSurface.Bounds.Size;var scale=ViewportState.EffectivePixelsPerMillimeter;
-        var topLeft=ViewportState.ScreenToWorld(default);
+        var topLeft=ViewportState.WorldToView(ViewportState.ScreenToWorld(default));
         var width=size.Width/scale;var height=size.Height/scale;
         var visible=new ShapeBounds(topLeft.X,topLeft.Y,topLeft.X+width,topLeft.Y+height);
         _syncingNavigation=true;
@@ -64,13 +64,20 @@ public partial class CanvasViewportControl
                 _navigationContent=NavigationContentBounds?.Invoke();_navigationBoundsDirty=false;_navigationDomain=null;
             }
             if(scale!=_navigationScale||size!=_navigationSize)_navigationDomain=null;
-            _navigationDomain=CanvasNavigationRange.Calculate(_navigationPage,_navigationContent,visible,_navigationDomain);
+            _navigationDomain=CanvasNavigationRange.Calculate(InView(_navigationPage),
+                _navigationContent is { } content ? InView(content) : null, visible, _navigationDomain);
             _navigationScale=scale;_navigationSize=size;
             var domain=_navigationDomain.Value;
             Update(_horizontalNavigation,domain.MinX,domain.MaxX-width,width,topLeft.X);
             Update(_verticalNavigation,domain.MinY,domain.MaxY-height,height,topLeft.Y);
         }
         finally{_syncingNavigation=false;}
+        ShapeBounds InView(ShapeBounds bounds)
+        {
+            var a = ViewportState.WorldToView(new(bounds.MinX, bounds.MinY));
+            var b = ViewportState.WorldToView(new(bounds.MaxX, bounds.MaxY));
+            return new(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y));
+        }
         void Update(ScrollBar bar,double min,double max,double viewport,double value)
         {
             bar.Minimum=min;bar.Maximum=Math.Max(min,max);bar.ViewportSize=viewport;
@@ -85,7 +92,7 @@ public partial class CanvasViewportControl
     private void NavigateFromScrollBar(ScrollBar bar)
     {
         if(_syncingNavigation||!double.IsFinite(bar.Value))return;
-        var at=ViewportState.ScreenToWorld(default);var scale=ViewportState.EffectivePixelsPerMillimeter;
+        var at=ViewportState.WorldToView(ViewportState.ScreenToWorld(default));var scale=ViewportState.EffectivePixelsPerMillimeter;
         PanViewport(bar.Orientation==Orientation.Horizontal?new Point((at.X-bar.Value)*scale,0):new Point(0,(at.Y-bar.Value)*scale));
     }
     private void OnNavigationKeyDown(object? sender,KeyEventArgs e)

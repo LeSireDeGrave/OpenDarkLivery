@@ -102,27 +102,9 @@ public static class TransformationOverlayLayoutCalculator
     {
         using var performance = OpenDarkLivery.Candidate.Core.InteractionPerformance.Measure("TransformationOverlayLayout.CalculateGroup");
         ArgumentNullException.ThrowIfNull(viewport);
-        var topLeft = viewport.WorldToScreen(new ScreenPoint(bounds.MinX, bounds.MinY));
-        var bottomRight = viewport.WorldToScreen(new ScreenPoint(bounds.MaxX, bounds.MaxY));
-        var frame = new Rect(Math.Min(topLeft.X, bottomRight.X), Math.Min(topLeft.Y, bottomRight.Y),
-            Math.Abs(bottomRight.X - topLeft.X), Math.Abs(bottomRight.Y - topLeft.Y));
-        var middleX = frame.X + frame.Width / 2;
-        var middleY = frame.Y + frame.Height / 2;
-        var rotationCenter = new ScreenPoint(middleX, frame.Top - TransformationOverlayLayout.RotationOffsetScreenPx);
+        var layout = CalculateAxisAlignedBounds(bounds, viewport);
         var pivotCenter = viewport.WorldToScreen(rotationPivot ?? new ScreenPoint(bounds.CenterX, bounds.CenterY));
-        return new TransformationOverlayLayout(frame, new ScreenPoint(middleX, frame.Top), rotationCenter, new[]
-        {
-            CreateHandle(TransformationHandleKind.GroupRotationPivot, pivotCenter),
-            CreateHandle(TransformationHandleKind.Rotation, rotationCenter),
-            CreateHandle(TransformationHandleKind.NorthWest, frame.TopLeft),
-            CreateHandle(TransformationHandleKind.North, new ScreenPoint(middleX, frame.Top)),
-            CreateHandle(TransformationHandleKind.NorthEast, frame.TopRight),
-            CreateHandle(TransformationHandleKind.East, new ScreenPoint(frame.Right, middleY)),
-            CreateHandle(TransformationHandleKind.SouthEast, frame.BottomRight),
-            CreateHandle(TransformationHandleKind.South, new ScreenPoint(middleX, frame.Bottom)),
-            CreateHandle(TransformationHandleKind.SouthWest, frame.BottomLeft),
-            CreateHandle(TransformationHandleKind.West, new ScreenPoint(frame.Left, middleY))
-        });
+        return layout with { Handles = [CreateHandle(TransformationHandleKind.GroupRotationPivot, pivotCenter), .. layout.Handles] };
     }
 
     public static TransformationOverlayLayout Calculate(IShape shape, ViewportState viewport)
@@ -179,36 +161,30 @@ public static class TransformationOverlayLayoutCalculator
         return CalculateAxisAlignedBounds(shape, viewport);
     }
 
-    private static TransformationOverlayLayout CalculateAxisAlignedBounds(IShape shape, ViewportState viewport)
+    private static TransformationOverlayLayout CalculateAxisAlignedBounds(IShape shape, ViewportState viewport) =>
+        CalculateAxisAlignedBounds(shape.GetWorldBounds(), viewport);
+
+    private static TransformationOverlayLayout CalculateAxisAlignedBounds(ShapeBounds bounds, ViewportState viewport)
     {
-        var bounds = shape.GetWorldBounds();
-        var topLeft = viewport.WorldToScreen(new ScreenPoint(bounds.MinX, bounds.MinY));
-        var bottomRight = viewport.WorldToScreen(new ScreenPoint(bounds.MaxX, bounds.MaxY));
-        var frame = new Rect(
-            Math.Min(topLeft.X, bottomRight.X),
-            Math.Min(topLeft.Y, bottomRight.Y),
-            Math.Abs(bottomRight.X - topLeft.X),
-            Math.Abs(bottomRight.Y - topLeft.Y));
-        var middleX = frame.X + frame.Width / 2;
-        var middleY = frame.Y + frame.Height / 2;
-        var rotationCenter = new ScreenPoint(middleX, frame.Top - TransformationOverlayLayout.RotationOffsetScreenPx);
+        var frame = viewport.WorldToScreenBounds(new(bounds.MinX, bounds.MinY), new(bounds.MaxX, bounds.MaxY));
+        var north = At(bounds.CenterX, bounds.MinY);
+        var away = viewport.WorldToView(new(0, -TransformationOverlayLayout.RotationOffsetScreenPx));
+        var rotationCenter = new ScreenPoint(north.X + away.X, north.Y + away.Y);
         var handles = new List<TransformationHandleLayout>(9)
         {
             CreateHandle(TransformationHandleKind.Rotation, rotationCenter),
-            CreateHandle(TransformationHandleKind.NorthWest, frame.TopLeft),
-            CreateHandle(TransformationHandleKind.North, new ScreenPoint(middleX, frame.Top)),
-            CreateHandle(TransformationHandleKind.NorthEast, frame.TopRight),
-            CreateHandle(TransformationHandleKind.East, new ScreenPoint(frame.Right, middleY)),
-            CreateHandle(TransformationHandleKind.SouthEast, frame.BottomRight),
-            CreateHandle(TransformationHandleKind.South, new ScreenPoint(middleX, frame.Bottom)),
-            CreateHandle(TransformationHandleKind.SouthWest, frame.BottomLeft),
-            CreateHandle(TransformationHandleKind.West, new ScreenPoint(frame.Left, middleY))
+            CreateHandle(TransformationHandleKind.NorthWest, At(bounds.MinX, bounds.MinY)),
+            CreateHandle(TransformationHandleKind.North, north),
+            CreateHandle(TransformationHandleKind.NorthEast, At(bounds.MaxX, bounds.MinY)),
+            CreateHandle(TransformationHandleKind.East, At(bounds.MaxX, bounds.CenterY)),
+            CreateHandle(TransformationHandleKind.SouthEast, At(bounds.MaxX, bounds.MaxY)),
+            CreateHandle(TransformationHandleKind.South, At(bounds.CenterX, bounds.MaxY)),
+            CreateHandle(TransformationHandleKind.SouthWest, At(bounds.MinX, bounds.MaxY)),
+            CreateHandle(TransformationHandleKind.West, At(bounds.MinX, bounds.CenterY))
         };
-        return new TransformationOverlayLayout(
-            frame,
-            new ScreenPoint(middleX, frame.Top),
-            rotationCenter,
-            handles);
+        return new TransformationOverlayLayout(frame, north, rotationCenter, handles);
+
+        ScreenPoint At(double x, double y) => viewport.WorldToScreen(new(x, y));
     }
 
     private static TransformationOverlayLayout CalculateSpiral(IShape shape, ViewportState viewport)

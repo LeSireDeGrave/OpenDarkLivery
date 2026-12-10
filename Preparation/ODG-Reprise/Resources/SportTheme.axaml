@@ -1,4 +1,4 @@
-<ResourceDictionary xmlns="https://github.com/avaloniaui"
+﻿<ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- Fluent templates still inherit Dark. Override the brushes used by the shell and its controls. -->
     <SolidColorBrush x:Key="PanelBackground" Color="#401A22" />
@@ -144,6 +144,6 @@
     <SolidColorBrush x:Key="CanvasSelectionInkBrush" Color="#FFF8F7" />
 
     <ResourceDictionary.MergedDictionaries>
-        <ResourceInclude Source="avares://OpenDarkLivery.Candidate/Resources/SportRacingArtwork.axaml" />
+        <ResourceInclude Source="SportRacingArtwork.axaml" />
     </ResourceDictionary.MergedDictionaries>
 </ResourceDictionary>

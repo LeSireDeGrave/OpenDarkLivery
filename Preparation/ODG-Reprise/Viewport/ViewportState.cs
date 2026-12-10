@@ -40,29 +40,63 @@ public sealed class ViewportState
         MidpointRounding.AwayFromZero);
     public double EffectivePixelsPerMillimeter => PixelsPerMillimeter * Zoom;
     public Point ScreenOrigin { get; private set; }
+    internal int QuarterTurns { get; private set; }
+    internal bool SwapsAxes => QuarterTurns % 2 != 0;
+    internal Matrix Transform
+    {
+        get
+        {
+            var x = WorldToView(new(EffectivePixelsPerMillimeter, 0));
+            var y = WorldToView(new(0, EffectivePixelsPerMillimeter));
+            return new Matrix(x.X, x.Y, y.X, y.Y, ScreenOrigin.X, ScreenOrigin.Y);
+        }
+    }
+
+    internal void SetQuarterTurns(int turns, Point screenAnchor)
+    {
+        var anchor = ScreenToWorld(screenAnchor);
+        QuarterTurns = (turns % 4 + 4) % 4;
+        AnchorAt(anchor, screenAnchor);
+    }
+
+    internal Point WorldToView(Point world) => Rotate(world, QuarterTurns);
+    private Point ViewToWorld(Point view) => Rotate(view, (4 - QuarterTurns) % 4);
+    private static Point Rotate(Point point, int turns) => turns switch
+    {
+        1 => new(-point.Y, point.X),
+        2 => new(-point.X, -point.Y),
+        3 => new(point.Y, -point.X),
+        _ => point
+    };
+
+    internal Rect WorldToScreenBounds(Point first, Point last) => BoundsOf(WorldToScreen(first), WorldToScreen(last));
+    internal Rect ScreenToWorldBounds(Point first, Point last) => BoundsOf(ScreenToWorld(first), ScreenToWorld(last));
+    private static Rect BoundsOf(Point a, Point b) =>
+        new(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Abs(b.X - a.X), Math.Abs(b.Y - a.Y));
 
     public Point WorldToScreen(Point worldMillimeters)
     {
         ValidatePoint(worldMillimeters, nameof(worldMillimeters));
+        var view = WorldToView(worldMillimeters);
         return ValidateResult(new Point(
-            ScreenOrigin.X + worldMillimeters.X * EffectivePixelsPerMillimeter,
-            ScreenOrigin.Y + worldMillimeters.Y * EffectivePixelsPerMillimeter));
+            ScreenOrigin.X + view.X * EffectivePixelsPerMillimeter,
+            ScreenOrigin.Y + view.Y * EffectivePixelsPerMillimeter));
     }
 
     public Point ScreenToWorld(Point screenPixels)
     {
         ValidatePoint(screenPixels, nameof(screenPixels));
-        return ValidateResult(new Point(
+        return ValidateResult(ViewToWorld(new Point(
             (screenPixels.X - ScreenOrigin.X) / EffectivePixelsPerMillimeter,
-            (screenPixels.Y - ScreenOrigin.Y) / EffectivePixelsPerMillimeter));
+            (screenPixels.Y - ScreenOrigin.Y) / EffectivePixelsPerMillimeter)));
     }
 
     public Point ScreenDeltaToWorld(Point screenDelta)
     {
         ValidatePoint(screenDelta, nameof(screenDelta));
-        return ValidateResult(new Point(
+        return ValidateResult(ViewToWorld(new Point(
             screenDelta.X / EffectivePixelsPerMillimeter,
-            screenDelta.Y / EffectivePixelsPerMillimeter));
+            screenDelta.Y / EffectivePixelsPerMillimeter)));
     }
 
     /// <summary>
@@ -92,14 +126,8 @@ public sealed class ViewportState
         if (newZoom == Zoom)
             return;
 
-        var newScale = PixelsPerMillimeter * newZoom;
-        var newOrigin = new Point(
-            screenAnchor.X - worldAnchor.X * newScale,
-            screenAnchor.Y - worldAnchor.Y * newScale);
-        ValidatePoint(newOrigin, nameof(screenAnchor));
-
         Zoom = newZoom;
-        ScreenOrigin = newOrigin;
+        AnchorAt(worldAnchor, screenAnchor);
     }
 
     /// <summary>
@@ -124,16 +152,19 @@ public sealed class ViewportState
 
         var availableWidth = Math.Max(0, viewportSize.Width - 2 * screenMargin);
         var availableHeight = Math.Max(0, viewportSize.Height - 2 * screenMargin);
-        var zoomX = availableWidth / (worldWidthMm * PixelsPerMillimeter);
-        var zoomY = availableHeight / (worldHeightMm * PixelsPerMillimeter);
+        var zoomX = availableWidth / ((SwapsAxes ? worldHeightMm : worldWidthMm) * PixelsPerMillimeter);
+        var zoomY = availableHeight / ((SwapsAxes ? worldWidthMm : worldHeightMm) * PixelsPerMillimeter);
         Zoom = Math.Clamp(Math.Min(zoomX, zoomY), MinZoom, MaxFitZoom);
+        AnchorAt(new(worldWidthMm / 2, worldHeightMm / 2), new(viewportSize.Width / 2, viewportSize.Height / 2));
+    }
 
-        var fittedWidth = worldWidthMm * EffectivePixelsPerMillimeter;
-        var fittedHeight = worldHeightMm * EffectivePixelsPerMillimeter;
-        ScreenOrigin = new Point(
-            (viewportSize.Width - fittedWidth) / 2,
-            (viewportSize.Height - fittedHeight) / 2);
-        ValidatePoint(ScreenOrigin, nameof(viewportSize));
+    internal void AnchorAt(Point worldAnchor, Point screenAnchor)
+    {
+        var view = WorldToView(worldAnchor);
+        var origin = new Point(screenAnchor.X - view.X * EffectivePixelsPerMillimeter,
+            screenAnchor.Y - view.Y * EffectivePixelsPerMillimeter);
+        ValidatePoint(origin, nameof(screenAnchor));
+        ScreenOrigin = origin;
     }
 
     /// <summary>

@@ -45,6 +45,12 @@ internal sealed record LiveryGuideInstructions(string Template, string Verify, s
             "Préparez le TGA de la variante choisie. Exportez séparément la carte spéculaire si elle est utilisée.",
             "Vérifiez le dossier Documents/iRacing/paint de la voiture et le TGA de votre identifiant. ODL conserve les fichiers remplacés.",
             "Lancez une session d’essai avec la voiture exacte et le compte correspondant. Si les textures sont déjà en mémoire, rechargez les peintures avec Ctrl+R. Examinez le numéro, les sponsors et les matériaux. L’affichage local et le partage aux autres pilotes sont distincts."),
+        LibreCorsaProfile.GameId => new(
+            "Importez le PNG officiel de votre véhicule et de la disposition choisie.",
+            "Vérifiez le véhicule, la disposition et la texture finale de 2048 × 2048 px.",
+            "Le ZIP contient mod.json, le PNG de la livrée et ses crédits.",
+            "Fermez LibreCorsa Desktop. ODL copie le paquet dans Documents/LibreCorsa/mods. Le ZIP peut aussi être importé depuis Mods.",
+            "Relancez LibreCorsa Desktop, choisissez le véhicule exact au garage et sélectionnez la livrée installée. Examinez l'avant, les flancs et l'arrière."),
         _ => throw new ArgumentException("Jeu inconnu.", nameof(game))
     };
 }

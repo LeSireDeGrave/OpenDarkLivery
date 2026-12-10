@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui"
+﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:OpenDarkLivery.Candidate.ViewModels"
         xmlns:views="clr-namespace:OpenDarkLivery.Candidate.Views"
@@ -17,7 +17,7 @@
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceInclude Source="avares://OpenDarkLivery.Candidate/Resources/WorkshopBrand.axaml" />
+                <ResourceInclude Source="Resources/WorkshopBrand.axaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>
@@ -211,7 +211,6 @@
             <MenuItem Header="{DynamicResource Menu.File}">
                 <MenuItem x:Name="NewProjectMenu" Header="Nouveau" />
                 <MenuItem Header="Nouvelle livrée…" Click="OnNewLivery" />
-                <MenuItem Header="ODL Connect · Blender…" Click="OnOdlConnect" />
                 <MenuItem x:Name="PageSetupMenu" Header="Format de page" Click="OnPageSetupClick" IsEnabled="False" ToolTip.Tip="Réglage de page indisponible dans cette candidate." />
                 <Separator />
                 <MenuItem x:Name="OpenProjectMenu" Header="Ouvrir…" />
@@ -238,14 +237,12 @@
                 <MenuItem Header="Accueil et bibliothèque…" Click="OnLiveryHome" />
                 <MenuItem Header="Appliquer le design à une voiture…" Click="OnApplyDesignToVehicle" />
                 <Separator />
-                <MenuItem Header="Aperçu 3D…" Click="OnLiveryPreview" />
-                <MenuItem Header="Template et matériaux…" Click="OnLiveryMaterials" />
+                <MenuItem x:Name="LiveryMaterialsMenu" Header="Template et matériaux…" Click="OnLiveryMaterials" />
                 <MenuItem Header="Options du jeu…" Click="OnLiveryGameOptions" />
                 <MenuItem Header="Zones UV…" Click="OnLiveryZones" />
                 <MenuItem Header="Positionner la sélection en pixels…" Click="OnLiveryPosition" />
                 <MenuItem Header="Placement entre zones symétriques…" Click="OnLiverySymmetry" />
-                <MenuItem Header="Continuité carrosserie…" Click="OnLiveryContinuity" />
-                <MenuItem Header="Bibliothèque de logos et numéros" Click="OnLiveryLogos" />
+                <MenuItem x:Name="LiveryLogosMenu" Header="Bibliothèque de logos et numéros" Click="OnLiveryLogos" />
                 <MenuItem Header="Remplacer les occurrences du logo…" Click="OnReplaceLiveryLogo" />
                 <MenuItem Header="Variantes d’équipe…" Click="OnLiveryVariants" />
                 <MenuItem Header="Guide de création…" Click="OnStudioGuide" />
@@ -370,12 +367,8 @@
                     <MenuItem x:Name="ThemeSportMenuItem" Header="{DynamicResource Theme.Sport}" ToggleType="Radio" Click="OnThemeSportClick" />
                 </MenuItem>
             </MenuItem>
-            <MenuItem Header="Préférences">
-                <MenuItem Header="Navigation 3D…" Click="OnNavigation3dClick" />
-            </MenuItem>
-            <MenuItem Header="{DynamicResource Menu.Help}">
+            <MenuItem x:Name="HelpMenu" Header="{DynamicResource Menu.Help}">
                 <MenuItem Header="A propos" />
-                <MenuItem Header="Informations graphiques 3D" Click="OnGraphicsInformationClick" />
                 <MenuItem x:Name="CrashReportMenu" Header="{DynamicResource Crash.Menu}" />
             </MenuItem>
 

@@ -41,7 +41,8 @@ internal sealed class PluginManagerWindow : Window
         try { await pending; await PickAsync(); }
         finally { _installRequested = false; if (!_closed) Busy(_busy); }
     }
-    internal PluginManagerWindow(PluginManagerStore store, Func<ImmutableArray<PluginRunningState>> running, Func<Task<string?>>? picker = null)
+    internal PluginManagerWindow(PluginManagerStore store, Func<ImmutableArray<PluginRunningState>> running,
+        Func<Task<string?>>? picker = null)
     {
         _store = store; _running = running; _picker = picker;
         _notice.PropertyChanged += (_, e) => { if (e.Property == TextBlock.TextProperty) _notice.IsVisible = !string.IsNullOrEmpty(_notice.Text); };
