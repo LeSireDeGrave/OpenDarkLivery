@@ -40,18 +40,26 @@ public partial class MainWindow
 
     private async Task<bool> ShowAms2SelectorCapture(Window owner, string root, Ams2Vehicle car, string category)
     {
+        var dialog = LiveryDialog("Relever les livrées d’AMS2", out var body);
+        dialog.Width = 840;
+        var save = LiveryButton("Enregistrer les identifiants vérifiés", () => { });
+        var dispose = AddAms2Capture(dialog, body, root, car, category, save, () => dialog.Close(true),
+            () => FitInstallationDialog(dialog, body));
+        body.Children.Add(LiveryRow(save, LiveryButton("Annuler", () => dialog.Close(false))));
+        dialog.MaxHeight = 750;
+        FitInstallationDialog(dialog, body);
+        try { return await dialog.ShowDialog<bool>(owner); }
+        finally { dispose(); }
+    }
+
+    private static Action AddAms2Capture(Window dialog, StackPanel body, string root, Ams2Vehicle car, string category,
+        Button save, Action complete, Action fit)
+    {
         var game = Ams2LiveryCatalogue.ReadGame(root);
         var directory = Ams2SlotCatalog.CheckInstallation(root, car).Directory;
         var active = Ams2Overrides.ReadCustomSlots(directory, car);
-        var dialog = LiveryDialog("Relever les livrées d’AMS2", out var body);
-        var screen = Screens.ScreenFromWindow(this);
-        dialog.Width = screen == null ? 860 : Math.Min(860, screen.WorkingArea.Width / screen.Scaling - 36);
-        dialog.MinHeight = 180;
-        dialog.MaxHeight = screen == null ? 750 : Math.Min(750, screen.WorkingArea.Height / screen.Scaling - 72);
         var variant = car == Ams2Vehicle.Oreca ? "LMP2 IMSA · hors Gen1" : category;
-        body.Children.Add(WorkshopHeading($"{car.Name} · {variant}", 20));
-        body.Children.Add(LiveryLabel($"Build Steam {game.Build} · {car.Id}. Affichez les ID dans AMS2 avec {WorkshopCatalog.Ams2ShowLiveryIds}. "
-            + "Importez ou collez une capture par page. Vérifiez le nombre après « ID » sur chaque carte."));
+        body.Children.Add(LiveryLabel($"Importez ou collez une page de {car.Name} ({variant}). Vérifiez le nombre après « ID » sur chaque carte."));
         var view = new Image { Stretch = Stretch.Uniform };
         var outline = new Rectangle { Stroke = Brushes.Yellow, StrokeThickness = 2,
             Fill = new SolidColorBrush(Color.FromArgb(32, 255, 230, 0)), IsHitTestVisible = false, IsVisible = false };
@@ -86,7 +94,6 @@ public partial class MainWindow
         name.MaxLength = 200;
         var race = LiveryField(fields, "Numéro de course visible (facultatif)", "");
         race.MaxLength = 24;
-        var scroll = (ScrollViewer)dialog.Content!;
         var footer = new StackPanel { Margin = new Thickness(20, 4, 20, 10), Spacing = 4,
             Children = { status, summary, correctVehicle } };
         var load = new Button { Content = "Ouvrir une capture…" };
@@ -119,14 +126,15 @@ public partial class MainWindow
             catch (Exception error) when (IsTargetError(error) || error is ArgumentException) { status.Text = error.Message; }
         };
         body.Children.Add(LiveryRow(load, paste));
-        dialog.KeyDown += (_, e) =>
+        dialog.KeyDown += PasteKey;
+        void PasteKey(object? sender, KeyEventArgs e)
         {
             if (e.Key == Key.V && e.KeyModifiers == KeyModifiers.Control && e.Source is not TextBox && paste.IsEnabled)
             {
                 e.Handled = true;
                 paste.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             }
-        };
+        }
         manual.Content = new StackPanel { Spacing = 6, Children = { zoom, viewport, fields } };
         body.Children.Add(manual);
         body.Children.Add(tiles);
@@ -167,7 +175,8 @@ public partial class MainWindow
             }
             catch (Exception error) when (IsTargetError(error) || error is ArgumentException) { status.Text = error.Message; }
         }));
-        var save = LiveryButton("Enregistrer les identifiants vérifiés", () =>
+        save.Click += Commit;
+        void Commit(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
             try
             {
@@ -186,36 +195,33 @@ public partial class MainWindow
                 Ams2GameLiveries.ValidateBatch(root, car, game, rows);
                 foreach (var card in pending) Ams2GameLiveries.StoreThumbnail(card.Crop);
                 Ams2GameLiveries.Record(root, car, game, rows);
-                dialog.Close(true);
+                complete();
             }
             catch (Exception error) when (IsTargetError(error) || error is ArgumentException) { status.Text = error.Message; }
-        });
-        save.Name = "Ams2CaptureSave";
+        }
+        if (save.Name == null) save.Name = "Ams2CaptureSave";
         save.IsEnabled = false;
         correctVehicle.IsCheckedChanged += (_, _) => save.IsEnabled = correctVehicle.IsChecked == true && correctVehicle.IsEnabled;
-        footer.Children.Add(LiveryRow(save, LiveryButton("Annuler", () => dialog.Close(false))));
-        dialog.Content = null;
-        Grid.SetRow(footer, 1);
-        dialog.Content = new Grid { RowDefinitions = new("*,Auto"), Children = { scroll, footer } };
+        body.Children.Add(footer);
         manual.PropertyChanged += (_, change) =>
         {
             if (change.Property == Expander.IsExpandedProperty)
-                Avalonia.Threading.Dispatcher.UIThread.Post(() => FitAms2Dialog(dialog, body, footer));
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (!closed) fit(); });
         };
         status.PropertyChanged += (_, change) =>
         {
-            if (change.Property == TextBlock.TextProperty) FitAms2Dialog(dialog, body, footer);
+            if (!closed && change.Property == TextBlock.TextProperty) fit();
         };
-        FitAms2Dialog(dialog, body, footer);
-        try { return await dialog.ShowDialog<bool>(owner); }
-        finally
+        return () =>
         {
+            dialog.KeyDown -= PasteKey;
+            save.Click -= Commit;
             closed = true;
             view.Source = null;
             bitmap?.Dispose();
             pixels?.Dispose();
             foreach (var card in pending) card.Dispose();
-        }
+        };
 
         async Task LoadCapture(SKBitmap decoded, string hash)
         {
@@ -262,7 +268,7 @@ public partial class MainWindow
                     AddCard(hash, bytes, tile.Id, tile.Uncertain, label: label);
                 }
                 manual.IsExpanded = result.crops.Length == 0;
-                scroll.Offset = default;
+                body.BringIntoView();
                 status.Text = manual.IsExpanded ? "Aucun « ID » détecté. Cadrez une vignette et saisissez son identifiant."
                     : pending.Count == 48 ? "Lot de 48 cartes atteint. Enregistrez ce lot avant d’ajouter les suivantes."
                     : pending.Count == count ? "Ces vignettes figurent déjà dans le relevé." : "";
@@ -359,7 +365,7 @@ public partial class MainWindow
             correctVehicle.IsEnabled = complete && conflict == null;
             summary.Text = conflict ?? (pending.Count == 0 ? "" : $"{ready} / {pending.Count} cartes prêtes"
                 + (complete ? "" : " · Corrigez, vérifiez ou retirez les cartes signalées."));
-            FitAms2Dialog(dialog, body, footer);
+            if (!closed) fit();
         }
 
         void ResetCrop()
@@ -410,15 +416,6 @@ public partial class MainWindow
             crop = default;
             outline.IsVisible = false;
         }
-    }
-
-    private static void FitAms2Dialog(Window dialog, StackPanel body, StackPanel? footer = null)
-    {
-        var available = new Size(dialog.Width - 16, double.PositiveInfinity);
-        body.Measure(available);
-        footer?.Measure(available);
-        dialog.Height = Math.Clamp(body.DesiredSize.Height + (footer?.DesiredSize.Height ?? 0) + 10,
-            dialog.MinHeight, dialog.MaxHeight);
     }
 
     private static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

@@ -23,6 +23,15 @@ internal static class LiveryTextures
     }
 
     internal static ImagePixels ReadPng(string path) => ReadImage(path, allowJpeg: false);
+
+    internal static ImagePixels ReadPng(byte[] bytes, int limit = 4096)
+    {
+        using var source = new MemoryStream(bytes, false);
+        using var codec = SKCodec.Create(source);
+        if (codec == null || codec.EncodedFormat != SKEncodedImageFormat.Png)
+            throw new InvalidDataException("Image PNG attendue.");
+        return Decode(codec, limit);
+    }
     internal static ImagePixels ReadWorkshopGuide(string path, bool ams2)
     {
         if (!ams2) return ReadPng(path);

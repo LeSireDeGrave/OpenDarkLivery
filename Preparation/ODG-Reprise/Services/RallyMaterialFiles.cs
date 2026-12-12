@@ -23,6 +23,14 @@ internal static class RallyMaterialFiles
         get { foreach (var map in Maps) yield return map.Name; }
     }
 
+    internal static Dictionary<string, byte[]> ReadForVehicle(string directory, string vehicle)
+    {
+        var maps = Read(directory);
+        if (maps.ContainsKey(WindowAlbedo) && !AssettoCorsaRallyProfile.SupportsBanner(vehicle))
+            throw new InvalidDataException("Le jeu ne fournit pas de gabarit de bandeau pour cette voiture.");
+        return maps;
+    }
+
     internal static Dictionary<string, byte[]> Read(string directory)
     {
         var result = new Dictionary<string, byte[]>(StringComparer.Ordinal);
@@ -56,9 +64,25 @@ internal static class RallyMaterialFiles
         return result;
     }
 
-    private static byte[] EncodeImage(Map map, string path)
+    internal static byte[] Prepare(string name, byte[] bytes, bool png)
     {
-        var image = LiveryTextures.ReadPng(path);
+        var map = name == RallyReceivedLivery.Body ? new Map(name, false, Compression.Bc3)
+            : Array.Find(Maps, item => item.Name == name) ?? throw new InvalidDataException("Carte Rally inconnue.");
+        if (png) return EncodeImage(map, LiveryTextures.ReadPng(bytes), name);
+        if (bytes.Length < 148 || ReadField(bytes, 24) > 1 || ReadField(bytes, 28) < 0
+            || (ReadField(bytes, 108) & 0x1000) == 0) throw Invalid(map);
+        var size = bytes.AsSpan(84,4).SequenceEqual("DX10"u8) ? 148 : 128;
+        // The official step-by-step packages also ship full mip chains for these maps.
+        if (ReadField(bytes, 28) == 13 && name is RallyReceivedLivery.Body or "body_livery_roughness.dds")
+            map = map with { Mipmaps = true };
+        Validate(map, bytes.AsSpan(0, size), bytes.Length);
+        return bytes;
+    }
+
+    private static byte[] EncodeImage(Map map, string path) => EncodeImage(map, LiveryTextures.ReadPng(path), path);
+
+    private static byte[] EncodeImage(Map map, OpenDarkLivery.Candidate.Core.ImagePixels image, string path)
+    {
         if (image.Width != 4096 || image.Height != 4096)
             throw new InvalidDataException($"{Path.GetFileName(path)} doit reprendre le gabarit Rally de 4 096 × 4 096 px.");
         var format = map.Formats[0];

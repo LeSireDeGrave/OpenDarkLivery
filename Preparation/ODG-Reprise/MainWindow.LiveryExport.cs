@@ -27,7 +27,8 @@ public partial class MainWindow
     private void OpenLiveryDelivery(LiveryDeliveryIntent intent) => OpenLiveryDeliveryCore(intent);
 
     private async void OpenLiveryDeliveryCore(LiveryDeliveryIntent intent, bool manualAms2 = false,
-        Ams2InstallProgress? progress = null)
+        Ams2InstallProgress? progress = null, RallyInstallDraft? rallyDraft = null, bool manualRally = false,
+        EvoInstallDraft? evoDraft = null, bool manualEvo = false, LmuInstallDraft? lmuDraft = null, bool manualLmu = false)
     {
         if (_viewModel?.Document is not Document { Livery: { } project } document)
         {
@@ -37,6 +38,39 @@ public partial class MainWindow
         EndInlineTextEditing();
         EndImagePreview(true);
         var profile = LiveryGames.Get(project, Studio3dEnabled);
+        if (intent == LiveryDeliveryIntent.Install && profile is LeMansUltimateProfile && !manualLmu)
+        {
+            try
+            {
+                var manual = await ShowLmuPremium(document, project, lmuDraft ?? new(), null);
+                if (manual != null && ReferenceEquals(document, _viewModel?.Document))
+                    OpenLiveryDeliveryCore(intent, lmuDraft: manual, manualLmu: true);
+            }
+            catch (Exception error) { await ShowMessage("Installation LMU", error.Message); }
+            return;
+        }
+        if (intent == LiveryDeliveryIntent.Install && profile is AssettoCorsaEvoProfile && !manualEvo)
+        {
+            try
+            {
+                var manual = await ShowEvoPremium(document, project, evoDraft ?? new(), null);
+                if (manual != null && ReferenceEquals(document, _viewModel?.Document))
+                    OpenLiveryDeliveryCore(intent, evoDraft: manual, manualEvo: true);
+            }
+            catch (Exception error) { await ShowMessage("Installation AC EVO", error.Message); }
+            return;
+        }
+        if (intent == LiveryDeliveryIntent.Install && profile is AssettoCorsaRallyProfile rally && !manualRally)
+        {
+            try
+            {
+                var manual = await ShowRallyInstallationGuide(document, project, rally, rallyDraft ?? new());
+                if (manual != null && ReferenceEquals(document, _viewModel?.Document))
+                    OpenLiveryDeliveryCore(intent, rallyDraft: manual, manualRally: true);
+            }
+            catch (Exception error) { await ShowMessage("Installation guidée Rally", error.Message); }
+            return;
+        }
         if (intent == LiveryDeliveryIntent.Install && profile is Automobilista2Profile { Car: { } guidedCar, CanInstall: true } guided
             && !manualAms2)
         {
@@ -49,7 +83,9 @@ public partial class MainWindow
             catch (Exception error) { await ShowMessage("Installation guidée", error.Message); }
             return;
         }
-        var (width, height) = profile.OutputSize(project);
+        var deliveryProject = manualAms2 ? LiveryGuideJournal.Ams2Target(document.OdlId, project) : project;
+        if (deliveryProject != project) profile = LiveryGames.Get(deliveryProject, Studio3dEnabled);
+        var (width, height) = profile.OutputSize(deliveryProject);
         var heading = intent switch
         {
             LiveryDeliveryIntent.Export => "Exporter la livrée",
@@ -57,8 +93,8 @@ public partial class MainWindow
             _ => "Préflight de la livrée"
         };
         var dialog = LiveryDialog(heading, out var body);
-        var vehicle = WorkshopCatalog.Resolve(project.Game, project.VehicleClass, project.Vehicle);
-        if (manualAms2)
+        var vehicle = WorkshopCatalog.Resolve(deliveryProject.Game, deliveryProject.VehicleClass, deliveryProject.Vehicle);
+        if (manualAms2 || manualRally || manualEvo || manualLmu)
             body.Children.Add(LiveryButton("Installation guidée", () => dialog.Close("guided")));
         body.Children.Add(LiveryLabel($"{profile.Name} · {vehicle.Label} ({vehicle.DisplayCategory}) · Sortie {width} × {height} px"));
         body.Children.Add(LiveryLabel($"Template associé · {project.Template}"));
@@ -73,7 +109,6 @@ public partial class MainWindow
         var canInstall = profile.CanInstall;
         var evoRoot = profile is AssettoCorsaEvoProfile ? EvoGarageRoot() : null;
         var evoNative = false;
-        var deliveryProject = project;
         string? inlineAms2Root = null;
         var ams2DraftNumber = progress?.Number;
         string? installRoot = null;
@@ -96,6 +131,7 @@ public partial class MainWindow
                 if (!ReferenceEquals(_viewModel?.Document, document) || document.Livery is not { } current
                     || ReferenceEquals(current, project) && (resetAms2Picker == null || previousRoot == _ams2Root)) return;
                 project = deliveryProject = current;
+                evoDraft = null;
                 if (resetAms2Picker != null) resetAms2Picker(current);
                 else
                 {
@@ -112,7 +148,7 @@ public partial class MainWindow
         }
         if (localFolderTarget)
         {
-            installRoot = DetectLocalRoot();
+            installRoot = lmuDraft?.Root ?? rallyDraft?.Root ?? DetectLocalRoot();
             body.Children.Add(installDestination);
             body.Children.Add(LiveryButton("Choisir le dossier du jeu…", async () =>
             {
@@ -134,7 +170,7 @@ public partial class MainWindow
             if (intent == LiveryDeliveryIntent.Install)
             {
                 var selection = progress?.Slot is { } savedSlot
-                    ? project with { Ams2Slot = savedSlot, Ams2ObservedSlot = progress.Observation } : project;
+                    ? deliveryProject with { Ams2Slot = savedSlot, Ams2ObservedSlot = progress.Observation } : deliveryProject;
                 resetAms2Picker = AddAms2SlotPicker(dialog, body, ams2, ams2Car, selection, (selected, root) =>
                 {
                     deliveryProject = selected;
@@ -157,20 +193,21 @@ public partial class MainWindow
             }
         }
         var variant = LiveryVariantChoice(project);
-        if (progress?.Variant is { } savedVariant && Array.FindIndex(project.Variants, item => item.Name == savedVariant) is >= 0 and var savedIndex)
+        if ((progress?.Variant ?? rallyDraft?.Variant ?? evoDraft?.Variant ?? lmuDraft?.Variant) is { } savedVariant && Array.FindIndex(project.Variants, item => item.Name == savedVariant) is >= 0 and var savedIndex)
             variant.SelectedIndex = savedIndex + 1;
         if (variant.IsVisible) body.Children.Add(variant);
         var status = LiveryLabel("Vérification en cours…");
         body.Children.Add(status);
         var advanced = intent == LiveryDeliveryIntent.Install ? new StackPanel { Spacing = 6 } : body;
-        IReadOnlyDictionary<string, byte[]>? materials = null;
+        IReadOnlyDictionary<string, byte[]>? materials = rallyDraft?.Materials ?? evoDraft?.Materials;
         byte[]? paint = null;
         if (profile is AssettoCorsaEvoProfile)
         {
-            var channels = LiveryLabel("Couleur RVB 8 bits. Joignez les cartes du modèle pour modifier le masque de détail, les matériaux ou le bandeau.");
+            var channels = LiveryLabel(materials == null ? "Couleur RVB 8 bits. Joignez les cartes du modèle pour modifier le masque de détail, les matériaux ou le bandeau."
+                : string.Join(", ", materials.Keys));
             evoMaps.Children.Add(LiveryRow(LiveryButton("Joindre les cartes PNG AC EVO…", async () =>
             {
-                if (await PickLiveryDirectory("Cartes PNG facultatives du gabarit AC EVO") is not { } directory) return;
+                if (await PickLiveryDirectory(dialog, "Cartes PNG facultatives du gabarit AC EVO", null) is not { } directory) return;
                 try
                 {
                     materials = await RunLiveryIo(() => AceEvoTextures.ReadOptional(directory, project));
@@ -193,19 +230,15 @@ public partial class MainWindow
             var defaultMaps = project.Vehicle == "Peugeot306IIMaxi"
                 ? "Peugeot 306 Maxi · vitrage transparent si aucun bandeau n'est joint."
                 : "Dossier facultatif pour les cartes de vernis, rugosité, métal et bandeau.";
-            var maps = LiveryLabel(defaultMaps);
+            var maps = LiveryLabel(materials == null ? defaultMaps : string.Join(", ", materials.Keys));
             advanced.Children.Add(LiveryRow(LiveryButton("Joindre des cartes Rally…", async () =>
             {
-                var folder = await PickLiveryDirectory("Dossier contenant les cartes Rally (PNG ou DDS)");
+                var folder = await PickLiveryDirectory(dialog, "Dossier contenant les cartes Rally (PNG ou DDS)", null);
                 if (folder == null) return;
                 try
                 {
-                    var loaded = await RunLiveryIo(() => RallyMaterialFiles.Read(folder));
-                    if (loaded.ContainsKey(RallyMaterialFiles.WindowAlbedo)
-                        && !AssettoCorsaRallyProfile.SupportsBanner(project.Vehicle))
-                        throw new InvalidDataException("Le jeu ne fournit pas de gabarit de bandeau pour cette voiture.");
-                    materials = loaded;
-                    maps.Text = string.Join(", ", loaded.Keys);
+                    materials = await RunLiveryIo(() => RallyMaterialFiles.ReadForVehicle(folder, project.Vehicle));
+                    maps.Text = string.Join(", ", materials.Keys);
                 }
                 catch (Exception ex) { await ShowMessage("Cartes Rally", ex.Message); }
             }), LiveryButton("Retirer les cartes jointes", () =>
@@ -308,8 +341,9 @@ public partial class MainWindow
         batch.IsVisible = profile.CanExport && project.Variants.Length != 0;
         var imageOnly = LiveryButton("Exporter la texture seule…", () => dialog.Close("texture"));
         imageOnly.IsVisible = false;
-        var opensAms2Guide = intent != LiveryDeliveryIntent.Install && profile is Automobilista2Profile { CanInstall: true };
-        var install = LiveryButton("Installer dans le jeu…", () => dialog.Close(opensAms2Guide ? "guided" : "install"));
+        var opensGuide = intent != LiveryDeliveryIntent.Install &&
+            profile is Automobilista2Profile { CanInstall: true } or AssettoCorsaRallyProfile or AssettoCorsaEvoProfile;
+        var install = LiveryButton("Installer dans le jeu…", () => dialog.Close(opensGuide ? "guided" : "install"));
         install.Name = "InstallLivery";
         export.IsEnabled = install.IsEnabled = false;
         install.IsVisible = profile.CanInstall;
@@ -349,11 +383,12 @@ public partial class MainWindow
         void UpdateEvoTarget()
         {
             evoRoot = EvoGarageRoot();
-            var car = AceEvoGarage.Find(evoRoot, project.AceEvo);
+            var selection = evoDraft?.Target ?? project.AceEvo;
+            var car = AceEvoGarage.Find(evoRoot, selection);
             canInstall = evoNative = car != null;
             evoMaps.IsVisible = evoNative;
-            deliveryProject = !evoNative && project.AceEvo is { } stale
-                ? project with { AceEvo = stale with { CarGuid = null, Profile = null } } : project;
+            deliveryProject = project with { AceEvo = !evoNative && selection != null
+                ? selection with { CarGuid = null, Profile = null } : selection };
             evoTarget.Text = car != null ? $"Voiture sauvegardée · {car}"
                 : "Associez une sauvegarde compatible dans Options du jeu pour installer le paquet AC EVO.";
             if (evoRoot == null || car == null) return;
@@ -394,13 +429,19 @@ public partial class MainWindow
 
         void RefreshInstall()
         {
-            var gameRunning = profile is Automobilista2Profile && canInstall && Ams2SlotCatalog.IsGameRunning();
+            var gameRunning = canInstall && (profile switch
+            {
+                Automobilista2Profile => Ams2SlotCatalog.IsGameRunning(),
+                AssettoCorsaRallyProfile => RallyDelivery.IsRunning(),
+                AssettoCorsaEvoProfile => AceEvoDelivery.IsRunning(),
+                _ => false
+            });
             var hasThumbnail = materials?.ContainsKey(Ams2Preview.ExportName) == true;
-            install.IsEnabled = opensAms2Guide || canInstall && paint != null && !gameRunning;
+            install.IsEnabled = opensGuide || canInstall && paint != null && !gameRunning;
             installPreview.IsVisible = profile is Automobilista2Profile { CanExport: true } && hasThumbnail;
             installPreview.IsEnabled = canInstall && paint != null && !gameRunning && hasThumbnail;
             installStatus.IsVisible = install.IsVisible && !install.IsEnabled;
-            installStatus.Text = gameRunning ? "Fermez AMS2 pour activer l’installation."
+            installStatus.Text = gameRunning ? $"Fermez {profile.Name} pour activer l’installation."
                 : !canInstall ? profile switch
                 {
                     Automobilista2Profile => intent == LiveryDeliveryIntent.Install
@@ -414,8 +455,9 @@ public partial class MainWindow
                 : paint == null ? "Corrigez les points signalés par le préflight pour installer la livrée." : "";
             if (gameRunning && !gameCloseCheck.IsEnabled) gameCloseCheck.Start();
             if (!gameRunning) gameCloseCheck.Stop();
+            restore.IsEnabled = !gameRunning;
             restore.IsVisible = profile.CanInstall && (!profile.InstallAsNewFolder || profile is AssettoCorsaRallyProfile)
-                && (profile is not AssettoCorsaEvoProfile || project.AceEvo?.CarGuid != null && evoRoot != null)
+                && (profile is not AssettoCorsaEvoProfile || deliveryProject.AceEvo?.CarGuid != null && evoRoot != null)
                 && (profile is not Automobilista2Profile || project.Ams2Slot.HasValue && project.Ams2Slot == deliveryProject.Ams2Slot);
         }
 
@@ -503,14 +545,14 @@ public partial class MainWindow
                 Slot = deliveryProject.Ams2Slot, Observation = deliveryProject.Ams2ObservedSlot,
                 Variant = SelectedLiveryVariant(project, variant)?.Name
             };
-            if (previous.Backup != null && (!string.Equals(previous.Root, draft.Root, StringComparison.OrdinalIgnoreCase) || previous.Slot != draft.Slot
+            if (previous.Backup != null && (!SameAms2Root(previous.Root, draft.Root) || previous.Slot != draft.Slot
                 || previous.Observation != draft.Observation || previous.Variant != draft.Variant))
                 draft = draft with { Step = Ams2InstallStep.Slot, Backup = null, ThumbnailBackup = null, ThumbnailSource = null };
             if (draft.Step >= Ams2InstallStep.Install && draft.Slot == null)
                 draft = draft with { Step = Ams2InstallStep.Slot };
             if (draft.Step > Ams2InstallStep.Detect && inlineAms2Root == null)
                 draft = draft with { Step = Ams2InstallStep.Detect };
-            return draft != previous ? SaveAms2Progress(document, project, draft) : "";
+            return draft != previous ? SaveAms2Progress(document, deliveryProject, draft) : "";
         }
 
         try
@@ -522,21 +564,25 @@ public partial class MainWindow
                 await ShowMessage("Reprise de l’installation AMS2", manualDraftWarning.Trim());
             if (action == "guided")
             {
-                OpenLiveryDeliveryCore(LiveryDeliveryIntent.Install);
+                OpenLiveryDeliveryCore(LiveryDeliveryIntent.Install, rallyDraft: profile is AssettoCorsaRallyProfile
+                    ? new(installRoot, selectedVariant, materials) : null,
+                    evoDraft: profile is AssettoCorsaEvoProfile ? new(deliveryProject.AceEvo, selectedVariant, materials) : null,
+                    lmuDraft: profile is LeMansUltimateProfile ? new(installRoot, selectedVariant) : null);
                 return;
             }
             var master = selectedVariant == null;
             string? key = null;
-            if (action != null && master)
+            if (action != null && master && (!manualAms2 || project.Vehicle == deliveryProject.Vehicle))
             {
                 try { key = LiveryGuideJournal.Key(document); }
                 catch (InvalidDataException) { /* Legacy documents may export without local guide tracking. */ }
             }
             if (action == "restore")
             {
-                if (profile is AssettoCorsaEvoProfile) await TransferAceEvo(document, project, null, null, restore: true, key);
+                if (profile is AssettoCorsaEvoProfile) await TransferAceEvo(document, deliveryProject, null, null, restore: true, key);
                 else if (profile is LibreCorsaProfile libreCorsa) await TransferLibreCorsa(document, project, libreCorsa, null, key);
-                else await RestoreLivery(document, project, profile, key, selectedVariant, inlineAms2Root ?? installRoot);
+                else await RestoreLivery(document, project, profile, key, selectedVariant, inlineAms2Root ?? installRoot,
+                    manualAms2 ? deliveryProject : null);
                 return;
             }
             if (action == "preview" && paint != null && profile is Automobilista2Profile ams2Preview
@@ -645,7 +691,7 @@ public partial class MainWindow
                     : UpdateGuideEvidence(document, key, log => log with { Export = new(DateTimeOffset.Now, exportDescription) });
                 await ShowMessage("Livrée exportée", folder + "\n\n" + profile.Status + warning);
             }
-            else if (profile is AssettoCorsaEvoProfile) await TransferAceEvo(document, project, paint, materials, restore: false, key);
+            else if (profile is AssettoCorsaEvoProfile) await TransferAceEvo(document, deliveryProject, paint, materials, restore: false, key);
             else if (profile is LibreCorsaProfile libreCorsa) await TransferLibreCorsa(document, project, libreCorsa, paint, key);
             else await InstallLivery(document, project, deliveryProject, profile, paint, regions, materials, key, bc3, selectedVariant,
                 inlineAms2Root ?? installRoot);
@@ -734,7 +780,7 @@ public partial class MainWindow
                 "Fermez AMS2. Les fichiers précédents seront conservés dans une sauvegarde, accessible par Restaurer une version.")) return;
             if (!ReferenceEquals(document.Livery, source)) return;
             var receipt = await CommitAms2Transfer(root, build, car, project, slot, destination, transfer, bc3);
-            if (ReferenceEquals(document.Livery, source) && project != source)
+            if (ReferenceEquals(document.Livery, source) && source.Vehicle == project.Vehicle && project != source)
             {
                 UpdateLiveryMetadata(document, project, "Slot de livrée AMS2");
                 if (key != null)
@@ -760,13 +806,7 @@ public partial class MainWindow
                 : "Fermez Rally. La version précédente sera sauvegardée et accessible via Restaurer une version.";
             if (!await ConfirmGuideInstall(project, target.Path, files.Keys, before, "", restoration)
                 || !ReferenceEquals(document.Livery, source)) return;
-            var result = await RunLiveryIo(() =>
-            {
-                RallyDelivery.EnsureGameClosed();
-                var backup = RallyDelivery.Install(destination, target, files);
-                LiveryDelivery.VerifyExport(target.Path, files);
-                return backup;
-            });
+            var result = await RunLiveryIo(() => RallyDelivery.Commit(destination, target, files));
             await CompleteGuideInstall(document, project, key, target.Path + (result == null ? "" : "\nSauvegarde · " + result));
             return;
         }
@@ -795,9 +835,10 @@ public partial class MainWindow
         await CompleteGuideInstall(document, project, key, destination + details);
     }
 
-    private async Task RestoreLivery(Document document, LiveryProject project, LiveryGameProfile profile, string? key, string? variant,
-        string? selectedRoot)
+    private async Task RestoreLivery(Document document, LiveryProject source, LiveryGameProfile profile, string? key, string? variant,
+        string? selectedRoot, LiveryProject? target = null)
     {
+        var project = target ?? source;
         var destination = await PickLiveryDestination(project, profile, restoring: true, selectedRoot: selectedRoot);
         if (destination == null) return;
         var rally = profile is AssettoCorsaRallyProfile
@@ -810,10 +851,10 @@ public partial class MainWindow
         var backup = rally == null
             ? await SelectLiveryBackup(destination, fileSets, project)
             : await PickLiveryDirectory("Dossier ODL-Sauvegarde à restaurer", rally.Path);
-        if (backup == null || !ReferenceEquals(document.Livery, project)) return;
+        if (backup == null || !ReferenceEquals(document.Livery, source)) return;
         if (rally != null && !await ConfirmAsync("Restaurer la livrée précédente", backup + "\n\nDestination\n" + rally.Path
             + "\n\nFermez le jeu. La version courante sera conservée dans une nouvelle sauvegarde.", "Restaurer", 360)) return;
-        if (!ReferenceEquals(document.Livery, project)) return;
+        if (!ReferenceEquals(document.Livery, source)) return;
         var recovery = await RunLiveryIo(() =>
         {
             if (profile is Automobilista2Profile) Ams2SlotCatalog.EnsureGameClosed();
@@ -875,7 +916,7 @@ public partial class MainWindow
         if (!ReferenceEquals(document.Livery, source)) return;
         var installed = FindAms2Progress(document, project, root, build, destination, profile.Car!, slot);
         var receipt = await CommitAms2Transfer(root, build, profile.Car!, project, slot, destination, transfer);
-        if (ReferenceEquals(document.Livery, source) && project != source)
+        if (ReferenceEquals(document.Livery, source) && source.Vehicle == project.Vehicle && project != source)
             UpdateLiveryMetadata(document, project, "Slot de livrée AMS2");
         var warning = installed == null ? "" : SaveAms2Progress(document, project,
             installed with { ThumbnailSource = null, ThumbnailBackup = receipt });
@@ -884,16 +925,46 @@ public partial class MainWindow
 
     private static void ValidateAms2InstallTarget(string root, string build, Ams2Vehicle car, LiveryProject project, int slot)
     {
-        if (Ams2SlotCatalog.ReadBuild(root) != build
-            || !Ams2SlotCatalog.Read(root, car, project.Ams2ObservedSlot).Any(item => item.Id == slot))
+        if (project.Game != "ams2" || Ams2Vehicle.Find(project.Vehicle) != car || project.Ams2Slot != slot)
+            throw new IOException("Le véhicule ou la destination a changé.");
+        ValidateAms2Slot(root, build, car, project.Ams2ObservedSlot, slot);
+    }
+
+    private static void ValidateAms2Slot(string root, string build, Ams2Vehicle car, Ams2SlotObservation? observation, int slot)
+    {
+        if (string.IsNullOrEmpty(build) || Ams2SlotCatalog.ReadBuild(root) != build
+            || !Ams2SlotCatalog.Read(root, car, observation).Any(item => item.Id == slot))
             throw new IOException("L’installation AMS2 ou le slot a changé. Vérifiez la cible dans Installer la livrée.");
         Ams2GameLiveries.EnsureVerifiedForWrite(root, car, slot);
     }
 
-    private Task<string> CommitAms2Transfer(string root, string build, Ams2Vehicle car, LiveryProject project, int slot,
-        string destination, Ams2Overrides.Transfer transfer, Bc3Export? bc3 = null) => RunLiveryIo(() =>
+    private Task<string> CommitAms2Transfer(string root, string build, Ams2Vehicle car, LiveryProject? project, int slot,
+        string destination, Ams2Overrides.Transfer transfer, Bc3Export? bc3 = null,
+        Ams2ReceivedLivery.Selection? received = null, Ams2SlotObservation? observation = null) => RunLiveryIo(() =>
     {
-        ValidateAms2InstallTarget(root, build, car, project, slot);
+        string expected;
+        if (received != null && received.Car == car && project == null)
+        {
+            received.CheckSource(destination, slot);
+            ValidateAms2Slot(root, build, car, observation, slot);
+            expected = Automobilista2Profile.OverrideDirectory(root, car);
+            if (transfer.Files.ContainsKey(Ams2Overrides.InstallationNames(slot, car)[0]))
+            {
+                var current = Ams2Overrides.Prepare(expected, slot, received.Item.Body, received.Item.Preview, car, observation);
+                if (transfer.Files.Count != current.Files.Count || transfer.Files.Any(pair =>
+                    !current.Files.TryGetValue(pair.Key, out var bytes) || !bytes.AsSpan().SequenceEqual(pair.Value)))
+                    throw new IOException("Les fichiers de destination ont changé. Vérifiez la livrée à remplacer.");
+            }
+        }
+        else
+        {
+            if (project == null || received != null) throw new IOException("Source de livrée incohérente.");
+            ValidateAms2InstallTarget(root, build, car, project, slot);
+            expected = new Automobilista2Profile(car).Destination(root, project);
+        }
+        if (!string.Equals(Path.GetFullPath(expected),
+            Path.GetFullPath(destination), StringComparison.OrdinalIgnoreCase))
+            throw new IOException("La destination ne correspond plus au véhicule sélectionné.");
         bc3?.Verify(destination);
         Ams2SlotCatalog.EnsureGameClosed();
         return LiveryDelivery.Install(destination, transfer.Files, transfer.Expected);
@@ -1223,7 +1294,7 @@ public partial class MainWindow
         };
         body.Children.Add(ready);
         var error = LiveryLabel("");
-        if (ams2Vehicle != null && (Ams2Vehicle.TemplateOwner(project.Template) != ams2Vehicle
+        if (ams2Vehicle != null && (Ams2Vehicle.TemplateOwner(project.Template) != ams2Vehicle.AtlasOwner
             || ams2Vehicle.Package != null && project.OfficialTemplateHash != ams2Vehicle.OfficialPsdHash))
         {
             body.Children.Add(LiveryButton("Vérifier le template associé…", async () =>
@@ -1234,7 +1305,7 @@ public partial class MainWindow
                 try
                 {
                     var vehicle = WorkshopCatalog.Resolve(project.Game, project.VehicleClass, project.Vehicle);
-                    if (Ams2Vehicle.TemplateOwner(path) != ams2Vehicle)
+                    if (Ams2Vehicle.TemplateOwner(path) != ams2Vehicle.AtlasOwner)
                         throw new InvalidDataException(WorkshopCatalog.Ams2TemplateConflict(vehicle, path)
                             ?? $"Choisissez le template BODY Reiza de la {vehicle.Label}.");
                     var (guide, digest) = await Task.Run(() =>

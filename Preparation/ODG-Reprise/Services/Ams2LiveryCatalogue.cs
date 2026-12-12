@@ -34,9 +34,9 @@ internal static class Ams2LiveryCatalogue
         DateTimeOffset FetchedUtc, Dedicated? Server, string Source, Entry[] Entries);
 
     // Numeric IDs and class tokens reported by Reiza's server, bound to existing ODL BODY profiles.
-    // The LMP2 Gen1 Oreca (440916666) has no qualified BODY profile here.
     private static (int Id, string Class) Identity(Ams2Vehicle car) => car.Id switch
     {
+        "oreca_07_g1" => (440916666, "LMP2_Gen1"),
         "oreca_07" => (-484149203, "LMP2"),
         "mercedes_amg_gt3_evo" => (160008140, "GT3_Gen2"),
         "mclaren_720s_gt3_evo" => (-1026941607, "GT3_Gen2"),

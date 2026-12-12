@@ -78,7 +78,7 @@ internal sealed record Automobilista2Profile(Ams2Vehicle? Car, bool IsGameSelect
     }
 
     internal static string OverrideDirectory(string root, Ams2Vehicle? car = null) =>
-        Path.Combine(root, "Vehicles", "Textures", "CustomLiveries", "Overrides", (car ?? Ams2Vehicle.Mercedes).Id);
+        Path.Combine(root, "Vehicles", "Textures", "CustomLiveries", "Overrides", (car ?? Ams2Vehicle.Mercedes).AtlasOwner.Id);
     internal override (int Width, int Height) OutputSize(LiveryProject project) =>
         Car == null ? base.OutputSize(project) : (Car.BodyWidth, Car.BodyHeight);
     private string ConfigurationName => Car == Ams2Vehicle.Mercedes ? "override.xml" : Car!.UserFile;
@@ -114,7 +114,7 @@ internal sealed record Automobilista2Profile(Ams2Vehicle? Car, bool IsGameSelect
             && !string.Equals(project.VehicleClass, category.Id, StringComparison.OrdinalIgnoreCase)
             && !(Car == Ams2Vehicle.Mercedes && project.VehicleClass == "GT3"))
             return $"La catégorie {project.VehicleClass} ne correspond pas à la {vehicle.Label} ({category.Name}).";
-        if (Car.OfficialPsdHash != null && Ams2Vehicle.TemplateOwner(project.Template) != Car)
+        if (Car.OfficialPsdHash != null && Ams2Vehicle.TemplateOwner(project.Template) != Car.AtlasOwner)
             return $"Identité du template UV non vérifiée pour la {vehicle.Label}. Associez son gabarit BODY Reiza.";
         if (Car.Package != null && project.OfficialTemplateHash != Car.OfficialPsdHash)
             return $"Associez le PSD officiel Reiza de la {vehicle.Label} pour activer son export natif.";
@@ -201,10 +201,13 @@ internal sealed record LeMansUltimateProfile() : LiveryGameProfile("lmu", "Le Ma
 {
     internal static readonly string ShowroomDirectory = Path.Combine("UserData", "Liveries");
     internal override bool CanExport => true;
-    internal override string[] TextureNames(LiveryProject project) => ["customskin.tga", "customskin_region.tga"];
+    internal const string Body = "customskin.tga", Region = "customskin_region.tga";
+    internal static string[] Pair => [Body, Region];
+    internal override string[] TextureNames(LiveryProject project) => Pair;
     internal override string? DetectRoot()
     {
         if (!OperatingSystem.IsWindows()) return null;
+        if (WorkshopCatalog.SteamInstallation(Id) is { } steam && IsGameRoot(steam.Root)) return steam.Root;
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
             "Steam", "steamapps", "common", "Le Mans Ultimate");
         return IsGameRoot(root) ? root : null;
@@ -213,9 +216,12 @@ internal sealed record LeMansUltimateProfile() : LiveryGameProfile("lmu", "Le Ma
     private static bool IsGameRoot(string root) => File.Exists(Path.Combine(root, "start_protected_game.exe"))
         && Directory.Exists(Path.Combine(root, "Support", "LiveryTemplates"));
 
-    internal override string Destination(string root, LiveryProject project)
+    internal override string Destination(string root, LiveryProject project) => Showroom(root);
+    internal static string Showroom(string root)
     {
         if (!IsGameRoot(root)) throw new IOException("Choisissez la racine Steam de Le Mans Ultimate.");
+        LiveryDelivery.CheckDirectory(root);
+        LiveryDelivery.CheckDirectory(Path.Combine(root, "UserData"));
         var destination = Path.Combine(root, ShowroomDirectory);
         if (!Directory.Exists(destination))
             throw new IOException("Ouvrez le showroom LMU pour préparer UserData/Liveries.");
@@ -249,9 +255,9 @@ internal sealed record LeMansUltimateProfile() : LiveryGameProfile("lmu", "Le Ma
 
     internal override Dictionary<string, byte[]> Encode(LiveryProject project, byte[] paint, ImagePixels? regions) => new(StringComparer.Ordinal)
     {
-        ["customskin.tga"] = LiveryTextures.Tga(project.Width, project.Height, paint,
+        [Body] = LiveryTextures.Tga(project.Width, project.Height, paint,
             rle: project.LmuShowroomFormat, alpha: true, topOrigin: !project.LmuShowroomFormat),
-        ["customskin_region.tga"] = LiveryTextures.Tga(project.Width, project.Height, regions!.Rgba,
+        [Region] = LiveryTextures.Tga(project.Width, project.Height, regions!.Rgba,
             rle: false, topOrigin: !project.LmuShowroomFormat)
     };
 }

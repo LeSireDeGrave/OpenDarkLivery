@@ -21,6 +21,9 @@ internal sealed record Ams2Vehicle(string Id, string CatalogId, string Name, str
         "AMS2_oreca_07_template", "9F1763DEF9A460C189781B0A26E75E9E0F0A64F9E9F4DD486B9E17BA141A1FBA",
         BodyHeight: 4096, AcceptObservedSlots: true, OfficialGuideScene: 5,
         OfficialGuideHash: "6D5848F816492DFF478AD1C901B825543DAD98AC819171A0DB17014130A1B198");
+    // The shared BODY atlas and distribution file do not imply shared overrides.
+    internal static readonly Ams2Vehicle OrecaGen1 = Oreca with { Id = "oreca_07_g1", CatalogId = "oreca-07-gen1" };
+    internal Ams2Vehicle AtlasOwner => this == OrecaGen1 ? Oreca : this;
     private static readonly Ams2Vehicle[] Supported = [Mercedes, McLaren, Oreca, .. ReadOfficialProfiles()];
     private static readonly Ams2Vehicle[] KnownTemplates =
     [
@@ -29,14 +32,14 @@ internal sealed record Ams2Vehicle(string Id, string CatalogId, string Name, str
     ];
 
     internal string UserFile => Id + ".xml";
-    internal string DistributionFile => Id + "_dist.xml";
+    internal string DistributionFile => AtlasOwner.Id + "_dist.xml";
     internal (int Width, int Height) AtlasSize => (GuideWidth ?? BodyWidth, GuideHeight ?? BodyHeight);
     internal static IReadOnlyList<Ams2Vehicle> Profiles => Supported;
 
     internal bool MatchesId(string id) =>
         id.Equals(Id, StringComparison.OrdinalIgnoreCase) || id.Equals(CatalogId, StringComparison.OrdinalIgnoreCase);
 
-    internal static Ams2Vehicle? Find(string id) => Supported.FirstOrDefault(car => car.MatchesId(id));
+    internal static Ams2Vehicle? Find(string id) => OrecaGen1.MatchesId(id) ? OrecaGen1 : Supported.FirstOrDefault(car => car.MatchesId(id));
 
     internal static Ams2Vehicle? TemplateOwner(string path)
     {

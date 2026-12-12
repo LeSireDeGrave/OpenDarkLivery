@@ -136,6 +136,10 @@ internal static class AceEvoGarage
 
     internal static string? NativeId(string catalogId) =>
         Models.FirstOrDefault(row => row.Catalog == catalogId || row.Model == catalogId).Model;
+    internal static string? ModelHint(string name) =>
+        Models.FirstOrDefault(row => string.Equals(row.Model, name, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(row.Catalog, name, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(row.Template, name, StringComparison.OrdinalIgnoreCase)).Model;
     internal static string? TemplateFolder(string catalogId) =>
         Models.FirstOrDefault(row => row.Catalog == catalogId || row.Model == catalogId).Template;
 

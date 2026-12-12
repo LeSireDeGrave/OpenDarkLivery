@@ -91,6 +91,43 @@ internal static class LiveryGuideJournal
     internal static void SaveStep(Guid id, LiveryProject project, int step) =>
         Update(id, PositionKey(project), log => log with { Step = step });
 
+    // Legacy projects described the common atlas as LMP2. A user choice belongs
+    // to this document and atlas only, never to every Oreca or to the PSD.
+    internal static bool HasSharedOrecaAtlas(LiveryProject project) =>
+        project.Game == "ams2" && Ams2Vehicle.Oreca.MatchesId(project.Vehicle) && project.VehicleClass == "LMP2"
+        && project.GuideHash == Ams2Vehicle.Oreca.OfficialGuideHash
+        && Ams2Vehicle.TemplateOwner(project.Template) == Ams2Vehicle.Oreca;
+
+    internal static void SelectOrecaTarget(Guid id, LiveryProject project, Ams2Vehicle target)
+    {
+        if (!HasSharedOrecaAtlas(project) || target.AtlasOwner != Ams2Vehicle.Oreca)
+            throw new InvalidDataException("Gabarit incompatible avec cette variante de l’Oreca.");
+        Write(id, "ams2-target-" + PositionKey(project), target.Id);
+    }
+
+    internal static LiveryProject Ams2Target(Guid id, LiveryProject source)
+    {
+        if (!HasSharedOrecaAtlas(source)) return source;
+        var path = FilePath(id, "ams2-target-" + PositionKey(source));
+        if (!File.Exists(path)) return source;
+        var target = JsonSerializer.Deserialize<string>(File.ReadAllBytes(path));
+        if (target == Ams2Vehicle.Oreca.Id) return source;
+        if (target != Ams2Vehicle.OrecaGen1.Id) throw new InvalidDataException("Variante de l’Oreca inconnue.");
+        LiveryBasePaint Bind(LiveryBasePaint paint) =>
+            paint.Game == source.Game && paint.Vehicle == source.Vehicle && paint.GuideHash == source.GuideHash
+                ? paint with { Vehicle = target } : throw new InvalidDataException("Peinture incompatible avec le gabarit de l’Oreca.");
+        return source with { Vehicle = target, VehicleClass = "LMP2 Gen1", Ams2Slot = null, Ams2ObservedSlot = null,
+            Paint = source.Paint == null ? null : Bind(source.Paint), PaintCopies = source.PaintCopies?.Select(Bind).ToArray() };
+    }
+
+    internal static Ams2InstallProgress ReadReceived(Guid id)
+    {
+        var path = FilePath(id, "ams2-received");
+        return File.Exists(path) ? JsonSerializer.Deserialize<Ams2InstallProgress>(File.ReadAllBytes(path)) ?? new() : new();
+    }
+
+    internal static void SaveReceived(Guid id, Ams2InstallProgress progress) => Write(id, "ams2-received", progress);
+
     internal static Ams2InstallProgress ReadAms2Install(Guid id, LiveryProject project)
     {
         var path = FilePath(id, "ams2-install-" + PositionKey(project));

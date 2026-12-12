@@ -187,18 +187,12 @@ internal static class NativeWorkshopPsd
         }
 
         string? regionsPath = null;
-        var region = LmuRoot(index, "region") ?? LmuRoot(index, "regions");
-        if (region != null)
+        using (var raster = LmuRegions(path, index))
         {
-            var layers = ProtectionLayers(index, region).OrderBy(layer => layer.Scene).ToArray();
-            if (layers.Length == 5 && layers.All(LmuRasterSupported))
+            if (raster != null)
             {
-                using var raster = RenderLmuRegions(path, index, layers, canvasBounds);
-                if (raster != null)
-                {
-                    regionsPath = Path.Combine(folder, "regions.png");
-                    SavePng(raster, regionsPath);
-                }
+                regionsPath = Path.Combine(folder, "regions.png");
+                SavePng(raster, regionsPath);
             }
         }
         // Known season selection, with all regulatory parts and native region data intact.
@@ -221,6 +215,15 @@ internal static class NativeWorkshopPsd
             parts.Add(new(name, filename, bounds.Left, bounds.Top));
             return true;
         }
+    }
+
+    internal static SKBitmap? LmuRegions(string path, PsdTemplateIndex index)
+    {
+        var region = LmuRoot(index, "region") ?? LmuRoot(index, "regions");
+        if (region == null) return null;
+        var layers = ProtectionLayers(index, region).OrderBy(layer => layer.Scene).ToArray();
+        return layers.Length == 5 && layers.All(LmuRasterSupported)
+            ? RenderLmuRegions(path, index, layers, new(0, 0, index.Width, index.Height)) : null;
     }
 
     private static bool LmuRasterSupported(PsdTemplateLayer layer) => layer.Blend == "norm" && !layer.Clipped;

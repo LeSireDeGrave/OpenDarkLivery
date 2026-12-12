@@ -20,9 +20,27 @@ internal static class Ams2Overrides
     internal sealed record Transfer(Dictionary<string, byte[]> Files, Dictionary<string, string?> Expected, string? PreviousBody);
     internal sealed record BodySource(string RelativePath, byte[] Bytes);
 
+    internal static bool HasInstalledBody(string directory, Ams2Vehicle car, int slot)
+    {
+        var entries = ReadUserEntries(directory, car).Where(e =>
+            int.TryParse((string?)e.Attribute("LIVERY"), NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+            && id == slot).ToArray();
+        if (entries.Length != 1) return false;
+        var bodies = entries[0].Elements("TEXTURE").Where(t =>
+            string.Equals((string?)t.Attribute("NAME"), "BODY", StringComparison.OrdinalIgnoreCase)).ToArray();
+        return bodies.Length == 1 && string.Equals((string?)bodies[0].Attribute("PATH"), BodyName(slot, car), StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool HasInstalledPreview(string directory, Ams2Vehicle car, int slot) =>
+        ReadUserEntries(directory, car).SingleOrDefault(e => (string?)e.Attribute("LIVERY") ==
+            slot.ToString(CultureInfo.InvariantCulture))?.Elements("PREVIEWIMAGE").SingleOrDefault()?.Attribute("PATH")?.Value
+            .Equals(PreviewName(slot, car), StringComparison.OrdinalIgnoreCase) == true;
+
     internal static BodySource ReadBodySource(string directory, int slot, Ams2Vehicle car)
     {
         var document = Read(Path.Combine(directory, car.UserFile));
+        var installed = car == Ams2Vehicle.McLaren && HasInstalledBody(directory, car, slot);
+        if (installed) document = OriginalBodyXml(directory, car, slot);
         var matches = document.Root?.Elements("LIVERY_OVERRIDE")
             .Where(entry => (string?)entry.Attribute("LIVERY") == slot.ToString(CultureInfo.InvariantCulture))
             .Where(HasBody).ToArray();
@@ -44,7 +62,51 @@ internal static class Ams2Overrides
         var first = LiveryDds.ReadBc3(bytes)[0];
         if ((first.Width, first.Height) != (4096, 6144))
             throw new InvalidDataException($"Dimensions du BODY d’origine incompatibles avec la {car.Name}.");
+        if (installed)
+        {
+            var active = LocalBodyPath(directory, [BodyName(slot, car)]);
+            if (new FileInfo(active).Length != bytes.Length) throw new InvalidDataException("Le BODY installé a changé de format.");
+            LiveryDds.VerifyBc3Reference(bytes, File.ReadAllBytes(active));
+        }
         return new(Path.Combine(parts), bytes);
+    }
+
+    // Never paint over a previous BC3 export. Walk back from both active fingerprints
+    // to the verified pre-install XML, then load the native DDS still referenced there.
+    private static XDocument OriginalBodyXml(string directory, Ams2Vehicle car, int slot)
+    {
+        const string failure = "Restaurez le BODY d’origine du slot. Sa sauvegarde ne peut pas être vérifiée.";
+        var body = BodyName(slot, car);
+        var xml = car.UserFile;
+        var active = LiveryDelivery.Inspect(directory, [body, xml]);
+        var receipts = LiveryDelivery.ReadAms2History(directory, RestorationSets(slot, car));
+        var seen = new HashSet<(string?, string?)>();
+        var bodyHash = active[body];
+        var xmlHash = active[xml];
+        while (bodyHash != null && xmlHash != null && seen.Add((bodyHash, xmlHash)))
+        {
+            var candidates = receipts.Where(item =>
+                item.After[xml] == xmlHash && item.After.GetValueOrDefault(body, bodyHash) == bodyHash
+                && (item.Before[xml] != xmlHash || item.Before.GetValueOrDefault(body, bodyHash) != bodyHash))
+                .DistinctBy(item => (item.Before[xml], item.Before.GetValueOrDefault(body, bodyHash))).Take(2).ToArray();
+            if (candidates.Length != 1) break;
+            var prior = candidates[0];
+            xmlHash = prior.Before[xml];
+            var previousXml = Path.Combine(prior.Path, xml);
+            if (xmlHash == null || LiveryDelivery.Fingerprint(previousXml) != xmlHash) break;
+            if (prior.Before.TryGetValue(body, out var previousBody))
+            {
+                bodyHash = previousBody;
+                if (bodyHash == null)
+                {
+                    var document = Read(previousXml);
+                    if (LiveryDelivery.Fingerprint(previousXml) == xmlHash) return document;
+                    break;
+                }
+                if (LiveryDelivery.Fingerprint(Path.Combine(prior.Path, body)) != bodyHash) break;
+            }
+        }
+        throw new InvalidDataException(failure);
     }
 
     internal static void RefuseBc1OverBc3(string directory, int slot, Ams2Vehicle car)
@@ -88,15 +150,15 @@ internal static class Ams2Overrides
     }
 
     internal static string[] InstallationNames(int slot, Ams2Vehicle? car = null) =>
-        [BodyName(slot), (car ?? Ams2Vehicle.Mercedes).UserFile];
+        [BodyName(slot, car), (car ?? Ams2Vehicle.Mercedes).UserFile];
 
-    internal static string[] PreviewInstallationNames(int slot, Ams2Vehicle car) => [PreviewName(slot), car.UserFile];
+    internal static string[] PreviewInstallationNames(int slot, Ams2Vehicle car) => [PreviewName(slot, car), car.UserFile];
 
     internal static string[][] RestorationSets(int slot, Ams2Vehicle? car = null)
     {
         car ??= Ams2Vehicle.Mercedes;
         var preview = PreviewInstallationNames(slot, car);
-        return [InstallationNames(slot, car), preview, [BodyName(slot), .. preview]];
+        return [InstallationNames(slot, car), preview, [BodyName(slot, car), .. preview]];
     }
 
     internal static Transfer Prepare(string directory, int slot, byte[] dds, byte[]? preview = null,
@@ -118,8 +180,8 @@ internal static class Ams2Overrides
         var userFile = car.UserFile;
         if (preview != null) Ams2Preview.Validate(preview);
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        var bodyName = export ? "body.dds" : BodyName(slot);
-        var previewName = export ? Ams2Preview.ExportName : PreviewName(slot);
+        var bodyName = export ? "body.dds" : BodyName(slot, car);
+        var previewName = export ? Ams2Preview.ExportName : PreviewName(slot, car);
         if (dds != null)
         {
             if (car == Ams2Vehicle.McLaren) LiveryDds.VerifyBc3Reference(ReadBodySource(directory, slot, car).Bytes, dds);
@@ -140,7 +202,7 @@ internal static class Ams2Overrides
             // The active user file always uses the strict parser and keeps its comments.
             document = ReadDistributionWithoutExamples(source);
         }
-        catch (XmlException) when (expected[userFile] == null && car == Ams2Vehicle.Oreca
+        catch (XmlException) when (expected[userFile] == null && car.AtlasOwner == Ams2Vehicle.Oreca
             && WorkshopAsset.Read(source, "XML Reiza").Sha256 ==
                 "CD6F712326D3DF69613359B95B212E3C612B7A2EDA489CD437AE2E161F0CD279")
         {
@@ -260,8 +322,9 @@ internal static class Ams2Overrides
         string.Equals((string?)texture.Attribute("NAME"), "BODY", StringComparison.OrdinalIgnoreCase)
         && !string.IsNullOrWhiteSpace((string?)texture.Attribute("PATH"))) == 1;
 
-    private static string BodyName(int slot) => "odl-body-" + slot.ToString(CultureInfo.InvariantCulture) + ".dds";
-    private static string PreviewName(int slot) => "odl-preview-" + slot.ToString(CultureInfo.InvariantCulture) + ".dds";
+    private static string Prefix(Ams2Vehicle? car) => car == Ams2Vehicle.OrecaGen1 ? "odl-g1-" : "odl-";
+    private static string BodyName(int slot, Ams2Vehicle? car) => Prefix(car) + "body-" + slot.ToString(CultureInfo.InvariantCulture) + ".dds";
+    private static string PreviewName(int slot, Ams2Vehicle car) => Prefix(car) + "preview-" + slot.ToString(CultureInfo.InvariantCulture) + ".dds";
 
     private static bool SamePath(string? relative, string name)
     {

@@ -14,6 +14,59 @@ internal static class Ams2GameLiveries
     private const int MaxIndexBytes = 512 * 1024;
     internal sealed record Row(int Id, string? Name, string? RaceNumber, string? SeenOverride,
         string Evidence, string? Thumbnail = null, string? Screenshot = null);
+    internal sealed record Destination(Row? Observation, Ams2LiveryCatalogue.Entry? Candidate, int? Slot, string? Active)
+    {
+        internal string Title => Active ?? Candidate?.Name ?? (Observation?.SeenOverride == null ? Observation?.Name : null)
+            ?? (Observation?.RaceNumber is { Length: > 0 } number ? $"Livrée n° {number}" : "Livrée AMS2");
+    }
+
+    // Server IDs and selector IDs are different namespaces. Keep unpaired
+    // entries selectable without ever turning the server ID into an XML slot.
+    internal static IReadOnlyList<Destination> Destinations(IReadOnlyList<Row> verified,
+        IReadOnlyList<Ams2LiveryCatalogue.Entry> entries, IReadOnlyDictionary<int, string> custom)
+    {
+        var result = new List<Destination>();
+        var available = verified.Where(row => row.SeenOverride == null).ToArray();
+        var used = new HashSet<int>();
+        foreach (var entry in entries)
+        {
+            var matches = available.Where(row => row.Name == entry.Name ||
+                entry.Number != null && row.RaceNumber == entry.Number).ToArray();
+            Row? match = null;
+            if (matches.Length == 1 && entries.Count(other => other.Name == matches[0].Name ||
+                other.Number != null && other.Number == matches[0].RaceNumber) == 1
+                && (matches[0].RaceNumber == null || entry.Number == null || matches[0].RaceNumber == entry.Number))
+            {
+                match = matches[0];
+                used.Add(match.Id);
+            }
+            result.Add(new(match, entry, match?.Id, match == null ? null : custom.GetValueOrDefault(match.Id)));
+        }
+        foreach (var row in verified.Where(row => used.Add(row.Id)))
+            result.Add(new(row, null, row.Id, custom.GetValueOrDefault(row.Id)));
+        foreach (var pair in custom.Where(pair => !used.Contains(pair.Key)))
+            result.Add(new(null, null, pair.Key, pair.Value));
+        return result;
+    }
+
+    internal static void Confirm(string root, Ams2Vehicle car, Ams2LiveryCatalogue.Game game,
+        Destination selection, int id)
+    {
+        if (game != Ams2LiveryCatalogue.ReadGame(root) || selection.Slot != null && selection.Slot != id)
+            throw new IOException("La version ou l’identifiant ne correspond pas à la livrée choisie.");
+        if (!car.AcceptObservedSlots && !Ams2SlotCatalog.Read(root, car).Any(slot => slot.Id == id))
+            throw new IOException("Ce slot n’est pas compatible avec le profil BODY de ce véhicule.");
+        var known = Read(game, car).SingleOrDefault(row => row.Id == id);
+        var candidate = selection.Candidate;
+        if (candidate == null && known != null) return;
+        if (candidate != null && (known?.SeenOverride != null
+            || known?.RaceNumber is { Length: > 0 } number && candidate.Number != number
+            || known?.Name is { Length: > 0 } name && name != candidate.Name))
+            throw new IOException("Cet identifiant correspond déjà à une autre livrée du jeu.");
+        Record(root, car, game, [new(id, candidate?.Name ?? selection.Active, candidate?.Number,
+            selection.Active, "Identifiant confirmé dans le sélecteur AMS2", known?.Thumbnail, known?.Screenshot)]);
+    }
+
     internal sealed record Index(int Schema, Ams2LiveryCatalogue.Game Game, string Variant, Row[] Rows,
         string? Vehicle = null);
 
@@ -32,6 +85,8 @@ internal static class Ams2GameLiveries
             return [];
         if (index.Rows.Any(row => row == null || !Valid(row)) || index.Rows.Select(row => row.Id).Distinct().Count() != index.Rows.Length)
             throw new InvalidDataException("Le relevé des livrées AMS2 contient une entrée invalide.");
+        if (car == Ams2Vehicle.OrecaGen1 && VariantIssue(car, game, index.Rows) is { } issue)
+            throw new InvalidDataException(issue);
         return index.Rows;
     }
 
@@ -56,7 +111,12 @@ internal static class Ams2GameLiveries
 
     internal static string? VariantIssue(Ams2Vehicle car, Ams2LiveryCatalogue.Game game, IReadOnlyList<Row> rows)
     {
-        if (car != Ams2Vehicle.Oreca || game is not { Build: "25391793", Version: "1.6.9.96" }) return null;
+        if (game is not { Build: "25391793", Version: "1.6.9.96" }) return null;
+        if (car == Ams2Vehicle.OrecaGen1)
+            return rows.Any(row => row.Id is < 51 or > 56 || row.SeenOverride == null
+                && !string.IsNullOrWhiteSpace(row.RaceNumber) && row.RaceNumber != Gen1Numbers[row.Id - 51])
+                ? "L’identifiant ou le numéro ne correspond pas au sélecteur de l’Oreca 07 LMP2 Gen 1." : null;
+        if (car != Ams2Vehicle.Oreca) return null;
         if (MatchesObservedGen1(rows))
             return "Ce relevé correspond à l’Oreca 07 LMP2 Gen1. Choisissez l’Oreca 07 dans la catégorie LMP2.";
         // Check each ambiguous page independently of the rest of the batch.

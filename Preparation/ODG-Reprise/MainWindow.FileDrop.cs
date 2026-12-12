@@ -31,19 +31,25 @@ public partial class MainWindow
             return new(FileDropAction.Reject, "Terminez l'opération en cours avant de déposer des fichiers.");
         var items = e.DataTransfer.TryGetFiles();
         if (items == null || items.Length == 0) return new(FileDropAction.Reject, "Déposez un fichier local.");
-        if (items.Any(item => item is IStorageFolder))
-            return new(FileDropAction.Reject, "Le glisser-déposer de dossiers n'est pas encore pris en charge.");
         if (items.Any(item => !item.Path.IsAbsoluteUri || !item.Path.IsFile || item.Path.IsUnc ||
             !string.IsNullOrEmpty(item.Path.Host) && item.Path.Host != "localhost" || item.TryGetLocalPath() == null))
             return new(FileDropAction.Reject, "Seuls les fichiers locaux sont pris en charge.");
         paths = items.Select(item => item.TryGetLocalPath()!).ToArray();
+        if (items.Any(item => item is IStorageFolder) && !IsReceivedDrop(paths))
+            return new(FileDropAction.Reject, "Déposez un seul dossier de livrée LMU, Rally ou AC EVO à l’accueil.");
         if (refresh || _dragPaths == null || !_dragPaths.SequenceEqual(paths))
         {
             _dragPaths = paths;
-            _dragPlan = ImportExportService.CreateDefault().PlanFileDrop(paths);
+            _dragPlan = IsReceivedDrop(paths)
+                ? new(FileDropAction.Import, "Installer une livrée LMU, AMS2, Rally ou AC EVO")
+                : ImportExportService.CreateDefault().PlanFileDrop(paths);
         }
         return _dragPlan!;
     }
+
+    private bool IsReceivedDrop(string[] paths) => WorkshopStart.IsVisible && !MainMenu.IsVisible
+        && paths.Length == 1 && (Services.Ams2ReceivedLivery.Supports(paths[0]) || Services.RallyReceivedLivery.Supports(paths[0])
+            || Services.AceEvoReceivedLivery.Supports(paths[0]) || Services.LmuReceivedLivery.Supports(paths[0]));
 
     private void OnFileDragOver(object? sender, DragEventArgs e)
     {
@@ -80,7 +86,8 @@ public partial class MainWindow
             if (plan.Action == FileDropAction.Reject) { await ShowMessage("Dépôt refusé", plan.Message); return; }
             _fileOperationActive = true;
             e.DragEffects = DragDropEffects.Copy;
-            if (plan.Action == FileDropAction.Open) await OpenProjectAsync(suppliedPath: paths[0]);
+            if (IsReceivedDrop(paths)) await OpenReceivedLivery(paths[0]);
+            else if (plan.Action == FileDropAction.Open) await OpenProjectAsync(suppliedPath: paths[0]);
             else
             {
                 var at=e.GetPosition(CanvasViewport.InteractionSurface);

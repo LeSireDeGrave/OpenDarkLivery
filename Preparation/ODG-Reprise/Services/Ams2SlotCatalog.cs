@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using OpenDarkLivery.Candidate.Core;
 
 namespace OpenDarkLivery.Candidate.Services;
@@ -71,7 +72,18 @@ internal static class Ams2SlotCatalog
         var distribution = Path.Combine(directory, car.DistributionFile);
         if (!File.Exists(distribution))
             throw new IOException($"Le fichier de distribution AMS2 de la {car.Name} est absent.");
-        if (car.Package != null || car == Ams2Vehicle.Oreca) VerifyBodySpec(distribution, car);
+        if (car.Package != null || car.AtlasOwner == Ams2Vehicle.Oreca) VerifyBodySpec(distribution, car);
+        if (car == Ams2Vehicle.OrecaGen1)
+        {
+            var crd = Path.Combine(root, "Vehicles", car.AtlasOwner.Id, car.Id + ".crd");
+            var props = XDocument.Load(crd).Descendants("prop").Where(p => p.Attribute("data") != null).ToArray();
+            bool Matches(string name, string data) => props.Where(p => (string?)p.Attribute("name") == name)
+                .Select(p => (string?)p.Attribute("data")).SequenceEqual([data]);
+            if (!Matches("Name", "Oreca_07_G1") || !Matches("Vehicle Class", "LMP2_Gen1")
+                || !Matches("Vehicle Render Model", "Oreca_07.vhf")
+                || !File.Exists(Path.Combine(root, "PakFiles", "Vehicles", "Oreca_07_G1_Livery.bff")))
+                throw new IOException("La variante Oreca 07 LMP2 Gen 1 est introuvable dans cette installation.");
+        }
         return (build, directory);
     }
 

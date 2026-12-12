@@ -17,16 +17,16 @@ internal static class AceEvoTextures
     internal const string Detail = "EXT_Skin_D.png";
     internal const string Banner = "EXT_Banner_C.png";
     internal const string Thumbnail = "livery_thumbnail.png";
-    private const int MaxFile = 32_000_000;
-    private const int MaxPackage = 150_000_000;
-    private static readonly (string Property, string File)[] Pbr =
+    internal const int MaxFile = 32_000_000;
+    internal const int MaxPackage = 150_000_000;
+    internal static readonly (string Property, string File)[] Pbr =
     [
         ("roughness_replacement_texture_path", "EXT_Skin_R.png"),
         ("metalness_replacement_texture_path", "EXT_Skin_M.png"),
         ("clearcoat_replacement_texture_path", "EXT_Skin_CC.png"),
         ("clearcoat_roughness_replacement_texture_path", "EXT_Skin_CR.png")
     ];
-    private static readonly string[] Optional = [Detail, .. Pbr.Select(channel => channel.File), Banner, Thumbnail];
+    internal static readonly string[] Optional = [Detail, .. Pbr.Select(channel => channel.File), Banner, Thumbnail];
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
     internal static bool ValidDimension(int value) => value is > 0 and <= 4096 && (value & (value - 1)) == 0;
@@ -66,6 +66,30 @@ internal static class AceEvoTextures
         }
         foreach (var (name, data) in files)
             VerifyPng(name, data, project.Width, project.Height, target.NativeModel);
+        AddManifest(files, id);
+        return files;
+    }
+
+    // Black selects the painted pixels instead of the car's stock colour zones.
+    // The body PNG has already passed VerifyPng. Match its atlas without a second RGBA buffer.
+    internal static void EnsurePaintMask(Dictionary<string, byte[]> files)
+    {
+        if (files.ContainsKey(Detail)) return;
+        var color = files[Color];
+        int width = BinaryPrimitives.ReadInt32BigEndian(color.AsSpan(16));
+        int height = BinaryPrimitives.ReadInt32BigEndian(color.AsSpan(20));
+        if (!ValidDimension(width) || !ValidDimension(height))
+            throw new InvalidDataException("Dimensions du masque EVO invalides.");
+        using var space = SKColorSpace.CreateSrgb();
+        using var mask = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Opaque, space));
+        mask.Erase(SKColors.Black);
+        using var png = mask.Encode(SKEncodedImageFormat.Png, 100);
+        files.Add(Detail, png?.ToArray() ?? throw new IOException("Encodage du masque EVO impossible."));
+    }
+
+    internal static void AddManifest(Dictionary<string, byte[]> files, Guid id)
+    {
+        EnsurePaintMask(files);
         // Structure and field names follow Kunos' my_porsche sample. An empty path
         // or zero material override retains the game's source property.
         var body = Material("EXT_SKIN", Color, Detail);
@@ -73,8 +97,6 @@ internal static class AceEvoTextures
         files.Add(Manifest, JsonSerializer.SerializeToUtf8Bytes(new { car_guid = id, materials }, Indented));
         if (files.Values.Sum(data => (long)data.Length) > MaxPackage)
             throw new InvalidDataException("Le paquet AC EVO dépasse 150 Mo.");
-        return files;
-
         object Material(string batch, string color, string? detail)
         {
             var baseTextures = new Dictionary<string, object>
@@ -105,7 +127,7 @@ internal static class AceEvoTextures
         return image?.ToArray() ?? throw new IOException("Encodage du PNG AC EVO impossible.");
     }
 
-    private static void VerifyPng(string name, byte[] bytes, int atlasWidth, int atlasHeight, string? model)
+    internal static void VerifyPng(string name, byte[] bytes, int atlasWidth, int atlasHeight, string? model)
     {
         ReadOnlySpan<byte> header = bytes;
         if (header.Length is < 33 or > MaxFile || !header[..8].SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })
@@ -122,7 +144,7 @@ internal static class AceEvoTextures
         using var stream = new MemoryStream(bytes, writable: false);
         using var codec = SKCodec.Create(stream);
         using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
-        if (codec == null || codec.EncodedFormat != SKEncodedImageFormat.Png
+        if (codec == null || codec.EncodedFormat != SKEncodedImageFormat.Png || codec.FrameCount > 1
             || codec.GetPixels(bitmap.Info, bitmap.GetPixels()) != SKCodecResult.Success)
             throw new InvalidDataException($"{name} ne peut pas être décodé intégralement.");
         if (name.StartsWith("EXT_Skin_", StringComparison.Ordinal) && codec.Info.AlphaType != SKAlphaType.Opaque)

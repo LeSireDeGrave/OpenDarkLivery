@@ -63,8 +63,10 @@ l’utilisateur avant modification.
 ## Installation des livrées
 
 - Présenter le parcours guidé par défaut avec une action principale par
-  étape. Garder la commande **Je le fais manuellement** accessible et
-  conserver le véhicule et les choix encore valides lors du changement de mode.
+  étape. Les entrées **Installer ma livrée** et **J’ai une livrée** partagent
+  les étapes **Choisir**, **Installer** et **Visualiser** pour AMS2, Rally,
+  EVO et LMU. Garder **Mode manuel** accessible à chaque étape et conserver
+  le véhicule et les choix encore valides lors du changement de mode.
 - Pour AMS2, afficher la variante et le build avec les cartes. Juxtaposer
   le libellé original agrandi et le champ modifiable. Signaler les doublons
   et les lectures incertaines avant la validation groupée. Conserver le

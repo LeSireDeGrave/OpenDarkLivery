@@ -127,6 +127,25 @@ internal static class LiveryDelivery
         return matches.OrderByDescending(backup => backup.Date).ThenBy(backup => backup.Path, StringComparer.Ordinal).ToArray();
     }
 
+    internal sealed record Ams2Revision(string Path, IReadOnlyDictionary<string, string?> Before,
+        IReadOnlyDictionary<string, string?> After);
+
+    internal static List<Ams2Revision> ReadAms2History(string destination, string[][] allowed)
+    {
+        var revisions = new List<Ams2Revision>();
+        foreach (var backup in Directory.EnumerateDirectories(destination, BackupPrefix + "*"))
+        {
+            try
+            {
+                var receipt = ReadReceipt(destination, backup);
+                if (ReceiptNames(receipt, allowed) != null)
+                    revisions.Add(new(backup, receipt.Before, receipt.After));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
+        }
+        return revisions;
+    }
+
     internal static bool MatchesInstalledReceipt(string destination, string backup, string[][] allowed, string[]? superseded = null)
     {
         var receipt = ReadReceipt(destination, backup);

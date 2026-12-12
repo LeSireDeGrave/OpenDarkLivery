@@ -28,31 +28,12 @@ internal static class LiveryGuideTransfer
         {
             if (profile is AssettoCorsaEvoProfile)
             {
-                var car = AceEvoGarage.Find(root, project.AceEvo)
-                    ?? throw new IOException("SavedCar compatible manquant. " + AceEvoGarage.SaveHelp);
-                var folder = Directory.CreateDirectory(Path.Combine(sandbox.FullName, "ProfileData", car.Profile, "OpenData", "SavedCars")).FullName;
-                File.Copy(car.Path, Path.Combine(folder, Path.GetFileName(car.Path)));
-                var original = AceEvoDelivery.Inspect(sandbox.FullName, document, title, car.Id);
-                AceEvoDelivery.Install(sandbox.FullName, title, original, project.AceEvo!, files);
-                var first = AceEvoDelivery.Inspect(sandbox.FullName, document, title, car.Id);
-                LiveryDelivery.VerifyExport(first.Destination, files);
-                var backup = AceEvoDelivery.Install(sandbox.FullName, title, first, project.AceEvo!, files)
-                    ?? throw new IOException("Sauvegarde isolée manquante.");
-                var current = AceEvoDelivery.Inspect(sandbox.FullName, document, title, car.Id);
-                AceEvoDelivery.Restore(sandbox.FullName, title, current, backup, AceEvoDelivery.InspectBackup(sandbox.FullName, current, backup));
-                Same(first.Files!, AceEvoDelivery.Inspect(sandbox.FullName, document, title, car.Id).Files!);
+                VerifyEvoIn(sandbox.FullName, root, project.AceEvo, document, title, files);
                 return;
             }
             if (profile is AssettoCorsaRallyProfile)
             {
-                var rallyTarget = RallyDelivery.Inspect(sandbox.FullName, document, project.Vehicle);
-                RallyDelivery.Install(sandbox.FullName, rallyTarget, files);
-                LiveryDelivery.VerifyExport(rallyTarget.Path, files);
-                var first = RallyDelivery.Inspect(sandbox.FullName, document, project.Vehicle);
-                var backup = RallyDelivery.Install(sandbox.FullName, first, files)
-                    ?? throw new IOException("Sauvegarde Rally isolée manquante.");
-                RallyDelivery.Restore(first, backup);
-                Same(first.Files!, RallyDelivery.Inspect(sandbox.FullName, document, project.Vehicle).Files!);
+                VerifyRallyIn(sandbox.FullName, document, project.Vehicle, files);
                 return;
             }
             if (profile is LibreCorsaProfile)
@@ -86,13 +67,11 @@ internal static class LiveryGuideTransfer
 
                 Ams2Overrides.Transfer PrepareBody(byte[] texture)
                 {
+                    // Resolve BC3 provenance in the live directory, read-only. Installation
+                    // and rollback still run on the isolated copy with identical fingerprints.
                     if (ams2 == Ams2Vehicle.McLaren)
-                    {
-                        var reference = Ams2Overrides.ReadBodySource(destination, slot, ams2);
-                        var path = Path.Combine(target, reference.RelativePath);
-                        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                        File.WriteAllBytes(path, reference.Bytes);
-                    }
+                        return Ams2Overrides.Prepare(destination, slot, texture, files.GetValueOrDefault(Ams2Preview.ExportName),
+                            ams2, project.Ams2ObservedSlot);
                     return Ams2Overrides.Prepare(target, slot, texture, files.GetValueOrDefault(Ams2Preview.ExportName), ams2, project.Ams2ObservedSlot);
                 }
             }
@@ -101,29 +80,97 @@ internal static class LiveryGuideTransfer
         }
         finally { sandbox.Delete(recursive: true); }
 
-        static void TestWrite(string folder, IReadOnlyDictionary<string, byte[]> files, IReadOnlyDictionary<string, string?> before)
-        {
-            var backup = LiveryDelivery.Install(folder, files, before);
-            LiveryDelivery.VerifyExport(folder, files);
-            LiveryDelivery.Restore(folder, backup, files.Keys.ToArray());
-            Same(before, LiveryDelivery.Inspect(folder, before.Keys));
-        }
+    }
 
-        static void Same(IReadOnlyDictionary<string, string?> expected, IReadOnlyDictionary<string, string?> actual)
-        {
-            if (expected.Count != actual.Count || expected.Any(pair => !actual.TryGetValue(pair.Key, out var hash) || hash != pair.Value))
-                throw new IOException("La restauration isolée ne reproduit pas les empreintes d’origine.");
-        }
+    internal static void VerifyEvo(string root, AceEvoTarget target, Guid id, string title,
+        IReadOnlyDictionary<string,byte[]> files)
+    {
+        var sandbox = Directory.CreateTempSubdirectory("odl-evo-");
+        try { VerifyEvoIn(sandbox.FullName, root, target, id, title, files); }
+        finally { sandbox.Delete(recursive: true); }
+    }
 
-        static void CopyExisting(string folder, string target, IEnumerable<string> names)
+    private static void VerifyEvoIn(string directory, string? root, AceEvoTarget? target, Guid document,
+        string title, IReadOnlyDictionary<string,byte[]> files)
+    {
+        var car = AceEvoGarage.Find(root, target)
+            ?? throw new IOException("SavedCar compatible manquant. " + AceEvoGarage.SaveHelp);
+        var folder = Directory.CreateDirectory(Path.Combine(directory, "ProfileData", car.Profile, "OpenData", "SavedCars")).FullName;
+        File.Copy(car.Path, Path.Combine(folder, Path.GetFileName(car.Path)));
+        var original = AceEvoDelivery.Inspect(directory, document, title, car.Id);
+        AceEvoDelivery.Install(directory, title, original, target!, files);
+        var first = AceEvoDelivery.Inspect(directory, document, title, car.Id);
+        LiveryDelivery.VerifyExport(first.Destination, files);
+        var backup = AceEvoDelivery.Install(directory, title, first, target!, files)
+            ?? throw new IOException("Sauvegarde isolée manquante.");
+        var current = AceEvoDelivery.Inspect(directory, document, title, car.Id);
+        AceEvoDelivery.Restore(directory, title, current, backup, AceEvoDelivery.InspectBackup(directory, current, backup));
+        Same(first.Files!, AceEvoDelivery.Inspect(directory, document, title, car.Id).Files!);
+    }
+
+    internal static void VerifyRally(Guid document, string vehicle, IReadOnlyDictionary<string,byte[]> files)
+    {
+        var sandbox = Directory.CreateTempSubdirectory("odl-rally-");
+        try { VerifyRallyIn(sandbox.FullName, document, vehicle, files); }
+        finally { sandbox.Delete(recursive: true); }
+    }
+
+    private static void VerifyRallyIn(string directory, Guid document, string vehicle, IReadOnlyDictionary<string,byte[]> files)
+    {
+        var rallyTarget = RallyDelivery.Inspect(directory, document, vehicle);
+        RallyDelivery.Install(directory, rallyTarget, files);
+        LiveryDelivery.VerifyExport(rallyTarget.Path, files);
+        var first = RallyDelivery.Inspect(directory, document, vehicle);
+        var backup = RallyDelivery.Install(directory, first, files)
+            ?? throw new IOException("Sauvegarde Rally isolée manquante.");
+        RallyDelivery.Restore(first, backup);
+        Same(first.Files!, RallyDelivery.Inspect(directory, document, vehicle).Files!);
+    }
+
+    internal static void VerifyPair(string destination, IReadOnlyDictionary<string,byte[]> files)
+    {
+        var sandbox = Directory.CreateTempSubdirectory("odl-lmu-");
+        try
         {
-            foreach (var (name, hash) in LiveryDelivery.Inspect(folder, names))
-                if (hash != null)
-                {
-                    File.Copy(Path.Combine(folder, name), Path.Combine(target, name));
-                    if (LiveryDelivery.Fingerprint(Path.Combine(target, name)) != hash)
-                        throw new IOException($"Le fichier {name} a changé pendant sa copie.");
-                }
+            CopyExisting(destination, sandbox.FullName, files.Keys);
+            TestWrite(sandbox.FullName, files, LiveryDelivery.Inspect(sandbox.FullName, files.Keys));
         }
+        finally { sandbox.Delete(recursive: true); }
+    }
+
+    internal static void VerifyPrepared(string destination, Ams2Overrides.Transfer transfer)
+    {
+        var sandbox = Directory.CreateTempSubdirectory("odl-ams2-");
+        try
+        {
+            CopyExisting(destination, sandbox.FullName, transfer.Expected.Keys);
+            TestWrite(sandbox.FullName, transfer.Files, transfer.Expected);
+        }
+        finally { sandbox.Delete(recursive: true); }
+    }
+
+    private static void TestWrite(string folder, IReadOnlyDictionary<string, byte[]> files, IReadOnlyDictionary<string, string?> before)
+    {
+        var backup = LiveryDelivery.Install(folder, files, before);
+        LiveryDelivery.VerifyExport(folder, files);
+        LiveryDelivery.Restore(folder, backup, files.Keys.ToArray());
+        Same(before, LiveryDelivery.Inspect(folder, before.Keys));
+    }
+
+    private static void Same(IReadOnlyDictionary<string, string?> expected, IReadOnlyDictionary<string, string?> actual)
+    {
+        if (expected.Count != actual.Count || expected.Any(pair => !actual.TryGetValue(pair.Key, out var hash) || hash != pair.Value))
+            throw new IOException("La restauration isolée ne reproduit pas les empreintes d’origine.");
+    }
+
+    private static void CopyExisting(string folder, string target, IEnumerable<string> names)
+    {
+        foreach (var (name, hash) in LiveryDelivery.Inspect(folder, names))
+            if (hash != null)
+            {
+                File.Copy(Path.Combine(folder, name), Path.Combine(target, name));
+                if (LiveryDelivery.Fingerprint(Path.Combine(target, name)) != hash)
+                    throw new IOException($"Le fichier {name} a changé pendant sa copie.");
+            }
     }
 }

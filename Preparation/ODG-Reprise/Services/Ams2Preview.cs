@@ -15,6 +15,29 @@ internal static class Ams2Preview
     private const int HeaderBytes = 128;
     private const int FileBytes = HeaderBytes + Width * Height * 4;
 
+    // Game-supplied previews may be compressed. This reader is display-only:
+    // it does not relax the format required when writing a new preview.
+    internal static byte[] ReadCard(string path)
+    {
+        using var input = File.OpenRead(path);
+        if (input.Length is < 128 or > 8 * 1024 * 1024) throw InvalidFormat();
+        var data = new byte[(int)input.Length];
+        input.ReadExactly(data);
+        if (!data.AsSpan(84, 4).SequenceEqual("DXT5"u8)) return PreviewPng(data);
+        var level = LiveryDds.ReadBc3(data)[0];
+        if (level.Width > 4096 || level.Height > 2048) throw InvalidFormat();
+        try
+        {
+            using var image = new ImageMagick.MagickImage(data, ImageMagick.MagickFormat.Dds);
+            image.Thumbnail(320, 180);
+            return image.ToByteArray(ImageMagick.MagickFormat.Png);
+        }
+        catch (ImageMagick.MagickException error)
+        {
+            throw new InvalidDataException("Miniature AMS2 illisible.", error);
+        }
+    }
+
     internal static byte[] Read(string path)
     {
         if (!string.Equals(Path.GetExtension(path), ".dds", StringComparison.OrdinalIgnoreCase))

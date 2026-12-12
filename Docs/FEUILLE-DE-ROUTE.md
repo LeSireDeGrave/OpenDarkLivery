@@ -11,8 +11,9 @@
 - Réutiliser les recettes acquises. Distinguer export, transfert et affichage dans le jeu pour chaque véhicule. [Registre fonctionnel](REGISTRE-FONCTIONNEL.md)
 - Préserver l'organisation validée du lot 013. [Charte UX](CHARTE-UX.md)
 - Conserver les acquis de l’atelier 2D. Le catalogue couvre six jeux, l’import limite les copies mémoire et propose l’ajustement au cadre UV. Les couleurs sont contextuelles et les glissières d’opacité permettent un réglage numérique. [Charte UX](CHARTE-UX.md#couleurs-dans-latelier)
-- AMS2 dispose d’un assistant guidé et manuel, de relevés visuels locaux par variante et build et d’une restauration contrôlée. Maintenir la séparation entre les références du serveur et les identifiants vérifiés dans le jeu.
-- Après publication de la consolidation 003, adapter l’assistant à Assetto Corsa Rally. Prévoir la détection du dossier du véhicule, le contrôle des fichiers, la sauvegarde et la restauration. Conserver le mode manuel et l’atelier actuel.
+- Maintenir les deux entrées de l’[assistant Premium](ODL-IMPORT-LIVREE-RECUE-001.md) pour AMS2, Rally, EVO et LMU, avec accès manuel et restauration. Le [registre fonctionnel](REGISTRE-FONCTIONNEL.md) distingue les modèles contrôlés en jeu des profils seulement détectés ou exercés en isolation.
+- Pour AMS2, conserver le catalogue complet des destinations disponibles et vérifier les correspondances par variante et build. Le rendu de la carrosserie et celui de la miniature se contrôlent séparément.
+- Pour Rally et EVO, étendre les observations aux autres modèles au fil des installations. Pour LMU, distinguer l’aperçu local dans le showroom de la publication et de l’assignation en ligne.
 
 ## Travaux suspendus
 

@@ -48,18 +48,22 @@ internal sealed record AssettoCorsaRallyProfile() : LiveryGameProfile("acr", "As
         return Directory.Exists(Path.Combine(root, "Liveries")) ? root : null;
     }
 
-    internal override string Destination(string root, LiveryProject project)
+    internal override string Destination(string root, LiveryProject project) => DestinationFor(root, project.Vehicle);
+
+    internal static string GameFolder(string vehicle) => vehicle switch
     {
-        if (!Vehicles.Contains(project.Vehicle, StringComparer.Ordinal))
+        "Peugeot306IIMaxi" => "Peugeot306IIMaxiKitCar",
+        "LanciaDeltaS4GroupB" => "LanciaDeltaS4",
+        _ => vehicle
+    };
+
+    internal static string DestinationFor(string root, string vehicle)
+    {
+        if (!Vehicles.Contains(vehicle, StringComparer.Ordinal))
             throw new IOException("Identifiant de voiture Rally inconnu.");
         var liveries = Path.Combine(root, "Liveries");
-        var templateFolder = Path.Combine(liveries, project.Vehicle);
-        var gameFolder = project.Vehicle switch
-        {
-            "Peugeot306IIMaxi" => Path.Combine(liveries, "Peugeot306IIMaxiKitCar"),
-            "LanciaDeltaS4GroupB" => Path.Combine(liveries, "LanciaDeltaS4"),
-            _ => templateFolder
-        };
+        var templateFolder = Path.Combine(liveries, vehicle);
+        var gameFolder = Path.Combine(liveries, GameFolder(vehicle));
         if (Directory.Exists(gameFolder))
             return gameFolder;
         if (Directory.Exists(templateFolder))

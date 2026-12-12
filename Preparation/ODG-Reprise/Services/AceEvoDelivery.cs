@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -12,10 +11,30 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal static class AceEvoDelivery
 {
-    internal const string OwnerFile = ".odl-installation.json";
+    // EVO reads the first JSON it finds in a livery directory. Only its manifest may use this extension.
+    internal const string OwnerFile = ".odl-installation";
+    internal const string LegacyOwnerFile = ".odl-installation.json";
     private const string BackupDirectory = "ODL-LiveryBackups";
     internal sealed record Owner(Guid Project, Guid Car);
     internal sealed record Snapshot(string Destination, Owner Owner, Dictionary<string, string?>? Files);
+
+    internal sealed record DestinationChoice(AceEvoGarage.SavedCar Car, Snapshot Snapshot, string SaveHash)
+    {
+        internal AceEvoTarget Target(string guideHash) => new(Car.Model, guideHash, Car.Id, Car.Profile);
+
+        internal void Check(string root)
+        {
+            if (AceEvoGarage.Find(root, Target(""))?.Path != Car.Path || LiveryDelivery.Fingerprint(Car.Path) != SaveHash)
+                throw new IOException("La voiture sauvegardée a changé. Actualisez le garage.");
+        }
+    }
+
+    internal static DestinationChoice Select(string root, AceEvoGarage.SavedCar car, Guid project, string title)
+    {
+        if (!car.CanAssociate) throw new IOException(AceEvoGarage.SaveHelp);
+        var hash = LiveryDelivery.Fingerprint(car.Path) ?? throw new IOException(AceEvoGarage.SaveHelp);
+        return new(car, Inspect(root, project, title, car.Id), hash);
+    }
 
     internal static string Name(Guid project, string title)
     {
@@ -49,6 +68,14 @@ internal static class AceEvoDelivery
                     throw new IOException("Plusieurs installations ODL correspondent à cette même voiture. Aucune n’a été remplacée.");
                 owned = Normalize(folder);
             }
+            // A second SavedCar of the same model can receive a different version of this project.
+            if (owned == null && Directory.Exists(target))
+            {
+                LiveryDelivery.CheckDirectory(target);
+                if (ReadOwner(target) is { } existing && existing.Project == project && existing.Car != car
+                    && ReadManifestCar(target) == existing.Car)
+                    target = Destination(root, project, car.ToString("N")[..8] + "-" + title);
+            }
             target = owned ?? target;
         }
         return new(target, owner, Path.Exists(target) ? InspectOwned(target, owner) : null);
@@ -71,6 +98,7 @@ internal static class AceEvoDelivery
         Directory.CreateDirectory(stage);
         try
         {
+            var prepared = new Dictionary<string, byte[]>(StringComparer.Ordinal);
             foreach (var (name, bytes) in files)
             {
                 if (name != Path.GetFileName(name) || string.IsNullOrWhiteSpace(name))
@@ -78,7 +106,9 @@ internal static class AceEvoDelivery
                 var payload = name == AceEvoTextures.Manifest && expected.Files != null
                     ? PreserveLinker(expected.Destination, bytes) : bytes;
                 LiveryDelivery.Write(Path.Combine(stage, name), payload);
+                prepared.Add(name, payload);
             }
+            LiveryDelivery.VerifyExport(stage, prepared);
             LiveryDelivery.Write(Path.Combine(stage, OwnerFile), JsonSerializer.SerializeToUtf8Bytes(expected.Owner));
             var parent = Path.GetDirectoryName(expected.Destination)!;
             Directory.CreateDirectory(parent);
@@ -109,7 +139,16 @@ internal static class AceEvoDelivery
         if (expected.Files == null || !Same(InspectBackup(root, expected, backup), expectedBackup))
             throw new IOException("L’installation ou la sauvegarde a changé. Sélectionnez de nouveau la version à restaurer.");
         EnsureGameClosed();
-        return Swap(storage, backup, expected)!;
+        var old = Path.Combine(backup, LegacyOwnerFile);
+        var marker = Path.Combine(backup, OwnerFile);
+        var migrate = expectedBackup.ContainsKey(LegacyOwnerFile);
+        if (migrate) File.Move(old, marker);
+        try { return Swap(storage, backup, expected)!; }
+        catch
+        {
+            if (migrate && File.Exists(marker)) File.Move(marker, old);
+            throw;
+        }
     }
 
     internal static string[] BackupPaths(string root, Snapshot expected)
@@ -154,6 +193,9 @@ internal static class AceEvoDelivery
     private static Owner? ReadOwner(string path)
     {
         var marker = Path.Combine(path, OwnerFile);
+        var legacy = Path.Combine(path, LegacyOwnerFile);
+        if (!File.Exists(marker)) marker = legacy;
+        else if (File.Exists(legacy)) throw new IOException("Deux marqueurs ODL sont présents dans la même livrée EVO.");
         if (!File.Exists(marker) || new FileInfo(marker).Length > 4096 || LiveryDelivery.Fingerprint(marker) == null) return null;
         try { return JsonSerializer.Deserialize<Owner>(File.ReadAllBytes(marker)); }
         catch (JsonException) { return null; }
@@ -224,10 +266,10 @@ internal static class AceEvoDelivery
         return backup;
     }
 
+    internal static bool IsRunning() => LiveryProcessGuard.IsRunning("AssettoCorsaEVO");
+
     private static void EnsureGameClosed()
     {
-        var games = Process.GetProcessesByName("AssettoCorsaEVO");
-        foreach (var game in games) game.Dispose();
-        if (games.Length != 0) throw new IOException("Fermez Assetto Corsa EVO avant le transfert.");
+        if (IsRunning()) throw new IOException("Fermez Assetto Corsa EVO avant le transfert.");
     }
 }

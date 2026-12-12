@@ -419,6 +419,7 @@ internal sealed class WorkshopCatalog
 
     internal static string? Ams2TemplateConflict(WorkshopVehicle vehicle, string template) =>
         vehicle.Game == "ams2" && Ams2Vehicle.TemplateOwner(template) is { } owner && !owner.MatchesId(vehicle.Id)
+        && Ams2Vehicle.Find(vehicle.Id)?.AtlasOwner != owner
             ? $"Le template « {Path.GetFileName(template)} » appartient à la {owner.Name}. Véhicule sélectionné : {vehicle.Label}."
             : null;
 

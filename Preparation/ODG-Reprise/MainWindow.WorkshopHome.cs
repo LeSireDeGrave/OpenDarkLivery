@@ -150,7 +150,33 @@ public partial class MainWindow
         var heading = new StackPanel { Spacing = 4 };
         heading.Children.Add(WorkshopHeading("Atelier de création de livrées", 17));
         heading.Children.Add(WorkshopHeading("OpenDarkLivery", 45));
-        page.Children.Add(new Border { Child = heading, Classes = { "workshop-hero" }, Padding = new Thickness(24, 20) });
+        var received = WorkshopButton("J’ai une livrée", async () => await OpenReceivedLivery());
+        received.Name = "ReceivedLivery";
+        var receivedLabel = new TextBlock { Text = "J’ai une livrée", VerticalAlignment = VerticalAlignment.Center };
+        receivedLabel.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("PrimaryTextBrush"));
+        received.Content = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 7, Children =
+            {
+                new OpenDarkIcon { Key = "import", Width = 17, Height = 17 },
+                receivedLabel
+            }
+        };
+        AutomationProperties.SetName(received, "J’ai une livrée");
+        ToolTip.SetTip(received, "LMU · customskin.tga, régions ou ZIP. AMS2 · DDS, XML ou ZIP. Rally · ZIP, livery.json ou carrosserie. AC EVO · ZIP, external_livery.json ou EXT_Skin_C.png. Dépôt du dossier pour LMU, Rally et EVO.");
+        received.HorizontalAlignment = HorizontalAlignment.Right;
+        received.VerticalAlignment = VerticalAlignment.Center;
+        var banner = new Grid { ColumnDefinitions = new("*,Auto"), RowDefinitions = new("Auto,Auto") };
+        Grid.SetColumn(received, 1);
+        banner.Children.Add(heading);
+        banner.Children.Add(received);
+        banner.SizeChanged += (_, e) =>
+        {
+            var wrap = e.NewSize.Width < 620;
+            Grid.SetColumn(received, wrap ? 0 : 1);
+            Grid.SetRow(received, wrap ? 1 : 0);
+        };
+        page.Children.Add(new Border { Child = banner, Classes = { "workshop-hero" }, Padding = new Thickness(24, 20) });
 
         var body = new Grid { ColumnDefinitions = new("*,16,326"), RowDefinitions = new("Auto,Auto") };
         var main = new StackPanel { Spacing = 13 };

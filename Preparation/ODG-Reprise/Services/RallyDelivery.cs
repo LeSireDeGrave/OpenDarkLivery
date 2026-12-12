@@ -50,13 +50,27 @@ internal static class RallyDelivery
         return null;
     }
 
+    internal static string? Commit(string vehicleDirectory, Target target, IReadOnlyDictionary<string, byte[]> files)
+    {
+        EnsureGameClosed();
+        var backup = Install(vehicleDirectory, target, files);
+        LiveryDelivery.VerifyExport(target.Path, files);
+        return backup;
+    }
+
+    internal static LiveryDelivery.Backup[] Backups(Target target) => target.Files == null
+        ? [] : LiveryDelivery.CompatibleBackups(target.Path, [ManagedFiles]);
+
     internal static string Restore(Target target, string backup)
     {
         ReadOwnedPackage(target.Path, target.Owner);
         return LiveryDelivery.Restore(target.Path, backup, ManagedFiles);
     }
 
-    internal static void EnsureGameClosed() => LiveryProcessGuard.EnsureClosed("Assetto Corsa Rally", "acr", "acr-Win64-Shipping");
+    internal static bool IsRunning() => LiveryProcessGuard.IsRunning("acr", "acr-Win64-Shipping");
+
+    internal static void EnsureGameClosed() =>
+        LiveryProcessGuard.EnsureClosed("Assetto Corsa Rally", "acr", "acr-Win64-Shipping");
 
     private static Dictionary<string, string?> ReadOwnedPackage(string directory, Owner owner)
     {
@@ -75,12 +89,17 @@ internal static class LiveryProcessGuard
 {
     internal static void EnsureClosed(string game, params string[] executableNames)
     {
+        if (IsRunning(executableNames)) throw new IOException($"Fermez {game} avant d’installer ou de restaurer la livrée.");
+    }
+
+    internal static bool IsRunning(params string[] executableNames)
+    {
         foreach (var name in executableNames)
         {
             var processes = Process.GetProcessesByName(name);
             foreach (var process in processes) process.Dispose();
-            if (processes.Length != 0)
-                throw new IOException($"Fermez {game} avant d’installer ou de restaurer la livrée.");
+            if (processes.Length != 0) return true;
         }
+        return false;
     }
 }
