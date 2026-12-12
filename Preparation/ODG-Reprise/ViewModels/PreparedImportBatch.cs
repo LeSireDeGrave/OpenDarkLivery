@@ -12,26 +12,27 @@ internal sealed class PreparedImportBatch : IDisposable
     private readonly ILayer[] _originalLayers;
     private readonly int[] _counts;
     private readonly Document _staging = new();
+    private readonly bool _rasterOnly;
     public MainWindowViewModel Model { get; }
 
-    public PreparedImportBatch(IDocument source)
+    public PreparedImportBatch(IDocument source, bool rasterOnly = false)
     {
         _source = source;
+        _rasterOnly = rasterOnly;
         _originalLayers = source.Layers.ToArray();
         _counts = _originalLayers.Select(l => l.Shapes.Count).ToArray();
         _staging.Clear();
         _staging.PageBounds = source.PageBounds;
+        _staging.Livery = (source as Document)?.Livery;
         using var hierarchy = new DocumentHierarchyReadScope();
         using var geometry = new PathGeometryCache.ReadScope();
-        var mapper = new Core.Persistence.DocumentNodeMapper();
+        var mapper = new Core.Persistence.DocumentNodeMapper(sharedRaster: true, captureRasterBytes: false);
+        mapper.ReadRasterAssets = mapper.RasterSources;
         foreach (var layer in _originalLayers)
         {
             var copy = new Layer(layer.Name, layer.Color, layer.Id)
             {
                 IsVisible = layer.IsVisible, IsLocked = layer.IsLocked,
-                 
-                 
-                
             };
             foreach (var shape in layer.Shapes) copy.AddShape(mapper.FromData(mapper.ToData(shape)));
             _staging.AddLayer(copy);
@@ -43,7 +44,8 @@ internal sealed class PreparedImportBatch : IDisposable
     public void Commit(string label, Func<IDisposable> beginUpdate)
     {
         // Persistence applies the same cumulative native limits as normal CAD import.
-        _staging.ValidateDxfImport();
+        if (_rasterOnly) _staging.ValidateImageImport();
+        else _staging.ValidateDxfImport();
         var additions = _originalLayers.Select((layer, i) =>
             (Layer: layer, Shapes: _staging.Layers.Single(l => l.Id == layer.Id).Shapes.Skip(_counts[i]).ToArray())).ToArray();
         var layers = _staging.Layers.Where(l => !_originalLayers.Any(o => o.Id == l.Id)).ToArray();

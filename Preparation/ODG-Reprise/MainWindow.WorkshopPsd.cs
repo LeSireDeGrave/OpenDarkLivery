@@ -25,15 +25,16 @@ public partial class MainWindow
         panel.Children.Clear();
         panel.Children.Add(WorkshopSecondary("Lecture du PSD et des ressources associées…"));
         var vehicle = draft.Vehicle!;
-        var (info, companions) = await Task.Run(() =>
+        var (info, defaultGuide, companions) = await Task.Run(() =>
         {
             if (WorkshopCatalog.KnownTemplateConflict(vehicle, path) is { } conflict) throw new InvalidDataException(conflict);
-            if (vehicle.Game == "iracing" && vehicle.Id != WorkshopCatalog.IRacingMazdaId
-                && WorkshopAsset.Read(path, "PSD iRacing").Sha256 == WorkshopCatalog.IRacingMazdaPsdHash)
-                throw new InvalidDataException($"Le PSD correspond à la Global Mazda MX-5 Cup. Véhicule sélectionné : {vehicle.Label}.");
+            if (vehicle.Game == "iracing" &&
+                WorkshopCatalog.IRacingTemplateConflict(vehicle, path, WorkshopAsset.Read(path, "PSD iRacing").Sha256) is { } iRacingConflict)
+                throw new InvalidDataException(iRacingConflict);
             WorkshopCatalog.ValidateLmuPsd(vehicle, path);
-            var info = NativeWorkshopPsd.Inspect(path);
-            return (info, vehicle.Game == "lmu" ? FindTemplateCompanions(path, discovered, info.Index.Width, info.Index.Height) : []);
+            var info = NativeWorkshopPsd.Inspect(path, vehicle);
+            return (info, NativeWorkshopPsd.FindGuide(info.Index, path, vehicle),
+                vehicle.Game == "lmu" ? FindTemplateCompanions(path, discovered, info.Index.Width, info.Index.Height) : []);
         });
         if (_workshopDraft != draft || draft.Step != 3) return;
 
@@ -67,7 +68,7 @@ public partial class MainWindow
         var guides = index.Layers.Where(PsdArtworkReader.HasPixels).ToArray();
         var guide = new ComboBox
         {
-            ItemsSource = guides, SelectedItem = NativeWorkshopPsd.FindGuide(index),
+            ItemsSource = guides, SelectedItem = defaultGuide,
             PlaceholderText = "Choisir le calque raster du guide UV",
             ItemTemplate = new FuncDataTemplate<PsdTemplateLayer>((layer, _) => LiveryLabel(layer?.Name ?? ""))
         };
@@ -108,8 +109,8 @@ public partial class MainWindow
                 var prepared = NativeWorkshopPsd.Prepare(vehicle, path, selected.Scene);
                 var expected = vehicle.Game == "ams2" && Ams2Vehicle.Find(vehicle.Id) is { OfficialPsdHash: { } hash } car
                     && Ams2Vehicle.TemplateOwner(path) == car ? hash
-                    : vehicle.Game == "iracing" && vehicle.Id == WorkshopCatalog.IRacingMazdaId ? WorkshopCatalog.IRacingMazdaPsdHash : null;
-                var verified = expected != null && NativeWorkshopPsd.FindGuide(index)?.Scene == selected.Scene
+                    : vehicle.Game == "iracing" ? WorkshopCatalog.IRacingPsdHash(vehicle.Id) : null;
+                var verified = expected != null && defaultGuide?.Scene == selected.Scene
                     && Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(source)) == expected;
                 return (prepared, verified);
             });

@@ -361,11 +361,10 @@ public partial class MainWindow
         RefreshGlassCommands();
         if(_colorTool!=ColorTool.StainedGlass||GlassShape() is not {VisualStyle.FillEnabled:true,VisualStyle.StainedGlass:{ } fill})return;
         fill=GlassWorldFill(GlassShape()!);
-        var canvas=CanvasViewport.InteractionOverlayCanvas;var scale=CanvasViewport.ViewportState.EffectivePixelsPerMillimeter;
-        var origin=CanvasViewport.ViewportState.WorldToScreen(default);
+        var canvas=CanvasViewport.InteractionOverlayCanvas;
         void Path(System.Collections.Generic.IEnumerable<StainedGlassPath> contours,IBrush? brush,IBrush? stroke,double width)
         {
-            var geometry=GlassGeometry(contours);geometry.Transform=new MatrixTransform(new Matrix(scale,0,0,scale,origin.X,origin.Y));
+            var geometry=GlassGeometry(contours);geometry.Transform=new MatrixTransform(CanvasViewport.ViewportState.Transform);
             canvas.Children.Add(new Avalonia.Controls.Shapes.Path{Data=geometry,Fill=brush,Stroke=stroke,StrokeThickness=width,IsHitTestVisible=false});
         }
         void Dot(WPoint p,IBrush brush,double size=8)

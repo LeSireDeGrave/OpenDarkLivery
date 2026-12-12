@@ -340,7 +340,6 @@ public partial class MainWindow
         foreach (var panel in new Control?[] { _workshopCreationTools, _workshopResourcesPanel, _workshopToolbar,
             ObjectBrowserView, ShapePropertiesView, MainToolBar, ContextToolBar, ContextExtras,
             CreationToolPalette, LibraryPanel, EditMenu, ImportFileMenu, ImportDrawingButton, CreationsMenu,
-            QuickColorAccess, QuickPaletteTarget, QuickPaletteScroll,
             ShapeEditingMenu, TextEditingMenu, LayerEditingMenu, ObjectEditingMenu, LiveryEditingMenu })
             if (panel != null) panel.IsEnabled = editable;
     }

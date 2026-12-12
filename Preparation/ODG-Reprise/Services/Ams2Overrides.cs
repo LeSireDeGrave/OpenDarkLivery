@@ -5,8 +5,10 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
+using OpenDarkLivery.Candidate.Core;
 
 namespace OpenDarkLivery.Candidate.Services;
 
@@ -88,24 +90,30 @@ internal static class Ams2Overrides
     internal static string[] InstallationNames(int slot, Ams2Vehicle? car = null) =>
         [BodyName(slot), (car ?? Ams2Vehicle.Mercedes).UserFile];
 
+    internal static string[] PreviewInstallationNames(int slot, Ams2Vehicle car) => [PreviewName(slot), car.UserFile];
+
     internal static string[][] RestorationSets(int slot, Ams2Vehicle? car = null)
     {
-        var userFile = (car ?? Ams2Vehicle.Mercedes).UserFile;
-        return [InstallationNames(slot, car), [PreviewName(slot), userFile], [BodyName(slot), PreviewName(slot), userFile]];
+        car ??= Ams2Vehicle.Mercedes;
+        var preview = PreviewInstallationNames(slot, car);
+        return [InstallationNames(slot, car), preview, [BodyName(slot), .. preview]];
     }
 
-    internal static Transfer Prepare(string directory, int slot, byte[] dds, byte[]? preview = null, Ams2Vehicle? car = null) =>
-        PrepareFiles(directory, slot, dds, preview, car ?? Ams2Vehicle.Mercedes);
+    internal static Transfer Prepare(string directory, int slot, byte[] dds, byte[]? preview = null,
+        Ams2Vehicle? car = null, Ams2SlotObservation? observation = null) =>
+        PrepareFiles(directory, slot, dds, preview, car ?? Ams2Vehicle.Mercedes, observation: observation);
 
     internal static byte[] PrepareBc3Configuration(string directory, int slot, byte[] body, byte[]? preview, Ams2Vehicle car) =>
         PrepareFiles(directory, slot, body, preview, car, export: true).Files[car.UserFile];
 
-    internal static Transfer PreparePreview(string directory, int slot, byte[] preview, Ams2Vehicle? car = null) =>
-        PrepareFiles(directory, slot, null, preview, car ?? Ams2Vehicle.Mercedes);
+    internal static Transfer PreparePreview(string directory, int slot, byte[] preview, Ams2Vehicle? car = null,
+        Ams2SlotObservation? observation = null) =>
+        PrepareFiles(directory, slot, null, preview, car ?? Ams2Vehicle.Mercedes, observation: observation);
 
-    private static Transfer PrepareFiles(string directory, int slot, byte[]? dds, byte[]? preview, Ams2Vehicle car, bool export = false)
+    private static Transfer PrepareFiles(string directory, int slot, byte[]? dds, byte[]? preview, Ams2Vehicle car,
+        bool export = false, Ams2SlotObservation? observation = null)
     {
-        if (!Ams2SlotCatalog.IsKnown(slot, car))
+        if (!Ams2SlotCatalog.IsSelected(slot, car, observation))
             throw new IOException($"Cet identifiant n’existe pas dans la liste vérifiée de la {car.Name}.");
         var userFile = car.UserFile;
         if (preview != null) Ams2Preview.Validate(preview);
@@ -123,7 +131,22 @@ internal static class Ams2Overrides
         var expected = LiveryDelivery.Inspect(directory, names);
         var current = Path.Combine(directory, userFile);
         var source = expected[userFile] == null ? Path.Combine(directory, car.DistributionFile) : current;
-        var document = Read(source);
+        if (car.Package != null) Ams2SlotCatalog.VerifyBodySpec(Path.Combine(directory, car.DistributionFile), car);
+        XDocument document;
+        try { document = Read(source); }
+        catch (XmlException) when (expected[userFile] == null && car.Package != null)
+        {
+            // Some distribution files contain invalid comments around the examples.
+            // The active user file always uses the strict parser and keeps its comments.
+            document = ReadDistributionWithoutExamples(source);
+        }
+        catch (XmlException) when (expected[userFile] == null && car == Ams2Vehicle.Oreca
+            && WorkshopAsset.Read(source, "XML Reiza").Sha256 ==
+                "CD6F712326D3DF69613359B95B212E3C612B7A2EDA489CD437AE2E161F0CD279")
+        {
+            // This distribution file contains only examples, including an unclosed XML comment.
+            document = new XDocument(new XElement("USER_OVERRIDES"));
+        }
         var root = document.Root;
         if (root?.Name != "USER_OVERRIDES")
             throw new IOException("Le XML AMS2 doit contenir USER_OVERRIDES.");
@@ -181,25 +204,55 @@ internal static class Ams2Overrides
         }
     }
 
-    internal static IReadOnlyDictionary<int, string> ReadSlotNames(string directory, Ams2Vehicle? car = null)
+    internal static IReadOnlyDictionary<int, string> ReadSlotNames(string directory, Ams2Vehicle? car = null,
+        Ams2SlotObservation? observation = null)
     {
         car ??= Ams2Vehicle.Mercedes;
-        var file = Path.Combine(directory, car.UserFile);
-        var names = new Dictionary<int, string>();
-        if (!File.Exists(file)) return names;
-        var root = Read(file).Root;
-        if (root?.Name != "USER_OVERRIDES") throw new IOException("Le XML AMS2 doit contenir USER_OVERRIDES.");
-        foreach (var entry in root.Elements("LIVERY_OVERRIDE"))
+        var entries = ReadUserEntries(directory, car);
+        var names = Names(entries, id => Ams2SlotCatalog.IsSelected(id, car, observation));
+        if (car == Ams2Vehicle.McLaren)
+            foreach (var entry in entries.Where(entry => !HasBody(entry)))
+                if (int.TryParse((string?)entry.Attribute("LIVERY"), out var id)) names.Remove(id);
+        return names;
+    }
+
+    internal static IReadOnlyDictionary<int, string> ReadCustomSlots(string directory, Ams2Vehicle car) =>
+        Names(ReadUserEntries(directory, car), _ => true);
+
+    internal static IReadOnlyDictionary<int, string> ReadCustomPreviews(string directory, Ams2Vehicle car)
+    {
+        var previews = new Dictionary<int, string>();
+        foreach (var entry in ReadUserEntries(directory, car))
         {
             if (!int.TryParse((string?)entry.Attribute("LIVERY"), NumberStyles.None, CultureInfo.InvariantCulture, out var id)
-                || !Ams2SlotCatalog.IsKnown(id, car)) continue;
+                || (string?)entry.Element("PREVIEWIMAGE")?.Attribute("PATH") is not { Length: > 0 } relative
+                || !string.Equals(Path.GetExtension(relative), ".dds", StringComparison.OrdinalIgnoreCase)) continue;
+            try { previews.TryAdd(id, LocalBodyPath(directory, relative.Split(['/', '\\']))); }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException) { }
+        }
+        return previews;
+    }
+
+    private static XElement[] ReadUserEntries(string directory, Ams2Vehicle car)
+    {
+        var file = Path.Combine(directory, car.UserFile);
+        if (!File.Exists(file)) return [];
+        var root = Read(file).Root;
+        if (root?.Name != "USER_OVERRIDES") throw new IOException("Le XML AMS2 doit contenir USER_OVERRIDES.");
+        return root.Elements("LIVERY_OVERRIDE").ToArray();
+    }
+
+    private static Dictionary<int, string> Names(IEnumerable<XElement> entries, Func<int, bool> include)
+    {
+        var names = new Dictionary<int, string>();
+        foreach (var entry in entries)
+        {
+            if (!int.TryParse((string?)entry.Attribute("LIVERY"), NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+                || !include(id)) continue;
             var name = (string?)entry.Attribute("NAME");
             if (!names.TryAdd(id, string.IsNullOrWhiteSpace(name) ? "Livrée personnalisée" : name))
                 throw new IOException($"Plusieurs entrées XML utilisent le slot {id}.");
         }
-        if (car == Ams2Vehicle.McLaren)
-            foreach (var entry in root.Elements("LIVERY_OVERRIDE").Where(entry => !HasBody(entry)))
-                if (int.TryParse((string?)entry.Attribute("LIVERY"), out var id)) names.Remove(id);
         return names;
     }
 
@@ -225,10 +278,25 @@ internal static class Ams2Overrides
             throw new IOException("Le XML AMS2 doit être un fichier ordinaire.");
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (stream.Length > 2 * 1024 * 1024) throw new IOException("Le XML AMS2 est trop volumineux.");
-        using var reader = XmlReader.Create(stream, new XmlReaderSettings
-        {
-            DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 2 * 1024 * 1024
-        });
+        using var reader = XmlReader.Create(stream, ReaderSettings());
         return XDocument.Load(reader, LoadOptions.PreserveWhitespace);
     }
+
+    private static XDocument ReadDistributionWithoutExamples(string path)
+    {
+        var source = new FileInfo(path);
+        if (!source.Exists || source.Length > 2 * 1024 * 1024 || (source.Attributes & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Le fichier de distribution Reiza doit être un fichier ordinaire.");
+        var text = Regex.Replace(File.ReadAllText(path), "<!--.*?-->", string.Empty,
+            RegexOptions.Singleline | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        using var input = new StringReader(text);
+        using var reader = XmlReader.Create(input, ReaderSettings());
+        return XDocument.Load(reader, LoadOptions.PreserveWhitespace);
+    }
+
+    private static XmlReaderSettings ReaderSettings() =>
+        new()
+        {
+            DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 2 * 1024 * 1024
+        };
 }

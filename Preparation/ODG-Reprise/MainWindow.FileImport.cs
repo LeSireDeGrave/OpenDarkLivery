@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Services;
 using OpenDarkLivery.Candidate.ViewModels;
 
 namespace OpenDarkLivery.Candidate;
@@ -34,15 +35,17 @@ public partial class MainWindow
         if (_viewModel == null) return;
         CanvasViewport.ClearImportFeedback();
         var previousRoots = _viewModel.Document.Layers.SelectMany(layer => layer.Shapes).ToHashSet();
-        using var batch = atomicBatch ? new PreparedImportBatch(_viewModel.Document) : null;
-        var target = batch?.Model ?? _viewModel;
+        var source = _viewModel.Document;
         var service = ImportExportService.CreateDefault();
         var warnings = new List<string>();
         try
         {
-            foreach (var filePath in paths)
+            var files = paths.Select(path => (Path: path, Format: DocumentFormatDetector.Detect(path).Format)).ToArray();
+            using var batch = atomicBatch ? new PreparedImportBatch(source,
+                rasterOnly: files.All(file => RasterImporter.Supports(file.Format))) : null;
+            var target = batch?.Model ?? _viewModel;
+            foreach (var (filePath, format) in files)
             {
-                var format = DocumentFormatDetector.Detect(filePath).Format;
                 var isPdf = PdfImporter.Supports(format);
                 var doc = isPdf ? await PreparePdfImportAsync(filePath, format == DocumentFormat.AiPdf) : format == DocumentFormat.Cdr
                     ? await PrepareCdrImportAsync(filePath, service) : format == DocumentFormat.Dxf
@@ -56,7 +59,7 @@ public partial class MainWindow
                     {
                         using(batch==null?BeginFileImportUpdate():null)target.ImportDocument(doc);
                         insertedWithSettings=true;
-                    },dropCenter,target.Document.PageBounds))return;
+                    },dropCenter,target.Document.PageBounds,(target.Document as Document)?.Livery))return;
                 }
                 if(!insertedWithSettings)
                 {
@@ -83,6 +86,9 @@ public partial class MainWindow
                     else target.ImportDocument(doc);
                 }
                 }
+                if (RasterImporter.Supports(format) && doc.ActiveLayer.Shapes.SingleOrDefault() is ImageShape raster
+                    && KnownLiveryTexture.Warning(raster.AvailablePixels, (target.Document as Document)?.Livery) is { } mismatch)
+                    warnings.Add($"{Path.GetFileName(filePath)} — {mismatch}");
                 if (!isPdf) warnings.AddRange(service.ImportWarnings.Select(w => $"{Path.GetFileName(filePath)} : {w}"));
             }
             // Page overflow is normal: retain the exact dimensions and use viewport feedback below.

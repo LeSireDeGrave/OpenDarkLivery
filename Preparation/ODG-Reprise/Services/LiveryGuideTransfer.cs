@@ -74,13 +74,13 @@ internal static class LiveryGuideTransfer
             if (profile is Automobilista2Profile { Car: { } ams2 })
             {
                 if (root == null || destination == null || project.Ams2Slot is not { } slot
-                    || !Ams2SlotCatalog.Read(root, ams2).Any(choice => choice.Id == slot))
+                    || !Ams2SlotCatalog.Read(root, ams2, project.Ams2ObservedSlot).Any(choice => choice.Id == slot))
                     throw new IOException("Choisissez un slot vérifié pour cette voiture avant le test isolé.");
                 CopyExisting(destination, target, Ams2Overrides.RestorationSets(slot, ams2).SelectMany(names => names)
                     .Append(ams2.DistributionFile).Distinct(StringComparer.Ordinal));
                 var transfer = files.TryGetValue("body.dds", out var body)
                     ? PrepareBody(body)
-                    : Ams2Overrides.PreparePreview(target, slot, files[Ams2Preview.ExportName], ams2);
+                    : Ams2Overrides.PreparePreview(target, slot, files[Ams2Preview.ExportName], ams2, project.Ams2ObservedSlot);
                 TestWrite(target, transfer.Files, transfer.Expected);
                 return;
 
@@ -93,7 +93,7 @@ internal static class LiveryGuideTransfer
                         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                         File.WriteAllBytes(path, reference.Bytes);
                     }
-                    return Ams2Overrides.Prepare(target, slot, texture, files.GetValueOrDefault(Ams2Preview.ExportName), ams2);
+                    return Ams2Overrides.Prepare(target, slot, texture, files.GetValueOrDefault(Ams2Preview.ExportName), ams2, project.Ams2ObservedSlot);
                 }
             }
             if (destination != null) CopyExisting(destination, target, files.Keys);

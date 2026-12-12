@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using OpenDarkLivery.Candidate.Core;
 
@@ -51,7 +52,7 @@ internal static class AceEvoGarage
     }
 
     // Catalogue IDs stay stable while Kunos' garage keys and PSD folder names remain exact.
-    private static readonly (string Catalog, string Model, string? Template)[] Models =
+    private static readonly (string Catalog, string? Model, string? Template)[] Models =
     [
         ("abarth-695-biposto-2022", "ks_abarth_695_biposto", "Abarth_695_Biposto"),
         ("audi-r8-lms-gt2", "ks_audi_r8_lms_gt2", "Audi_R8_LMS_GT2"),
@@ -95,13 +96,53 @@ internal static class AceEvoGarage
         ("toyota-ae86", "ks_toyota_ae86_sprinter_trueno", "Toyota_AE86"),
         ("toyota-gr86-2024", "ks_toyota_gr86", "Toyota_GR86"),
         ("toyota-supra-turbo-rz-1998", "ks_toyota_supra_mkiv", "Toyota_Supra_MKIV"),
-        ("volkswagen-golf-8-gti-clubsport-2022", "ks_volkswagen_golf_gti_mk8", "Volkswagen_Golf_8_GTI_Clubsport")
+        ("volkswagen-golf-8-gti-clubsport-2022", "ks_volkswagen_golf_gti_mk8", "Volkswagen_Golf_8_GTI_Clubsport"),
+        ("alfa-romeo-75-1-8-turbo-evoluzione-1987", "ks_alfa_romeo_75_turbo_evo", "Alfa_Romeo_75_Turbo_Evo"),
+        ("alfa-romeo-giulia-gtam-2021", "ks_alfa_romeo_giulia_gtam", "Alfa_Romeo_Giulia_GTAm"),
+        ("alfa-romeo-giulia-sprint-gta-1965", null, "Alfa_Romeo_Giulia_Sprint_GTA"),
+        ("alfa-romeo-junior-elettrica-veloce-2024", null, "Alfa_Romeo_Junior"),
+        ("alpine-a110-s-2020", "ks_alpine_a110_s", "Alpine_A110_S"),
+        ("alpine-a290-beta-2023", null, "Alpine_A290_B"),
+        ("audi-r8-v10-performance-quattro", "ks_audi_r8_v10_performance", "Audi_R8_V10_performance_quattro"),
+        ("audi-rs-3-sportback-2022", "ks_audi_rs_3_sportback", "Audi_RS_3_Sportback"),
+        ("audi-rs-6-avant", "ks_audi_rs_6_avant", "Audi_RS_6_Avant"),
+        ("audi-sport-quattro-1983", null, "Audi_Sport_Quattro"),
+        ("bmw-m2-coupe-g87", null, "BMW_M2_G82"),
+        ("bmw-m4-csl-g82-2022", "ks_bmw_m4_csl", "BMW_M4_CSL"),
+        ("bmw-m8-competition-2022", null, "BMW_M8_Competition"),
+        ("caterham-485-csr", null, "Caterham_485_CSR"),
+        ("nissan-datsun-240z-s30", null, "Datsun_240Z"),
+        ("honda-nsx-r-1992", "ks_honda_nsx_r", "Honda_NSX_R"),
+        ("honda-s-2000-2003", "ks_honda_s2000_ap1", "Honda_S2000_AP1"),
+        ("ktm-x-bow-gt2", null, "KTM_X_Bow_GT2"),
+        ("lotus-emira-2021", null, "Lotus_Emira"),
+        ("lotus-exige-v6-cup-2014", "ks_lotus_exige_v6_cup", "Lotus_Exige_V6_Cup"),
+        ("mazda-rx-7-fd-spirit-r-type-a", "ks_mazda_rx7_fd", "Mazda_RX7_FD"),
+        ("mercedes-benz-190e-amg-2-5-16-evo-ii", null, "Mercedes_190E_Evo_II"),
+        ("mini-john-cooper-s-mk-vi-1990", null, "Mini_John_Cooper_Special_Mk6"),
+        ("porsche-935", null, "Porsche_935"),
+        ("porsche-991ii-gt2-rs-clubsport-evo", null, "Porsche_991II_GT2_RS_Clubsport"),
+        ("volkswagen-golf-8-r", "ks_volkswagen_golf_r_mk8", "Volkswagen_Golf_8_R"),
+        ("volkswagen-golf-gti-mk1", null, "Volkswagen_Golf_Mk1_GTI")
     ];
+
+    private static readonly Lazy<Dictionary<string, string>> PublishedFolders = new(() =>
+    {
+        using var source = typeof(AceEvoGarage).Assembly.GetManifestResourceStream("ODL.AceEvoTemplateFolders.json")
+            ?? throw new InvalidDataException("Catalogue des dossiers de gabarits Kunos manquant.");
+        return JsonSerializer.Deserialize<Dictionary<string, string>>(source)
+            ?? throw new InvalidDataException("Catalogue des dossiers de gabarits Kunos invalide.");
+    });
 
     internal static string? NativeId(string catalogId) =>
         Models.FirstOrDefault(row => row.Catalog == catalogId || row.Model == catalogId).Model;
     internal static string? TemplateFolder(string catalogId) =>
         Models.FirstOrDefault(row => row.Catalog == catalogId || row.Model == catalogId).Template;
+
+    internal static Uri? OfficialFolder(string catalogId) =>
+        TemplateFolder(catalogId) is { } folder && PublishedFolders.Value.TryGetValue(folder, out var url)
+        && Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.Host == "drive.google.com"
+            ? uri : null;
 
     internal static WorkshopVehicle? Vehicle(string model)
     {

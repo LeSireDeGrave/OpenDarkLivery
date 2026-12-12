@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -130,6 +131,17 @@ public partial class MainWindow
                 case 6:
                     Text(instructions.Play);
                     if (evidence.Installation is { } delivery) Text(delivery.Details);
+                    if (game is "ams2" or "lmu" or "acr" or "acevo")
+                    {
+                        if (WorkshopCatalog.SteamInstallation(game) != null)
+                            Action("Lancer depuis Steam", () =>
+                            {
+                                try { WorkshopCatalog.LaunchSteamGame(game); }
+                                catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or Win32Exception)
+                                { Render(failure.Message); }
+                            });
+                        else Text("Installation Steam non détectée. Lancez le jeu depuis votre bibliothèque Steam.");
+                    }
                     if (project != null)
                         body.Children.Add(LiveryRow(
                             WorkshopButton("Je vois ma livrée", () => _ = Observe(true)),
@@ -237,17 +249,18 @@ public partial class MainWindow
         catch (Exception err) { return err.Message; }
     }
 
-    private (string? Root, string? Destination, string Note) GuideDestination(Document document, LiveryProject project)
+    private (string? Root, string? Destination, string Note) GuideDestination(Document document, LiveryProject project,
+        string? selectedRoot = null)
     {
         var profile = LiveryGames.Get(project);
         try
         {
-            var root = profile switch
+            var root = selectedRoot ?? (profile switch
             {
                 Automobilista2Profile => _ams2Root ?? profile.DetectRoot(),
                 LeMansUltimateProfile => WorkshopCatalog.InstalledRoot(profile),
                 _ => profile.DetectRoot()
-            };
+            });
             if (profile is AssettoCorsaEvoProfile)
             {
                 var native = AceEvoGarage.NativeId(project.Vehicle);
@@ -269,8 +282,8 @@ public partial class MainWindow
             if (profile is Automobilista2Profile ams2)
             {
                 var build = Ams2SlotCatalog.ReadBuild(root);
-                var slot = Ams2SlotCatalog.Read(root, ams2.Car).FirstOrDefault(value => value.Id == project.Ams2Slot);
-                if (slot == null) return (root, null, $"Build Steam · {build}\nChoisissez un slot AMS2 vérifié pour cette voiture dans Options du jeu.");
+                var slot = Ams2SlotCatalog.Read(root, ams2.Car, project.Ams2ObservedSlot).FirstOrDefault(value => value.Id == project.Ams2Slot);
+                if (slot == null) return (root, null, $"Build Steam · {build}\nChoisissez un slot vérifié dans Installer la livrée.");
                 var ams2Destination = ams2.Destination(root, project);
                 return (root, ams2Destination, $"Cible vérifiée · {ams2Destination}\nBuild Steam · {build}\nSlot · {slot}");
             }
@@ -326,13 +339,18 @@ public partial class MainWindow
 
     private async Task CompleteGuideInstall(Document document, LiveryProject project, string? key, string details)
     {
+        var warning = RecordGuideInstall(document, project, key, details);
+        await ShowMessage("Livrée installée", details + "\n\n" + LiveryGuideInstructions.For(project.Game).Play + warning);
+        if (ReferenceEquals(document.Livery, project)) OpenLiveryGuide(project.Game, document, requestedStep: 6);
+    }
+
+    private string RecordGuideInstall(Document document, LiveryProject project, string? key, string details)
+    {
         var proof = new LiveryGuideEvent(DateTimeOffset.Now, details);
-        var warning = UpdateGuideEvidence(document, key, log =>
+        return UpdateGuideEvidence(document, key, log =>
         {
             LiveryGuideJournal.SaveStep(document.OdlId, project, 6);
             return log with { Installation = proof, Observation = null };
         });
-        await ShowMessage("Livrée installée", details + "\n\n" + LiveryGuideInstructions.For(project.Game).Play + warning);
-        if (ReferenceEquals(document.Livery, project)) OpenLiveryGuide(project.Game, document, requestedStep: 6);
     }
 }

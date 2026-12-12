@@ -32,7 +32,7 @@ internal static class OdlGraphMapper
     internal static OdlSnapshot Capture(Document doc, bool captureBlobs = true, bool standaloneAtlas = false,
         OdlAttachment? atlasProfile = null)
     {
-        var mapper = new DocumentNodeMapper(sharedRaster: true);
+        var mapper = new DocumentNodeMapper(sharedRaster: true, captureRasterBytes: false);
         var nodes = new List<OdlNode>();
         var originalPaths = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         var originalBlobs = new Dictionary<string, byte[]>(StringComparer.Ordinal);

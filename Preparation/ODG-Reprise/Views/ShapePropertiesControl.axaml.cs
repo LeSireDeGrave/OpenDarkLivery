@@ -32,6 +32,8 @@ public partial class ShapePropertiesControl : UserControl
             ?? throw new InvalidOperationException("SelectionInfo est introuvable dans le contrôle.");
         _textContentEditor = this.FindControl<TextBox>("TextContentEditor")
             ?? throw new InvalidOperationException("TextContentEditor est introuvable dans le contrôle.");
+        ConnectOpacity("ObjectOpacityEditor", "Opacité de l’objet", nameof(ShapePropertiesViewModel.StyleOpacity), false);
+        ConnectOpacity("ShadowOpacityEditor", "Opacité de l’ombre", nameof(ShapePropertiesViewModel.ShadowOpacity), true);
         foreach (var (name, property) in new[] { ("InclinationXEditor", nameof(ShapePropertiesViewModel.InclinationX)),
             ("InclinationYEditor", nameof(ShapePropertiesViewModel.InclinationY)) })
         {
@@ -44,6 +46,31 @@ public partial class ShapePropertiesControl : UserControl
                 (DataContext as ShapePropertiesViewModel)?.EndShearPropertyEdit(cancel: e.Key == Key.Escape, continueEditing: true);
                 e.Handled = true;
             }, RoutingStrategies.Tunnel);
+        }
+    }
+
+    private void ConnectOpacity(string name, string caption, string property, bool shadow)
+    {
+        var editor = this.FindControl<OpacityControl>(name)!;
+        editor.SetCaption(caption);
+        ShapePropertiesViewModel? model = null;
+        editor.BeginEdit = () => model?.BeginOpacityEdit(shadow);
+        DataContextChanged += (_, _) =>
+        {
+            editor.End(false);
+            if (model != null) model.PropertyChanged -= OnChange;
+            model = DataContext as ShapePropertiesViewModel;
+            if (model != null) model.PropertyChanged += OnChange;
+            Refresh();
+        };
+        void OnChange(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == property) Refresh();
+        }
+        void Refresh()
+        {
+            editor.IsEnabled = model?.CanEditOpacity(shadow) == true;
+            editor.SetValue(model?.ReadOpacity(shadow));
         }
     }
 

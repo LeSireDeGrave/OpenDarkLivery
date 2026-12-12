@@ -204,7 +204,7 @@
     </Window.DataContext>
 
     <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
 
         <!-- ==================== MENU ==================== -->
         <Menu x:Name="MainMenu" Grid.Row="0" FontSize="14">
@@ -459,25 +459,8 @@
                 <ContentControl x:Name="AgentDockHost"><views:AgentPaletteControl x:Name="AgentPanel" /></ContentControl>
             </StackPanel>
         </Grid>
-        <Border Grid.Row="2" IsHitTestVisible="False" Background="{DynamicResource ShellPaletteBrush}" />
-        <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*" Margin="12,2" MinHeight="30">
-            <StackPanel x:Name="QuickColorAccess" x:DataType="vm:ShapePropertiesViewModel" Orientation="Horizontal" Spacing="6">
-                <TextBlock Text="Fond" VerticalAlignment="Center" FontSize="11" />
-                <CheckBox IsChecked="{Binding FillEnabled, Mode=TwoWay}" IsEnabled="{Binding ShowsFill}" ToolTip.Tip="Activer le remplissage" />
-                <views:CompactColorPickerControl ColorHex="{Binding FillColor, Mode=TwoWay}" IsEnabled="{Binding ShowsFill}" ToolTip.Tip="Couleur de remplissage" />
-                <TextBlock Text="Trait" VerticalAlignment="Center" FontSize="11" />
-                <CheckBox IsChecked="{Binding StrokeEnabled, Mode=TwoWay}" IsEnabled="{Binding ShowsStroke}" ToolTip.Tip="Activer le contour" />
-                <views:CompactColorPickerControl ColorHex="{Binding StrokeColor, Mode=TwoWay}" IsEnabled="{Binding ShowsStroke}" ToolTip.Tip="Couleur du contour" />
-                <Button x:Name="OpenColorsButton" Classes="od-icon od-small od-navigation" ToolTip.Tip="Ouvrir le panneau Couleurs" AutomationProperties.Name="Panneau Couleurs"><views:OpenDarkIcon Key="palette" /></Button>
-            </StackPanel>
-            <ComboBox x:Name="QuickPaletteTarget" Grid.Column="1" Width="90" MinHeight="0" Height="28" Margin="8,0" SelectedIndex="0" ToolTip.Tip="Cible des palettes : remplissage ou contour"><ComboBoxItem Content="Fond" /><ComboBoxItem Content="Trait" /></ComboBox>
-            <!-- Non-overlay scrolling reserves its own row below the full-size chips. -->
-            <ScrollViewer x:Name="QuickPaletteScroll" Grid.Column="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" AllowAutoHide="False">
-                <StackPanel x:Name="RecentColorStrip" Orientation="Horizontal" Margin="4,0" />
-            </ScrollViewer>
-        </Grid>
         <!-- ==================== BARRE D'ETAT ==================== -->
-        <views:StatusBarControl x:Name="WorkspaceStatusBar" Grid.Row="3">
+        <views:StatusBarControl x:Name="WorkspaceStatusBar" Grid.Row="2">
             <views:StatusBarControl.FileActions>
                 <Button x:Name="ImportDrawingButton" Classes="od-icon od-small od-navigation"
                         ToolTip.Tip="{DynamicResource Toolbar.ImportDrawing}" AutomationProperties.Name="{DynamicResource Toolbar.ImportDrawing}">
@@ -498,13 +481,13 @@
             </views:StatusBarControl.FileActions>
         </views:StatusBarControl>
 
-        <ContentControl x:Name="WorkshopDeliveryStrip" Grid.Row="4" IsVisible="False"
+        <ContentControl x:Name="WorkshopDeliveryStrip" Grid.Row="3" IsVisible="False"
                         HorizontalContentAlignment="Stretch" />
-        <Border x:Name="WorkshopStart" Grid.Row="1" Grid.RowSpan="4" ZIndex="100" IsVisible="False"
+        <Border x:Name="WorkshopStart" Grid.Row="1" Grid.RowSpan="3" ZIndex="100" IsVisible="False"
                 Background="{DynamicResource WindowBackground}">
             <ContentControl x:Name="WorkshopStartContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
         </Border>
-        <ContentControl x:Name="WorkshopOperation" Grid.Row="1" Grid.RowSpan="4" ZIndex="110"
+        <ContentControl x:Name="WorkshopOperation" Grid.Row="1" Grid.RowSpan="3" ZIndex="110"
                         IsVisible="False" Background="{DynamicResource PanelBackground}" />
         <Border x:Name="FileDropFeedback" Grid.Row="1" IsVisible="False" IsHitTestVisible="False"
                 VerticalAlignment="Top" HorizontalAlignment="Center" Margin="12" Padding="12,8"

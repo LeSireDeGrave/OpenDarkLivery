@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Xml.Linq;
 using OpenDarkLivery.Candidate.Core;
@@ -35,11 +36,11 @@ internal static class LiveryGames
         new Automobilista2Profile(null, IsGameSelection: true),
         new AssettoCorsaEvoProfile(),
         new AssettoCorsaRallyProfile(),
-        new IRacingProfile()
+        new IRacingProfile(),
+        new LibreCorsaProfile()
     ];
     internal static LiveryGameProfile Get(string id, bool studioEnabled = true) =>
-        id == LibreCorsaProfile.GameId ? new LibreCorsaProfile()
-        : id == "studio3d" ? studioEnabled
+        id == "studio3d" ? studioEnabled
             ? new UnavailableGame(id, "Studio 3D", "Exportez le modèle en OBJ, GLB ou glTF depuis l’aperçu 3D.")
             : new UnavailableGame(id, "Projet UV", "Aucun simulateur associé à ce projet.")
         : System.Linq.Enumerable.FirstOrDefault(Profiles, profile => profile.Id == id)
@@ -59,10 +60,8 @@ internal sealed record Automobilista2Profile(Ams2Vehicle? Car, bool IsGameSelect
     internal override bool CanExport => Car != null;
     internal override string? DetectRoot()
     {
-        if (!OperatingSystem.IsWindows()) return null;
-        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
-            "Steam", "steamapps", "common", "Automobilista 2");
-        if (IsGameSelection) return File.Exists(Path.Combine(root, "AMS2.exe")) ? root : null;
+        if (WorkshopCatalog.SteamInstallation(Id) is not { Root: var root }) return null;
+        if (IsGameSelection) return root;
         return Car != null && File.Exists(Path.Combine(OverrideDirectory(root, Car), Car.DistributionFile)) ? root : null;
     }
 
@@ -70,7 +69,7 @@ internal sealed record Automobilista2Profile(Ams2Vehicle? Car, bool IsGameSelect
     {
         EnsureCompatible(project);
         var car = Car!;
-        if (!Ams2SlotCatalog.IsKnown(project.Ams2Slot, car))
+        if (!Ams2SlotCatalog.IsSelected(project, car))
             throw new IOException($"Choisissez le slot AMS2 de la {car.Name} dans Options du jeu.");
         var folder = OverrideDirectory(root, car);
         if (!File.Exists(Path.Combine(folder, car.DistributionFile)))
@@ -81,10 +80,10 @@ internal sealed record Automobilista2Profile(Ams2Vehicle? Car, bool IsGameSelect
     internal static string OverrideDirectory(string root, Ams2Vehicle? car = null) =>
         Path.Combine(root, "Vehicles", "Textures", "CustomLiveries", "Overrides", (car ?? Ams2Vehicle.Mercedes).Id);
     internal override (int Width, int Height) OutputSize(LiveryProject project) =>
-        Car == null ? base.OutputSize(project) : (4096, 6144);
+        Car == null ? base.OutputSize(project) : (Car.BodyWidth, Car.BodyHeight);
     private string ConfigurationName => Car == Ams2Vehicle.Mercedes ? "override.xml" : Car!.UserFile;
     internal override string[] TextureNames(LiveryProject project) => Car == null ? []
-        : Ams2SlotCatalog.IsKnown(project.Ams2Slot, Car) ? ["body.dds", ConfigurationName] : ["body.dds"];
+        : Ams2SlotCatalog.IsSelected(project, Car) ? ["body.dds", ConfigurationName] : ["body.dds"];
 
     internal override void Check(LiveryProject project, ImagePixels? regions, ImagePixels? overlay, List<string> errors)
     {
@@ -94,8 +93,9 @@ internal sealed record Automobilista2Profile(Ams2Vehicle? Car, bool IsGameSelect
             errors.Add(reason);
             return;
         }
-        if (3 * project.Width != 2 * project.Height)
-            errors.Add($"Le guide UV de la {vehicle.Label} doit avoir le rapport 2:3 du template Reiza.");
+        var (width, height) = Car!.AtlasSize;
+        if ((long)height * project.Width != (long)width * project.Height)
+            errors.Add($"Le guide UV de la {vehicle.Label} doit reprendre les proportions du gabarit Reiza de {width} × {height} px.");
         if (!project.LevelsPrepared)
             errors.Add($"Confirmez que le guide reprend l’atlas BODY de la {vehicle.Label}.");
     }
@@ -114,8 +114,12 @@ internal sealed record Automobilista2Profile(Ams2Vehicle? Car, bool IsGameSelect
             && !string.Equals(project.VehicleClass, category.Id, StringComparison.OrdinalIgnoreCase)
             && !(Car == Ams2Vehicle.Mercedes && project.VehicleClass == "GT3"))
             return $"La catégorie {project.VehicleClass} ne correspond pas à la {vehicle.Label} ({category.Name}).";
-        if (Car == Ams2Vehicle.McLaren && Ams2Vehicle.TemplateOwner(project.Template) != Car)
+        if (Car.OfficialPsdHash != null && Ams2Vehicle.TemplateOwner(project.Template) != Car)
             return $"Identité du template UV non vérifiée pour la {vehicle.Label}. Associez son gabarit BODY Reiza.";
+        if (Car.Package != null && project.OfficialTemplateHash != Car.OfficialPsdHash)
+            return $"Associez le PSD officiel Reiza de la {vehicle.Label} pour activer son export natif.";
+        if (Car.OfficialGuideHash is { } guideHash && project.GuideHash != guideHash)
+            return $"Associez le filaire BODY du gabarit officiel Reiza pour la {vehicle.Label}.";
         return null;
     }
 
@@ -148,7 +152,7 @@ internal sealed record Automobilista2Profile(Ams2Vehicle? Car, bool IsGameSelect
             return native;
         }
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal) { ["body.dds"] = LiveryDds.EncodeBc1(width, height, paint) };
-        if (project.Ams2Slot is { } slot && Ams2SlotCatalog.IsKnown(slot, Car))
+        if (project.Ams2Slot is { } slot && Ams2SlotCatalog.IsSelected(project, Car!))
         {
             var image = preview == null ? null : new XElement("PREVIEWIMAGE", new XAttribute("PATH", Ams2Preview.ExportName));
             var document = new XElement("USER_OVERRIDES",
@@ -267,13 +271,16 @@ internal sealed record IRacingProfile() : LiveryGameProfile("iracing", "iRacing"
         return Directory.Exists(Path.Combine(root, "paint")) ? root : null;
     }
 
-    private static bool ValidVehicle(string value) => value.Length > 0 && value == value.Trim()
-        && System.Linq.Enumerable.All(value, c => char.IsAsciiLetterOrDigit(c) || c is ' ' or '_' or '-');
+    private static bool ValidVehicle(string value) => Segments(value).All(segment =>
+        segment.Length > 0 && segment == segment.Trim()
+        && segment.All(c => char.IsAsciiLetterOrDigit(c) || c is ' ' or '_' or '-'));
+
+    private static string[] Segments(string value) => value.Split('/', '\\');
 
     internal override string Destination(string root, LiveryProject project)
     {
         if (!ValidVehicle(project.Vehicle)) throw new IOException("Identifiant de dossier iRacing invalide.");
-        var destination = Path.Combine(root, "paint", project.Vehicle);
+        var destination = Path.Combine([root, "paint", .. Segments(project.Vehicle)]);
         if (!Directory.Exists(destination))
             throw new IOException("Choisissez le dossier Documents/iRacing et lancez une session avec la voiture pour créer son dossier paint.");
         return destination;

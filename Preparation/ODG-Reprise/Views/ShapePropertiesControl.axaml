@@ -84,10 +84,10 @@
                         <TextBox Grid.Row="2" Grid.Column="2" IsVisible="{Binding ShowsFill}" Text="{Binding FillColor, Mode=TwoWay}"
                                  PlaceholderText="#RRGGBB" HorizontalContentAlignment="Center" />
                     </Grid>
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-                        <TextBlock Text="Opacité" VerticalAlignment="Center" />
-                        <views:NumericStepperControl Grid.Column="1" Step="0.05" Minimum="0" Maximum="1" Text="{Binding StyleOpacity, Mode=TwoWay}" />
-                    </Grid>
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{DynamicResource Color.Opacity}" />
+                        <views:OpacityControl x:Name="ObjectOpacityEditor" />
+                    </StackPanel>
                 </StackPanel>
 
                 <StackPanel IsVisible="{Binding ShowsShadow}" Spacing="6">
@@ -99,10 +99,10 @@
                             <views:CompactColorPickerControl Grid.Column="1" ColorHex="{Binding ShadowColor, Mode=TwoWay}" />
                             <TextBox Grid.Column="2" Text="{Binding ShadowColor, Mode=TwoWay}" />
                         </Grid>
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-                            <TextBlock Text="{DynamicResource Shadow.Opacity}" VerticalAlignment="Center" />
-                            <views:NumericStepperControl Grid.Column="1" Minimum="0" Maximum="1" Step="0.05" Text="{Binding ShadowOpacity, Mode=TwoWay}" />
-                        </Grid>
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{DynamicResource Shadow.Opacity}" />
+                            <views:OpacityControl x:Name="ShadowOpacityEditor" />
+                        </StackPanel>
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
                             <TextBlock Text="{DynamicResource Shadow.OffsetX}" VerticalAlignment="Center" />
                             <views:NumericStepperControl Grid.Column="1" Minimum="-1000" Maximum="1000" Step="0.1" Unit="mm" Text="{Binding ShadowOffsetX, Mode=TwoWay}" />

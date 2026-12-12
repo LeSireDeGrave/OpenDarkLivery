@@ -6,7 +6,7 @@ using OpenDarkLivery.Candidate.Core;
 namespace OpenDarkLivery.Candidate.ViewModels;
 
 /// <summary>Detached settings. No live document changes until the caller commits.</summary>
-internal enum ImageSizeMode { FitPage, Original, Custom }
+internal enum ImageSizeMode { FitPage, Original, Custom, FitUvAtlas }
 
 internal sealed class ImagePropertiesDraft
 {
@@ -14,19 +14,39 @@ internal sealed class ImagePropertiesDraft
     private readonly DocumentAffine _world;
     private readonly double _scaleX,_scaleY;
     internal ShapeBounds? Page { get; }
+    internal (int Width, int Height)? Atlas { get; }
+    internal bool FitsUvAtlas => SizeMode == ImageSizeMode.FitUvAtlas;
+    internal bool AtlasAspectMismatch => FitsUvAtlas && Atlas is { } atlas &&
+        (long)PixelWidth * atlas.Height != (long)PixelHeight * atlas.Width;
     internal bool Importing { get; }
     internal Point? DropCenter { get; }
     internal ImageSizeMode SizeMode { get; private set; }=ImageSizeMode.Custom;
     private bool _centerOnPage;
-    internal ImagePropertiesDraft(ImageShape image,ShapeBounds? page,bool importing,Point? dropCenter=null):this(image)
+    internal ImagePropertiesDraft(ImageShape image,ShapeBounds? page,bool importing,Point? dropCenter=null,
+        (int Width, int Height)? atlas=null):this(image)
     {
         Page=page;Importing=importing;DropCenter=dropCenter;
+        if (importing && page != null && atlas is { Width: > 0, Height: > 0 }) Atlas = atlas;
         if(importing)ChooseSize(dropCenter is null?ImageSizeMode.FitPage:ImageSizeMode.Original);
     }
     internal void ChooseSize(ImageSizeMode mode)
     {
+        if (mode == ImageSizeMode.FitUvAtlas && (Atlas == null || Page == null))
+            throw new InvalidOperationException("Aucun atlas UV n’est disponible pour ce document.");
         SizeMode=mode;
         if(mode==ImageSizeMode.Custom)return;
+        if (FitsUvAtlas && Atlas is { } atlas && Page is { } uvPage)
+        {
+            // Fit in native texture pixels, then map onto the document used for export.
+            // Source PPP affects physical placement in classic mode only.
+            var scale = Math.Min((double)atlas.Width / PixelWidth, (double)atlas.Height / PixelHeight);
+            Width = uvPage.Width * (PixelWidth * scale / atlas.Width);
+            Height = uvPage.Height * (PixelHeight * scale / atlas.Height);
+            _ratio = Height / Width;
+            Linked = false;
+            LockAspect = true;
+            return;
+        }
         var pixels=Image.AvailablePixels;var link=Image.Link;
         Width=PixelWidth*_pixelFractionX*25.4/(pixels?.DpiX??link?.DpiX??ImagePixels.FallbackDpi);
         Height=PixelHeight*_pixelFractionY*25.4/(pixels?.DpiY??link?.DpiY??ImagePixels.FallbackDpi);
@@ -44,6 +64,12 @@ internal sealed class ImagePropertiesDraft
     {
         var width=Width/_scaleX;var height=Height/_scaleY;
         if(Math.Abs(target.Width-width)>1e-12||Math.Abs(target.Height-height)>1e-12)target.Resize(width,height);
+        if (FitsUvAtlas && Page is { } page)
+        {
+            var bounds = target.GetWorldBounds();
+            AffineGeometry.ApplyWorld(new[] { target }, DocumentAffine.Translation(page.MinX - bounds.MinX, page.MinY - bounds.MinY));
+            return;
+        }
         Point? center=Importing&&DropCenter is {} drop?drop:_centerOnPage&&Page is {} p?new Point(p.CenterX,p.CenterY):null;
         if(center is {} c)
         {
@@ -127,6 +153,7 @@ internal sealed class ImagePropertiesDraft
     {
         var full=ImageLinkResolver.LocalPath(path);
         Image.SetLinked(LinkedImageSource.Create(full,pixels),full,pixels);
+        if (FitsUvAtlas) ChooseSize(ImageSizeMode.FitUvAtlas);
     }
     internal void ApplyTo(ImageShape target)
     {

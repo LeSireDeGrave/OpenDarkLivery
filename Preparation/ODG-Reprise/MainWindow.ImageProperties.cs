@@ -42,10 +42,16 @@ public partial class MainWindow
         });
         return files.Count==1?files[0].TryGetLocalPath():null;
     }
-    private async Task<bool> ShowImagePropertiesAsync(ImageShape image,bool importing,Action<ImagePropertiesDraft> apply,Point? dropCenter=null,ShapeBounds? page=null)
+    private async Task<bool> ShowImagePropertiesAsync(ImageShape image,bool importing,Action<ImagePropertiesDraft> apply,
+        Point? dropCenter=null,ShapeBounds? page=null,LiveryProject? livery=null)
     {
         if(_imagePropertiesWindow!=null)return false;
-        var window=new ImagePropertiesWindow(new(image,page??_viewModel!.Document.PageBounds,importing,dropCenter),importing,apply,ChooseImageSourceAsync);
+        (int Width, int Height)? atlas = livery is null ? null : (livery.Width, livery.Height);
+        if (livery is { Game: "ams2" } && Ams2Vehicle.Find(livery.Vehicle) is { } car
+            && (long)livery.Width * car.AtlasSize.Height == (long)livery.Height * car.AtlasSize.Width)
+            atlas = car.AtlasSize;
+        var window=new ImagePropertiesWindow(new(image,page??_viewModel!.Document.PageBounds,importing,dropCenter,
+            atlas),importing,apply,ChooseImageSourceAsync);
         _imagePropertiesWindow=window;
         DockShell.Layout.OperationPalettes.TryGetValue("ImageProperties014B",out var saved);window.Fit(this,saved);
         try {return await window.ShowDialog<bool>(this);}
@@ -76,7 +82,8 @@ public partial class MainWindow
             RefreshAfterHistory();
         });
     }
-    private Task<bool> PrepareImageImportAsync(ImageShape image,Action? commit=null,Point? dropCenter=null,ShapeBounds? page=null)=>ShowImagePropertiesAsync(image,true,draft=>
+    private Task<bool> PrepareImageImportAsync(ImageShape image,Action? commit=null,Point? dropCenter=null,
+        ShapeBounds? page=null,LiveryProject? livery=null)=>ShowImagePropertiesAsync(image,true,draft=>
     {
         draft.ApplyTo(image);
         commit?.Invoke();
@@ -85,5 +92,5 @@ public partial class MainWindow
             DockShell.Layout.ShowImageImportDialog=false;
             this.FindControl<MenuItem>("ImageImportPreference")!.IsChecked=false;
         }
-    },dropCenter,page);
+    },dropCenter,page,livery);
 }

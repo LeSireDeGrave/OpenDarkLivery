@@ -30,7 +30,12 @@ internal static class RallyMaterialFiles
         foreach (var map in Maps)
         {
             var path = Path.Combine(directory, map.Name);
-            if (!File.Exists(path)) continue;
+            if (!File.Exists(path))
+            {
+                var png = Path.ChangeExtension(path, ".png");
+                if (File.Exists(png)) result.Add(map.Name, EncodeImage(map, png));
+                continue;
+            }
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (file.Length < 128) throw Invalid(map);
             file.ReadExactly(header[..128]);
@@ -49,6 +54,29 @@ internal static class RallyMaterialFiles
         }
         if (result.Count == 0) throw new IOException("Aucune texture de matériau Rally reconnue dans ce dossier.");
         return result;
+    }
+
+    private static byte[] EncodeImage(Map map, string path)
+    {
+        var image = LiveryTextures.ReadPng(path);
+        if (image.Width != 4096 || image.Height != 4096)
+            throw new InvalidDataException($"{Path.GetFileName(path)} doit reprendre le gabarit Rally de 4 096 × 4 096 px.");
+        var format = map.Formats[0];
+        if (format == Compression.Bc4)
+        {
+            var rgba = image.Rgba;
+            for (var i = 0; i < rgba.Length; i += 4)
+                if (rgba[i] != rgba[i + 1] || rgba[i] != rgba[i + 2] || rgba[i + 3] != 255)
+                    throw new InvalidDataException($"{Path.GetFileName(path)} doit être opaque et en niveaux de gris.");
+        }
+        var data = format switch
+        {
+            Compression.Bc4 => LiveryDds.EncodeBc4(image.Width, image.Height, image.Rgba, map.Mipmaps),
+            Compression.Bc3 => LiveryDds.EncodeBc3(image.Width, image.Height, image.Rgba),
+            _ => LiveryDds.EncodeBc1(image.Width, image.Height, image.Rgba)
+        };
+        Validate(map, data.AsSpan(0, 128), data.Length);
+        return data;
     }
 
     private static void Validate(Map map, ReadOnlySpan<byte> header, long length)

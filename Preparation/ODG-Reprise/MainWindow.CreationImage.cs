@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Services;
 using OpenDarkLivery.Candidate.ViewModels;
 
 namespace OpenDarkLivery.Candidate;
@@ -56,7 +57,9 @@ public partial class MainWindow
         }
         SelectCreationTool();
         _imageToPlace = image;
-        CreationHint("Cliquez sur le dessin pour placer l’image. Échap annule le placement.");
+        var placement = "Cliquez sur le dessin pour placer l’image. Échap annule le placement.";
+        var warning = KnownLiveryTexture.Warning(image.AvailablePixels, document.Livery);
+        CreationHint(warning is null ? placement : warning + " " + placement);
         CanvasViewport.InteractionSurface.Cursor = new Cursor(StandardCursorType.Cross);
     }
 

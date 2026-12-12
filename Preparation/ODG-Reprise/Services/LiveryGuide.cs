@@ -22,8 +22,8 @@ internal sealed record LiveryGuideInstructions(string Template, string Verify, s
             "Le dossier UserData/Liveries est partagé par le showroom. Vérifiez le modèle sélectionné dans LMU avant de remplacer les deux fichiers.",
             "Dans LMU, ouvrez Teams → Liveries, sélectionnez votre équipe puis Apply to a New Car. Choisissez le modèle exact et cliquez sur RELOAD dans le showroom. Examinez les faces et les matériaux. Statut de publication ODL : non publiée. L’upload, son approbation et l’assignation à la course se font dans LMU."),
         "ams2" => new(
-            "Chargez le gabarit BODY Reiza du modèle exact. Deux atlas aux mêmes dimensions peuvent appartenir à des voitures différentes.",
-            "Dans Options du jeu, choisissez un slot disponible pour cette voiture et ce build. ODL vérifie son XML et l’entrée BODY.",
+            "Utilisez le gabarit BODY Reiza du modèle exact. Pour l’Oreca 07, « Utiliser le gabarit officiel Reiza » associe le PSD et son filaire vérifié.",
+            "Gardez le filaire visible dans Création pour vérifier le placement. Dans Installer la livrée, choisissez un slot attesté pour la voiture et le build. Le bouton ? explique comment afficher les identifiants en jeu.",
             "Préparez le BODY DDS. L’export d’un slot vérifié peut aussi inclure le XML et une vignette.",
             "Fermez AMS2. Relisez le slot, le dossier Overrides de cette voiture et le lien BODY qui sera remplacé. ODL conserve les fichiers précédents.",
             "Relancez AMS2. Ouvrez la sélection de véhicules, choisissez la catégorie et le modèle indiqués ici, puis sélectionnez la livrée du slot remplacé. Ouvrez le showroom et examinez l’avant, les deux flancs et l’arrière."),
@@ -60,15 +60,25 @@ internal sealed record LiveryGuideObservation(DateTimeOffset At, bool Visible, s
 internal sealed record LiveryGuideEvidence(LiveryGuideEvent? Export = null, LiveryGuideEvent? Isolated = null,
     LiveryGuideEvent? Installation = null, LiveryGuideObservation? Observation = null, int Step = -1);
 
+internal enum Ams2InstallStep { Verify, Detect, Launch, Locate, Slot, Install, View, Thumbnail }
+
+internal sealed record Ams2InstallProgress(Ams2InstallStep Step = Ams2InstallStep.Verify,
+    string? Root = null, string? Number = null, int? Slot = null, Ams2SlotObservation? Observation = null,
+    string? Variant = null, string? Artwork = null, string? Backup = null, string? Build = null,
+    string? ThumbnailSource = null, string? ThumbnailBackup = null, Ams2LiveryCatalogue.Choice? CatalogueChoice = null,
+    bool ManualSlot = false, bool CatalogueBatch = false);
+
 internal static class LiveryGuideJournal
 {
-    internal static string Key(Document document)
+    internal static string Key(Document document, bool ignoreAms2Slot = false)
     {
         var s = OdlGraphMapper.Capture(document, captureBlobs: false).Scene;
         // The active layer, guide visibility and save timestamp are not part of the livery.
         return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {
-            s.Id, s.Title, s.Livery, s.LayeredSource, s.Page, s.Layers, s.Objects, s.Resources
+            s.Id, s.Title, Livery = ignoreAms2Slot && s.Livery != null
+                ? s.Livery with { Ams2Slot = null, Ams2ObservedSlot = null } : s.Livery,
+            s.LayeredSource, s.Page, s.Layers, s.Objects, s.Resources
         })));
     }
 
@@ -81,20 +91,33 @@ internal static class LiveryGuideJournal
     internal static void SaveStep(Guid id, LiveryProject project, int step) =>
         Update(id, PositionKey(project), log => log with { Step = step });
 
+    internal static Ams2InstallProgress ReadAms2Install(Guid id, LiveryProject project)
+    {
+        var path = FilePath(id, "ams2-install-" + PositionKey(project));
+        if (!File.Exists(path)) return new();
+        return JsonSerializer.Deserialize<Ams2InstallProgress>(File.ReadAllBytes(path)) ?? new();
+    }
+
+    internal static void SaveAms2Install(Guid id, LiveryProject project, Ams2InstallProgress install) =>
+        Write(id, "ams2-install-" + PositionKey(project), install);
+
     internal static LiveryGuideEvidence Read(Guid project, string key)
     {
         var file = FilePath(project, key);
         return File.Exists(file) ? JsonSerializer.Deserialize<LiveryGuideEvidence>(File.ReadAllBytes(file)) ?? new() : new();
     }
 
-    internal static void Update(Guid project, string key, Func<LiveryGuideEvidence, LiveryGuideEvidence> change)
+    internal static void Update(Guid project, string key, Func<LiveryGuideEvidence, LiveryGuideEvidence> change) =>
+        Write(project, key, change(Read(project, key)));
+
+    private static void Write<T>(Guid project, string key, T value)
     {
         var file = FilePath(project, key);
         var folder = Directory.CreateDirectory(Folder(project)).FullName;
         var stage = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".tmp");
         try
         {
-            File.WriteAllBytes(stage, JsonSerializer.SerializeToUtf8Bytes(change(Read(project, key))));
+            File.WriteAllBytes(stage, JsonSerializer.SerializeToUtf8Bytes(value));
             File.Move(stage, file, overwrite: true);
         }
         finally { if (File.Exists(stage)) File.Delete(stage); }

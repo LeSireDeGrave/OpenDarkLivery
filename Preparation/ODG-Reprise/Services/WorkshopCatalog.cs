@@ -2,8 +2,10 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -93,9 +95,54 @@ internal sealed class WorkshopCatalog
     internal static readonly WorkshopVehicle PorscheGt3 = new("lmu", "LMGT3", "porsche-911-gt3-r",
         "Porsche 911 GT3 R", "Template_GT3_Porsche911LMGT3R", 4096, 4096, InstalledId: "911GT3R_2024");
     private static readonly string[] PorscheGt3TemplateSuffixes = ["_2025", "_2025_ELMS", "_2026"];
+    // Exact stems from Steam's Support/LiveryTemplates. Season variants require an explicit association.
+    private static readonly IReadOnlyDictionary<string, string> LmuTemplateStems = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["alpine-a424"] = "Template_HYPER_AlpineA424",
+        ["aston-martin-valkyrie"] = "Template_HYPER_AstonMartinValkyrie",
+        ["bmw-m-hybrid-v8"] = "Template_HYPER_BMWMHybrid",
+        ["cadillac-v-series-r"] = "Template_HYPER_CadillacVSeries",
+        ["ferrari-499p"] = "Template_HYPER_Ferrari499P",
+        ["genesis-gmr-001"] = "Template_HYPER_GenesisGMR001",
+        ["glickenhaus-scg-007"] = "Template_HYPER_GlickenhausSCG007",
+        ["isotta-fraschini-tipo-6"] = "Template_HYPER_IsottaFraschiniTipo6",
+        ["lamborghini-sc63"] = "Template_HYPER_LamborghiniSC63",
+        ["peugeot-9x8"] = "Template_HYPER_Peugeot9x8_2023",
+        ["peugeot-9x8-2024"] = "Template_HYPER_Peugeot9x8_2024",
+        ["porsche-963"] = "Template_HYPER_Porsche963",
+        ["toyota-gr010-hybrid"] = "Template_HYPER_ToyotaGR010",
+        ["vanwall-vandervell-680"] = "Template_HYPER_Vanwall680",
+        ["ford-mustang-lmgt3"] = "Template_GT3_FordMustangLMGT3",
+        ["mclaren-720s-lmgt3-evo"] = "Template_GT3_McLaren720EVO",
+        ["mercedes-amg-lmgt3"] = "Template_GT3_MercedesAMG_2025",
+        ["bmw-m4-lmgt3"] = "Template_GT3_BMWM4LMGT3",
+        ["aston-martin-vantage-amr-lmgt3"] = "Template_GT3_AstonMartinVantage",
+        ["ferrari-296-lmgt3"] = "Template_GT3_Ferrari296LMGT3",
+        ["lamborghini-huracan-lmgt3-evo2"] = "Template_GT3_LamborghiniHuracan",
+        ["lexus-rc-f-lmgt3"] = "Template_GT3_LexusRCF",
+        ["Oreca 07 Gibson"] = "Template_LMP2_Oreca07",
+        // This WEC PSD contains distinct 2023 and 2024 plate groups. ELMS has its own atlas.
+        ["oreca-07-gibson-2024"] = "Template_LMP2_Oreca07",
+        ["Oreca 07 ELMS"] = "Template_LMP2_Oreca07_ELMS_2025",
+        ["adess-ad25"] = "Template_LMP3_ADESS_AD25",
+        ["duqueine-d09"] = "Template_LMP3_Duqueine_D09",
+        ["ginetta-g61-lt-p325-evo"] = "Template_LMP3_Ginetta_G61Evo",
+        ["ligier-js-p325"] = "Template_LMP3_Ligier_JSP325",
+        ["aston-martin-vantage-amr"] = "Template_GTE_AstonMartinVantage",
+        ["chevrolet-corvette-c8-r"] = "Template_GTE_CorvetteC8R",
+        ["ferrari-488-gte-evo"] = "Template_GTE_Ferrari488"
+    };
     internal const string IRacingMazdaId = "mx5 mx52016";
     internal const string IRacingMazdaTemplate = "Mazda MX5 2016";
     internal const string IRacingMazdaPsdHash = "CA1D78CD6E2FE42FB53406344F4AF2D075F5B3A1FC06FD6EE85A36B11868AEF2";
+    internal const string IRacingRayId = "raygr22";
+    internal const string IRacingRayTemplate = "Ray FF1600";
+    internal const string IRacingRayPsdHash = "9E826B30138FA7FD940B84E94FAD63B7FF3F21C3DE33F2653E57EC02AA0F27D2";
+
+    internal static string? IRacingPsdHash(string vehicle) => vehicle switch
+    {
+        IRacingMazdaId => IRacingMazdaPsdHash, IRacingRayId => IRacingRayPsdHash, _ => null
+    };
 
     internal static Uri? OfficialSource(string game) => game switch
     {
@@ -109,9 +156,15 @@ internal sealed class WorkshopCatalog
     };
 
     internal static Uri? Download(WorkshopVehicle vehicle) => vehicle.HasAms2Export
-        ? new($"https://downloads.game-automobilista2.com/AMS2/templates/{Ams2Vehicle.Find(vehicle.Id)!.Template}.rar")
+        ? DownloadReiza(Ams2Vehicle.Find(vehicle.Id)!)
         : vehicle.Game == "iracing" && vehicle.Id == IRacingMazdaId
-            ? new("https://ir-core-sites.iracing.com/members/member_images/cars/car_templates/67_template_MX5.zip") : null;
+            ? new("https://ir-core-sites.iracing.com/members/member_images/cars/car_templates/67_template_MX5.zip")
+        : vehicle.Game == "iracing" && vehicle.Id == IRacingRayId
+            ? new("https://ir-core-sites.iracing.com/members/member_images/cars/car_templates/163_template_GR22.zip")
+        : vehicle.Game == "acevo" ? AceEvoGarage.OfficialFolder(vehicle.Id) : null;
+
+    private static Uri DownloadReiza(Ams2Vehicle car) =>
+        new(car.Package ?? $"https://downloads.game-automobilista2.com/AMS2/templates/{car.Template}.rar");
 
     internal WorkshopResources? Find(WorkshopVehicle vehicle) => Read().Vehicles.GetValueOrDefault(vehicle.Key);
     internal string? SearchDirectory => Read().SearchDirectory;
@@ -317,15 +370,20 @@ internal sealed class WorkshopCatalog
     {
         if (game == Corvette.Game && id == Corvette.Id) return Corvette;
         if (game == "ams2" && Ams2Vehicle.Find(id) is { } ams2)
-            return ams2 == Ams2Vehicle.Mercedes ? Mercedes : new(game, category, ams2.Id, ams2.Name, ams2.Template, 4096, 6144);
+            return ams2 == Ams2Vehicle.Mercedes ? Mercedes : new(game, category, ams2.Id, ams2.Name,
+                ams2.Template, ams2.AtlasSize.Width, ams2.AtlasSize.Height);
         if (game == "lmu" && (id == PorscheRsr.Id || id == PorscheRsr.Label))
             return PorscheRsr with { Id = id };
         if (game == "lmu" && (id == PorscheGt3.Id || id == PorscheGt3.Label || id == "Porsche 911 GT3 R LMGT3"))
             return PorscheGt3 with { Id = id };
+        if (game == "lmu" && LmuTemplateStems.TryGetValue(id, out var lmuTemplate))
+            return new(game, category, id, label, lmuTemplate, 4096, 4096);
         if (game == "acr" && AssettoCorsaRallyProfile.Vehicles.Contains(id, StringComparer.Ordinal))
             return new(game, category, id, label, id + "_Body", 4096, 4096);
         if (game == "iracing" && id == IRacingMazdaId)
             return new(game, category, id, label, IRacingMazdaTemplate, 2048, 2048);
+        if (game == "iracing" && id == IRacingRayId)
+            return new(game, category, id, label, IRacingRayTemplate, 2048, 2048);
         if (game == "acevo" && AceEvoGarage.TemplateFolder(id) is { } evo)
             return id == AceEvoGarage.PorscheCatalogId
                 ? new(game, category, id, label, evo, 4096, 4096)
@@ -342,11 +400,22 @@ internal sealed class WorkshopCatalog
     {
         if (vehicle.Game != "lmu") return null;
         var stem = Path.GetFileNameWithoutExtension(template);
-        var owner = MatchesTemplate(PorscheRsr, stem) ? PorscheRsr : MatchesTemplate(PorscheGt3, stem) ? PorscheGt3 : null;
-        return owner != null && owner.InstalledId != vehicle.InstalledId
-            ? TemplateConflict(vehicle, owner, template)
+        var owners = LmuTemplateOwners(stem).ToArray();
+        return owners.Length != 0 && !owners.Any(owner => SameLmuVehicle(owner, vehicle))
+            ? TemplateConflict(vehicle, owners[0], template)
             : null;
     }
+
+    private static IEnumerable<WorkshopVehicle> LmuTemplateOwners(string stem)
+    {
+        foreach (var car in new[] { Corvette, PorscheRsr, PorscheGt3 })
+            if (MatchesTemplate(car, stem)) yield return car;
+        foreach (var (id, name) in LmuTemplateStems)
+            if (stem.Equals(name, StringComparison.OrdinalIgnoreCase)) yield return Resolve("lmu", "", id);
+    }
+
+    private static bool SameLmuVehicle(WorkshopVehicle first, WorkshopVehicle second) =>
+        string.Equals(first.InstalledId ?? first.Id, second.InstalledId ?? second.Id, StringComparison.OrdinalIgnoreCase);
 
     internal static string? Ams2TemplateConflict(WorkshopVehicle vehicle, string template) =>
         vehicle.Game == "ams2" && Ams2Vehicle.TemplateOwner(template) is { } owner && !owner.MatchesId(vehicle.Id)
@@ -355,9 +424,18 @@ internal sealed class WorkshopCatalog
 
     internal static string? KnownTemplateConflict(WorkshopVehicle vehicle, string template) =>
         LmuTemplateConflict(vehicle, template) ?? Ams2TemplateConflict(vehicle, template) ?? RallyTemplateConflict(vehicle, template)
-        ?? (vehicle.Game == "iracing" && vehicle.Id != IRacingMazdaId
-            && Path.GetFileNameWithoutExtension(template).Equals(IRacingMazdaTemplate, StringComparison.OrdinalIgnoreCase)
-            ? $"Ce gabarit appartient à la Global Mazda MX-5 Cup. Véhicule sélectionné : {vehicle.Label}." : null);
+        ?? IRacingTemplateConflict(vehicle, template);
+
+    internal static string? IRacingTemplateConflict(WorkshopVehicle vehicle, string path, string? hash = null)
+    {
+        if (vehicle.Game != "iracing") return null;
+        var stem = Path.GetFileNameWithoutExtension(path);
+        var owner = stem.Equals(IRacingMazdaTemplate, StringComparison.OrdinalIgnoreCase) || hash == IRacingMazdaPsdHash
+            ? IRacingMazdaId : stem.Equals(IRacingRayTemplate, StringComparison.OrdinalIgnoreCase) || hash == IRacingRayPsdHash
+                ? IRacingRayId : null;
+        return owner != null && owner != vehicle.Id
+            ? TemplateConflict(vehicle, Resolve(vehicle.Game, "", owner), path) : null;
+    }
 
     private static string? RallyTemplateConflict(WorkshopVehicle vehicle, string template)
     {
@@ -380,15 +458,26 @@ internal sealed class WorkshopCatalog
 
         var length = new FileInfo(path).Length;
         string? hash = null;
-        foreach (var owner in new[] { PorscheRsr, PorscheGt3 }.Where(car => car.InstalledId != vehicle.InstalledId))
         foreach (var official in Directory.EnumerateFiles(directory, "*.psd")
-            .Where(file => MatchesTemplate(owner, Path.GetFileNameWithoutExtension(file))))
+            .Where(file => new FileInfo(file).Length == length))
         {
-            if (new FileInfo(official).Length != length) continue;
+            var owners = LmuTemplateOwners(Path.GetFileNameWithoutExtension(official)).ToArray();
+            if (owners.Length == 0 || owners.Any(owner => SameLmuVehicle(owner, vehicle))) continue;
             hash ??= WorkshopAsset.Read(path, "PSD").Sha256;
             if (WorkshopAsset.Read(official, "Studio 397").Sha256 == hash)
-                throw new InvalidDataException(TemplateConflict(vehicle, owner, path));
+                throw new InvalidDataException(TemplateConflict(vehicle, owners[0], path));
         }
+    }
+
+    internal static bool IsInstalledLmuTemplate(WorkshopVehicle vehicle, string path)
+    {
+        if (vehicle.Game != "lmu" || !MatchesTemplate(vehicle, Path.GetFileNameWithoutExtension(path))
+            || InstalledRoot(LiveryGames.Get("lmu")) is not { } root) return false;
+        var directory = Path.Combine(root, "Support", "LiveryTemplates");
+        var original = Path.Combine(directory, Path.GetFileName(path));
+        if (!File.Exists(original) || new FileInfo(original).Length != new FileInfo(path).Length) return false;
+        return Path.GetFullPath(original).Equals(Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)
+            || WorkshopAsset.Read(original, "Steam").Sha256 == WorkshopAsset.Read(path, "PSD").Sha256;
     }
 
     private static string TemplateConflict(WorkshopVehicle vehicle, WorkshopVehicle owner, string path) =>
@@ -402,19 +491,16 @@ internal sealed class WorkshopCatalog
     }
 
     internal static (string Root, string Build)? SteamInstallation(string game)
+        => SteamApp(game) is { } app ? SteamInstallation(app) : null;
+
+    internal static (string Root, string Build)? Ams2DedicatedServer() =>
+        SteamInstallation(("1338040", "DedicatedServerCmd.exe"));
+
+    private static (string Root, string Build)? SteamInstallation((string AppId, string Executable) app)
     {
         if (!OperatingSystem.IsWindows()) return null;
-        var (appId, executable) = game switch
-        {
-            "lmu" => ("2399420", "Le Mans Ultimate.exe"),
-            "ams2" => ("1066890", "AMS2.exe"),
-            "acr" => ("3917090", Path.Combine("acr", "Binaries", "Win64", "acr.exe")),
-            "acevo" => ("3058630", "AssettoCorsaEVO.exe"),
-            _ => ("", "")
-        };
-        if (appId.Length == 0) return null;
-        var steam = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam");
+        var (appId, executable) = app;
+        var steam = SteamRoot();
         var libraries = new List<string> { steam };
         var config = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
         try
@@ -449,6 +535,38 @@ internal sealed class WorkshopCatalog
             catch (UnauthorizedAccessException) { }
         }
         return null;
+    }
+
+    internal const string Ams2ShowLiveryIds = "-showLiveryIDs";
+
+    private static (string AppId, string Executable)? SteamApp(string game) => game switch
+    {
+        "lmu" => ("2399420", "Le Mans Ultimate.exe"),
+        "ams2" => ("1066890", "AMS2.exe"),
+        "acr" => ("3917090", Path.Combine("acr", "Binaries", "Win64", "acr.exe")),
+        "acevo" => ("3058630", "AssettoCorsaEVO.exe"),
+        _ => null
+    };
+
+    [SupportedOSPlatform("windows")]
+    private static string SteamRoot() =>
+        Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string
+        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam");
+
+    internal static void LaunchSteamGame(string game, bool showAms2LiveryIds = false)
+    {
+        if (showAms2LiveryIds && game != "ams2") throw new ArgumentException("Option réservée à AMS2.", nameof(game));
+        if (!OperatingSystem.IsWindows() || SteamApp(game) is not { } app || SteamInstallation(game) == null)
+            throw new IOException("Installation Steam introuvable. Ouvrez le jeu depuis votre bibliothèque Steam.");
+        if (showAms2LiveryIds && Ams2SlotCatalog.IsGameRunning())
+            throw new IOException("Quittez AMS2, puis relancez-le avec les identifiants.");
+        var executable = Path.Combine(SteamRoot(), "steam.exe");
+        if (!File.Exists(executable)) throw new IOException("Ouvrez Steam et lancez le jeu depuis votre bibliothèque.");
+        var start = new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true };
+        start.ArgumentList.Add("-applaunch");
+        start.ArgumentList.Add(app.AppId);
+        if (showAms2LiveryIds) start.ArgumentList.Add(Ams2ShowLiveryIds);
+        using var launched = Process.Start(start) ?? throw new IOException("Steam n’a pas pu être lancé.");
     }
 
     internal static string[] Discover(WorkshopVehicle vehicle, string? installed, string? userDirectory)

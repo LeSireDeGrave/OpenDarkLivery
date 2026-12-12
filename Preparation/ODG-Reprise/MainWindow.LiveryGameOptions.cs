@@ -14,7 +14,9 @@ public partial class MainWindow
 {
     private string? _ams2Root;
 
-    private async void OnLiveryGameOptions(object? sender, RoutedEventArgs e)
+    private async void OnLiveryGameOptions(object? sender, RoutedEventArgs e) => await ShowLiveryGameOptionsAsync(this);
+
+    private async Task ShowLiveryGameOptionsAsync(Window owner, string? preferredAms2Root = null)
     {
         const string title = "Options du jeu";
         if (_viewModel?.Document is not Document { Livery: { } project } document)
@@ -27,6 +29,7 @@ public partial class MainWindow
         body.Children.Add(LiveryLabel(profile.Status));
         Func<LiveryProject> update;
         ImagePixels? pendingBodyAlpha = null;
+        string? selectedAms2Root = null;
         switch (project.Game)
         {
             case "acevo":
@@ -92,40 +95,13 @@ public partial class MainWindow
                     body.Children.Add(LiveryLabel(string.Join("\n", errors)));
                     goto default;
                 }
-                const string textureOnly = "Exporter le DDS seul";
-                var slot = new ComboBox { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
-                var slotStatus = LiveryLabel("");
-                body.Children.Add(LiveryLabel("Identifiants vérifiés dans le jeu avec -showLiveryIDs. Le nom provient du XML actif."));
-                body.Children.Add(slot);
-                body.Children.Add(slotStatus);
-                void LoadSlots(string? root)
+                var selection = project;
+                AddAms2SlotPicker(dialog, body, ams2, ams2Car, project, (selected, root) =>
                 {
-                    slot.ItemsSource = new[] { textureOnly };
-                    slot.SelectedIndex = 0;
-                    if (root == null)
-                    {
-                        slotStatus.Text = "Choisissez votre installation Steam pour sélectionner un slot.";
-                        return;
-                    }
-                    try
-                    {
-                        var slots = Ams2SlotCatalog.Read(root, ams2Car);
-                        _ams2Root = root;
-                        slot.ItemsSource = new object[] { textureOnly }.Concat(slots).ToArray();
-                        slot.SelectedItem = slots.FirstOrDefault(item => item.Id == project.Ams2Slot) is { } selected
-                            ? selected : textureOnly;
-                        slotStatus.Text = project.Ams2Slot is { } old && !slots.Any(item => item.Id == old)
-                            ? $"Le slot enregistré ({old}) est absent de cette version."
-                            : "L’installation demande une confirmation pour remplacer temporairement la livrée sélectionnée.";
-                    }
-                    catch (Exception error) { slotStatus.Text = error.Message; }
-                }
-                body.Children.Add(LiveryButton("Choisir l’installation AMS2…", async () =>
-                {
-                    if (await PickLiveryDirectory("Racine Steam d’Automobilista 2") is { } root) LoadSlots(root);
-                }));
-                LoadSlots(_ams2Root ?? ams2.DetectRoot());
-                update = () => project with { Ams2Slot = (slot.SelectedItem as Ams2SlotCatalog.Slot)?.Id };
+                    selection = selected;
+                    selectedAms2Root = root;
+                }, preferredAms2Root);
+                update = () => selection;
                 break;
             case "acr":
                 var use = new CheckBox { Content = "Enregistrer des réglages personnalisés dans livery.json", IsChecked = project.Rally != null };
@@ -148,14 +124,18 @@ public partial class MainWindow
                 break;
             default:
                 body.Children.Add(LiveryButton("Fermer", () => dialog.Close(false)));
-                await dialog.ShowDialog<bool>(this);
+                await dialog.ShowDialog<bool>(owner);
                 return;
         }
         body.Children.Add(LiveryButton("Appliquer", () => dialog.Close(true)));
-        if (await dialog.ShowDialog<bool>(this) && ReferenceEquals(document.Livery, project))
+        if (await dialog.ShowDialog<bool>(owner) && ReferenceEquals(document.Livery, project))
         {
+            if (selectedAms2Root != null) _ams2Root = selectedAms2Root;
             var updated = update();
-            if (pendingBodyAlpha == null) UpdateLiveryMetadata(document, updated, title);
+            if (pendingBodyAlpha == null)
+            {
+                if (updated != project) UpdateLiveryMetadata(document, updated, title);
+            }
             else
             {
                 var previous = document.Layers.Where(layer => project.IsTechnical(layer.Id)

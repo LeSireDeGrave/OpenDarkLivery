@@ -285,10 +285,10 @@ public partial class MainWindow
         try
         {
             var axis = ReadSymmetryAxis();
-            var a = CanvasViewport.ViewportState.ScreenToWorld(new Avalonia.Point(0,0));
-            var b = CanvasViewport.ViewportState.ScreenToWorld(new Avalonia.Point(CanvasViewport.Bounds.Width,CanvasViewport.Bounds.Height));
-            if (axis.Direction.X == 0) Line(new(axis.Origin.X,a.Y),new(axis.Origin.X,b.Y),axisBrush,true);
-            else Line(new(a.X,axis.Origin.Y),new(b.X,axis.Origin.Y),axisBrush,true);
+            var size = CanvasViewport.InteractionSurface.Bounds.Size;
+            var visible = CanvasViewport.ViewportState.ScreenToWorldBounds(default, new(size.Width, size.Height));
+            if (axis.Direction.X == 0) Line(new(axis.Origin.X,visible.Top),new(axis.Origin.X,visible.Bottom),axisBrush,true);
+            else Line(new(visible.Left,axis.Origin.Y),new(visible.Right,axis.Origin.Y),axisBrush,true);
             if (_symmetryFrame is { } frame)
             {
                 var half = frame.Source;

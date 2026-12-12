@@ -17,8 +17,13 @@ public sealed class DocumentNodeMapper
     internal Dictionary<string,RasterAssetData>? RasterAssets { get; }
     internal Dictionary<string,ImagePixels> RasterSources { get; }=new();
     internal IReadOnlyDictionary<string,ImagePixels>? ReadRasterAssets { get; set; }
+    private readonly bool _sharedRaster;
     private readonly Dictionary<string,ImagePixels> _inlineRasterSources=new();
-    internal DocumentNodeMapper(bool sharedRaster) : this() { if(sharedRaster)RasterAssets=new(); }
+    internal DocumentNodeMapper(bool sharedRaster, bool captureRasterBytes = true) : this()
+    {
+        _sharedRaster = sharedRaster;
+        if (sharedRaster && captureRasterBytes) RasterAssets = new();
+    }
     public DocumentNodeMapper(Func<Guid, IShape?>? resolve = null) => _resolve = resolve ?? (_ => null);
     internal DocumentNodeMapper(Func<Guid, IShape?> resolve, Action<IShape, DocumentAffine> deferCloneTransform,
         Action<IShape,IShape>? migrateComposedMaster = null) : this(resolve)
@@ -53,7 +58,7 @@ public sealed class DocumentNodeMapper
                     ? compound.Contours.Select(c => c.DocumentTransform).ToArray() : null
             }
         };
-        if (node is ImageShape image) return new DocumentNodeData { Image = ImageShapeMapper.Write(image,RasterAssets,RasterSources,DestinationPath) };
+        if (node is ImageShape image) return new DocumentNodeData { Image = ImageShapeMapper.Write(image,RasterAssets,_sharedRaster ? RasterSources : null,DestinationPath) };
         if (node is LinkedCloneShape clone)
             return new DocumentNodeData { Clone = new LinkedCloneData { Id = clone.Id, SourceId = clone.SourceId,
                 Name = clone.Name, Transform = clone.Transform, IsLocked = clone.IsLocked, IsVisible = clone.IsVisible } };

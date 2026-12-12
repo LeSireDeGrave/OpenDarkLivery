@@ -227,7 +227,8 @@ public partial class MainWindow
         else DrawingCanvas.Clip = null;
         var project = (_viewModel?.Document as Document)?.Livery;
         if (project != null && _viewModel?.Document is Document artwork
-            && (_rasterGesture != null || project.LayerSettings?.Any(settings => settings.Opacity != 1 || settings.Raster != null) == true))
+            && (_rasterGesture != null || _layerOpacityPreview != null
+                || project.LayerSettings?.Any(settings => settings.Opacity != 1 || settings.Raster != null) == true))
         {
             var rootsByLayer = ArtworkViewRoots().ToLookup(root => DocumentHierarchyLocator.Find(artwork, root)?.Layer);
             var layers = artwork.Layers.OrderBy(layer => layer.Id != project.Paint?.Layer)
@@ -241,6 +242,8 @@ public partial class MainWindow
                     continue;
                 }
                 var settings = project.Settings(layer);
+                if (_layerOpacityPreview is { } layerPreview && layerPreview.Layer == layer)
+                    settings = settings with { Opacity = layerPreview.Opacity };
                 if (settings.Raster != null)
                 {
                     desired.Add(new RasterPaintLayerControl(artwork, layer, settings, roots.Where(IsArtworkNodeVisible)));

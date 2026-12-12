@@ -12,7 +12,12 @@ namespace OpenDarkLivery.Candidate.Services;
 internal static class LiveryDelivery
 {
     private const string ReceiptFile = "installation.json";
+    private const string BackupPrefix = "ODL-Sauvegarde-";
     private sealed record Receipt(Dictionary<string, string?> Before, Dictionary<string, string?> After);
+    internal sealed record Backup(string Path, DateTime Date)
+    {
+        public override string ToString() => Date.ToString("G");
+    }
 
     internal static string Export(string parent, IReadOnlyDictionary<string, byte[]> textures, string label = "Livree")
         => Publish(parent, textures, NewLiveryName(label));
@@ -104,20 +109,38 @@ internal static class LiveryDelivery
     internal static string Restore(string destination, string backup, string[] names) =>
         RestoreAny(destination, backup, [names]);
 
+    internal static Backup[] CompatibleBackups(string destination, string[][] allowedSets)
+    {
+        var current = Inspect(destination, allowedSets.SelectMany(set => set).Distinct(StringComparer.Ordinal));
+        var matches = new List<Backup>();
+        foreach (var backup in Directory.EnumerateDirectories(destination, BackupPrefix + "*"))
+        {
+            try
+            {
+                var receipt = ReadReceipt(destination, backup);
+                var names = ReceiptNames(receipt, allowedSets);
+                if (names != null && names.All(name => receipt.After[name] == current[name]))
+                    matches.Add(new(backup, File.GetLastWriteTime(Path.Combine(backup, ReceiptFile))));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
+        }
+        return matches.OrderByDescending(backup => backup.Date).ThenBy(backup => backup.Path, StringComparer.Ordinal).ToArray();
+    }
+
+    internal static bool MatchesInstalledReceipt(string destination, string backup, string[][] allowed, string[]? superseded = null)
+    {
+        var receipt = ReadReceipt(destination, backup);
+        var names = ReceiptNames(receipt, allowed);
+        return names != null && names.Where(name => superseded?.Contains(name, StringComparer.Ordinal) != true)
+            .All(name => Fingerprint(Path.Combine(destination, name)) == receipt.After[name]);
+    }
+
     internal static string RestoreAny(string destination, string backup, string[][] allowedSets)
     {
         destination = Path.GetFullPath(destination);
         backup = Path.TrimEndingDirectorySeparator(Path.GetFullPath(backup));
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        if (!string.Equals(Path.GetDirectoryName(backup), Path.TrimEndingDirectorySeparator(destination), comparison)
-            || !Path.GetFileName(backup).StartsWith("ODL-Sauvegarde-", StringComparison.Ordinal))
-            throw new IOException("Choisissez un dossier ODL-Sauvegarde dans la destination du jeu.");
-        CheckDirectory(backup);
-        using var input = OpenBackupFile(Path.Combine(backup, ReceiptFile), 16_384);
-        var receipt = JsonSerializer.Deserialize<Receipt>(input) ?? throw new IOException("Reçu d’installation absent.");
-        var names = receipt.Before == null || receipt.After == null ? null : allowedSets.FirstOrDefault(set =>
-            set.ToHashSet(StringComparer.Ordinal).SetEquals(receipt.Before.Keys)
-            && set.ToHashSet(StringComparer.Ordinal).SetEquals(receipt.After.Keys));
+        var receipt = ReadReceipt(destination, backup);
+        var names = ReceiptNames(receipt, allowedSets);
         if (names == null)
             throw new IOException("La sauvegarde ne correspond pas aux fichiers de ce profil.");
         var textures = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
@@ -133,6 +156,24 @@ internal static class LiveryDelivery
         }
         return Apply(destination, textures, receipt.After!);
     }
+
+    private static Receipt ReadReceipt(string destination, string backup)
+    {
+        destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));
+        backup = Path.TrimEndingDirectorySeparator(Path.GetFullPath(backup));
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (!string.Equals(Path.GetDirectoryName(backup), destination, comparison)
+            || !Path.GetFileName(backup).StartsWith(BackupPrefix, StringComparison.Ordinal))
+            throw new IOException("Choisissez un dossier ODL-Sauvegarde dans la destination du jeu.");
+        CheckDirectory(backup);
+        using var input = OpenBackupFile(Path.Combine(backup, ReceiptFile), 16_384);
+        return JsonSerializer.Deserialize<Receipt>(input) ?? throw new IOException("Reçu d’installation absent.");
+    }
+
+    private static string[]? ReceiptNames(Receipt receipt, string[][] allowedSets) =>
+        receipt.Before == null || receipt.After == null ? null : allowedSets.FirstOrDefault(set =>
+            receipt.Before.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(set)
+            && receipt.After.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(set));
 
     private static FileStream OpenBackupFile(string path, long limit)
     {
@@ -164,7 +205,7 @@ internal static class LiveryDelivery
         {
             foreach (var (name, bytes) in textures)
                 if (bytes != null) Write(Path.Combine(stage, name), bytes);
-            backup = NewDirectory(destination, "ODL-Sauvegarde-");
+            backup = NewDirectory(destination, BackupPrefix);
             foreach (var (name, hash) in current)
             {
                 var target = Path.Combine(destination, name);

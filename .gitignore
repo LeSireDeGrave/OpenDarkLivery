@@ -24,6 +24,7 @@ artifacts/
 .env.*
 !.env.example
 /LocalData/
+**/ams2-releves/
 game-logos/
 /Private/
 /Exemples/

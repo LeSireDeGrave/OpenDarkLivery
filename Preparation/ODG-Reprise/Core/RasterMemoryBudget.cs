@@ -28,8 +28,6 @@ internal static class RasterMemoryBudget
     internal static long ReservedBytes => Volatile.Read(ref _reservations);
     internal readonly record struct Snapshot(long Capacity, long ProcessBytes, long LastGcLoad, long HighLoadThreshold,
         long? SystemAvailable = null, bool Uncertain = false);
-    internal readonly record struct Cost(long Source, long Decoded, long InternalRgba, long DecoderReserve,
-        long Preview, long Mask, long Transient, long Safety, long Peak);
 
     internal static long PixelBytes(int width, int height)
     {
@@ -42,15 +40,12 @@ internal static class RasterMemoryBudget
     internal static long SerializationPeak(long uniqueRasterBytes) => checked(8 * uniqueRasterBytes + WorkspaceBytes);
     internal static long Base64Bytes(long rgbaBytes) => checked(checked((rgbaBytes + 2) / 3) * 4);
     internal static long ImportPeak(int width, int height, long sourceBytes)
-        => EstimateImport(width, height, sourceBytes).Peak;
-    internal static Cost EstimateImport(int width, int height, long sourceBytes)
     {
         if (sourceBytes < 0) throw new ArgumentOutOfRangeException(nameof(sourceBytes));
         var rgba = PixelBytes(width, height);
-        // Source byte[] and SKData, decoded RGBA, oriented RGBA, codec scratch reserve.
-        // Codec stays alive during documentary validation. First render (3R) fits this peak.
-        return new(sourceBytes,rgba,rgba,rgba,checked(2*rgba),0,checked(sourceBytes+8*rgba),WorkspaceBytes,
-            checked(2 * sourceBytes + 3 * rgba + SerializationPeak(rgba)));
+        // Encoded file and SKData, decoded and oriented RGBA, and codec scratch.
+        // The import dialog and canvas reserve their own buffers after decoding.
+        return checked(2 * sourceBytes + 3 * rgba + WorkspaceBytes);
     }
     // ReadAllText, JsonDocument, serializer UTF-8 pool, decoded table and immutable copies.
     // Includes pool growth/retention: measured process delta reaches 10F for the 9MP case.

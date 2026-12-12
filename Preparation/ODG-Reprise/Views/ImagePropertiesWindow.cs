@@ -40,7 +40,14 @@ internal sealed class ImagePropertiesWindow : Window
     internal ImagePropertiesWindow(ImagePropertiesDraft draft,bool importing,Action<ImagePropertiesDraft> apply,Func<Task<string?>> choose)
     {
         Draft=draft;Name="ImagePropertiesWindow";Title=importing?"Importer une image":"Propriétés de l'image";
-        if(draft.DropCenter!=null)_sizeMode.ItemsSource=new[]{"Ajuster la taille à la page","Conserver la taille d'origine","Personnaliser"};
+        if (importing) _apply.Content = "Importer";
+        var sizes = new List<string>
+        {
+            draft.DropCenter is null ? "Ajuster à la page et centrer" : "Ajuster la taille à la page",
+            "Conserver la taille d'origine", "Personnaliser"
+        };
+        if (draft.Atlas != null) sizes.Add("Adapter la taille au cadre de l’atlas UV");
+        _sizeMode.ItemsSource = sizes;
         var body=new StackPanel{Spacing=10};
         void Section(string title,Control content,bool expanded=true)
         {
@@ -50,7 +57,6 @@ internal sealed class ImagePropertiesWindow : Window
         var source=new StackPanel{Spacing=6};source.Children.Add(_source);source.Children.Add(_find);Section("Source",source);
         source.Children.Add(_mode);source.Children.Add(Label("Incorporer garde le document autonome. Lier dépend du fichier local."));
         var placement=new StackPanel{Spacing=6};placement.Children.Add(_sizeMode);placement.Children.Add(_placement);
-        placement.Children.Add(Label(draft.DropCenter is null?"L'ajustement garde 5 % de marge par côté et n'agrandit pas les petites images.":"Dépôt : centre conservé au point choisi, y compris après ajustement de la taille."));
         placement.Children.Add(_advice);
         Section("Placement et taille proposée",placement);
         var dimensions=new StackPanel{Spacing=6};
@@ -153,14 +159,20 @@ internal sealed class ImagePropertiesWindow : Window
         try
         {
             _source.Text=string.Join("\n",Draft.SourceDescription.Split('\n')[..2]);_details.Text=Draft.SourceDescription;
-            _advice.Text=Draft.LargeForPage?"Cette image est grande pour le document. Vous pouvez l’ajuster à la page ou choisir une taille personnalisée.":"";
-            _advice.IsVisible=Draft.LargeForPage;_sizeMode.SelectedIndex=(int)Draft.SizeMode;_sizeMode.IsEnabled=Draft.Page!=null;
+            _advice.Text = Draft.FitsUvAtlas && Draft.Atlas is { } atlas
+                ? $"Atlas {atlas.Width} × {atlas.Height} px. L’image garde son orientation après décodage et s’aligne sur le coin supérieur gauche. " +
+                  (Draft.AtlasAspectMismatch ? "Proportions différentes : une partie de l’atlas restera découverte. " : string.Empty) +
+                  "Comparez les îlots de l’image au filaire du véhicule dans l’atelier UV."
+                : Draft.DropCenter is null ? "L’ajustement à la page garde 5 % de marge par côté et n’agrandit pas les petites images."
+                : "Le centre de l’image reste au point de dépôt.";
+            _sizeMode.SelectedIndex=(int)Draft.SizeMode;_sizeMode.IsEnabled=Draft.Page!=null;
             _placement.Text=Draft.Error is null?Draft.PlacementDescription:"";Preview.Update();_mode.SelectedIndex=Draft.Linked?1:0;_sampling.SelectedIndex=(int)Draft.Sampling;
+            _mode.IsEnabled = _aspect.IsEnabled = !Draft.FitsUvAtlas;
             _aspect.IsChecked=Draft.LockAspect;_never.IsChecked=Draft.NeverAsk;
             if(updateInputs)
             {
                 var values=new[]{Draft.Width,Draft.Height,Draft.DpiX};
-                for(var i=0;i<3;i++){if(i!=editingIndex&&!_invalidInputs.Contains(i))_numbers[i].Text=values[i].ToString("0.##########",CultureInfo.CurrentCulture);_sliders[i].Value=values[i];}
+                for(var i=0;i<3;i++){if(i!=editingIndex&&!_invalidInputs.Contains(i))_numbers[i].Text=values[i].ToString("0.##########",CultureInfo.CurrentCulture);_sliders[i].Value=values[i];_numbers[i].IsEnabled=_sliders[i].IsEnabled=!Draft.FitsUvAtlas;}
             }
             _dpiY.Text=$"PPP effectifs verticaux : {Draft.DpiY:0.##}";
             _apply.IsEnabled=!_busy&&!_invalidInput&&Draft.Error is null;_find.IsEnabled=!_busy;

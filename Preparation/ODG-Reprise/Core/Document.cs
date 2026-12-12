@@ -273,11 +273,12 @@ public sealed partial class Document : IDocument
         MarkModified();
     }
 
-    private string SerializeProject(DateTime savedModified, ImageShape? additionalImage = null, IReadOnlyList<IShape>? additionalPdfShapes = null,string? destinationPath=null)
+    private string SerializeProject(DateTime savedModified, ImageShape? additionalImage = null,
+        IReadOnlyList<IShape>? additionalPdfShapes = null, bool validateOnly = false)
     {
         using var timing = InteractionPerformance.Measure("Save.SerializeProject");
         InteractionPerformance.Mark("T6.NativeSerialization.Begin");
-        var rasterBytes = RasterMemoryBudget.UniqueBytes(Layers.SelectMany(l => l.Shapes)
+        var rasterBytes = validateOnly ? 0 : RasterMemoryBudget.UniqueBytes(Layers.SelectMany(l => l.Shapes)
             .Concat(additionalImage is null ? Array.Empty<IShape>() : new IShape[] { additionalImage })
             .Concat(additionalPdfShapes ?? Array.Empty<IShape>()));
         using var rasterReservation = rasterBytes > 0 ? RasterMemoryBudget.Reserve(RasterMemoryBudget.SerializationPeak(rasterBytes)) : null;
@@ -290,7 +291,7 @@ public sealed partial class Document : IDocument
             Converters = { new JsonStringEnumConverter() }
         };
         
-        var nodeMapper = new DocumentNodeMapper(sharedRaster:true){DestinationPath=destinationPath};
+        var nodeMapper = new DocumentNodeMapper(sharedRaster: true, captureRasterBytes: !validateOnly);
         var data = new PersistenceDocumentData
         {
             FormatVersion = Layers.SelectMany(l=>l.Shapes).SelectMany(GroupHierarchy.Nodes).Any(s => s is DynamicArrayShape { Parameters.Mode: DynamicRepeatMode.Circular }) ? PersistenceDocumentData.DynamicRepeatFormatVersion : Layers.SelectMany(l=>l.Shapes).SelectMany(GroupHierarchy.Nodes).Any(s => s is DynamicArrayShape) ? PersistenceDocumentData.DynamicArrayFormatVersion : Layers.SelectMany(l=>l.Shapes).SelectMany(GroupHierarchy.Leaves).Any(s => s is VectorMasterShape { RequiresV31: true })
@@ -350,7 +351,7 @@ public sealed partial class Document : IDocument
             layer.Nodes!.AddRange(additionalPdfShapes.Select(nodeMapper.ToData));
             layer.ShapeCount += additionalPdfShapes.SelectMany(GroupHierarchy.EnumerateLeafShapes).Count();
         }
-        if(nodeMapper.RasterAssets is {Count:>0})
+        if(nodeMapper.RasterSources.Count>0)
         {
             data.RasterAssets=nodeMapper.RasterAssets;
             data.FormatVersion=Math.Max(data.FormatVersion,PersistenceDocumentData.SharedRasterFormatVersion);
@@ -371,6 +372,7 @@ public sealed partial class Document : IDocument
         // hiérarchie invalide ne peut donc jamais altérer la destination.
         using (InteractionPerformance.Measure("Save.PersistenceValidation"))
             PersistenceValidation.Validate(data, data.FormatVersion,nodeMapper.RasterSources);
+        if (validateOnly) return string.Empty;
         InteractionPerformance.Mark("Save.NativeDataReady");
         var assetBytes = data.RasterAssets?.Values.Aggregate(0L,(sum,asset)=>checked(sum+RasterMemoryBudget.Base64Bytes(asset.Rgba.LongLength))) ?? 0;
         if (assetBytes > RasterMemoryBudget.MaxProjectBytes - ProjectPersistenceLimits.MaxFileSizeBytes)
@@ -399,16 +401,14 @@ public sealed partial class Document : IDocument
     internal void ValidatePdfImport(IReadOnlyList<IShape>? additionalShapes = null) =>
         _ = SerializeProject(DateTime.Now, additionalPdfShapes: additionalShapes);
 
-    internal void ValidateImageImport(ImageShape? additionalImage = null)
-    {
-        try { _ = SerializeProject(DateTime.Now, additionalImage); }
-        catch (InvalidDataException ex) when (ex.Message.Contains("50 Mio", StringComparison.Ordinal))
-        { throw new RasterImportException(RasterImporter.SizeError, ex, RasterImportFailure.Limit); }
-    }
+    // ODL saves raster data in archive blocks. Validate structure and image references
+    // without materializing the legacy ODG Base64 document for every added image.
+    internal void ValidateImageImport(ImageShape? additionalImage = null) =>
+        _ = SerializeProject(DateTime.Now, additionalImage, validateOnly: true);
 
     // Same persistence preflight for an atomic batch; validates aggregate resources.
     internal void ValidateImageImports(IReadOnlyList<ImageShape> additionalImages) =>
-        _ = SerializeProject(DateTime.Now, additionalPdfShapes: additionalImages);
+        _ = SerializeProject(DateTime.Now, additionalPdfShapes: additionalImages, validateOnly: true);
 
     public void Save(string path) => throw new NotSupportedException("La persistance de cette candidate attend le contrat de compatibilité .odl ; utilisez l’application ODL V1 conservée.");
 

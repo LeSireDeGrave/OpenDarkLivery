@@ -62,11 +62,11 @@ internal static class ImageShapeMapper
         if(shape.Link is not null) return new(){Geometry=geometry,Link=ImageLinkResolver.ForSave(shape,destination),Rgba=null,
             Clip=shape.BaseClip?.ToData(),Crop=shape.Crop,Adjustments=shape.Adjustments,Sampling=shape.Sampling,SourceName=shape.SourceName,SourceFormat=shape.SourceFormat,ArtworkBlend=shape.ArtworkBlend,ArtworkMaskBaked=shape.ArtworkMaskBaked};
         var p=shape.Pixels;
-        if(assets!=null)
+        if(sources!=null)
         {
             var key=p.ContentKey;
-            if(!assets.ContainsKey(key)){assets.Add(key,RasterAssetData.Write(p));sources!.Add(key,p);}
-            else if(!ReferenceEquals(sources![key],p) && !sources[key].ContentEquals(p))throw new InvalidDataException("Raster resource collision.");
+            if (sources.TryAdd(key,p)) assets?.Add(key,RasterAssetData.Write(p));
+            else if(!ReferenceEquals(sources[key],p) && !sources[key].ContentEquals(p))throw new InvalidDataException("Raster resource collision.");
             return new(){Geometry=geometry,RasterAssetId=key,Rgba=null,Clip=shape.BaseClip?.ToData(),Crop=shape.Crop,
                 Sampling=shape.Sampling,SourceName=shape.SourceName,SourceFormat=shape.SourceFormat,ArtworkBlend=shape.ArtworkBlend,ArtworkMaskBaked=shape.ArtworkMaskBaked,Adjustments=shape.Adjustments==ImageAdjustments.Neutral?null:shape.Adjustments};
         }

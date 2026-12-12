@@ -19,6 +19,14 @@ internal sealed record AssettoCorsaRallyProfile() : LiveryGameProfile("acr", "As
         "LanciaRally037Evo2", "LanciaStratosHF", "MiniCooperS1275", "Peugeot206", "Peugeot208Rally4", "Peugeot306IIMaxi",
         "SkodaFabiaRSRally2", "SubaruImprezaS3", "VWPoloGTIR5"
     ];
+    private static readonly HashSet<string> BannerVehicles = new(StringComparer.Ordinal)
+    {
+        "AudiQuattroGr4", "CitroenXsaraWRC", "Fiat131Abarth", "HyundaiI20NRally2", "LanciaDeltaIntegraleEvo",
+        "LanciaDeltaS4Evo2", "LanciaDeltaS4GroupB", "Peugeot206", "Peugeot208Rally4", "Peugeot306IIMaxi",
+        "SkodaFabiaRSRally2", "SubaruImprezaS3", "VWPoloGTIR5"
+    };
+
+    internal static bool SupportsBanner(string vehicle) => BannerVehicles.Contains(vehicle);
 
     internal override bool CanExport => true;
     internal override bool InstallAsNewFolder => true;
@@ -78,6 +86,8 @@ internal sealed record AssettoCorsaRallyProfile() : LiveryGameProfile("acr", "As
     internal Dictionary<string, byte[]> EncodeWithMaterials(LiveryProject project, byte[] paint,
         IReadOnlyDictionary<string, byte[]>? materials)
     {
+        if (materials?.ContainsKey(RallyMaterialFiles.WindowAlbedo) == true && !SupportsBanner(project.Vehicle))
+            throw new InvalidDataException("Le jeu ne fournit pas de gabarit de bandeau pour cette voiture.");
         var (width, height) = OutputSize(project);
         var color = VectorColor.Parse(project.BaseColor);
         var parameters = new Dictionary<string, object>

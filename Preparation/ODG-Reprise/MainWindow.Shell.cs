@@ -38,7 +38,6 @@ public partial class MainWindow
     private IReadOnlyList<ShellAction> _objectActions=Array.Empty<ShellAction>();
     private bool _shellReady, _shellLayerContext;
     private bool _shellUiRefreshQueued;
-    private string? _recentPaletteSignature;
     private readonly DispatcherTimer _layoutSaveTimer=new() { Interval=TimeSpan.FromMilliseconds(350) };
     private bool ShellCanTransform()=>_viewModel!=null && !HasWorkOperation && !_symmetryActive && !_booleanActive && !_contourActive && _selectionService.HasSelection && CanEditSelection(ShapeEditingLocks.None);
     private WorkspaceLayout CreateStartupLayout()
@@ -78,11 +77,6 @@ public partial class MainWindow
         foreach(var control in ShellControlStorage.Children.ToArray())ShellControlStorage.Children.Remove(control);
         document.SetContent(CreateWorkshopWorkspace());OuterToolbarHost.SetContent(DockShell);
         _colorsPanel=new ColorsPanelControl(_shapeProperties!,()=>_viewModel!.Document);
-        _colorsPanel.PaletteChanged+=RefreshRecentPalette;
-        var paletteDocument=_viewModel!.Document;
-        EventHandler paletteDocumentChanged=(_,_)=>RefreshRecentPalette();
-        paletteDocument.StateChanged+=paletteDocumentChanged;
-        Closed+=(_,_)=>paletteDocument.StateChanged-=paletteDocumentChanged;
         _stainedGlassPanel=new StainedGlassPanelControl();
         InitializeStainedGlass();
         CanvasViewport.PaintOverlayRequested+=DrawGradientHandles;
@@ -90,10 +84,6 @@ public partial class MainWindow
         _colorsPanel.EyedropperRequested+=()=>StartColorTool(ColorTool.Eyedropper);
         _colorsPanel.GradientToolRequested+=()=>StartColorTool(ColorTool.Gradient);
         _recentSaveTimer.Tick+=(_,_)=>FlushRecentColor();
-        OpenColorsButton.Click+=(_,_)=>DockShell.ShowPanel("colors");
-        var synchronizingPaletteTarget=false;
-        QuickPaletteTarget.SelectionChanged+=(_,_)=> {if(!synchronizingPaletteTarget)_colorsPanel.SetTarget(QuickPaletteTarget.SelectedIndex==1?PaletteTarget.Stroke:PaletteTarget.Fill);};
-        _colorsPanel.TargetChanged+=()=> { synchronizingPaletteTarget=true;try {var index=_colorsPanel.Target==PaletteTarget.Stroke?1:_colorsPanel.Target==PaletteTarget.Stop?-1:0;QuickPaletteTarget.PlaceholderText=index<0?"Stop actif":"";QuickPaletteTarget.SelectedIndex=index;ToolTip.SetTip(QuickPaletteTarget,index<0?"Cible des palettes : stop actif":"Cible des palettes : remplissage ou contour");}finally {synchronizingPaletteTarget=false;}RefreshRecentPalette(); };
         _workspaceLayoutStore=new WorkspaceLayoutStore(Path.Combine(CandidatePaths.DataDirectory,"OpenDarkLivery.Candidate","workspace-layout.json"));
         var startupLayout = CreateStartupLayout();
         var savedLayout = _workspaceLayoutStore.Load();
@@ -133,8 +123,8 @@ public partial class MainWindow
         };
         _layoutSaveTimer.Tick+=(_,_)=> { _layoutSaveTimer.Stop();_workspaceLayoutStore.Save(_freeWorkshopLayout ?? DockShell.Layout); };
         DockShell.LayoutChanged+=()=> { _stainedGlassPanel.SuggestionsExpanded=DockShell.Layout.StainedGlassSuggestionsExpanded;_layoutSaveTimer.Stop();_layoutSaveTimer.Start();UpdatePanelMenu();_toolbarDock.Refresh();UpdateToolbarMenu();UpdateShellContext(); };
-        Closed+=(_,_)=> { _layoutSaveTimer.Stop();_workspaceLayoutStore.Save(_freeWorkshopLayout ?? DockShell.Layout);FlushRecentColor();_colorsPanel.Dispose();CompactColorPickerControl.RecentColors.Changed-=RefreshRecentPalette;if(_boundShellProperties!=null){_boundShellProperties.PropertyChanged-=OnShellPropertiesChanged;_boundShellProperties.ColorApplied-=OnShellColorApplied;} };
-        TextContextEditors.DataContext=_shapeProperties;QuickColorAccess.DataContext=_shapeProperties;
+        Closed+=(_,_)=> { _layoutSaveTimer.Stop();_workspaceLayoutStore.Save(_freeWorkshopLayout ?? DockShell.Layout);FlushRecentColor();_colorsPanel.Dispose();if(_boundShellProperties!=null){_boundShellProperties.PropertyChanged-=OnShellPropertiesChanged;_boundShellProperties.ColorApplied-=OnShellColorApplied;} };
+        TextContextEditors.DataContext=_shapeProperties;
         ShellAction Add(string id,string label,string icon,string group,Action run,Func<bool>? enabled=null,Func<bool>? selected=null,List<ShellAction>? list=null)
         {
             var command=new UiCommand(()=> { if(id!="tool.measure" && group!="view")EndMeasurement(); if(!id.StartsWith("color.",StringComparison.Ordinal)&&!id.StartsWith("vitrail.",StringComparison.Ordinal))EndColorTool();run(); },enabled);UiCommands.Register(id,command,label,group,selected);
@@ -246,7 +236,6 @@ public partial class MainWindow
         InitializeObjectContextMenu();
         InitializeStatusBarPremium();
         _shellReady=true;MainToolBar.SetActions(_shellActions);UpdatePanelMenu();UpdateToolbarMenu();UpdateShellContext();
-        CompactColorPickerControl.RecentColors.Changed+=RefreshRecentPalette;
         SizeChanged+=(_,_)=> { UpdateShellContext();UpdatePanelMenu(); };
     }
     private void OnShellPropertiesChanged(object? sender,PropertyChangedEventArgs e)
@@ -254,7 +243,7 @@ public partial class MainWindow
         if(e.PropertyName==nameof(ShapePropertiesViewModel.DeferredPathLength))CanvasViewport.RefreshContextualInformation();
         if((_propertyUpdateDepth>0||_finishingPropertyUpdate)&&_propertyUpdateKind==PropertyUpdateKind.Translation)return;
         if(!_shellReady || _shellUiRefreshQueued)return;_shellUiRefreshQueued=true;
-        Dispatcher.UIThread.Post(()=> { _shellUiRefreshQueued=false;ContextToolBar.Refresh();RefreshRecentPalette(); },DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(()=> { _shellUiRefreshQueued=false;ContextToolBar.Refresh(); },DispatcherPriority.Background);
     }
     private void OnShellColorApplied(string color) { _pendingRecentColor=color;_recentSaveTimer.Stop();_recentSaveTimer.Start(); }
     private void FlushRecentColor()
@@ -338,7 +327,7 @@ public partial class MainWindow
             _boundShellProperties=_shapeProperties;
             BindTextPathProperties();
             if(_boundShellProperties!=null){_boundShellProperties.PropertyChanged+=OnShellPropertiesChanged;_boundShellProperties.ColorApplied+=OnShellColorApplied;}
-            QuickColorAccess.DataContext=_shapeProperties;TextContextEditors.DataContext=_shapeProperties;_colorsPanel?.SetProperties(_shapeProperties!);
+            TextContextEditors.DataContext=_shapeProperties;_colorsPanel?.SetProperties(_shapeProperties!);
         }
         var selection=_selectionService.GetSelectedShapes();var kind=selection.Count>1?"Sélection multiple":selection.FirstOrDefault() switch { ITextShape=>"Texte",ITypedPathShape=>"Chemin",IGroupShape=>"Groupe",null=>_shellLayerContext?"Calque":"Document",_=>"Forme" };
         if (_rasterContext != null)
@@ -392,30 +381,5 @@ public partial class MainWindow
             actions = edit.Concat(actions.Where(a=>a.Id!="path.nodes.edit"));
         }
         ContextToolBar.SetActions(actions);MainToolBar.Refresh();
-        RefreshRecentPalette();
-    }
-    private void RefreshRecentPalette()
-    {
-        var colors=PaletteSectionLabels.QuickEntries(_viewModel?.Document,CompactColorPickerControl.RecentColors);
-        var signature=_colorsPanel?.Target+string.Join(";",colors.Select(c=>c.Label+":"+c.Color));
-        if(signature==_recentPaletteSignature)return;
-        _recentPaletteSignature=signature;
-        RecentColorStrip.Children.Clear();
-        char previousSection='\0';
-        foreach(var (color,identity) in colors)
-        {
-            var section=char.IsDigit(identity[0])?'S':identity[0];
-            if(section!=previousSection)
-            {
-                var title=new TextBlock { Text=section.ToString(),FontSize=11,VerticalAlignment=Avalonia.Layout.VerticalAlignment.Center,Margin=new Thickness(6,0,2,0) };
-                title.Bind(TextBlock.ForegroundProperty,new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("SecondaryTextBrush"));
-                ToolTip.SetTip(title,section=='S'?"Standards":section=='R'?"Récentes":"Document");RecentColorStrip.Children.Add(title);previousSection=section;
-            }
-            var button=new Button { Width=22,Height=22,MinWidth=0,Padding=new Thickness(0),Margin=new Thickness(2),Background=Brush.Parse(color) };
-            StandardPaletteChip.Label(button,color,identity,"WindowBackground");
-            ToolTip.SetTip(button,(_colorsPanel?.Target==PaletteTarget.Stop?"Stop actif : ":_colorsPanel?.Target==PaletteTarget.Stroke?"Contour : ":"Remplissage : ")+CompactColorPickerControl.ColorTooltip(color,identity));
-            button.Click+=(_,_)=> { if(ShellCanTransform())_colorsPanel?.ApplyPaletteColor(color); };
-            RecentColorStrip.Children.Add(button);
-        }
     }
 }

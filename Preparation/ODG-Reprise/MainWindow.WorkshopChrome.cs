@@ -26,8 +26,8 @@ public partial class MainWindow
     private ContentControl? _studioLayers, _studioProperties;
     private ILayer? _studioSelectedLayer;
     private ComboBox? _studioLayerOutput;
-    private NumericUpDown? _studioLayerOpacity;
-    private Slider? _studioLayerOpacitySlider;
+    private OpacityControl? _studioLayerOpacity;
+    private (ILayer Layer, double Opacity)? _layerOpacityPreview;
     private ComboBox? _studioRasterBlend;
     private Control? _studioRasterMaskActions;
     private TextBlock? _studioRasterMaskStatus;
@@ -36,10 +36,10 @@ public partial class MainWindow
     private void ShowStudioLayerProperties(Document? document, ILayer? layer)
     {
         var host = ShapePropertiesView.FindControl<ContentControl>("StudioLayerPropertiesHost")!;
+        _studioLayerOpacity?.End(false);
         _studioSelectedLayer = layer;
         _studioLayerOutput = null;
         _studioLayerOpacity = null;
-        _studioLayerOpacitySlider = null;
         _studioRasterBlend = null;
         _studioRasterMaskActions = null;
         _studioRasterMaskStatus = null;
@@ -79,47 +79,27 @@ public partial class MainWindow
         }
         if (role == ArtworkLayerRole.Decoration && project != null && !project.IsStudioChannel(layer.Id))
         {
-            var value = new NumericUpDown { Minimum = 0, Maximum = 100, Increment = 1, FormatString = "0'%'", ShowButtonSpinner = false };
-            var slider = new Slider { Minimum = 0, Maximum = 100, SmallChange = 1, LargeChange = 5 };
-            _studioLayerOpacity = value;
-            _studioLayerOpacitySlider = slider;
-            Avalonia.Automation.AutomationProperties.SetName(value, "Opacité du calque (%)");
-            Avalonia.Automation.AutomationProperties.SetName(slider, "Opacité du calque");
-            var pointerEdit = false;
-            var syncing = false;
-            value.ValueChanged += (_, _) =>
-            {
-                if (_refreshingStudioLayer || syncing || value.Value is not { } percent) return;
-                syncing = true;
-                slider.Value = (double)percent;
-                syncing = false;
-                SaveOpacity((double)percent);
-            };
-            slider.ValueChanged += (_, _) =>
-            {
-                if (_refreshingStudioLayer || syncing) return;
-                syncing = true;
-                value.Value = (decimal)Math.Round(slider.Value);
-                syncing = false;
-                if (!pointerEdit) SaveOpacity(slider.Value);
-            };
-            slider.AddHandler(Avalonia.Input.InputElement.PointerPressedEvent,
-                (_, e) => pointerEdit = e.GetCurrentPoint(slider).Properties.IsLeftButtonPressed, RoutingStrategies.Tunnel);
-            slider.AddHandler(Avalonia.Input.InputElement.PointerReleasedEvent, (_, _) =>
-            {
-                if (!pointerEdit) return;
-                pointerEdit = false;
-                SaveOpacity(slider.Value);
-            }, RoutingStrategies.Bubble, handledEventsToo: true);
-            var opacityTitle = new Grid { ColumnDefinitions = new("*,Auto"), Children = { WorkshopSecondary("Opacité"), value } };
-            Grid.SetColumn(value, 1);
-            body.Children.Add(opacityTitle);
-            body.Children.Add(slider);
+            _studioLayerOpacity = new OpacityControl { BeginEdit = BeginLayerOpacity };
+            _studioLayerOpacity.SetCaption("Opacité du calque");
+            body.Children.Add(WorkshopSecondary("Opacité"));
+            body.Children.Add(_studioLayerOpacity);
 
-            void SaveOpacity(double percent)
+            OpacityControl.Edit? BeginLayerOpacity()
             {
-                if (!layer.IsLocked && document.Livery is { } current)
-                    UpdateSettings(current, current.Settings(layer) with { Opacity = Math.Round(percent) / 100 }, "Opacité du calque");
+                if (layer.IsLocked || document.Livery == null || !document.Layers.Contains(layer)) return null;
+                return new(value =>
+                {
+                    _layerOpacityPreview = (layer, value);
+                    RedrawShapes();
+                }, cancel =>
+                {
+                    var preview = _layerOpacityPreview;
+                    _layerOpacityPreview = null;
+                    if (!cancel && preview is { } pending && !layer.IsLocked && document.Layers.Contains(layer)
+                        && document.Livery is { } current && current.Settings(layer).Opacity != pending.Opacity)
+                        UpdateSettings(current, current.Settings(layer) with { Opacity = pending.Opacity }, "Opacité du calque");
+                    else RedrawShapes();
+                });
             }
         }
         if (project?.IsRasterLayer(layer.Id) == true)
@@ -179,13 +159,8 @@ public partial class MainWindow
                 _studioLayerOutput.SelectedIndex = (project?.IsExportVisible(layer) ?? layer.IsVisibleForExport) ? 0 : 1;
             if (_studioLayerOpacity != null && settings != null)
             {
-                _studioLayerOpacity.Value = (decimal)settings.Opacity * 100;
+                _studioLayerOpacity.SetValue(settings.Opacity);
                 _studioLayerOpacity.IsEnabled = !layer.IsLocked;
-            }
-            if (_studioLayerOpacitySlider != null && settings != null)
-            {
-                _studioLayerOpacitySlider.Value = settings.Opacity * 100;
-                _studioLayerOpacitySlider.IsEnabled = !layer.IsLocked;
             }
             if (_studioRasterBlend != null && settings?.Raster is { } raster)
             {

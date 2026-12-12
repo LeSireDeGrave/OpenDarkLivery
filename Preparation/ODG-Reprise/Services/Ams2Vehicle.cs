@@ -1,18 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 
 namespace OpenDarkLivery.Candidate.Services;
 
-internal sealed record Ams2Vehicle(string Id, string CatalogId, string Name, string Template, string? OfficialPsdHash = null)
+internal sealed record Ams2Vehicle(string Id, string CatalogId, string Name, string Template,
+    string? OfficialPsdHash = null, int BodyWidth = 4096, int BodyHeight = 6144,
+    bool AcceptObservedSlots = false, int? OfficialGuideScene = null, string? OfficialGuideHash = null,
+    int? GuideWidth = null, int? GuideHeight = null, string? Package = null)
 {
     internal static readonly Ams2Vehicle Mercedes = new(Automobilista2Profile.Vehicle, "mercedes-amg-gt3-evo",
         "Mercedes-AMG GT3 Evo", "AMS2_merc_amg_gt3_evo_template");
     internal static readonly Ams2Vehicle McLaren = new("mclaren_720s_gt3_evo", "mclaren-720s-gt3-evo",
         "McLaren 720S GT3 Evo", "AMS2_mclaren_720s_gt3_evo_template",
         "5C85DBE45D59AE42F152C1A108B8F086CC79B5B45B027F6C19632CA3BB1D8735");
-    private static readonly Ams2Vehicle[] Supported = [Mercedes, McLaren];
+    internal static readonly Ams2Vehicle Oreca = new("oreca_07", "oreca-07", "Oreca 07",
+        "AMS2_oreca_07_template", "9F1763DEF9A460C189781B0A26E75E9E0F0A64F9E9F4DD486B9E17BA141A1FBA",
+        BodyHeight: 4096, AcceptObservedSlots: true, OfficialGuideScene: 5,
+        OfficialGuideHash: "6D5848F816492DFF478AD1C901B825543DAD98AC819171A0DB17014130A1B198");
+    private static readonly Ams2Vehicle[] Supported = [Mercedes, McLaren, Oreca, .. ReadOfficialProfiles()];
     private static readonly Ams2Vehicle[] KnownTemplates =
     [
         .. Supported,
@@ -21,6 +30,8 @@ internal sealed record Ams2Vehicle(string Id, string CatalogId, string Name, str
 
     internal string UserFile => Id + ".xml";
     internal string DistributionFile => Id + "_dist.xml";
+    internal (int Width, int Height) AtlasSize => (GuideWidth ?? BodyWidth, GuideHeight ?? BodyHeight);
+    internal static IReadOnlyList<Ams2Vehicle> Profiles => Supported;
 
     internal bool MatchesId(string id) =>
         id.Equals(Id, StringComparison.OrdinalIgnoreCase) || id.Equals(CatalogId, StringComparison.OrdinalIgnoreCase);
@@ -30,9 +41,29 @@ internal sealed record Ams2Vehicle(string Id, string CatalogId, string Name, str
     internal static Ams2Vehicle? TemplateOwner(string path)
     {
         var stem = Path.GetFileNameWithoutExtension(path).Replace('-', '_').Replace(' ', '_');
-        return KnownTemplates.FirstOrDefault(car => stem.Equals(car.Template, StringComparison.OrdinalIgnoreCase)
-            || stem.StartsWith(car.Template + "_", StringComparison.OrdinalIgnoreCase)
-            || stem.Equals(car.Id, StringComparison.OrdinalIgnoreCase)
-            || stem.StartsWith(car.Id + "_", StringComparison.OrdinalIgnoreCase));
+        return KnownTemplates.FirstOrDefault(car => Exact(car.Template) || Exact(car.Id))
+            ?? KnownTemplates.OrderByDescending(car => Math.Max(car.Template.Length, car.Id.Length))
+                .FirstOrDefault(car => Prefix(car.Template) || Prefix(car.Id));
+
+        bool Exact(string value) => stem.Equals(value.Replace('-', '_').Replace(' ', '_'), StringComparison.OrdinalIgnoreCase);
+        bool Prefix(string value) => stem.StartsWith(value.Replace('-', '_').Replace(' ', '_') + "_", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static Ams2Vehicle[] ReadOfficialProfiles()
+    {
+        using var source = typeof(Ams2Vehicle).Assembly.GetManifestResourceStream("ODL.Ams2BodyProfiles.json")
+            ?? throw new InvalidDataException("Catalogue des gabarits Reiza manquant.");
+        var profiles = JsonSerializer.Deserialize<Ams2Vehicle[]>(source, new JsonSerializerOptions
+            { PropertyNameCaseInsensitive = true }) ?? throw new InvalidDataException("Catalogue Reiza invalide.");
+        if (profiles.Select(car => car.CatalogId).Distinct(StringComparer.Ordinal).Count() != profiles.Length
+            || profiles.Select(car => car.Id).Distinct(StringComparer.Ordinal).Count() != profiles.Length
+            || profiles.Any(car => car.Id.Length == 0 || !car.Id.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-')
+                || car.OfficialPsdHash is not { Length: 64 } hash || !hash.All(Uri.IsHexDigit)
+                || car.Template.Length == 0 || car.AtlasSize is not (>= 1024 and <= 6144, >= 1024 and <= 6144)
+                || car.BodyWidth is not (2048 or 4096) || car.BodyHeight is not (2048 or 4096)
+                || !Uri.TryCreate(car.Package, UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps
+                || url.Host != "downloads.game-automobilista2.com"))
+            throw new InvalidDataException("Spécification de gabarit Reiza invalide.");
+        return profiles.Select(car => car with { AcceptObservedSlots = true }).ToArray();
     }
 }

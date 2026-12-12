@@ -6,11 +6,16 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal static partial class LiveryDds
 {
+    private enum BlockFormat { Bc1, Bc3, Bc4 }
+
     internal static byte[] EncodeBc1(int width, int height, ReadOnlySpan<byte> rgba)
-        => Encode(width, height, rgba, alpha: false, mipmaps: true);
+        => Encode(width, height, rgba, BlockFormat.Bc1, mipmaps: true);
 
     internal static byte[] EncodeBc3(int width, int height, ReadOnlySpan<byte> rgba)
-        => Encode(width, height, rgba, alpha: true, mipmaps: false);
+        => Encode(width, height, rgba, BlockFormat.Bc3, mipmaps: false);
+
+    internal static byte[] EncodeBc4(int width, int height, ReadOnlySpan<byte> rgba, bool mipmaps)
+        => Encode(width, height, rgba, BlockFormat.Bc4, mipmaps);
 
     internal static byte[] EncodeTransparentBc3(int width, int height)
     {
@@ -18,18 +23,18 @@ internal static partial class LiveryDds
             throw new ArgumentException("Dimensions DDS incohérentes.");
         var payload = LevelBytes(width, height, 16);
         // Alpha endpoints and selectors of zero decode to transparent in every block.
-        return CreateContainer(width, height, alpha: true, levels: 1, payload);
+        return CreateContainer(width, height, BlockFormat.Bc3, levels: 1, payload);
     }
 
     private static int LevelBytes(int width, int height, int blockBytes) =>
         ((width + 3) / 4) * ((height + 3) / 4) * blockBytes;
 
-    private static byte[] Encode(int width, int height, ReadOnlySpan<byte> rgba, bool alpha, bool mipmaps)
+    private static byte[] Encode(int width, int height, ReadOnlySpan<byte> rgba, BlockFormat format, bool mipmaps)
     {
         if (width is < 1 or > 6144 || height is < 1 or > 6144 || rgba.Length != (long)width * height * 4)
             throw new ArgumentException("Dimensions DDS incohérentes.");
         var levels = 1;
-        var blockBytes = alpha ? 16 : 8;
+        var blockBytes = format == BlockFormat.Bc3 ? 16 : 8;
         var bytes = LevelBytes(width, height, blockBytes);
         for (int w = width, h = height; mipmaps && (w > 1 || h > 1);)
         {
@@ -39,7 +44,7 @@ internal static partial class LiveryDds
             levels++;
         }
 
-        var dds = CreateContainer(width, height, alpha, levels, bytes);
+        var dds = CreateContainer(width, height, format, levels, bytes);
 
         var offset = 128;
         for (var level = 0; level < levels; level++)
@@ -47,8 +52,10 @@ internal static partial class LiveryDds
             for (var y = 0; y < height; y += 4)
             for (var x = 0; x < width; x += 4)
             {
-                if (alpha) EncodeAlpha(rgba, width, height, x, y, dds.AsSpan(offset, 8));
-                EncodeBlock(rgba, width, height, x, y, dds.AsSpan(offset + blockBytes - 8, 8));
+                if (format != BlockFormat.Bc1)
+                    EncodeScalar(rgba, width, height, x, y, format == BlockFormat.Bc3 ? 3 : 0, dds.AsSpan(offset, 8));
+                if (format != BlockFormat.Bc4)
+                    EncodeBlock(rgba, width, height, x, y, dds.AsSpan(offset + blockBytes - 8, 8));
                 offset += blockBytes;
             }
             if (level + 1 == levels) break;
@@ -61,7 +68,7 @@ internal static partial class LiveryDds
         return dds;
     }
 
-    private static byte[] CreateContainer(int width, int height, bool alpha, int levels, int payloadBytes)
+    private static byte[] CreateContainer(int width, int height, BlockFormat format, int levels, int payloadBytes)
     {
         var dds = new byte[128 + payloadBytes];
         "DDS "u8.CopyTo(dds);
@@ -70,23 +77,23 @@ internal static partial class LiveryDds
         Field(8, 0x81007 | (levels > 1 ? 0x20000 : 0));
         Field(12, height);
         Field(16, width);
-        Field(20, LevelBytes(width, height, alpha ? 16 : 8));
+        Field(20, LevelBytes(width, height, format == BlockFormat.Bc3 ? 16 : 8));
         Field(28, levels);
         Field(76, 32);
         Field(80, 4);
-        (alpha ? "DXT5"u8 : "DXT1"u8).CopyTo(dds.AsSpan(84));
+        (format switch { BlockFormat.Bc3 => "DXT5"u8, BlockFormat.Bc4 => "ATI1"u8, _ => "DXT1"u8 }).CopyTo(dds.AsSpan(84));
         Field(108, levels > 1 ? 0x401008 : 0x1000);
         return dds;
     }
 
-    private static void EncodeAlpha(ReadOnlySpan<byte> rgba, int width, int height, int x, int y, Span<byte> block)
+    private static void EncodeScalar(ReadOnlySpan<byte> rgba, int width, int height, int x, int y, int channel, Span<byte> block)
     {
         Span<byte> values = stackalloc byte[16];
         byte min = 255, max = 0;
         for (var row = 0; row < 4; row++)
         for (var col = 0; col < 4; col++)
         {
-            var at = (Math.Min(y + row, height - 1) * width + Math.Min(x + col, width - 1)) * 4 + 3;
+            var at = (Math.Min(y + row, height - 1) * width + Math.Min(x + col, width - 1)) * 4 + channel;
             var value = rgba[at];
             min = Math.Min(min, value);
             max = Math.Max(max, value);

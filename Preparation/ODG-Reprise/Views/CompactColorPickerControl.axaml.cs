@@ -25,6 +25,8 @@ public partial class CompactColorPickerControl : UserControl
     public CompactColorPickerControl()
     {
         InitializeComponent();
+        AlphaInput.SetCaption("Opacité de la couleur");
+        AlphaInput.BeginEdit = BeginColorOpacity;
         _synchronizing=false;
         SynchronizeFromHex();
         FillPalette(StandardColorsPanel,QuickPalette,standard:true);
@@ -143,11 +145,27 @@ public partial class CompactColorPickerControl : UserControl
         TrySelectColor(HexTextBox.Text);
     }
     private void SynchronizeRgb(VectorColor color)
-    { RedInput.Value=color.R;GreenInput.Value=color.G;BlueInput.Value=color.B;AlphaInput.Value=Math.Round(color.A*100m/255,2); }
+    { RedInput.Value=color.R;GreenInput.Value=color.G;BlueInput.Value=color.B;AlphaInput.SetValue(color.A / 255d); }
     private void OnRgbChanged(object? sender,NumericUpDownValueChangedEventArgs e)
     {
-        if(_synchronizing || RedInput?.Value==null || GreenInput?.Value==null || BlueInput?.Value==null || AlphaInput?.Value==null)return;
-        ApplyColor(new VectorColor((byte)RedInput.Value.Value,(byte)GreenInput.Value.Value,(byte)BlueInput.Value.Value,(byte)Math.Round(AlphaInput.Value.Value*255/100)));
+        if (_synchronizing || RedInput?.Value is not { } red || GreenInput?.Value is not { } green || BlueInput?.Value is not { } blue)
+            return;
+        ApplyColor(new VectorColor((byte)red, (byte)green, (byte)blue, _alpha));
+    }
+
+    private OpacityControl.Edit? BeginColorOpacity()
+    {
+        if (_synchronizing || !VectorColor.TryParse(ColorHex, out var before)) return null;
+        var after = before;
+        return new(value =>
+        {
+            after = before with { A = (byte)Math.Round(value * 255) };
+            SetPreview(after);
+        }, cancel =>
+        {
+            if (cancel || before == after) SetPreview(before);
+            else ApplyColor(after);
+        });
     }
     private void OnHexKeyDown(object? sender, KeyEventArgs e)
     {

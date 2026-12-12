@@ -21,7 +21,7 @@ public partial class MainWindow
 
     private Document? _paintPropertiesDocument;
     private CompactColorPickerControl? _paintColor;
-    private NumericUpDown? _paintOpacity;
+    private OpacityControl? _paintOpacity;
     private TextBlock? _paintStatus;
     private TextBlock? _paintError;
     private StackPanel? _paintMaskOptions;
@@ -97,13 +97,8 @@ public partial class MainWindow
             swatch.Click += (_, _) => _paintColor.ColorHex = hex;
             palette.Children.Add(swatch);
         }
-        _paintOpacity = new NumericUpDown { Minimum = 0, Maximum = 100, Increment = 5, FormatString = "0" };
-        AutomationProperties.SetName(_paintOpacity, "Opacité de la peinture (%)");
-        _paintOpacity.ValueChanged += (_, _) =>
-        {
-            if (!_synchronizingPaintProperties && _paintOpacity.Value is { } amount)
-                ChangePaintOpacity((double)amount / 100);
-        };
+        _paintOpacity = new OpacityControl { BeginEdit = BeginPaintOpacity };
+        _paintOpacity.SetCaption("Opacité de la peinture");
         _paintVisibility = WorkshopButton("Masquer", () => ChangePaintLayerFlag(false));
         _paintLock = WorkshopButton("Verrouiller", () => ChangePaintLayerFlag(true));
         _duplicatePaint = WorkshopButton("Dupliquer", () => DuplicatePaintLayer());
@@ -186,7 +181,7 @@ public partial class MainWindow
         {
             if (project.Paint != null) _paintColor.ColorHex = project.Paint.Color;
             if (image != null || !_paintOpacity!.Value.HasValue)
-                _paintOpacity!.Value = (decimal)(image?.VisualStyle.Opacity ?? 1) * 100;
+                _paintOpacity!.SetValue(image?.VisualStyle.Opacity ?? 1);
             _paintVisibility!.IsVisible = _paintLock!.IsVisible = layer != null;
             _paintVisibility.Content = layer?.IsVisible != false ? "Masquer" : "Afficher";
             _paintLock.Content = layer?.IsLocked == true ? "Déverrouiller" : "Verrouiller";
@@ -378,16 +373,26 @@ public partial class MainWindow
         });
     }
 
-    private void ChangePaintOpacity(double opacity)
+    private OpacityControl.Edit? BeginPaintOpacity()
     {
-        if (_paintPropertiesDocument is not { Livery.Paint: { } paint } document || IsFinalArtworkPreview
-            || document.Layers.FirstOrDefault(layer => layer.Id == paint.Layer) is not { IsLocked: false } layer
-            || layer.Shapes.FirstOrDefault() is not ImageShape image) return;
+        if (_paintPropertiesDocument is not { Livery: { } project } document || IsFinalArtworkPreview) return null;
+        if (project.Paint is not { } paint) return new(_ => { }, _ => { });
+        if (document.Layers.FirstOrDefault(layer => layer.Id == paint.Layer) is not { IsLocked: false } layer
+            || layer.Shapes.FirstOrDefault() is not ImageShape image) return null;
         var before = image.VisualStyle.Opacity;
-        if (before == opacity) return;
-        document.History.Push(new LiveryEdit("Opacité de la peinture", () => image.VisualStyle.Opacity = opacity,
-            () => image.VisualStyle.Opacity = before));
-        RedrawShapes();
+        return new(Set, cancel =>
+        {
+            if (cancel) Set(before);
+            else if (image.VisualStyle.Opacity is var after && after != before)
+                document.History.Record(new LiveryEdit("Opacité de la peinture", () => Set(after), () => Set(before)));
+        });
+
+        void Set(double opacity)
+        {
+            image.VisualStyle.Opacity = opacity;
+            _paintOpacity?.SetValue(opacity);
+            RedrawShapes();
+        }
     }
 
     private void ChangePaintLayerFlag(bool locking)

@@ -56,7 +56,7 @@ public partial class MainWindow
             || IsFinalArtworkPreview || !VectorColor.TryParse(_paintColor!.ColorHex, out var color)) return;
         RunPaintAction(() =>
         {
-            ApplyPaintEdit(document, project, _paintDraft, color, (double)(_paintOpacity!.Value ?? 100) / 100);
+            ApplyPaintEdit(document, project, _paintDraft, color, _paintOpacity!.Value ?? 1);
             CompactColorPickerControl.RecentColors.Add(color.ToHex());
             ResetPaintMaskEdit();
             ShowStudioCreation();
@@ -207,18 +207,19 @@ public partial class MainWindow
         if (_paintPropertiesDocument is not { } document || IsFinalArtworkPreview) return;
         var page = document.PageBounds;
         var viewport = CanvasViewport.ViewportState;
-        var top = viewport.WorldToScreen(new(page.MinX, page.MinY));
-        var bottom = viewport.WorldToScreen(new(page.MaxX, page.MaxY));
         var overlay = CanvasViewport.InteractionOverlayCanvas;
         if (_paintDraftPreview != null)
         {
-            var image = new Image { Source = _paintDraftPreview, Width = bottom.X - top.X, Height = bottom.Y - top.Y,
-                Stretch = Stretch.Fill, IsHitTestVisible = false };
-            Canvas.SetLeft(image, top.X);
-            Canvas.SetTop(image, top.Y);
+            var origin = viewport.WorldToScreen(new(page.MinX, page.MinY));
+            var matrix = viewport.Transform;
+            var image = new Image { Source = _paintDraftPreview, Width = page.Width, Height = page.Height,
+                Stretch = Stretch.Fill, IsHitTestVisible = false,
+                RenderTransformOrigin = new Avalonia.RelativePoint(0, 0, Avalonia.RelativeUnit.Relative),
+                RenderTransform = new MatrixTransform(new Avalonia.Matrix(matrix.M11, matrix.M12, matrix.M21, matrix.M22, origin.X, origin.Y)) };
             overlay.Children.Add(image);
         }
-        Avalonia.Point Project(Point point) => new(top.X + point.X * (bottom.X - top.X), top.Y + point.Y * (bottom.Y - top.Y));
+        Avalonia.Point Project(Point point) => viewport.WorldToScreen(
+            new(page.MinX + point.X * page.Width, page.MinY + point.Y * page.Height));
         if (_paintPoints.Count != 0)
             overlay.Children.Add(new Avalonia.Controls.Shapes.Polyline { Points = _paintPoints.Select(Project).ToArray(),
                 Stroke = _paintMaskTool == PaintMaskTool.Eraser || _subtractPaintPolygon ? Brushes.MediumPurple : Brushes.SpringGreen,

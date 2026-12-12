@@ -17,6 +17,7 @@ public partial class MainWindow
 {
     private ImagePixels? _referenceSource;
     private bool _referenceLightInk;
+    private bool _referencePanelGuide;
     private Bitmap? _uvReference;
     private Image? _uvOverlayVisual;
     private double _uvReferenceOpacity = .78;
@@ -87,14 +88,17 @@ public partial class MainWindow
             && document.Layers.FirstOrDefault(layer => layer.Id == paint.Layer) is { IsVisible: true } paintLayer
             && paintLayer.Shapes.FirstOrDefault()?.VisualStyle.Opacity >= .65)
             lightInk = WorkspaceBoundsOverlay.IsDarkPaint(Color.Parse(paint.Color));
-        if (!ReferenceEquals(pixels, _referenceSource) || lightInk != _referenceLightInk)
+        var panelGuide = project.Game == "studio3d" && _liveryMeshDocument == document.OdlId
+            && _liveryMesh?.Sha256 == project.Model?.Sha256 && _liveryMesh?.Faces.Any(face => face.Panel != null) == true;
+        if (!ReferenceEquals(pixels, _referenceSource) || lightInk != _referenceLightInk || panelGuide != _referencePanelGuide)
         {
             ClearCreationReference();
             _referenceSource = pixels;
             _referenceLightInk = lightInk;
+            _referencePanelGuide = panelGuide;
         }
         var view = _uvOverlayVisual ??= new Image { Name = "UvContours", IsHitTestVisible = false, Stretch = Stretch.Fill };
-        view.Source = _uvReference ??= BuildUvReference(pixels, lightInk);
+        view.Source = _uvReference ??= BuildUvReference(pixels, lightInk, panelGuide);
         view.Opacity = _uvReferenceOpacity;
         var page = document.PageBounds;
         view.Width = page.Width;
@@ -104,9 +108,14 @@ public partial class MainWindow
         visuals.Add(view);
     }
 
-    private static Bitmap BuildUvReference(ImagePixels pixels, bool lightInk)
+    private static Bitmap BuildUvReference(ImagePixels pixels, bool lightInk, bool panelGuide)
     {
         var rgba = pixels.Rgba;
+        if (panelGuide)
+        {
+            using var guide = new MemoryStream(LiveryTextures.EncodePng(pixels.Width, pixels.Height, rgba));
+            return new Bitmap(guide);
+        }
         var output = new byte[rgba.Length];
         var matte = GuideHasOpaqueMatte(rgba, pixels.Width, pixels.Height);
         var (red, green, blue) = lightInk ? (233, 233, 233) : (30, 82, 110);

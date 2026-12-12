@@ -123,6 +123,12 @@ public partial class MainWindow
     private void BeginWorkshopCreation(bool derive, LiveryGameProfile? game = null, string? template = null)
     {
         if (_odlIoBusy) return;
+        if (game is LibreCorsaProfile)
+        {
+            _workshopDraft = new(derive);
+            ShowLibreCorsaCreation(derive);
+            return;
+        }
         var step = game == null ? 0 : 1;
         _workshopDraft = new(derive) { Game = game, Step = step, PendingTemplate = template };
         RenderWorkshopCreation();
@@ -232,6 +238,9 @@ public partial class MainWindow
         var modelStatus = WorkshopSecondary("");
         var psdPreview = new StackPanel { Spacing = 8 };
         var discovered = Array.Empty<string>();
+        var reizaTemplate = ReizaWorkshopTemplate.Supports(vehicle);
+        if (reizaTemplate)
+            body.Children.Add(WorkshopButton("Utiliser le gabarit officiel Reiza", async () => await Run(() => UseReizaTemplate()), major: true));
         body.Children.Add(WorkshopButton("Importer un template PSD ou XCF", async () => await Run(async () =>
         {
             if (await PickWorkshopFile("Template PSD, XCF ou guide PNG", WorkshopTemplateFiles) is not { } path) return;
@@ -242,7 +251,7 @@ public partial class MainWindow
                 inputs.Template = null;
                 RenderWorkshopCreation();
             }
-        }), major: true));
+        }), major: !reizaTemplate));
         body.Children.Add(WorkshopHeading(vehicle.ExportStatus, 19));
         if (vehicle.Reference is { } reference)
         {
@@ -380,7 +389,8 @@ public partial class MainWindow
                 if (!await Launcher.LaunchUriAsync(official)) throw new IOException("Impossible d’ouvrir la documentation.");
             })));
         if (WorkshopCatalog.Download(vehicle) is { } download)
-            body.Children.Add(WorkshopButton("Télécharger le gabarit officiel ↗", async () => await Run(async () =>
+            body.Children.Add(WorkshopButton(reizaTemplate ? "Ouvrir le téléchargement Reiza ↗" : "Télécharger le gabarit officiel ↗",
+                async () => await Run(async () =>
             {
                 if (!await Launcher.LaunchUriAsync(download)) throw new IOException("Impossible d’ouvrir le téléchargement.");
             })));
@@ -392,6 +402,12 @@ public partial class MainWindow
             })));
 
         var details = new StackPanel { Spacing = 6 };
+        if (reizaTemplate)
+            details.Children.Add(WorkshopButton("Importer une archive Reiza locale…", async () => await Run(async () =>
+            {
+                if (await PickWorkshopFile("Archive officielle du véhicule Reiza", ReizaWorkshopArchiveFiles) is { } path)
+                    await UseReizaTemplate(path);
+            })));
         if (game.Id == "lmu")
             Resource("Carte des matériaux", inputs.Regions, LiveryPngOrTga, value => inputs.Regions = value);
         if (game.Id is "lmu" or "ams2")
@@ -429,7 +445,8 @@ public partial class MainWindow
             confirmation.IsCheckedChanged += (_, _) => { inputs.ModelConfirmed = confirmation.IsChecked == true; Update(); };
         }
         else if (Studio3dEnabled) details.Children.Add(LiveryLabel("Sans OBJ compatible, l'atelier s'ouvre en UV 2D."));
-        body.Children.Add(new Expander { Header = Studio3dEnabled ? "Ajouter des ressources · matériaux, protections, OBJ et vignette"
+        body.Children.Add(new Expander { Header = reizaTemplate ? "Options avancées · archive Reiza et ressources"
+                : Studio3dEnabled ? "Ajouter des ressources · matériaux, protections, OBJ et vignette"
                 : "Ajouter des ressources · matériaux, protections et vignette",
             IsExpanded = (game.Id == "lmu" && inputs.Guide == null) || Studio3dEnabled && inputs.Model != null,
             Content = details });
@@ -488,14 +505,29 @@ public partial class MainWindow
                 () => CreateWorkshopDocument(draft, body, error))
             : ShowPsdTemplatePreview(draft, psdPreview, path, discovered, Run, (prepared, companions) => Associate(path, prepared, companions),
                 () => CreateWorkshopDocument(draft, body, error));
+        async Task UseReizaTemplate(string? archive = null)
+        {
+            error.Text = "Récupération du gabarit Reiza et lecture du filaire officiel…";
+            var known = inputs.Template ?? _workshopCatalog.Find(vehicle)?.Template?.Path;
+            var (path, prepared) = await Task.Run(() => ReizaWorkshopTemplate.PrepareAsync(vehicle, known, archive));
+            if (_workshopDraft != draft || draft.Step != 3) return;
+            psdPreview.Children.Clear();
+            Associate(path, prepared, []);
+            inputs.Source = $"PSD officiel Reiza vérifié · {Path.GetFileName(path)}";
+            inputs.Prepared = true;
+            error.Text = "";
+            draft.Step = 4;
+            RenderWorkshopCreation();
+        }
         void Associate(string path, PsdTemplateResult prepared, TemplateCompanion[] companions)
         {
             var format = Path.GetExtension(path)[1..].ToUpperInvariant();
             SetGuide(prepared.Guide, $"Calques du {format} · {Path.GetFileName(path)}");
             inputs.Template = path;
             inputs.PsdLevels = prepared.Levels;
-            inputs.Prepared = vehicle.IsPorscheRsr && prepared.Levels != null;
-            inputs.Regions = companions.FirstOrDefault(item => item.Kind == "Carte matériaux TGA")?.Path ?? inputs.Regions;
+            inputs.Prepared = prepared.TemplatePrepared || vehicle.IsPorscheRsr && prepared.Levels != null;
+            inputs.Regions = companions.FirstOrDefault(item => item.Kind == "Carte matériaux TGA")?.Path
+                ?? prepared.Regions ?? inputs.Regions;
             inputs.Paint = companions.FirstOrDefault(item => item.Kind == "Peinture de départ TGA")?.Path;
             var customProtection = companions.FirstOrDefault(item => item.Kind == "Protection locale PNG");
             inputs.Protection = customProtection?.Path ?? prepared.Protection;
@@ -545,6 +577,8 @@ public partial class MainWindow
     private static readonly FilePickerFileType ObjWorkshopFiles = new("Wavefront OBJ avec UV") { Patterns = ["*.obj"] };
     private static readonly FilePickerFileType WorkshopTemplateFiles = new("Template PSD, XCF ou guide PNG")
         { Patterns = ["*.psd", "*.xcf", "*.png"] };
+    private static readonly FilePickerFileType ReizaWorkshopArchiveFiles = new("Archive officielle Reiza")
+        { Patterns = ["*.rar", "*.zip"] };
     private static readonly FilePickerFileType WorkshopThumbnailFiles = new("Image PNG ou JPEG")
         { Patterns = ["*.png", "*.jpg", "*.jpeg"] };
 
@@ -612,9 +646,13 @@ public partial class MainWindow
         }
         if (game.Id == "iracing")
         {
-            var folder = LiveryField(body, "Dossier paint exact du véhicule · requis pour l’installation",
-                inputs.NativeVehicleId ?? draft.Vehicle!.Reference?.Car.NativeId ?? "");
-            folder.TextChanged += (_, _) => inputs.NativeVehicleId = folder.Text?.Trim();
+            if (draft.Vehicle!.Reference?.Car.NativeId is { } knownFolder)
+                inputs.NativeVehicleId = knownFolder;
+            else
+            {
+                var folder = LiveryField(body, "Identifiant du véhicule dans iRacing", inputs.NativeVehicleId ?? "");
+                folder.TextChanged += (_, _) => inputs.NativeVehicleId = folder.Text?.Trim();
+            }
             var customer = new NumericUpDown { Minimum = 0, Maximum = int.MaxValue, Value = inputs.Customer, FormatString = "0" };
             body.Children.Add(LiveryLabel("Identifiant client iRacing"));
             body.Children.Add(customer);
@@ -668,6 +706,9 @@ public partial class MainWindow
             var derived = design ?? new Document();
             var designArtwork = derived.LayeredSource;
             var (guide, paint, regions, protection, mesh, entry) = resources;
+            if (KnownLiveryTexture.Warning(paint, vehicle.Game, vehicle.Id, vehicle.Category) is { } textureWarning)
+                await ShowMessage("Gabarit de la peinture de départ", textureWarning);
+            if (_workshopDraft != draft || draft.Step != step) return;
             if (!Studio3dEnabled) mesh = null;
             if (derived.LayeredSource == null && options.Template is { } layeredTemplate && LayeredArtwork.Supports(layeredTemplate))
             {
@@ -722,7 +763,9 @@ public partial class MainWindow
                 guideLayer.Id, regionLayer?.Id, protectedLayer?.Id, options.Prepared, [], model, [],
                 guide.ContentKey, regions?.ContentKey, protection?.ContentKey, CustomerId: options.Customer,
                 BaseColor: options.BaseColor, Levels: vehicle.Game == "acevo" ? null : options.PsdLevels,
-                TemplateLayers: templateLayers.Count > 0 ? templateLayers.ToArray() : null, AceEvo: evo);
+                TemplateLayers: templateLayers.Count > 0 ? templateLayers.ToArray() : null, AceEvo: evo,
+                OfficialTemplateHash: vehicle.Game == "ams2" && entry.Template?.Sha256 is { } templateHash
+                    && Ams2Vehicle.Find(vehicle.Id)?.OfficialPsdHash == templateHash ? templateHash : null);
             derived.Livery.Validate();
             if (design == null && paint == null)
             {
@@ -785,8 +828,9 @@ public partial class MainWindow
         var compact = options.Template is { } template && LayeredArtwork.Supports(template);
         ImagePixels Texture(ImagePixels pixels) => compact ? pixels.Compact() : pixels;
         var guide = Texture(LiveryTextures.ReadWorkshopGuide(asset.Path, vehicle.Game == "ams2"));
-        if (vehicle.HasAms2Export && guide.Width * 3 != guide.Height * 2)
-            throw new InvalidDataException($"Utilisez l’atlas BODY 2:3 de la {vehicle.Label}.");
+        if (vehicle.Game == "ams2" && Ams2Vehicle.Find(vehicle.Id) is { } car
+            && (long)guide.Width * car.AtlasSize.Height != (long)guide.Height * car.AtlasSize.Width)
+            throw new InvalidDataException($"Utilisez l’atlas BODY de la {vehicle.Label} ({car.AtlasSize.Width} × {car.AtlasSize.Height} px).");
         if (vehicle.Width > 0 && vehicle.Game != "ams2" && (guide.Width != vehicle.Width || guide.Height != vehicle.Height))
             throw new InvalidDataException($"Le guide exact doit mesurer {vehicle.Width} × {vehicle.Height} px.");
         var matchingModelGuide = options.ModelGuide == null || options.ModelGuide == guide.ContentKey;
@@ -820,7 +864,8 @@ public partial class MainWindow
         var protection = protectionAsset == null ? null : Texture(LiveryTextures.ReadPng(protectionAsset.Path));
         if (new[] { paint, regions, protection }.Any(image => image != null
             && (image.Width != guide.Width || image.Height != guide.Height)))
-            throw new InvalidDataException("La peinture, les régions et les protections doivent avoir les dimensions du guide.");
+            throw new InvalidDataException(KnownLiveryTexture.Warning(paint, vehicle.Game, vehicle.Id, vehicle.Category)
+                ?? "La peinture, les régions et les protections doivent avoir les dimensions du guide.");
         if (regions != null && vehicle.Game == "lmu" && LiveryTextures.FirstInvalidLmuRegionPixel(regions) >= 0)
             throw new InvalidDataException("La carte de matériaux LMU doit respecter les cinq couleurs opaques.");
         return (guide, paint, regions, protection, mesh, new(asset, guide.ContentKey, guide.Width, guide.Height,

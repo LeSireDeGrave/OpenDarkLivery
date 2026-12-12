@@ -54,6 +54,8 @@ public partial class MainWindow
     private VectorColor _rasterInk = VectorColor.Parse("#E85D3D");
     private VectorColor _rasterOtherInk = VectorColor.Parse("#233F71");
     private RasterBrush _rasterBrush = new(96, .75, 1, .8, .17, 1, 28, true);
+    private OpacityControl? _rasterOpacity;
+    private Border? _rasterOpacitySample;
 
     private bool RasterSelectionTool => _rasterTool >= RasterTool.Rectangle;
     private bool RasterDabTool => _rasterTool is RasterTool.Brush or RasterTool.Spray or RasterTool.Smudge or RasterTool.Eraser;
@@ -226,6 +228,8 @@ public partial class MainWindow
     {
         var panel = _rasterContext!;
         panel.Children.Clear();
+        _rasterOpacity = null;
+        _rasterOpacitySample = null;
         _rasterVerticalHeadings.Clear();
         _rasterInputRows.Clear();
         _rasterLimitLabel = null;
@@ -280,7 +284,13 @@ public partial class MainWindow
             if (_rasterTool == RasterTool.Gradient) AddColor("Couleur de fin", true);
             AddVerticalHeading("Réglages de peinture");
             if (RasterDabTool) AddInput("Diamètre (px)", _rasterBrush.Diameter, 1, 1024, value => _rasterBrush = _rasterBrush with { Diameter = value });
-            AddInput("Opacité (%)", _rasterBrush.Opacity * 100, 1, 100, value => _rasterBrush = _rasterBrush with { Opacity = value / 100 });
+            _rasterOpacity = new OpacityControl { BeginEdit = BeginRasterOpacity };
+            _rasterOpacity.SetCaption("Opacité de l’outil de peinture");
+            _rasterOpacity.SetValue(_rasterBrush.Opacity);
+            _rasterOpacitySample = new Border { Width = 14, Height = 14, CornerRadius = new(7), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+            RefreshRasterOpacitySample();
+            panel.Children.Add(new StackPanel { Width = 160, Spacing = 2,
+                Children = { LiveryRow(WorkshopSecondary("Opacité"), _rasterOpacitySample), _rasterOpacity } });
             if (RasterDabTool)
             {
                 AddInput("Dureté (%)", _rasterBrush.Hardness * 100, 0, 100, value => _rasterBrush = _rasterBrush with { Hardness = value / 100 });
@@ -379,7 +389,7 @@ public partial class MainWindow
             {
                 if (change.Property != CompactColorPickerControl.ColorHexProperty || !VectorColor.TryParse(picker.ColorHex, out var color)) return;
                 if (secondary) _rasterOtherInk = color;
-                else _rasterInk = color;
+                else { _rasterInk = color; RefreshRasterOpacitySample(); }
             };
             panel.Children.Add(picker);
         }
@@ -412,6 +422,33 @@ public partial class MainWindow
             _rasterInputRows.Add(row);
             panel.Children.Add(row);
         }
+    }
+
+    private OpacityControl.Edit? BeginRasterOpacity()
+    {
+        if (_viewModel?.Document is not Document document) return null;
+        var before = _rasterBrush.Opacity;
+        return new(Set, cancel =>
+        {
+            if (cancel) Set(before);
+            else if (_rasterBrush.Opacity is var after && after != before)
+                document.History.Record(new LiveryEdit("Opacité de l’outil de peinture", () => Set(after), () => Set(before)));
+        });
+
+        void Set(double opacity)
+        {
+            _rasterBrush = _rasterBrush with { Opacity = opacity };
+            _rasterOpacity?.SetValue(opacity);
+            RefreshRasterOpacitySample();
+        }
+    }
+
+    private void RefreshRasterOpacitySample()
+    {
+        if (_rasterOpacitySample == null) return;
+        var ink = _rasterInk;
+        _rasterOpacitySample.Background = new SolidColorBrush(Color.FromArgb(ink.A, ink.R, ink.G, ink.B));
+        _rasterOpacitySample.Opacity = _rasterBrush.Opacity;
     }
 
     private void ArrangeRasterContext(bool vertical)

@@ -48,6 +48,11 @@ public partial class MainWindow
         {
             var card = WorkshopGameCard(game, draft.Game == game, () =>
             {
+                if (game is LibreCorsaProfile)
+                {
+                    ShowLibreCorsaCreation(draft.Derive);
+                    return;
+                }
                 if (draft.Game != game)
                 {
                     draft.Game = game;
@@ -68,14 +73,6 @@ public partial class MainWindow
         }
 
         Control? categoryFocus = null;
-        var libreCorsa = new LibreCorsaProfile();
-        var libreCorsaHelp = WorkshopButton(GuideCaption, () => OpenLiveryGuide(libreCorsa.Id));
-        AutomationProperties.SetName(libreCorsaHelp, $"{GuideCaption} · {libreCorsa.Name}");
-        games.Children.Add(new StackPanel { Spacing = 4, Children =
-        {
-            WorkshopGameCard(libreCorsa, false, () => ShowLibreCorsaCreation(draft.Derive), refreshGameLogos.Add),
-            libreCorsaHelp
-        } });
         Control? vehicleFocus = null;
         if (draft.Game is { } selectedGame)
         {

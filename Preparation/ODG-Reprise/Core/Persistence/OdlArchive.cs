@@ -100,7 +100,8 @@ internal static class OdlArchive
 
     private static int SceneVersion(OdlScene scene)
     {
-        if (scene.Livery?.LibreCorsa != null || scene.BrowserFolders is { Length: > 0 }
+        if (scene.Livery is { LibreCorsa: not null } or { Ams2ObservedSlot: not null } or { OfficialTemplateHash: not null }
+            || scene.BrowserFolders is { Length: > 0 }
             || scene.Layers.Any(l => l.ExportVisibility.HasValue || l.BrowserFolder != null))
             return 6;
         if (NeedsV5(scene)) return 5;

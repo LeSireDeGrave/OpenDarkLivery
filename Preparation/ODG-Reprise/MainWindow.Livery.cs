@@ -72,10 +72,13 @@ public partial class MainWindow
         return button;
     }
 
-    private async Task<string?> PickLiveryDirectory(string title, string? initialDirectory = null)
+    private Task<string?> PickLiveryDirectory(string title, string? initialDirectory = null) =>
+        PickLiveryDirectory(this, title, initialDirectory);
+
+    private static async Task<string?> PickLiveryDirectory(Window owner, string title, string? initialDirectory)
     {
-        var initial = initialDirectory == null ? null : await StorageProvider.TryGetFolderFromPathAsync(initialDirectory);
-        var folders = await StorageProvider.OpenFolderPickerAsync(new()
+        var initial = initialDirectory == null ? null : await owner.StorageProvider.TryGetFolderFromPathAsync(initialDirectory);
+        var folders = await owner.StorageProvider.OpenFolderPickerAsync(new()
         {
             Title = title, AllowMultiple = false, SuggestedStartLocation = initial
         });

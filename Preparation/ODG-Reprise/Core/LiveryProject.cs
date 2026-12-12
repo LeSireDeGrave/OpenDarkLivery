@@ -29,6 +29,12 @@ internal sealed record LiveryModel(string Path, string Sha256, bool UvConfirmed,
 internal sealed record LiveryVariant(string Name, string Driver, string Number, string Country, string Sponsor, string Category,
     Guid? CustomLayer = null);
 internal sealed record IRacingPaint(bool Team, bool CustomNumber, bool Alpha);
+internal sealed record Ams2SlotObservation(string Vehicle, string Build, int Slot)
+{
+    internal bool IsValid => Slot >= 0 && Vehicle is { Length: > 0 and <= 128 }
+        && Vehicle.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '-')
+        && Build is { Length: > 0 and <= 20 } && Build.All(char.IsAsciiDigit);
+}
 internal sealed record RallyPaint(bool Stickers, double Roughness, double Metallic, double WindowRoughness)
 {
     internal bool IsValid => Roughness is >= 0 and <= 1 && Metallic is >= 0 and <= 1 && WindowRoughness is >= 0 and <= 1;
@@ -138,7 +144,11 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     StudioMaterialGraph? StudioGraph = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    LibreCorsaCredit? LibreCorsa = null)
+    LibreCorsaCredit? LibreCorsa = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    Ams2SlotObservation? Ams2ObservedSlot = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? OfficialTemplateHash = null)
 {
     internal bool IsTechnical(Guid id) => id == GuideLayer || id == RegionLayer || id == ProtectedLayer
         || UvCoverage?.Layer == id || TemplateLayers?.Contains(id) == true;
@@ -164,6 +174,8 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
         _ = StudioGraph?.Order();
         static bool Text(string? value) => value is { Length: <= 256 };
         static bool Hash(string? value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);
+        if (OfficialTemplateHash != null && !Hash(OfficialTemplateHash))
+            throw new InvalidDataException("Empreinte de gabarit invalide.");
         if (LibreCorsa is { } credit && (Game != "librecorsa" || !Text(credit.Name) || !Text(credit.Author) || !Text(credit.License)))
             throw new System.IO.InvalidDataException("Crédit LibreCorsa invalide.");
         bool ValidPaint(LiveryBasePaint? paint) => paint != null && paint.Layer != Guid.Empty && !IsTechnical(paint.Layer)
@@ -187,6 +199,7 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
             || BaseColor is not { Length: 7 } || BaseColor[0] != '#' || !BaseColor.Skip(1).All(Uri.IsHexDigit)
             || Levels is { IsValid: false }
             || Rally is { IsValid: false } || (Ams2Slot is < 0)
+            || (Ams2ObservedSlot is { } observation && (Game != "ams2" || !observation.IsValid || observation.Slot != Ams2Slot))
             || (AceEvo != null && (Game != "acevo" || !AceEvo.IsValid(GuideHash)))
             || (Paint != null && !ValidPaint(Paint))
             || UvPadding is < 0 or > 32

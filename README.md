@@ -4,17 +4,45 @@ OpenDarkLivery est un éditeur de livrées de course sous .NET 10 et Avalonia. L
 [candidate produit](Preparation/ODG-Reprise/OpenDarkLivery.Candidate.csproj) utilise
 le canvas et les outils vectoriels issus d’OpenDarkGrave.
 
+**V1 — Création et installation des livrées 2D : PRIORITÉ ABSOLUE.**
+
+**Reconstruction 3D autonome : TEMPORAIREMENT SUSPENDUE.**
+
 - Studio UV raster et vectoriel avec calques, profils UV et protections.
 - Ouverture de projets `.odl` V1 à V6. La version d’écriture dépend des données enregistrées. V6 conserve notamment les groupes de calques et les choix de participation à l’export indépendants de la visibilité de travail.
-- Accueil à trois grandes cartes et cinq cartes avancées. Dans l’atelier, **Mes calques** et **Calques du véhicule** partagent le panneau **Calques**, au-dessus de **Propriétés**. [Charte UX](Docs/CHARTE-UX.md)
+- Accueil à trois grandes cartes. Les quatre commandes avancées 3D rejoignent l'import de gabarit quand le **Studio 3D** est activé dans **Extensions**. Dans l'atelier, **Mes calques** et **Calques du véhicule** partagent le panneau **Calques**, au-dessus de **Propriétés**. [Charte UX](Docs/CHARTE-UX.md)
 - [Import multicouche PSD et XCF](Docs/ODL-PSD-XCF-IMPORT-007.md) comme document libre ou template UV.
-- Atelier mixte 2D/3D avec navigation configurable, sélection liée, symétrie,
-  continuité graphique et peinture directe sur la carrosserie.
+- Le Studio 3D est désactivé par défaut. Son activation donne accès à l'atelier mixte,
+  à la navigation configurable, à la sélection liée, à la continuité graphique
+  et à la peinture directe sur la carrosserie.
 - Showroom GPU avec repli CPU, Studio Photo & Vidéo, matériaux PBR et sculpture.
 - Bibliothèque automobile locale, import 3D, UV Match et recherche de modèles autorisés.
   UV Match transfère un atlas de référence sur un maillage retriangulé dans le même repère. Sketchfab et l'échange ODL Connect avec Blender sont facultatifs. [Transfert UV](Docs/ODL-3D-UV-TRANSFER-018.md)
 - Préflight, export et transfert local pour LMU, AMS2, Assetto Corsa EVO,
-  Assetto Corsa Rally et iRacing selon le profil et le véhicule.
+  Assetto Corsa Rally, iRacing et LibreCorsa selon le profil et le véhicule.
+  [Registre des fonctionnalités](Docs/REGISTRE-FONCTIONNEL.md)
+
+## Créer et installer une livrée 2D
+
+Choisissez le jeu, la catégorie et la variante du véhicule, puis associez
+son gabarit. Pour importer une texture complète, choisissez l’ajustement au
+cadre UV. ODL conserve les proportions et signale les textures connues qui
+utilisent un autre atlas. Une texture seule reste exportable lorsque le profil
+ne dispose pas des ressources nécessaires à l’installation.
+
+Dans **Installer la livrée** pour Automobilista 2, suivez le guide ou choisissez
+**Je le fais manuellement**. Avec `-showLiveryIDs`, ouvrez les livrées de la
+voiture dans le jeu. Importez ou collez une capture dans ODL. Comparez les
+identifiants agrandis aux champs des cartes, corrigez les erreurs et vérifiez
+individuellement les lectures incertaines. Confirmez le lot avant de choisir
+une vignette. Les miniatures restent dans le profil local, associées à la
+variante et au build. Les références du serveur restent indicatives.
+
+La sélection seule ne modifie aucun fichier du jeu. Avant le remplacement,
+vérifiez la destination proposée et confirmez l’installation. **Restaurer une
+version** propose les sauvegardes compatibles avec les fichiers en place.
+
+## Fonctions complémentaires
 
 AutoMesh propose plusieurs méthodes expérimentales, de l'enveloppe multivue
 aux panneaux UV sous contraintes et aux vitrages reconstruits par pièce.

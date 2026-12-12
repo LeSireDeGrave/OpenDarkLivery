@@ -431,6 +431,7 @@ public partial class MainWindow : Window
         if (_viewModel == null || ShapeStateCapture.Equivalent(before, after)) return;
         if (name is nameof(ShapePropertiesViewModel.InclinationX) or nameof(ShapePropertiesViewModel.InclinationY)) coalesce = false;
         if (name == nameof(ShapePropertiesViewModel.ResetShape)) coalesce = false;
+        if (name is "Opacité de l’objet" or "Opacité de l’ombre") coalesce = false;
         if (name == nameof(ShapePropertiesViewModel.RotationDegrees) && before.Any(snapshot => snapshot.Shape is IGroupShape)) coalesce = false;
         _viewModel.Document.History.Record(ShapeStateCapture.Command(name, before, after,
             () => _viewModel.Document.NotifyModified(), coalesce && name != "Dégradé" ? $"property:{name}" : null,

@@ -105,7 +105,8 @@
           "source": "https://www.iracing.com/cars/arca-chevrolet-ss/",
           "conditions": "Licence additionnelle",
           "manufacturer": "Chevrolet",
-          "model": "SS"
+          "model": "SS",
+          "nativeId": "stockcars2/arcachevy25"
         },
         {
           "id": "arca-ford-mustang",
@@ -113,7 +114,8 @@
           "source": "https://www.iracing.com/cars/arca-ford-mustang/",
           "conditions": "Licence additionnelle",
           "manufacturer": "Ford",
-          "model": "Mustang"
+          "model": "Mustang",
+          "nativeId": "stockcars2/arcaford25"
         },
         {
           "id": "arca-toyota-camry",
@@ -121,14 +123,16 @@
           "source": "https://www.iracing.com/cars/arca-toyota-camry/",
           "conditions": "Licence additionnelle",
           "manufacturer": "Toyota",
-          "model": "Camry"
+          "model": "Camry",
+          "nativeId": "stockcars2/arcatoyota25"
         },
         {
           "id": "nascar-whelen-tour-modified",
           "name": "NASCAR Whelen Tour Modified",
           "source": "https://www.iracing.com/cars/nascar-whelen-tour-modified/",
           "conditions": "Licence additionnelle",
-          "model": "NASCAR Whelen Tour Modified"
+          "model": "NASCAR Whelen Tour Modified",
+          "nativeId": "skmodified/tour"
         },
         {
           "id": "sk-modified",
@@ -164,7 +168,8 @@
           "source": "https://www.iracing.com/cars/nascar-1987-buick-lesabre/",
           "conditions": "Licence additionnelle",
           "manufacturer": "Buick",
-          "model": "LeSabre – 1987"
+          "model": "LeSabre – 1987",
+          "nativeId": "stockcars/buicklesabre87"
         },
         {
           "id": "nascar-1987-ford-thunderbird",
@@ -173,7 +178,8 @@
           "source": "https://www.iracing.com/cars/nascar-1987-ford-thunderbird/",
           "conditions": "Licence additionnelle",
           "manufacturer": "Ford",
-          "model": "Thunderbird – 1987"
+          "model": "Thunderbird – 1987",
+          "nativeId": "stockcars/fordthunderbird87"
         },
         {
           "id": "nascar-1987-pontiac-grand-prix",
@@ -182,7 +188,8 @@
           "source": "https://www.iracing.com/cars/nascar-1987-pontiac-grand-prix/",
           "conditions": "Licence additionnelle",
           "manufacturer": "Pontiac",
-          "model": "Grand Prix – 1987"
+          "model": "Grand Prix – 1987",
+          "nativeId": "stockcars/pontiacgrandprix87"
         },
         {
           "id": "nascar-1987-chevrolet-monte-carlo",
@@ -191,21 +198,24 @@
           "source": "https://www.iracing.com/cars/nascar-1987-chevrolet-monte-carlo/",
           "conditions": "Licence additionnelle",
           "manufacturer": "Chevrolet",
-          "model": "Monte Carlo – 1987"
+          "model": "Monte Carlo – 1987",
+          "nativeId": "stockcars/chevymontecarlo87"
         },
         {
           "id": "late-model-stock",
           "name": "Late Model Stock",
           "source": "https://www.iracing.com/cars/late-model-stock/",
           "conditions": "Licence additionnelle",
-          "model": "Late Model Stock"
+          "model": "Late Model Stock",
+          "nativeId": "latemodel2023"
         },
         {
           "id": "super-late-model",
           "name": "Super Late Model",
           "source": "https://www.iracing.com/cars/super-late-model/",
           "conditions": "Licence additionnelle",
-          "model": "Super Late Model"
+          "model": "Super Late Model",
+          "nativeId": "superlatemodel"
         },
         {
           "id": "srx",
@@ -226,14 +236,16 @@
           "name": "Street Stock – Eagle",
           "source": "https://www.iracing.com/cars/street-stock-eagle/",
           "conditions": "Licence additionnelle",
-          "model": "Street Stock – Eagle"
+          "model": "Street Stock – Eagle",
+          "nativeId": "streetstock/streetstock3"
         },
         {
           "id": "street-stock-casino",
           "name": "Street Stock – Casino",
           "source": "https://www.iracing.com/cars/street-stock-casino/",
           "conditions": "Licence additionnelle",
-          "model": "Street Stock – Casino"
+          "model": "Street Stock – Casino",
+          "nativeId": "streetstock/streetstock2"
         },
         {
           "id": "mini-stock",
@@ -241,7 +253,8 @@
           "manufacturer": "MINI",
           "model": "Stock",
           "source": "https://www.iracing.com/cars/mini-stock/",
-          "conditions": "Inclus avec l’abonnement"
+          "conditions": "Inclus avec l’abonnement",
+          "nativeId": "ministock"
         },
         {
           "id": "ford-34-coupe",
@@ -249,7 +262,8 @@
           "source": "https://www.iracing.com/cars/ford-34-coupe/",
           "conditions": "Inclus avec l’abonnement",
           "manufacturer": "Ford",
-          "model": "’34 Coupe"
+          "model": "’34 Coupe",
+          "nativeId": "legends/ford34c"
         },
         {
           "id": "nascar-monster-energy-cup-chevrolet-camaro-zl1",
@@ -257,7 +271,8 @@
           "source": "https://www.iracing.com/cars/nascar-monster-energy-cup-chevrolet-camaro-zl1/",
           "conditions": "Licence additionnelle",
           "manufacturer": "Chevrolet",
-          "model": "Camaro ZL1"
+          "model": "Camaro ZL1",
+          "nativeId": "stockcars/camarozl12018"
         },
         {
           "id": "nascar-monster-energy-cup-ford-mustang",
@@ -265,7 +280,8 @@
           "source": "https://www.iracing.com/cars/nascar-monster-energy-cup-ford-mustang/",
           "conditions": "Licence additionnelle",
           "manufacturer": "Ford",
-          "model": "Mustang"
+          "model": "Mustang",
+          "nativeId": "stockcars/fordmustang2019"
         },
         {
           "id": "nascar-cup-series-ford-fusion",
@@ -281,7 +297,8 @@
           "source": "https://www.iracing.com/cars/toyota-camry-gen6/",
           "conditions": "Licence additionnelle",
           "manufacturer": "Toyota",
-          "model": "Camry"
+          "model": "Camry",
+          "nativeId": "stockcars/toyotacamry"
         },
         {
           "id": "chevrolet-ss",
@@ -365,7 +382,8 @@
           "name": "Sprint Car",
           "source": "https://www.iracing.com/cars/sprint-car/",
           "conditions": "Licence additionnelle",
-          "model": "Sprint Car"
+          "model": "Sprint Car",
+          "nativeId": "sprint"
         }
       ]
     },
@@ -396,7 +414,8 @@
           "manufacturer": "Aston Martin",
           "model": "Vantage GT3 EVO",
           "source": "https://www.iracing.com/cars/aston-martin-vantage-gt3-evo/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "amvantageevogt3"
         },
         {
           "id": "ford-mustang-gt4",
@@ -404,7 +423,8 @@
           "manufacturer": "Ford",
           "model": "Mustang GT4",
           "source": "https://www.iracing.com/cars/ford-mustang-gt4/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "fordmustanggt4"
         },
         {
           "id": "acura-nsx-gt3-evo22",
@@ -412,7 +432,8 @@
           "manufacturer": "Acura",
           "model": "NSX GT3 EVO 22",
           "source": "https://www.iracing.com/cars/acura-nsx-gt3-evo22/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "acuransxevo22gt3"
         },
         {
           "id": "audi-r8-lms-evo-ii-gt3",
@@ -421,7 +442,8 @@
           "model": "R8 LMS EVO II GT3",
           "generation": "EVO II",
           "source": "https://www.iracing.com/cars/audi-r8-lms-evo-ii-gt3/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "audir8lmsevo2gt3"
         },
         {
           "id": "bmw-m4-gt3-evo",
@@ -437,7 +459,8 @@
           "manufacturer": "Chevrolet",
           "model": "Corvette Z06 GT3.R",
           "source": "https://www.iracing.com/cars/chevrolet-corvette-z06-gt3r/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "chevyvettez06rgt3"
         },
         {
           "id": "ferrari-296-gt3",
@@ -445,7 +468,8 @@
           "manufacturer": "Ferrari",
           "model": "296 GT3",
           "source": "https://www.iracing.com/cars/ferrari-296-gt3/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "ferrari296gt3"
         },
         {
           "id": "ford-mustang-gt3",
@@ -453,7 +477,8 @@
           "manufacturer": "Ford",
           "model": "Mustang GT3",
           "source": "https://www.iracing.com/cars/ford-mustang-gt3/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "fordmustanggt3"
         },
         {
           "id": "lamborghini-huracan-gt3-evo",
@@ -461,7 +486,8 @@
           "manufacturer": "Lamborghini",
           "model": "Huracan GT3 EVO",
           "source": "https://www.iracing.com/cars/lamborghini-huracan-gt3-evo/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "lamborghinievogt3"
         },
         {
           "id": "mclaren-720s-gt3-evo",
@@ -469,7 +495,8 @@
           "manufacturer": "McLaren",
           "model": "720S GT3 EVO",
           "source": "https://www.iracing.com/cars/mclaren-720s-gt3-evo/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "mclaren720sgt3"
         },
         {
           "id": "mercedes-amg-gt3-2020",
@@ -478,7 +505,8 @@
           "model": "GT3 2020",
           "year": 2020,
           "source": "https://www.iracing.com/cars/mercedes-amg-gt3-2020/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "mercedesamgevogt3"
         },
         {
           "id": "porsche-911-gt3-r-992",
@@ -487,7 +515,8 @@
           "model": "911 GT3 R (992)",
           "generation": "992",
           "source": "https://www.iracing.com/cars/porsche-911-gt3-r-992/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "porsche992rgt3"
         },
         {
           "id": "ferrari-296-challenge",
@@ -495,7 +524,8 @@
           "manufacturer": "Ferrari",
           "model": "296 Challenge",
           "source": "https://www.iracing.com/cars/ferrari-296-challenge/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "ferrari296challenge"
         },
         {
           "id": "porsche-911-cup-992-2",
@@ -504,7 +534,8 @@
           "model": "911 Cup (992.2)",
           "generation": "992.2",
           "source": "https://www.iracing.com/cars/porsche-911-cup-992-2/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "porsche9922cup"
         },
         {
           "id": "porsche-911-gt3-cup-992",
@@ -538,7 +569,8 @@
           "source": "https://www.iracing.com/cars/supercars-ford-mustang-gen3/",
           "conditions": "Licence additionnelle",
           "manufacturer": "Ford",
-          "model": "Mustang Gen 3"
+          "model": "Mustang Gen 3",
+          "nativeId": "supercars/fordmustanggen3"
         },
         {
           "id": "aston-martin-vantage-gt4",
@@ -546,7 +578,8 @@
           "manufacturer": "Aston Martin",
           "model": "Vantage GT4",
           "source": "https://www.iracing.com/cars/aston-martin-vantage-gt4/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "amvantagegt4"
         },
         {
           "id": "bmw-m4-g82-gt4-evo",
@@ -563,7 +596,8 @@
           "manufacturer": "McLaren",
           "model": "570S GT4",
           "source": "https://www.iracing.com/cars/mclaren-570s-gt4/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "mclaren570sgt4"
         },
         {
           "id": "mercedes-amg-gt4",
@@ -571,7 +605,8 @@
           "manufacturer": "Mercedes-AMG",
           "model": "GT4",
           "source": "https://www.iracing.com/cars/mercedes-amg-gt4/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "mercedesamggt4"
         },
         {
           "id": "porsche-718-cayman",
@@ -596,7 +631,8 @@
           "manufacturer": "Audi",
           "model": "RS 3 LMS TCR",
           "source": "https://www.iracing.com/cars/audi-rs-3-lms-tcr/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "audirs3lms"
         },
         {
           "id": "hyundai-elantra-n-tcr",
@@ -604,7 +640,8 @@
           "manufacturer": "Hyundai",
           "model": "Elantra N TCR",
           "source": "https://www.iracing.com/cars/hyundai-elantra-n-tcr/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "hyundaielantracn7"
         },
         {
           "id": "hyundai-veloster-n-tcr",
@@ -612,7 +649,8 @@
           "manufacturer": "Hyundai",
           "model": "Veloster N TCR",
           "source": "https://www.iracing.com/cars/hyundai-veloster-n-tcr/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "hyundaivelostern"
         },
         {
           "id": "honda-civic-type-r-tcr",
@@ -620,7 +658,8 @@
           "manufacturer": "Honda",
           "model": "Civic Type R TCR",
           "source": "https://www.iracing.com/cars/honda-civic-type-r-tcr/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "hondacivictyper"
         },
         {
           "id": "bmw-m2-racing-g87",
@@ -653,7 +692,8 @@
           "manufacturer": "Toyota",
           "model": "GR86",
           "source": "https://www.iracing.com/cars/toyota-gr86/",
-          "conditions": "Inclus avec l’abonnement"
+          "conditions": "Inclus avec l’abonnement",
+          "nativeId": "toyotagr86"
         },
         {
           "id": "global-mazda-mx-5-cup",
@@ -686,7 +726,8 @@
           "manufacturer": "BMW",
           "model": "M8 GTE",
           "source": "https://www.iracing.com/cars/bmw-m8-gte/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "bmwm8gte"
         },
         {
           "id": "chevrolet-corvette-c8-r",
@@ -702,7 +743,8 @@
           "manufacturer": "Ferrari",
           "model": "488 GTE",
           "source": "https://www.iracing.com/cars/ferrari-488-gte/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "ferrari488gte"
         },
         {
           "id": "ford-gt-gte",
@@ -718,7 +760,8 @@
           "manufacturer": "Porsche",
           "model": "911 RSR",
           "source": "https://www.iracing.com/cars/porsche-911-rsr/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "porsche991rsr"
         },
         {
           "id": "porsche-mission-r",
@@ -726,7 +769,8 @@
           "manufacturer": "Porsche",
           "model": "Mission R",
           "source": "https://www.iracing.com/cars/porsche-mission-r/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "porschemissionr"
         },
         {
           "id": "chevrolet-corvette-c6-r",
@@ -742,7 +786,8 @@
           "manufacturer": "Aston Martin",
           "model": "DBR9 GT1",
           "source": "https://www.iracing.com/cars/aston-martin-gt1/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "astonmartin/dbr9"
         },
         {
           "id": "cadillac-cts-v",
@@ -758,7 +803,8 @@
           "manufacturer": "Kia",
           "model": "Optima",
           "source": "https://www.iracing.com/cars/kia-optima/",
-          "conditions": "Inclus avec l’abonnement"
+          "conditions": "Inclus avec l’abonnement",
+          "nativeId": "kiaoptima"
         },
         {
           "id": "ford-mustang-fr500s",
@@ -766,7 +812,8 @@
           "manufacturer": "Ford",
           "model": "Mustang FR500S",
           "source": "https://www.iracing.com/cars/ford-mustang-fr500s/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "fr500s"
         },
         {
           "id": "audi-90-gto",
@@ -774,7 +821,8 @@
           "manufacturer": "Audi",
           "model": "90 GTO",
           "source": "https://www.iracing.com/cars/audi-90-gto/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "audi90gto"
         },
         {
           "id": "ferrari-488-gt3",
@@ -790,7 +838,8 @@
           "manufacturer": "McLaren",
           "model": "MP4-12C GT3",
           "source": "https://www.iracing.com/cars/mclaren-mp4-12c-gt3/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "mclarenmp4"
         },
         {
           "id": "bmw-z4-gt3",
@@ -823,7 +872,8 @@
           "model": "488 GT3 Evo 2020",
           "year": 2020,
           "source": "https://www.iracing.com/cars/ferrari-488-gt3-evo-2020/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "ferrarievogt3"
         },
         {
           "id": "mercedes-amg-gt3",
@@ -847,7 +897,8 @@
           "source": "https://www.iracing.com/cars/supercars-ford-mustang-gt/",
           "conditions": "Licence additionnelle",
           "manufacturer": "Ford",
-          "model": "Mustang GT"
+          "model": "Mustang GT",
+          "nativeId": "v8supercars/fordmustanggt"
         },
         {
           "id": "supercars-holden-zb-commodore",
@@ -855,7 +906,8 @@
           "source": "https://www.iracing.com/cars/supercars-holden-zb-commodore/",
           "conditions": "Licence additionnelle",
           "manufacturer": "Holden",
-          "model": "ZB Commodore"
+          "model": "ZB Commodore",
+          "nativeId": "v8supercars/holden2019"
         },
         {
           "id": "v8-supercar-holden-vf-commodore-2014",
@@ -900,7 +952,8 @@
           "year": 2018,
           "generation": "F82",
           "source": "https://www.iracing.com/cars/bmw-m4-f82-gt4/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "bmwm4gt4"
         },
         {
           "id": "ruf-rt-12-r",
@@ -981,7 +1034,8 @@
           "manufacturer": "Ferrari",
           "model": "499P",
           "source": "https://www.iracing.com/cars/ferrari-499p/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "ferrari499p"
         },
         {
           "id": "acura-arx-06-gtp",
@@ -989,7 +1043,8 @@
           "manufacturer": "Acura",
           "model": "ARX-06 GTP",
           "source": "https://www.iracing.com/cars/acura-arx-06-gtp/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "acuraarx06gtp"
         },
         {
           "id": "porsche-963-gtp",
@@ -997,7 +1052,8 @@
           "manufacturer": "Porsche",
           "model": "963 GTP",
           "source": "https://www.iracing.com/cars/porsche-963-gtp/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "porsche963gtp"
         },
         {
           "id": "cadillac-v-series-r-gtp",
@@ -1005,7 +1061,8 @@
           "manufacturer": "Cadillac",
           "model": "V-Series.R GTP",
           "source": "https://www.iracing.com/cars/cadillac-v-series-r-gtp/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "cadillacvseriesgtp"
         },
         {
           "id": "ligier-js-p320",
@@ -1013,7 +1070,8 @@
           "manufacturer": "Ligier",
           "model": "JS P320",
           "source": "https://www.iracing.com/cars/ligier-js-p320/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "ligierjsp320"
         },
         {
           "id": "dallara-p217-lmp2",
@@ -1029,7 +1087,8 @@
           "manufacturer": "Radical",
           "model": "SR10",
           "source": "https://www.iracing.com/cars/radical-sr10/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "radical/radicalsr10"
         },
         {
           "id": "porsche-919-lmp1",
@@ -1053,7 +1112,8 @@
           "manufacturer": "Chevrolet",
           "model": "Corvette C7 Daytona Prototype",
           "source": "https://www.iracing.com/cars/chevrolet-corvette-c7-daytona-prototype/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "c7vettedp"
         },
         {
           "id": "hpd-arx-01c",
@@ -1061,7 +1121,8 @@
           "source": "https://www.iracing.com/cars/hpd-arx-01c/",
           "conditions": "Licence additionnelle",
           "manufacturer": "HPD",
-          "model": "ARX 01c"
+          "model": "ARX 01c",
+          "nativeId": "hpdarx01c"
         },
         {
           "id": "riley-mkxx-daytona-prototype",
@@ -1078,7 +1139,8 @@
           "manufacturer": "Nissan",
           "model": "GTP ZX-T",
           "source": "https://www.iracing.com/cars/nissan-gtp-zx-t/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "nissangtpzxt"
         },
         {
           "id": "radical-sr8-v8",
@@ -1093,7 +1155,8 @@
           "name": "SCCA Spec Racer Ford",
           "source": "https://www.iracing.com/cars/scca-spec-racer/",
           "conditions": "Inclus avec l’abonnement",
-          "model": "SCCA Spec Racer Ford"
+          "model": "SCCA Spec Racer Ford",
+          "nativeId": "specracer"
         }
       ]
     },
@@ -1129,21 +1192,24 @@
           "name": "Super Formula Lights",
           "source": "https://www.iracing.com/cars/super-formula-lights/",
           "conditions": "Licence additionnelle",
-          "model": "Super Formula Lights"
+          "model": "Super Formula Lights",
+          "nativeId": "superformulalights324"
         },
         {
           "id": "super-formula-sf23-honda",
           "name": "Super Formula SF23 – Honda",
           "source": "https://www.iracing.com/cars/super-formula-sf23-honda/",
           "conditions": "Licence additionnelle",
-          "model": "Super Formula SF23 – Honda"
+          "model": "Super Formula SF23 – Honda",
+          "nativeId": "superformulasf23/honda"
         },
         {
           "id": "super-formula-sf23-toyota",
           "name": "Super Formula SF23 – Toyota",
           "source": "https://www.iracing.com/cars/super-formula-sf23-toyota/",
           "conditions": "Licence additionnelle",
-          "model": "Super Formula SF23 – Toyota"
+          "model": "Super Formula SF23 – Toyota",
+          "nativeId": "superformulasf23/toyota"
         },
         {
           "id": "ray-ff1600",
@@ -1183,7 +1249,8 @@
           "name": "FIA F4",
           "source": "https://www.iracing.com/cars/fia-f4/",
           "conditions": "Licence additionnelle",
-          "model": "FIA F4"
+          "model": "FIA F4",
+          "nativeId": "formulair04"
         },
         {
           "id": "dallara-ir01",
@@ -1191,7 +1258,8 @@
           "manufacturer": "Dallara",
           "model": "iR-01",
           "source": "https://www.iracing.com/cars/dallara-ir01/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "dallarair01"
         },
         {
           "id": "formula-vee",
@@ -1205,7 +1273,8 @@
           "name": "USF2000",
           "source": "https://www.iracing.com/cars/usf2000/",
           "conditions": "Licence additionnelle",
-          "model": "USF2000"
+          "model": "USF2000",
+          "nativeId": "usf2000usf17"
         },
         {
           "id": "mclaren-honda-mp4-30",
@@ -1236,7 +1305,8 @@
           "source": "https://www.iracing.com/cars/formula-renault-3-5/",
           "conditions": "Licence additionnelle",
           "manufacturer": "Renault",
-          "model": "3.5"
+          "model": "3.5",
+          "nativeId": "formularenault35"
         },
         {
           "id": "dallara-f3",
@@ -1244,7 +1314,8 @@
           "manufacturer": "Dallara",
           "model": "F3",
           "source": "https://www.iracing.com/cars/dallara-f3/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "dallaraf3"
         },
         {
           "id": "formula-renault-2-0",
@@ -1252,7 +1323,8 @@
           "source": "https://www.iracing.com/cars/formula-renault-2-0/",
           "conditions": "Licence additionnelle",
           "manufacturer": "Renault",
-          "model": "2.0"
+          "model": "2.0",
+          "nativeId": "formularenault20"
         },
         {
           "id": "star-mazda",
@@ -1267,7 +1339,8 @@
           "year": 2000,
           "source": "https://www.iracing.com/cars/skip-barber-formula-2000/",
           "conditions": "Licence additionnelle",
-          "model": "Skip Barber Formula 2000"
+          "model": "Skip Barber Formula 2000",
+          "nativeId": "rt2000"
         },
         {
           "id": "classic-lotus-49",
@@ -1275,7 +1348,8 @@
           "manufacturer": "Lotus",
           "model": "49",
           "source": "https://www.iracing.com/cars/classic-lotus-49/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "lotus49"
         },
         {
           "id": "lotus-79",
@@ -1283,7 +1357,8 @@
           "manufacturer": "Lotus",
           "model": "79",
           "source": "https://www.iracing.com/cars/lotus-79/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "lotus79"
         },
         {
           "id": "dallara-dw12",
@@ -1385,7 +1460,8 @@
           "name": "Dirt Midget",
           "source": "https://www.iracing.com/cars/dirt-midget/",
           "conditions": "Licence additionnelle",
-          "model": "Dirt Midget"
+          "model": "Dirt Midget",
+          "nativeId": "dirtmidget"
         },
         {
           "id": "dirt-super-late-model",
@@ -1466,7 +1542,8 @@
           "name": "Dirt Street Stock",
           "source": "https://www.iracing.com/cars/dirt-street-stock/",
           "conditions": "Inclus avec l’abonnement",
-          "model": "Dirt Street Stock"
+          "model": "Dirt Street Stock",
+          "nativeId": "dirtstreetstock"
         }
       ]
     },
@@ -1480,7 +1557,8 @@
           "name": "FIA Cross Car",
           "source": "https://www.iracing.com/cars/fia-cross-car/",
           "conditions": "Inclus avec l’abonnement",
-          "model": "FIA Cross Car"
+          "model": "FIA Cross Car",
+          "nativeId": "crosscartn11"
         },
         {
           "id": "subaru-wrx-sti",
@@ -1488,7 +1566,8 @@
           "manufacturer": "Subaru",
           "model": "WRX STI",
           "source": "https://www.iracing.com/cars/subaru-wrx-sti/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "subaruwrxsti"
         },
         {
           "id": "ford-fiesta-rs-wrc",
@@ -1496,7 +1575,8 @@
           "manufacturer": "Ford",
           "model": "Fiesta RS WRC",
           "source": "https://www.iracing.com/cars/ford-fiesta-rs-wrc/",
-          "conditions": "Licence additionnelle"
+          "conditions": "Licence additionnelle",
+          "nativeId": "fordfiestarswrc"
         },
         {
           "id": "vw-beetle",
@@ -1504,7 +1584,8 @@
           "source": "https://www.iracing.com/cars/vw-beetle/",
           "conditions": "Inclus avec l’abonnement",
           "manufacturer": "Volkswagen",
-          "model": "Beetle"
+          "model": "Beetle",
+          "nativeId": "vwbeetlegrc"
         },
         {
           "id": "vw-beetle-lite",
@@ -1512,7 +1593,8 @@
           "source": "https://www.iracing.com/cars/vw-beetle-lite/",
           "conditions": "Inclus avec l’abonnement",
           "manufacturer": "Volkswagen",
-          "model": "Beetle Lite"
+          "model": "Beetle Lite",
+          "nativeId": "vwbeetlegrc/lite"
         }
       ]
     },
@@ -1526,14 +1608,16 @@
           "name": "Lucas Oil Off Road Pro 2 Truck",
           "source": "https://www.iracing.com/cars/lucas-oil-off-road-pro-2-truck/",
           "conditions": "Licence additionnelle",
-          "model": "Lucas Oil Off Road Pro 2 Truck"
+          "model": "Lucas Oil Off Road Pro 2 Truck",
+          "nativeId": "protrucks/pro2truck"
         },
         {
           "id": "lucas-oil-off-road-pro-4-truck",
           "name": "Lucas Oil Off Road Pro 4 Truck",
           "source": "https://www.iracing.com/cars/lucas-oil-off-road-pro-4-truck/",
           "conditions": "Licence additionnelle",
-          "model": "Lucas Oil Off Road Pro 4 Truck"
+          "model": "Lucas Oil Off Road Pro 4 Truck",
+          "nativeId": "protrucks/pro4truck"
         },
         {
           "id": "pro-2-lite",
