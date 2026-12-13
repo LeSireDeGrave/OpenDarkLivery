@@ -36,7 +36,8 @@ internal static class LiveryGames
         new Automobilista2Profile(null, IsGameSelection: true),
         new AssettoCorsaEvoProfile(),
         new AssettoCorsaRallyProfile(),
-        new AssettoCorsaProfile()
+        new AssettoCorsaProfile(),
+        new PmrProfile()
     ];
     internal static LiveryGameProfile Get(string id, bool studioEnabled = true) =>
         id == "studio3d" ? studioEnabled

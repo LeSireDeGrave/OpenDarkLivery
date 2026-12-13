@@ -28,8 +28,8 @@ public partial class MainWindow
             {
                 var files = await StorageProvider.OpenFilePickerAsync(new()
                 {
-                    Title = "J’ai une livrée · LMU, AMS2, Rally, AC EVO ou Assetto Corsa 2014", AllowMultiple = false,
-                    FileTypeFilter = [new FilePickerFileType("Livrée LMU, AMS2, Rally, AC EVO ou Assetto Corsa 2014")
+                    Title = "J’ai une livrée", AllowMultiple = false,
+                    FileTypeFilter = [new FilePickerFileType("Livrée LMU, AMS2, Rally, AC EVO, Assetto Corsa 2014 ou PMR")
                         { Patterns = ["*.dds", "*.zip", "*.xml", "ui_skin.json", "livery.json", "body_livery_albedo.png",
                             AceEvoTextures.Manifest, AceEvoTextures.Color, LeMansUltimateProfile.Body, LeMansUltimateProfile.Region] }]
                 });
@@ -44,6 +44,11 @@ public partial class MainWindow
                     .Select(n => Path.Combine(folder, n)).FirstOrDefault(File.Exists)
                     ?? AcReceivedLivery.Entry(folder)
                     ?? throw new IOException("Aucune livrée LMU, Rally, AC EVO ou Assetto Corsa 2014 dans ce dossier.");
+            }
+            if (await RunLiveryIo(() => PmrLivery.Open(path)) is { } pmr)
+            {
+                await ShowPmrPremium(null, null, pmr, false);
+                return;
             }
             var input = await RunLiveryIo(() => ReceivedLiveryFiles.Read(path));
             var lmu = await RunLiveryIo(() => LmuReceivedLivery.TryRead(path, input));

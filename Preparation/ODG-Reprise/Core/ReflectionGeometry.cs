@@ -141,16 +141,19 @@ public static class MirrorService
         // stable list even when the selection callback clears that service.
         selection = selection.ToArray();
         if (selection.Count == 0 || !Enum.IsDefined(direction)) throw new ContourToolException("Sélectionnez une ou plusieurs formes.");
-        if (selection.SelectMany(GroupHierarchy.Nodes).Any(s => s is DynamicArrayShape))
+        var nodes = selection.SelectMany(GroupHierarchy.Nodes).Distinct().ToArray();
+        if (nodes.Any(s => s is ImageShape or DynamicArrayShape || !AffineGeometry.EffectiveTransform(s).IsIdentity))
         {
-            foreach (var shape in selection) if (!ShapeEditPolicy.CanEdit(document,shape,ShapeEditingLocks.All)) throw new ContourToolException("Un objet est verrouillé.");
+            foreach (var shape in selection) ContourGeometry.ValidateSource(document,shape,allowLinked:true);
+            if (nodes.OfType<LinkedCloneShape>().Any(c => nodes.Any(s => s.Id == c.SourceId)))
+                throw new ContourToolException("Appliquez le miroir à la source ou à ses clones séparément.");
             var box = AffineShear.Bounds(selection);
             var center = new Point(box.CenterX,box.CenterY);
             var delta = DocumentAffine.Around(center,DocumentAffine.Scale(direction == MirrorDirection.Vertical ? -1 : 1,direction == MirrorDirection.Horizontal ? -1 : 1));
             var initial = ShapeStateCapture.CaptureMany(selection);
             try { AffineGeometry.ApplyWorld(selection,delta); }
-            catch { foreach (var state in initial)state.Restore(); throw; }
-            document.History.Record(ShapeStateCapture.Command("Miroir",initial,ShapeStateCapture.CaptureMany(selection),select:select));
+            catch (ArgumentException error) { throw new ContourToolException(error.Message); }
+            document.History.Record(ShapeStateCapture.Command("Miroir",initial,ShapeStateCapture.CaptureMany(selection),restored:document.NotifyModified,select:select));
             document.NotifyModified(); return;
         }
         foreach (var shape in selection) ContourGeometry.ValidateSource(document, shape, allowLinked: true);

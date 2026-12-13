@@ -13,7 +13,7 @@ le canvas et les outils vectoriels issus d’OpenDarkGrave.
 - Accueil à trois grandes cartes. Dans l’atelier, **Mes calques** et **Calques du véhicule** partagent le panneau **Calques**, au-dessus de **Propriétés**. [Charte UX](Docs/CHARTE-UX.md)
 - [Import multicouche PSD et XCF](Docs/ODL-PSD-XCF-IMPORT-007.md) comme document libre ou template UV.
 - Préflight, export et transfert local pour LMU, AMS2, Assetto Corsa EVO,
-  Assetto Corsa Rally et Assetto Corsa (2014) selon le profil et le véhicule.
+  Assetto Corsa Rally, Assetto Corsa (2014) et Project Motor Racing selon le profil et le véhicule.
   [Registre des fonctionnalités](Docs/REGISTRE-FONCTIONNEL.md)
 
 iRacing, RaceRoom et RENNSPORT sont suspendus. LibreCorsa est retiré de la sélection. [Conditions de reprise](Docs/FEUILLE-DE-ROUTE.md)

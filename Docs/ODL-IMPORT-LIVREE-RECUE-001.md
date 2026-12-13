@@ -6,6 +6,10 @@ Depuis un projet ODL, sélectionner **Installer ma livrée**. Pour une livrée r
 
 Les deux entrées ouvrent l’assistant **Choisir → Installer → Visualiser**. Le mode manuel reste accessible. Avant de confirmer, vérifier le véhicule et les fichiers qui seront remplacés. Le transfert s’effectue localement. Le [registre fonctionnel](REGISTRE-FONCTIONNEL.md) précise les véhicules et les étapes vérifiés en jeu.
 
+## Project Motor Racing
+
+Choisir un ZIP natif de type Livery. L’assistant lit les références des voitures et la miniature, puis propose l’installation dans le dossier `mods` du profil PMR. Le mode manuel permet aussi d’exporter le ZIP. [Création Porsche, mise à jour et restauration](ODL-PMR-ASSISTANT-INSTALLATION-001B.md)
+
 ## Assetto Corsa (2014)
 
 **ODL-AC-ASSISTANT-INSTALLATION-001**
@@ -68,5 +72,6 @@ Pour AMS2, `Ams2ReceivedLivery` fournit les ressources contrôlées à l’assis
 | Assetto Corsa EVO | Les deux parcours partagent les cartes du garage, le transfert contrôlé et la restauration des dossiers ExternalLiveries. |
 | Assetto Corsa Rally | Création et réception via les trois étapes Premium, avec accès manuel. |
 | Assetto Corsa (2014) | Voiture et carrosserie détectées localement. Nouvelle livrée distincte ou remplacement confirmé du DDS avec sauvegarde. |
+| Project Motor Racing | Création et réception d’un ZIP de livrée, installation locale, mise à jour et restauration. |
 
-Les cinq parcours fonctionnent sans Studio 3D ni AutoMesh.
+Les parcours des six simulateurs fonctionnent sans Studio 3D ni AutoMesh.

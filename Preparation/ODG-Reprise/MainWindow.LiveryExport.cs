@@ -38,6 +38,12 @@ public partial class MainWindow
         EndInlineTextEditing();
         EndImagePreview(true);
         var profile = LiveryGames.Get(project, Studio3dEnabled);
+        if (profile is PmrProfile)
+        {
+            try { await ShowPmrPremium(document, project, null, intent == LiveryDeliveryIntent.Export); }
+            catch (Exception ex) { await ShowMessage(profile.Name, ex.Message); }
+            return;
+        }
         if (intent == LiveryDeliveryIntent.Install && profile is AssettoCorsaProfile)
         {
             try { await ShowAcPremium(document, project, null); }

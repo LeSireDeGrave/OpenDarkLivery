@@ -1,0 +1,17 @@
+{
+  "schema": 1, "game": "pmr", "version": "AusV8 2.1.0.0 / UV 2.4", "asOf": "2026-12-13",
+  "source": "https://projectmotorracing.com/mod.php?mod_id=355193",
+  "coverageNote": "Guides GIANTS 2.4. Porsche Cup et BMW utilisent les matériaux de l’installation locale. Vérifiez la disponibilité des voitures dans votre garage.",
+  "classes": [
+    { "id": "992trophy", "name": "992 Trophy", "cars": [
+      { "id": "ID_Porsche_911_GT3_Cup_2022", "name": "Porsche 911 GT3 Cup (992)", "manufacturer": "Porsche", "year": 2022 }
+    ] },
+    { "id": "gt3", "name": "GT3", "cars": [
+      { "id": "ID_BMW_M4_GT3", "name": "BMW M4 GT3 EVO", "manufacturer": "BMW" }
+    ] },
+    { "id": "ausv8", "name": "Aus V8", "cars": [
+      { "id": "ID_Ford_Falcon_FG_V8Supercar_2013", "name": "Ford Falcon FG V8 Supercar 2013", "manufacturer": "Ford", "year": 2013 },
+      { "id": "ID_Holden_Commodore_VF_V8Supercar_2013", "name": "Holden Commodore VF V8 Supercar 2013", "manufacturer": "Holden", "year": 2013 }
+    ] }
+  ]
+}

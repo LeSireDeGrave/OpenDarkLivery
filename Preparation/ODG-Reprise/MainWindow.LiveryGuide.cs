@@ -131,7 +131,7 @@ public partial class MainWindow
                 case 6:
                     Text(instructions.Play);
                     if (evidence.Installation is { } delivery) Text(delivery.Details);
-                    if (game is "ams2" or "lmu" or "acr" or "acevo" or "ac")
+                    if (game is "ams2" or "lmu" or "acr" or "acevo" or "ac" or "pmr")
                     {
                         if (WorkshopCatalog.SteamInstallation(game) != null)
                             Action("Lancer depuis Steam", () =>
@@ -271,6 +271,13 @@ public partial class MainWindow
                 if (car == null) return (root, null, "Associez une sauvegarde compatible dans Options du jeu.");
                 var evo = AceEvoDelivery.Inspect(root, document.OdlId, document.Title, car.Id);
                 return (root, evo.Destination, $"Cible vérifiée · {evo.Destination}");
+            }
+            if (profile is PmrProfile)
+            {
+                var mods = selectedRoot ?? PmrLivery.Mods;
+                PmrLivery.CheckMods(mods);
+                var target = Path.Combine(mods, $"PMR1_odl_{document.OdlId:N}.zip");
+                return (mods,target,"Paquet local · "+target);
             }
             if (!profile.CanInstall) return (root, null, profile.Status);
             if (root == null) return (null, null, "Dossier du simulateur introuvable. Choisissez la racine réelle pour vérifier la destination.");

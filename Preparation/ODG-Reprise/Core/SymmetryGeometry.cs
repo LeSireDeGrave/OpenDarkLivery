@@ -120,6 +120,7 @@ public sealed class SymmetryPreviewSession
     private readonly IDocument _document;
     private readonly ILayer _layer;
     private readonly IGroupShape? _parent;
+    private readonly DocumentAffine _parentAtStart;
     private readonly int _index;
     private readonly IShapeStateSnapshot? _before;
     private readonly IShape[] _siblingsAtStart;
@@ -137,8 +138,11 @@ public sealed class SymmetryPreviewSession
             var location = ContourGeometry.ValidateSource(document, source);
             Source = source; _before = ShapeStateCapture.Capture(source); _layer = location.Layer; _parent = location.ParentGroup; _index = location.Index;
             Half = (ITypedPathShape)ContourGeometry.PathCopy(source);
+            var world = AffineGeometry.EffectiveTransform(source);
+            if (!world.IsIdentity) ReflectionGeometry.TransformPath(Half,world.Apply);
         }
         else { _layer = document.ActiveLayer; _parent = parent; _index = parent?.Children.Count ?? _layer.Shapes.Count; }
+        _parentAtStart = _parent == null ? DocumentAffine.Identity : AffineGeometry.EffectiveTransform(_parent);
         _siblingsAtStart = (_parent?.Children ?? _layer.Shapes.ToArray()).ToArray();
         if (!IsCurrent()) throw new ContourToolException("Le contexte doit être visible et déverrouillé.");
     }
@@ -147,7 +151,8 @@ public sealed class SymmetryPreviewSession
         if (_finished || !_document.Layers.Contains(_layer) || _layer.IsLocked || !_layer.IsVisible) return false;
         if (_parent != null)
         {
-            try { if (ContourGeometry.ValidateSource(_document, _parent).Layer != _layer) return false; }
+            try { if (ContourGeometry.ValidateSource(_document, _parent).Layer != _layer ||
+                AffineGeometry.EffectiveTransform(_parent) != _parentAtStart) return false; }
             catch (ContourToolException) { return false; }
         }
         if (Source == null) return _siblingsAtStart.SequenceEqual(_parent?.Children ?? _layer.Shapes.ToArray());
@@ -176,7 +181,10 @@ public sealed class SymmetryPreviewSession
     {
         if (!IsCurrent() || _result == null || Half == null || axis != _shownAxis || !_shownHalf!.StateEquals(ShapeStateCapture.Capture(Half)))
             throw new ContourToolException("La prévisualisation doit être recalculée avant validation.");
-        var result = _result.Shape; _finished = true;
+        var result = _result.Shape;
+        if (!_parentAtStart.IsIdentity)
+            result.DocumentTransform = _parentAtStart.Inverse() * result.DocumentTransform;
+        _finished = true;
         void Insert(IShape shape) { if (_parent != null) _parent.InsertChild(_index, shape); else _layer.Shapes.Insert(_index, shape); }
         void Remove(IShape shape) { if (_parent != null) _parent.RemoveChild(shape); else _layer.RemoveShape(shape); }
         _document.History.Push(new UndoableAction("Symétrie assistée",

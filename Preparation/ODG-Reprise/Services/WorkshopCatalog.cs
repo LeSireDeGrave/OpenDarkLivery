@@ -30,6 +30,7 @@ internal sealed record WorkshopVehicle(string Game, string Category, string Id, 
         "acevo" => "Livrée externe · gabarit UV et voiture du garage requis",
         "acr" => "Export DDS BODY disponible · contrôle dans le jeu requis",
         "ac" => "Livrées locales · carrosserie DDS selon le modèle",
+        "pmr" => "Paquet de livrée local · parcours validés sur Porsche 911 GT3 Cup (992)",
         "ams2" => HasAms2Export ? "Export BODY DDS disponible" : Automobilista2Profile.NoExport,
         "iracing" => "Profil TGA conditionnel · dossier et template requis",
         _ => "Profil natif disponible · véhicule non qualifié en jeu"
@@ -371,6 +372,7 @@ internal sealed class WorkshopCatalog
     {
         if (game == Corvette.Game && id == Corvette.Id) return Corvette;
         if (game == "ac") return new(game, category, id, label, id);
+        if (game == "pmr") return new(game, category, id, label, PmrLivery.TemplateStem(id), 4096, 4096);
         if (game == "ams2" && Ams2Vehicle.Find(id) is { } ams2)
             return ams2 == Ams2Vehicle.Mercedes ? Mercedes : new(game, category, ams2.Id, ams2.Name,
                 ams2.Template, ams2.AtlasSize.Width, ams2.AtlasSize.Height);
@@ -546,6 +548,7 @@ internal sealed class WorkshopCatalog
     {
         "lmu" => ("2399420", "Le Mans Ultimate.exe"),
         "ac" => ("244210", "acs.exe"),
+        "pmr" => ("299970", "ProjectMotorRacing.exe"),
         "ams2" => ("1066890", "AMS2.exe"),
         "acr" => ("3917090", Path.Combine("acr", "Binaries", "Win64", "acr.exe")),
         "acevo" => ("3058630", "AssettoCorsaEVO.exe"),
@@ -578,6 +581,11 @@ internal sealed class WorkshopCatalog
         if (vehicle.Game == "ac") return AcGarage.Current.Templates(vehicle.Id, userDirectory);
         if (vehicle.Template == null) return [];
         var roots = new List<string>();
+        if (vehicle.Game == "pmr" && vehicle.Template != null)
+        {
+            var guide = Path.Combine(PmrLivery.Resources, "UV-2.4", vehicle.Template + ".png");
+            if (File.Exists(guide)) return [guide];
+        }
         if (installed != null)
         {
             if (vehicle.Game == "lmu") roots.Add(Path.Combine(installed, "Support", "LiveryTemplates"));

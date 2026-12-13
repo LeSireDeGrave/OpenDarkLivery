@@ -15,6 +15,12 @@ internal sealed record LiveryGuideInstructions(string Template, string Verify, s
 {
     internal static LiveryGuideInstructions For(string game) => game switch
     {
+        "pmr" => new(
+            "Choisissez une voiture accessible dans votre garage PMR et son guide UV GIANTS correspondant.",
+            "Vérifiez le modèle et la carrosserie au format natif de 4096 × 4096.",
+            "ODL prépare le ZIP PMR avec son descripteur XML, ses matériaux DDS et sa miniature.",
+            "Installez le ZIP dans le dossier mods du profil ProjectMotorRacing. Une mise à jour sauvegarde le paquet précédent.",
+            "Dans PMR, activez le mod local et sélectionnez la voiture puis la livrée. ModHub utilise une publication distincte."),
         "ac" => new(
             "Sélectionnez le modèle exact dans le catalogue local. Importez le filaire de carrosserie du SDK ou du mod et, si besoin, une peinture existante.",
             "Vérifiez les proportions, le modèle et la texture de carrosserie. Un même nom de DDS peut servir à plusieurs voitures.",

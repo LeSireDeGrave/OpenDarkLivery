@@ -42,7 +42,7 @@ public partial class MainWindow
         {
             _dragPaths = paths;
             _dragPlan = IsReceivedDrop(paths)
-                ? new(FileDropAction.Import, "Installer une livrée LMU, AMS2, Rally, AC EVO ou Assetto Corsa 2014")
+                ? new(FileDropAction.Import, "Installer une livrée LMU, AMS2, Rally, AC EVO, Assetto Corsa 2014 ou PMR")
                 : ImportExportService.CreateDefault().PlanFileDrop(paths);
         }
         return _dragPlan!;
