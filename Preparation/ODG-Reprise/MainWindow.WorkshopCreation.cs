@@ -123,6 +123,7 @@ public partial class MainWindow
     private void BeginWorkshopCreation(bool derive, LiveryGameProfile? game = null, string? template = null)
     {
         if (_odlIoBusy) return;
+        if (game?.Id == "ac") AcGarage.Refresh();
         if (game is LibreCorsaProfile)
         {
             _workshopDraft = new(derive);
@@ -264,10 +265,11 @@ public partial class MainWindow
         }
         body.Children.Add(WorkshopSecondary(WorkshopVehicleDetails(vehicle)));
         var steam = WorkshopCatalog.SteamInstallation(game.Id);
-        var installed = steam?.Root ?? (game.Id == "iracing" ? game.DetectRoot() : null);
+        var installed = game.Id == "ac" ? AcGarage.Current.Root : steam?.Root ?? (game.Id == "iracing" ? game.DetectRoot() : null);
+        if (game.Id == "ac" && installed != steam?.Root) steam = null;
         body.Children.Add(LiveryLabel(steam is { } local
             ? $"Installation Steam détectée · build {local.Build}\n{local.Root}"
-            : installed != null ? $"Dossier de peintures iRacing détecté\n{installed}"
+            : installed != null ? game.Id == "ac" ? $"Dossier Assetto Corsa sélectionné\n{installed}" : $"Dossier de peintures iRacing détecté\n{installed}"
                 : "Installation du jeu non détectée · import local possible."));
         if (game.Id == "acevo")
         {
@@ -500,11 +502,18 @@ public partial class MainWindow
             && string.Equals(Path.GetFullPath(path),
                 Path.GetFullPath(Path.Combine(installed, "acr", "Content", "LiveryTemplates", vehicle.Id, vehicle.Template + ".png")),
                 StringComparison.OrdinalIgnoreCase);
+        Task OpenPrepared()
+        {
+            if (vehicle.Game != "ac") return CreateWorkshopDocument(draft, body, error);
+            draft.Step = 4;
+            RenderWorkshopCreation();
+            return Task.CompletedTask;
+        }
         Task Preview(string path) => Path.GetExtension(path).Equals(".xcf", StringComparison.OrdinalIgnoreCase)
             ? ShowXcfTemplatePreview(draft, psdPreview, path, Run, (prepared, companions) => Associate(path, prepared, companions),
-                () => CreateWorkshopDocument(draft, body, error))
+                OpenPrepared)
             : ShowPsdTemplatePreview(draft, psdPreview, path, discovered, Run, (prepared, companions) => Associate(path, prepared, companions),
-                () => CreateWorkshopDocument(draft, body, error));
+                OpenPrepared);
         async Task UseReizaTemplate(string? archive = null)
         {
             error.Text = "Récupération du gabarit Reiza et lecture du filaire officiel…";
@@ -633,6 +642,8 @@ public partial class MainWindow
             body.Children.Add(baseColor);
             baseColor.PropertyChanged += (_, _) => inputs.BaseColor = baseColor.ColorHex;
         }
+        if (game.Id == "ac" && !draft.Derive && AcGarage.Current.Cars.TryGetValue(draft.Vehicle!.Id, out var ac))
+            AddAcPaintChoice(body, inputs, ac);
         if (game.Id == "lmu")
         {
             var paint = LiveryLabel(inputs.Paint == null ? "Aucune peinture de départ." : Path.GetFileName(inputs.Paint));
@@ -662,6 +673,7 @@ public partial class MainWindow
         {
             var ready = new CheckBox { IsChecked = inputs.Prepared, Content = LiveryLabel(game.Id == "lmu"
                 ? "J’ai vérifié les niveaux et les protections du template. ODL exclut le masque de la peinture."
+                : game.Id == "ac" ? "Le guide correspond à la carrosserie de cette voiture."
                 : "Le guide correspond au template officiel de la voiture.") };
             ready.IsCheckedChanged += (_, _) => inputs.Prepared = ready.IsChecked == true;
             body.Children.Add(ready);
@@ -749,7 +761,7 @@ public partial class MainWindow
             var model = mesh != null ? new LiveryModel(Path.GetFileName(options.Model!), mesh.Sha256, true) : null;
             var projectVehicleId = vehicle.Game == "iracing" && !string.IsNullOrWhiteSpace(options.NativeVehicleId)
                 ? options.NativeVehicleId : vehicle.Id;
-            var templateName = vehicle.Game is "lmu" or "ams2" ? Path.GetFileName(templateSource)
+            var templateName = vehicle.Game is "lmu" or "ams2" or "ac" ? Path.GetFileName(templateSource)
                 : vehicle.Template ?? Path.GetFileNameWithoutExtension(options.Guide!);
             AceEvoTarget? evo = null;
             if (vehicle.Game == "acevo" && options.Template is { } evoPsd && AceEvoGarage.MatchesTemplate(vehicle.Id, evoPsd)
@@ -859,7 +871,8 @@ public partial class MainWindow
                 or ArgumentException or FormatException)
             { modelAsset = null; mesh = null; }
         }
-        var paint = paintAsset == null ? null : Texture(LiveryTextures.ReadReference(paintAsset.Path));
+        var paint = paintAsset == null ? null : Texture(vehicle.Game == "ac"
+            ? AcTexture.Edit(paintAsset.Path, guide.Width, guide.Height) : LiveryTextures.ReadReference(paintAsset.Path));
         var regions = regionAsset == null ? null : Texture(LiveryTextures.ReadReference(regionAsset.Path));
         var protection = protectionAsset == null ? null : Texture(LiveryTextures.ReadPng(protectionAsset.Path));
         if (new[] { paint, regions, protection }.Any(image => image != null

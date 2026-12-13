@@ -163,7 +163,7 @@ public partial class MainWindow
             }
         };
         AutomationProperties.SetName(received, "J’ai une livrée");
-        ToolTip.SetTip(received, "LMU · customskin.tga, régions ou ZIP. AMS2 · DDS, XML ou ZIP. Rally · ZIP, livery.json ou carrosserie. AC EVO · ZIP, external_livery.json ou EXT_Skin_C.png. Dépôt du dossier pour LMU, Rally et EVO.");
+        ToolTip.SetTip(received, "LMU · customskin.tga, régions ou ZIP. AMS2 · DDS, XML ou ZIP. Rally · ZIP, livery.json ou carrosserie. AC EVO · ZIP, external_livery.json ou EXT_Skin_C.png. Assetto Corsa 2014 · ZIP, ui_skin.json ou DDS reconnu. Dépôt du dossier pour LMU, Rally, EVO et AC 2014.");
         received.HorizontalAlignment = HorizontalAlignment.Right;
         received.VerticalAlignment = VerticalAlignment.Center;
         var banner = new Grid { ColumnDefinitions = new("*,Auto"), RowDefinitions = new("Auto,Auto") };

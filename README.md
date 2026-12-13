@@ -6,21 +6,17 @@ le canvas et les outils vectoriels issus d’OpenDarkGrave.
 
 **V1 — Création et installation des livrées 2D : PRIORITÉ ABSOLUE.**
 
-**Reconstruction 3D autonome : TEMPORAIREMENT SUSPENDUE.**
+**Studio 3D et AutoMesh suspendus.**
 
 - Studio UV raster et vectoriel avec calques, profils UV et protections.
 - Ouverture de projets `.odl` V1 à V6. La version d’écriture dépend des données enregistrées. V6 conserve notamment les groupes de calques et les choix de participation à l’export indépendants de la visibilité de travail.
-- Accueil à trois grandes cartes. Les quatre commandes avancées 3D rejoignent l'import de gabarit quand le **Studio 3D** est activé dans **Extensions**. Dans l'atelier, **Mes calques** et **Calques du véhicule** partagent le panneau **Calques**, au-dessus de **Propriétés**. [Charte UX](Docs/CHARTE-UX.md)
+- Accueil à trois grandes cartes. Dans l’atelier, **Mes calques** et **Calques du véhicule** partagent le panneau **Calques**, au-dessus de **Propriétés**. [Charte UX](Docs/CHARTE-UX.md)
 - [Import multicouche PSD et XCF](Docs/ODL-PSD-XCF-IMPORT-007.md) comme document libre ou template UV.
-- Le Studio 3D est désactivé par défaut. Son activation donne accès à l'atelier mixte,
-  à la navigation configurable, à la sélection liée, à la continuité graphique
-  et à la peinture directe sur la carrosserie.
-- Showroom GPU avec repli CPU, Studio Photo & Vidéo, matériaux PBR et sculpture.
-- Bibliothèque automobile locale, import 3D, UV Match et recherche de modèles autorisés.
-  UV Match transfère un atlas de référence sur un maillage retriangulé dans le même repère. Sketchfab et l'échange ODL Connect avec Blender sont facultatifs. [Transfert UV](Docs/ODL-3D-UV-TRANSFER-018.md)
 - Préflight, export et transfert local pour LMU, AMS2, Assetto Corsa EVO,
-  Assetto Corsa Rally, iRacing et LibreCorsa selon le profil et le véhicule.
+  Assetto Corsa Rally et Assetto Corsa (2014) selon le profil et le véhicule.
   [Registre des fonctionnalités](Docs/REGISTRE-FONCTIONNEL.md)
+
+iRacing, RaceRoom et RENNSPORT sont suspendus. LibreCorsa est retiré de la sélection. [Conditions de reprise](Docs/FEUILLE-DE-ROUTE.md)
 
 ## Créer et installer une livrée 2D
 
@@ -42,9 +38,9 @@ La sélection seule ne modifie aucun fichier du jeu. Avant le remplacement,
 vérifiez la destination proposée et confirmez l’installation. **Restaurer une
 version** propose les sauvegardes compatibles avec les fichiers en place.
 
-## Fonctions complémentaires
+## Historique des travaux 3D suspendus
 
-AutoMesh propose plusieurs méthodes expérimentales, de l'enveloppe multivue
+Les essais AutoMesh ont porté sur plusieurs méthodes, de l’enveloppe multivue
 aux panneaux UV sous contraintes et aux vitrages reconstruits par pièce.
 TRELLIS a été testé en laboratoire pour la géométrie. Sa couverture UV reste
 insuffisante pour une livrée complète. Les associations 3D sont qualifiées

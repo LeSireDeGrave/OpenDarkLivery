@@ -6,6 +6,16 @@ Depuis un projet ODL, sélectionner **Installer ma livrée**. Pour une livrée r
 
 Les deux entrées ouvrent l’assistant **Choisir → Installer → Visualiser**. Le mode manuel reste accessible. Avant de confirmer, vérifier le véhicule et les fichiers qui seront remplacés. Le transfert s’effectue localement. Le [registre fonctionnel](REGISTRE-FONCTIONNEL.md) précise les véhicules et les étapes vérifiés en jeu.
 
+## Assetto Corsa (2014)
+
+**ODL-AC-ASSISTANT-INSTALLATION-001**
+
+1. **Choisir.** Dans l’atelier, choisir le modèle exact parmi les voitures installées. Sélectionner le filaire de carrosserie du SDK ou du mod. Au récapitulatif, partir d’une base unie ou sélectionner une peinture existante avec son aperçu. Pour une réception, ouvrir un ZIP, un fichier `ui_skin.json`, un DDS reconnu ou déposer le dossier de la livrée. Une arborescence `content/cars/<modèle>/skins/<livrée>` identifie le modèle. Pour une texture isolée dont le nom est commun à plusieurs jeux, préférer le dossier. Vérifier la voiture et le DDS proposé.
+2. **Installer.** Créer une livrée distincte par défaut. Les DDS compatibles du paquet sont conservés sans réencodage. Pour une mise à jour, choisir explicitement la livrée existante. ODL sauvegarde et remplace seulement la carrosserie. Les accessoires, les matériaux et les miniatures existants restent en place. Fermer la session de conduite ou le showroom avant le transfert. La restauration vérifie les empreintes des fichiers.
+3. **Visualiser.** Actualiser la liste du modèle dans le jeu ou Content Manager. Sélectionner la livrée au showroom puis en piste en vue extérieure. En l’absence de `preview.jpg` sur une nouvelle livrée, ODL demande une photo au showroom installé par Steam. Pour reprendre une photo après retouche, choisir **Actualiser la vignette avec le showroom**, jeu et Content Manager fermés. ODL sauvegarde les images remplacées et rétablit les réglages du showroom. Si la photo échoue, la livrée reste installée. Une photo du showroom confirme le rendu statique uniquement.
+
+Le mode manuel permet de sélectionner la racine du jeu et la texture de référence. L’atelier accepte un guide fourni par l’utilisateur si aucun gabarit exploitable n’est détecté. Aucun modèle KN5, fichier de physique, réglage Content Manager ou script du jeu n’est modifié. Les paquets protégés et les scripts additionnels restent hors du transfert.
+
 ## Automobilista 2
 
 **ODL-AMS2-INSTALLATION-REGRESSION-001 et ODL-AMS2-ASSISTANT-PREMIUM-001**
@@ -57,5 +67,6 @@ Pour AMS2, `Ams2ReceivedLivery` fournit les ressources contrôlées à l’assis
 | Le Mans Ultimate | Le profil de jeu, la préparation des régions et le moteur de transfert existants alimentent l’assistant du showroom. |
 | Assetto Corsa EVO | Les deux parcours partagent les cartes du garage, le transfert contrôlé et la restauration des dossiers ExternalLiveries. |
 | Assetto Corsa Rally | Création et réception via les trois étapes Premium, avec accès manuel. |
+| Assetto Corsa (2014) | Voiture et carrosserie détectées localement. Nouvelle livrée distincte ou remplacement confirmé du DDS avec sauvegarde. |
 
-Les quatre parcours fonctionnent sans Studio 3D ni AutoMesh.
+Les cinq parcours fonctionnent sans Studio 3D ni AutoMesh.

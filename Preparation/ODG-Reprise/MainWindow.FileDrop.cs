@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.IO;
 using System.Linq;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -36,12 +37,12 @@ public partial class MainWindow
             return new(FileDropAction.Reject, "Seuls les fichiers locaux sont pris en charge.");
         paths = items.Select(item => item.TryGetLocalPath()!).ToArray();
         if (items.Any(item => item is IStorageFolder) && !IsReceivedDrop(paths))
-            return new(FileDropAction.Reject, "Déposez un seul dossier de livrée LMU, Rally ou AC EVO à l’accueil.");
+            return new(FileDropAction.Reject, "Déposez un seul dossier de livrée LMU, Rally, AC EVO ou Assetto Corsa 2014 à l’accueil.");
         if (refresh || _dragPaths == null || !_dragPaths.SequenceEqual(paths))
         {
             _dragPaths = paths;
             _dragPlan = IsReceivedDrop(paths)
-                ? new(FileDropAction.Import, "Installer une livrée LMU, AMS2, Rally ou AC EVO")
+                ? new(FileDropAction.Import, "Installer une livrée LMU, AMS2, Rally, AC EVO ou Assetto Corsa 2014")
                 : ImportExportService.CreateDefault().PlanFileDrop(paths);
         }
         return _dragPlan!;
@@ -49,7 +50,8 @@ public partial class MainWindow
 
     private bool IsReceivedDrop(string[] paths) => WorkshopStart.IsVisible && !MainMenu.IsVisible
         && paths.Length == 1 && (Services.Ams2ReceivedLivery.Supports(paths[0]) || Services.RallyReceivedLivery.Supports(paths[0])
-            || Services.AceEvoReceivedLivery.Supports(paths[0]) || Services.LmuReceivedLivery.Supports(paths[0]));
+            || Services.AceEvoReceivedLivery.Supports(paths[0]) || Services.LmuReceivedLivery.Supports(paths[0])
+            || Path.GetFileName(paths[0]).Equals("ui_skin.json", StringComparison.OrdinalIgnoreCase));
 
     private void OnFileDragOver(object? sender, DragEventArgs e)
     {

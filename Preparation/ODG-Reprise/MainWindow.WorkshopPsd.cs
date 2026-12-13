@@ -116,7 +116,7 @@ public partial class MainWindow
             });
             if (_workshopDraft != draft || draft.Step != 3) return;
             associate(data, choices.Where(choice => choice.Selector.IsChecked == true).Select(choice => choice.Asset).ToArray());
-            if (confirmed) draft.Inputs.Prepared = true;
+            if (confirmed || vehicle.Game == "ac" && defaultGuide?.Scene == selected.Scene) draft.Inputs.Prepared = true;
             if (draft.Derive) RenderWorkshopCreation();
             else await open();
         }), major: true);

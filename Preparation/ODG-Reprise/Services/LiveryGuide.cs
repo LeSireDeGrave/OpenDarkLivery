@@ -15,6 +15,12 @@ internal sealed record LiveryGuideInstructions(string Template, string Verify, s
 {
     internal static LiveryGuideInstructions For(string game) => game switch
     {
+        "ac" => new(
+            "Sélectionnez le modèle exact dans le catalogue local. Importez le filaire de carrosserie du SDK ou du mod et, si besoin, une peinture existante.",
+            "Vérifiez les proportions, le modèle et la texture de carrosserie. Un même nom de DDS peut servir à plusieurs voitures.",
+            "ODL produit la carrosserie DDS et conserve les textures compatibles reçues.",
+            "Fermez la session en piste ou le showroom. Créez une nouvelle livrée ou sélectionnez celle à mettre à jour. La restauration est proposée pour les versions compatibles.",
+            "Dans Assetto Corsa ou Content Manager, actualisez la liste des livrées de la voiture, choisissez la nouvelle peinture puis ouvrez le showroom et vérifiez-la en piste."),
         "lmu" => new(
             "Chargez le PSD ou XCF de la voiture dans Support/LiveryTemplates. Gardez le carbone, les plaques et le calque de niveaux. Associez la carte de régions de cette voiture.",
             "Vérifiez les protections et les couleurs de la carte de régions. La Porsche RSR-19 GTE et la Porsche GT3 R LMGT3 ont des templates distincts.",

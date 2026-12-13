@@ -131,7 +131,7 @@ public partial class MainWindow
                 case 6:
                     Text(instructions.Play);
                     if (evidence.Installation is { } delivery) Text(delivery.Details);
-                    if (game is "ams2" or "lmu" or "acr" or "acevo")
+                    if (game is "ams2" or "lmu" or "acr" or "acevo" or "ac")
                     {
                         if (WorkshopCatalog.SteamInstallation(game) != null)
                             Action("Lancer depuis Steam", () =>

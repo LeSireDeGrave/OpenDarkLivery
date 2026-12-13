@@ -25,7 +25,7 @@ internal sealed class ReceivedLiveryFiles
 
     private static bool Allowed(string name) => Path.GetExtension(name).ToLowerInvariant() is ".xml" or ".dds"
         || RallyReceivedLivery.IsResource(Path.GetFileName(name)) || AceEvoReceivedLivery.Supports(name)
-        || LmuReceivedLivery.Supports(name);
+        || LmuReceivedLivery.Supports(name) || AcReceivedLivery.Extra(name);
 
     private static int Limit(string name) => Path.GetExtension(name).ToLowerInvariant() switch
     {
@@ -45,7 +45,7 @@ internal sealed class ReceivedLiveryFiles
         if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             result.ReadArchive(result.ReadSource(path, TotalLimit));
         else if (Allowed(name)) result.Include(path, name);
-        else throw Invalid("Choisissez une livrée LMU, AMS2, Rally ou AC EVO.");
+        else throw Invalid("Choisissez une livrée LMU, AMS2, Rally, AC EVO ou Assetto Corsa 2014.");
         return result;
     }
 

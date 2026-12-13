@@ -25,11 +25,12 @@ internal static class VehicleCatalog
     private const string Prefix = "ODL.VehicleCatalog.";
     private static readonly Lazy<IReadOnlyDictionary<string, CatalogSnapshot>> Snapshots = new(Load);
 
-    internal static CatalogSnapshot For(string game) => Snapshots.Value[game];
+    internal static CatalogSnapshot For(string game) => game == "ac" ? AcGarage.Current.Catalog : Snapshots.Value[game];
 
     internal static CatalogVehicle? Find(string game, string category, string id)
     {
-        if (!Snapshots.Value.TryGetValue(game, out var snapshot)) return null;
+        var snapshot = game == "ac" ? AcGarage.Current.Catalog : Snapshots.Value.GetValueOrDefault(game);
+        if (snapshot == null) return null;
         var matches = snapshot.Classes.SelectMany(group => group.Cars
             .Where(car => car.Id == id || car.NativeId == id)
             .Select(car => new CatalogVehicle(snapshot, group, car))).ToArray();

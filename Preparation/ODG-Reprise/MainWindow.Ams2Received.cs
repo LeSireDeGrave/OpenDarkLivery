@@ -28,20 +28,22 @@ public partial class MainWindow
             {
                 var files = await StorageProvider.OpenFilePickerAsync(new()
                 {
-                    Title = "J’ai une livrée · LMU, AMS2, Rally ou AC EVO", AllowMultiple = false,
-                    FileTypeFilter = [new FilePickerFileType("Livrée LMU, AMS2, Rally ou AC EVO")
-                        { Patterns = ["*.dds", "*.zip", "*.xml", "livery.json", "body_livery_albedo.png",
+                    Title = "J’ai une livrée · LMU, AMS2, Rally, AC EVO ou Assetto Corsa 2014", AllowMultiple = false,
+                    FileTypeFilter = [new FilePickerFileType("Livrée LMU, AMS2, Rally, AC EVO ou Assetto Corsa 2014")
+                        { Patterns = ["*.dds", "*.zip", "*.xml", "ui_skin.json", "livery.json", "body_livery_albedo.png",
                             AceEvoTextures.Manifest, AceEvoTextures.Color, LeMansUltimateProfile.Body, LeMansUltimateProfile.Region] }]
                 });
                 if (files.Count == 0) return;
                 path = files[0].TryGetLocalPath() ?? throw new IOException("Choisissez une livrée locale.");
             }
-            if (Directory.Exists(path))
+            bool fromFolder = Directory.Exists(path);
+            if (fromFolder)
             {
                 var folder = path;
-                path = new[] { LeMansUltimateProfile.Body, AceEvoTextures.Manifest, AceEvoTextures.Color, RallyReceivedLivery.Body, "body_livery_albedo.png" }
+                path = new[] { LeMansUltimateProfile.Body, AceEvoTextures.Manifest, AceEvoTextures.Color, RallyReceivedLivery.Body, "body_livery_albedo.png", "ui_skin.json" }
                     .Select(n => Path.Combine(folder, n)).FirstOrDefault(File.Exists)
-                    ?? throw new IOException("Aucune livrée LMU, Rally ou AC EVO dans ce dossier.");
+                    ?? AcReceivedLivery.Entry(folder)
+                    ?? throw new IOException("Aucune livrée LMU, Rally, AC EVO ou Assetto Corsa 2014 dans ce dossier.");
             }
             var input = await RunLiveryIo(() => ReceivedLiveryFiles.Read(path));
             var lmu = await RunLiveryIo(() => LmuReceivedLivery.TryRead(path, input));
@@ -60,6 +62,12 @@ public partial class MainWindow
             if (rally != null)
             {
                 await ShowRallyInstallationGuide(null, null, new(), new(), rally);
+                return;
+            }
+            var ac = await RunLiveryIo(() => AcReceivedLivery.TryRead(path, input, fromFolder));
+            if (ac != null)
+            {
+                await ShowAcPremium(null, null, ac);
                 return;
             }
             var package = await RunLiveryIo(() => Ams2ReceivedLivery.Open(path, input));

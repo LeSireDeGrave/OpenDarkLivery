@@ -38,6 +38,12 @@ public partial class MainWindow
         EndInlineTextEditing();
         EndImagePreview(true);
         var profile = LiveryGames.Get(project, Studio3dEnabled);
+        if (intent == LiveryDeliveryIntent.Install && profile is AssettoCorsaProfile)
+        {
+            try { await ShowAcPremium(document, project, null); }
+            catch (Exception ex) { await ShowMessage(profile.Name, ex.Message); }
+            return;
+        }
         if (intent == LiveryDeliveryIntent.Install && profile is LeMansUltimateProfile && !manualLmu)
         {
             try
@@ -342,7 +348,7 @@ public partial class MainWindow
         var imageOnly = LiveryButton("Exporter la texture seule…", () => dialog.Close("texture"));
         imageOnly.IsVisible = false;
         var opensGuide = intent != LiveryDeliveryIntent.Install &&
-            profile is Automobilista2Profile { CanInstall: true } or AssettoCorsaRallyProfile or AssettoCorsaEvoProfile;
+            profile is Automobilista2Profile { CanInstall: true } or AssettoCorsaRallyProfile or AssettoCorsaEvoProfile or AssettoCorsaProfile;
         var install = LiveryButton("Installer dans le jeu…", () => dialog.Close(opensGuide ? "guided" : "install"));
         install.Name = "InstallLivery";
         export.IsEnabled = install.IsEnabled = false;
@@ -1283,12 +1289,13 @@ public partial class MainWindow
         body.Children.Add(levelFields);
         var ready = new CheckBox
         {
-            IsChecked = project.LevelsPrepared, IsVisible = lmu || project.Game is "iracing" or "ams2" or "acr",
+            IsChecked = project.LevelsPrepared, IsVisible = lmu || project.Game is "iracing" or "ams2" or "acr" or "ac",
             Content = LiveryLabel(project.Game switch
             {
                 "lmu" => "Niveaux et protections du template vérifiés. Le masque est exclu de la peinture.",
                 "ams2" => $"J’utilise l’atlas BODY de la {WorkshopCatalog.Resolve(project.Game, project.VehicleClass, project.Vehicle).Label}.",
                 "acr" => "J’utilise le guide Body de la voiture Rally sélectionnée.",
+                "ac" => "Le guide UV correspond à la voiture sélectionnée dans Assetto Corsa (2014).",
                 _ => "Le template iRacing utilise une peinture RGB sans canal alpha."
             })
         };

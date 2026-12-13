@@ -48,11 +48,7 @@ public partial class MainWindow
         {
             var card = WorkshopGameCard(game, draft.Game == game, () =>
             {
-                if (game is LibreCorsaProfile)
-                {
-                    ShowLibreCorsaCreation(draft.Derive);
-                    return;
-                }
+                if (game.Id == "ac") AcGarage.Refresh();
                 if (draft.Game != game)
                 {
                     draft.Game = game;
@@ -273,6 +269,27 @@ public partial class MainWindow
             var source = WorkshopSecondary($"{snapshot.Version} · {snapshot.AsOf} · {Count(allGroups.Length, "catégorie")} · "
                 + Count(allGroups.Sum(group => group.Cars.Length), "entrée") + provenance);
             page.Children.Add(source);
+            if (selectedGame.Id == "ac")
+            {
+                var rescan = WorkshopButton("Actualiser les voitures", () =>
+                {
+                    AcGarage.Refresh(AcGarage.Current.Root);
+                    RenderWorkshopCreation();
+                });
+                page.Children.Add(LiveryRow(rescan, WorkshopButton("Choisir le dossier du jeu…", async () =>
+                {
+                    if (await PickLiveryDirectory("Dossier d’Assetto Corsa (2014)") is not { } root) return;
+                    try
+                    {
+                        AcGarage.CheckRoot(root);
+                        AcGarage.Refresh(root);
+                        draft.Vehicle = null;
+                        draft.Category = null;
+                        RenderWorkshopCreation();
+                    }
+                    catch (Exception ex) { await ShowMessage(selectedGame.Name, ex.Message); }
+                })));
+            }
             if (selectedGame.Id is "iracing" or "acevo")
             {
                 var extras = new StackPanel { Spacing = 8 };

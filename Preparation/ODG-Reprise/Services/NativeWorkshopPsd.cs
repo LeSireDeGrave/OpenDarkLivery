@@ -40,6 +40,9 @@ internal static class NativeWorkshopPsd
             && WorkshopAsset.Read(path, "PSD").Sha256 == sha)
             return index.Layers.SingleOrDefault(layer => layer.Scene == scene && PsdArtworkReader.HasPixels(layer));
 
+        if (vehicle?.Game == "ac")
+            return index.Layers.FirstOrDefault(layer => PsdArtworkReader.HasPixels(layer)
+                && layer.Name.Trim().ToLowerInvariant() is "wireframe" or "wire" or "body_uv" or "uv" or "uvw" or "uv map");
         return index.Layers.FirstOrDefault(layer => PsdArtworkReader.HasPixels(layer)
             && layer.Name is "Wireframe" or "Wire" or "Body_UV" or "UV" or "UVW");
     }

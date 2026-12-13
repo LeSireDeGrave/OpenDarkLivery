@@ -13,7 +13,7 @@ internal static class WorkshopGameLogos
 
     internal static string PathFor(string game, bool light)
     {
-        if (game is not ("lmu" or "ams2" or "acevo" or "acr" or "iracing"))
+        if (game is not ("lmu" or "ams2" or "acevo" or "acr" or "ac" or "iracing"))
             throw new ArgumentException("Jeu inconnu.", nameof(game));
         return Path.Combine(CandidatePaths.DataDirectory, "game-logos", game + (light ? "-light.png" : "-dark.png"));
     }

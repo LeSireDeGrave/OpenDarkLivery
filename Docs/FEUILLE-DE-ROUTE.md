@@ -2,16 +2,19 @@
 
 **V1 — Création et installation des livrées 2D : PRIORITÉ ABSOLUE.**
 
-**Reconstruction 3D autonome : TEMPORAIREMENT SUSPENDUE.**
+**Studio 3D et AutoMesh suspendus.**
 
 ## Parcours V1
 
-- Terminer les parcours locaux de Le Mans Ultimate, Assetto Corsa Rally, Assetto Corsa EVO, Automobilista 2, iRacing et LibreCorsa avant d'ajouter un simulateur.
+- **Périmètre du 13 décembre 2026.** Préserver les cinq parcours qualifiés (LMU, Rally, EVO, AMS2 et Assetto Corsa 2014). iRacing reste suspendu jusqu’à acquisition du simulateur. LibreCorsa est retiré des choix. Conserver les sources, l’historique Git et la lecture des anciens projets.
 - Partir du gabarit officiel du véhicule, peindre et décorer sans modèle 3D, rouvrir le projet V6, vérifier la texture finale et livrer au format du jeu. Qualifier la destination, le remplacement confirmé, la sauvegarde et la restauration.
 - Réutiliser les recettes acquises. Distinguer export, transfert et affichage dans le jeu pour chaque véhicule. [Registre fonctionnel](REGISTRE-FONCTIONNEL.md)
 - Préserver l'organisation validée du lot 013. [Charte UX](CHARTE-UX.md)
-- Conserver les acquis de l’atelier 2D. Le catalogue couvre six jeux, l’import limite les copies mémoire et propose l’ajustement au cadre UV. Les couleurs sont contextuelles et les glissières d’opacité permettent un réglage numérique. [Charte UX](CHARTE-UX.md#couleurs-dans-latelier)
-- Maintenir les deux entrées de l’[assistant Premium](ODL-IMPORT-LIVREE-RECUE-001.md) pour AMS2, Rally, EVO et LMU, avec accès manuel et restauration. Le [registre fonctionnel](REGISTRE-FONCTIONNEL.md) distingue les modèles contrôlés en jeu des profils seulement détectés ou exercés en isolation.
+- Conserver les acquis de l’atelier 2D. Le catalogue propose cinq jeux, l’import limite les copies mémoire et propose l’ajustement au cadre UV. Les couleurs sont contextuelles et les glissières d’opacité permettent un réglage numérique. [Charte UX](CHARTE-UX.md#couleurs-dans-latelier)
+- Maintenir les deux entrées de l’[assistant Premium](ODL-IMPORT-LIVREE-RECUE-001.md) pour AMS2, Rally, EVO, LMU et AC 2014, avec accès manuel et restauration. Le [registre fonctionnel](REGISTRE-FONCTIONNEL.md) distingue les modèles contrôlés en jeu des profils seulement détectés ou exercés en isolation.
+- **ODL-AC-ASSISTANT-INSTALLATION-001.** Catalogue dynamique des voitures installées et gabarits locaux. Qualifier chaque modèle avec sa propre texture. Conserver le répertoire natif partagé avec Content Manager.
+- **RaceRoom.** Développement suspendu après l’[étude du build 27115066](ODL-RACEROOM-ASSISTANT-INSTALLATION-001.md).
+- **RENNSPORT.** Développement suspendu sur la version 1.2.21. Reprendre dès qu’un particulier pourra charger sa texture et sélectionner sa livrée sur une voiture compatible. [Gabarits, formats et conditions de reprise](ODL-RENNSPORT-ASSISTANT-INSTALLATION-001.md)
 - Pour AMS2, conserver le catalogue complet des destinations disponibles et vérifier les correspondances par variante et build. Le rendu de la carrosserie et celui de la miniature se contrôlent séparément.
 - Pour Rally et EVO, étendre les observations aux autres modèles au fil des installations. Pour LMU, distinguer l’aperçu local dans le showroom de la publication et de l’assignation en ligne.
 

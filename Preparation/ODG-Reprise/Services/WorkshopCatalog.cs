@@ -29,6 +29,7 @@ internal sealed record WorkshopVehicle(string Game, string Category, string Id, 
     {
         "acevo" => "Livrée externe · gabarit UV et voiture du garage requis",
         "acr" => "Export DDS BODY disponible · contrôle dans le jeu requis",
+        "ac" => "Livrées locales · carrosserie DDS selon le modèle",
         "ams2" => HasAms2Export ? "Export BODY DDS disponible" : Automobilista2Profile.NoExport,
         "iracing" => "Profil TGA conditionnel · dossier et template requis",
         _ => "Profil natif disponible · véhicule non qualifié en jeu"
@@ -369,6 +370,7 @@ internal sealed class WorkshopCatalog
     private static WorkshopVehicle TechnicalVehicle(string game, string category, string id, string label)
     {
         if (game == Corvette.Game && id == Corvette.Id) return Corvette;
+        if (game == "ac") return new(game, category, id, label, id);
         if (game == "ams2" && Ams2Vehicle.Find(id) is { } ams2)
             return ams2 == Ams2Vehicle.Mercedes ? Mercedes : new(game, category, ams2.Id, ams2.Name,
                 ams2.Template, ams2.AtlasSize.Width, ams2.AtlasSize.Height);
@@ -543,6 +545,7 @@ internal sealed class WorkshopCatalog
     private static (string AppId, string Executable)? SteamApp(string game) => game switch
     {
         "lmu" => ("2399420", "Le Mans Ultimate.exe"),
+        "ac" => ("244210", "acs.exe"),
         "ams2" => ("1066890", "AMS2.exe"),
         "acr" => ("3917090", Path.Combine("acr", "Binaries", "Win64", "acr.exe")),
         "acevo" => ("3058630", "AssettoCorsaEVO.exe"),
@@ -572,6 +575,7 @@ internal sealed class WorkshopCatalog
 
     internal static string[] Discover(WorkshopVehicle vehicle, string? installed, string? userDirectory)
     {
+        if (vehicle.Game == "ac") return AcGarage.Current.Templates(vehicle.Id, userDirectory);
         if (vehicle.Template == null) return [];
         var roots = new List<string>();
         if (installed != null)
