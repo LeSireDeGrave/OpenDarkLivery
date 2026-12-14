@@ -6,6 +6,8 @@
 
 ## Parcours V1
 
+**ODL-V1-STABILISATION-001 — Clôturé le 14 décembre 2026.** Les 20 écarts de la baseline sont résolus. La Release 2D `1.0.0-stabilisation001` a réussi les 567 scénarios applicables, dont les 41 recettes conditionnelles avec données. Les 102 empreintes sont identiques entre reconstruction, banc et installation. [Rapport](ODL-V1-STABILISATION-001.md) · [Matrice](ODL-V1-STABILISATION-001-matrice.csv)
+
 Le propriétaire a retenu la présentation des onglets du lot ODL-UX-MULTIDOCUMENT-002.
 
 **ODL-UX-SYMETRIE-001 à 001F — Clôturés le 14 décembre 2026.** Le propriétaire a validé les sept contrôles Oreca 07 PX dans AMS2. La Release 2D installée a réussi 18 contrôles ciblés, dont la réouverture V6, et reproduit le DDS validé. Les 634 scénarios restent la référence de la fabrication Studio 001E. Le propriétaire a confirmé que la capture d’écran expliquait l’écart de teinte. Réserve levée. [Rapport de clôture](ODL-UX-SYMETRIE-001F.md)
@@ -38,7 +40,6 @@ Project Motor Racing porte à six le nombre de simulateurs qualifiés. Le propri
 ## Qualification et livraison
 
 - **ODL-PERFORMANCE-CLONES-001 — À planifier.** Diagnostiquer la RAM privée, la rétention après fermeture et la cadence du canevas à forte charge. En 001E, à 128 clones, le P95 entre trames passe de 128,35 à 85,02 ms et celui de la propagation de 5,96 à 1,15 ms. Le relevé final indique 1 269 Mio de RAM privée en activité et 739 Mio après fermeture. Reprendre les mesures sur des processus indépendants aux paliers 1, 16, 64 et 128, avec le partage du raster, la fidélité graphique, la suppression et l’historique comme contrôles. Ces paliers servent à la mesure. Développement reporté à un lot distinct. [Mesures et réserves 001E](ODL-UX-SYMETRIE-001E.md#performances)
-- **ODL-V1-BASELINE-001 — Qualification partielle.** La fabrication canonique 2D est reproductible localement. Analyser les 19 échecs du périmètre historique 2D et l’identification de version affichée. Distinguer les attentes anciennes des défauts de l’application avant correction. Les deux échecs historiques de persistance et de sélection du lot 006 sont déjà clos. [Rapport et matrice](ODL-V1-BASELINE-001.md)
 - Maintenir une installation de référence et des recettes reproductibles. Les composants externes restent facultatifs.
 
 La qualification conditionne la publication de la V1. La feuille de route ne fixe aucune date de publication.

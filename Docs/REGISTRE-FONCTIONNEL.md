@@ -10,6 +10,7 @@ Périmètre actif du 14 décembre 2026. La V1 privilégie la création sans mod�
 
 | Domaine | État | Périmètre et preuves |
 | --- | --- | --- |
+| [ODL-V1-STABILISATION-001 · Release canonique 2D](ODL-V1-STABILISATION-001.md) | Qualifiée et installée le 14 décembre 2026 | 567 réussites sur 567, dont 41 recettes conditionnelles exercées. Les 102 fichiers installés correspondent au banc. Les 20 écarts de la baseline sont résolus. [Détail des écarts](ODL-V1-STABILISATION-001-ecarts.csv) |
 | [ODL-V1-BASELINE-001 · Release 2D](ODL-V1-BASELINE-001.md) | Qualification partielle | 102 fichiers livrés reproduits à l’identique. Sur 556 scénarios historiques 2D, 537 réussites et 19 échecs. Sur 11 contrôles supplémentaires, 10 réussites et un écart de version. Les 78 scénarios 3D restent suspendus. [Matrice nominative](ODL-V1-BASELINE-001-matrice.csv) |
 | Ateliers, récupération et guides 2D | Contrôles complémentaires réussis | Bascule entre deux projets AMS2 et LMU, reprise après libération du verrou, sept étapes des six guides et restauration isolée AC 2014 et PMR. Les parcours complets d’installation restent partiellement qualifiés. |
 | AMS2 · Oreca 07 PX | Restauration contrôlée après redémarrage | Retour au menu principal du simulateur, sept empreintes conformes et affectations 53 et 55 préservées. |

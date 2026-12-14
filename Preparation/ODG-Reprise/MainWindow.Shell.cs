@@ -63,6 +63,7 @@ public partial class MainWindow
 
     private static void CopyInspectorPreferences(WorkspaceLayout source, WorkspaceLayout target)
     {
+        target.StudioContext = source.StudioContext;
         target.StudioLayersVisible = source.StudioLayersVisible;
         target.StudioPropertiesVisible = source.StudioPropertiesVisible;
         target.StudioInspectorStackShare = source.StudioInspectorStackShare;

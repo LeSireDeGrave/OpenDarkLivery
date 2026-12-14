@@ -60,6 +60,9 @@ public sealed class Ams2InGame025EvidenceTests(UiSmokeSession runtime) : IClassF
                     yMin = Math.Min(yMin, p / project.Width);
                     yMax = Math.Max(yMax, p / project.Width);
                 }
+            var paintLayer = document.Layers.Single(layer => layer.Id == previous.Layer);
+            Assert.True(paintLayer.IsLocked);
+            paintLayer.IsLocked = false;
             var baseline = Capture(project);
             Call("ApplyBasePaint", document, project, mask, new VectorColor(241, 202, 56));
             project = document.Livery! with { Ams2Slot = 53 };

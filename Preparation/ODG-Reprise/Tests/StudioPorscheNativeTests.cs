@@ -173,18 +173,19 @@ public sealed class StudioPorscheNativeTests
         browser.ToggleLayerVisibility(logos);
         Assert.True(logos.IsVisible);
         SelectLayer(bands);
-        var opacity = window.GetVisualDescendants().OfType<NumericUpDown>()
-            .Single(input => AutomationProperties.GetName(input) == "Opacité du calque (%)");
+        var opacity = window.GetVisualDescendants().OfType<Slider>()
+            .Single(input => AutomationProperties.GetName(input) == "Opacité du calque");
         opacity.Value = 85;
         Assert.Equal(.85, document.Livery!.LayerOpacity(bands));
         var grouping = browser.Rows.OfType<ObjectBrowserLayerRowViewModel>()
             .Where(row => row.Layer == logos || row.Layer == drivers).Cast<object>().ToArray();
         layers.RestoreSelection(grouping);
         await Layout();
-        await Click(Find("Grouper")!);
+        await Click(layers.GetVisualDescendants().OfType<Button>().Single(button =>
+            AutomationProperties.GetName(button) == "Nouveau groupe"));
         var grouped = Assert.Single(browser.Rows.OfType<ObjectBrowserLayerGroup>());
-        Assert.Equal(grouped.Name, document.Livery.Settings(logos).Group);
-        Assert.Equal(grouped.Name, document.Livery.Settings(drivers).Group);
+        Assert.Equal(grouped.Name, logos.BrowserFolder);
+        Assert.Equal(grouped.Name, drivers.BrowserFolder);
         await Layout();
         Capture("05-livree-creation");
 
@@ -198,13 +199,15 @@ public sealed class StudioPorscheNativeTests
         await (Task)Call("OpenOdlProjectAsync", file)!;
         await Layout();
         project = document.Livery!;
+        Assert.Equal(grouped.Name, document.Layers.Single(layer => layer.Id == logos.Id).BrowserFolder);
+        Assert.Equal(grouped.Name, document.Layers.Single(layer => layer.Id == drivers.Id).BrowserFolder);
         Assert.Equal("#16374B", project.Paint!.Color);
         Assert.Equal(.85, project.LayerOpacity(document.Layers.Single(layer => layer.Id == bands.Id)));
         Assert.Equal(4, document.Layers.Single(layer => layer.Id == logos.Id).Shapes.Count);
         var reopenedClones = document.Layers.Single(layer => layer.Id == logos.Id).Shapes.OfType<LinkedCloneShape>().ToArray();
         Assert.Equal(2, reopenedClones.Length);
         var reopenedBrowser = (ObjectBrowserViewModel)Field("_objectBrowser")!;
-        var logoGroup = Assert.IsType<string>(project.Settings(document.Layers.Single(layer => layer.Id == logos.Id)).Group);
+        var logoGroup = Assert.IsType<string>(document.Layers.Single(layer => layer.Id == logos.Id).BrowserFolder);
         reopenedBrowser.ToggleLayerGroup(logoGroup);
         reopenedBrowser.RevealShape(reopenedClones[0].Source);
         Assert.Contains(reopenedBrowser.Rows.OfType<ObjectBrowserShapeRowViewModel>(), row => row.Shape == reopenedClones[0].Source);

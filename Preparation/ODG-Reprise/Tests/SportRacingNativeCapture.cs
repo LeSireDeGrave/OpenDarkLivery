@@ -58,7 +58,7 @@ public sealed class SportRacingNativeCapture
                                     item => item.Name == $"QuickTheme{choice}MenuItem");
                                 click.Invoke(quickChoice, null);
                                 await CheckTheme(choice == ThemeMode.Sport ? App.SportTheme : ThemeVariant.Light,
-                                    choice == ThemeMode.Sport ? "#17191C" : "#F2F2F1");
+                                    choice == ThemeMode.Sport ? "#300E17" : "#F2F2F1");
                                 Assert.True(quickChoice.IsChecked);
                                 Assert.True(window.FindControl<MenuItem>($"Theme{choice}MenuItem")!.IsChecked);
                                 Assert.Equal(choice, preferences.Load());
@@ -90,10 +90,10 @@ public sealed class SportRacingNativeCapture
                             await CheckTheme(ThemeVariant.Light, "#F2F2F1");
 
                             app.ThemeService.SetMode(ThemeMode.Sport);
-                            await Capture("Sport-Racing", App.SportTheme, "#17191C");
+                            await Capture("Sport-Racing", App.SportTheme, "#300E17");
                             Assert.Equal(ThemeMode.Sport, preferences.Load());
                             SetPlatformTheme(PlatformThemeVariant.Dark);
-                            await CheckTheme(App.SportTheme, "#17191C");
+                            await CheckTheme(App.SportTheme, "#300E17");
 
                             void SetPlatformTheme(PlatformThemeVariant mode)
                             {

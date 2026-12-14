@@ -267,7 +267,7 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
         if (LayerIsExpandable(location.Layer))
         {
             SetLayerExpanded(location.Layer);
-            if ((_document as Document)?.Livery?.Settings(location.Layer).Group is { } group)
+            if (FolderOf(location.Layer) is { } group)
                 _collapsedLayerGroups.Remove(group);
         }
         foreach (var parent in location.Ancestors) _collapsedGroups.Remove(parent.Id);

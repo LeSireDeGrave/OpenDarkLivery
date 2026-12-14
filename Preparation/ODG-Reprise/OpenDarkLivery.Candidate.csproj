@@ -2,11 +2,17 @@
   <Import Project="OpenDarkLivery.Desktop.props" />
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <Version>1.0.0-stabilisation001</Version>
+    <!-- UTC de référence du checkpoint, indépendant de l'horloge de compilation. -->
+    <OdlReferenceUtc Condition="'$(OdlReferenceUtc)' == ''">2026-12-14T22:07:25Z</OdlReferenceUtc>
     <AssemblyName>OpenDarkLivery.Candidate</AssemblyName>
     <OdlMeshoptDirectory>$(MSBuildProjectDirectory)/Native/Meshoptimizer</OdlMeshoptDirectory>
     <OdlMeshoptBinary>$(BaseIntermediateOutputPath)native/$(Configuration)/OdlMeshNative.dll</OdlMeshoptBinary>
   </PropertyGroup>
   <ItemGroup>
+    <AssemblyMetadata Remove="BuildCommit" />
+    <AssemblyMetadata Include="BuildTimestampUtc" Value="$(OdlReferenceUtc)" />
+    <AssemblyMetadata Include="OdlTarget" Value="2D" />
     <Compile Include="*.cs;Core/**/*.cs;Services/**/*.cs;Views/**/*.cs;ViewModels/**/*.cs;Viewport/**/*.cs"
              Exclude="MainWindow.StainedGlassDemo.cs;TestVisibility.cs" />
     <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" />
@@ -27,6 +33,6 @@
           Outputs="$(OdlMeshoptBinary)">
     <Error Condition="!Exists('$(OdlXatlasCompiler)')" Text="Set OdlXatlasCompiler to a Windows x64 GCC C++ compiler." />
     <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(OdlMeshoptBinary)'))" />
-    <Exec Command="set &quot;PATH=$([System.IO.Path]::GetDirectoryName('$(OdlXatlasCompiler)'));%PATH%&quot;&#xA;&quot;$(OdlXatlasCompiler)&quot; -O2 -std=c++17 -shared -static -o &quot;$(OdlMeshoptBinary)&quot; @(OdlMeshoptSource->'&quot;%(FullPath)&quot;', ' ')" />
+    <Exec Command="set &quot;PATH=$([System.IO.Path]::GetDirectoryName('$(OdlXatlasCompiler)'));%PATH%&quot;&#xA;&quot;$(OdlXatlasCompiler)&quot; -O2 -std=c++17 -shared -static -Wl,--no-insert-timestamp,--image-base,0x180000000 -o &quot;$(OdlMeshoptBinary)&quot; @(OdlMeshoptSource->'&quot;%(FullPath)&quot;', ' ')" />
   </Target>
 </Project>

@@ -91,7 +91,7 @@ public sealed class RasterToolbarDockTests
         var before = document.Layers.Select(layer => layer.Shapes.Count).ToArray();
         Stroke((.12, .56), (.38, .56));
         Assert.Equal(before, document.Layers.Select(layer => layer.Shapes.Count).ToArray());
-        Assert.Contains("Filaire chargé", Assert.IsType<TextBlock>(Field("_rasterStatus")).Text);
+        Assert.Contains("Couverture UV indisponible. Le guide est chargé.", Assert.IsType<TextBlock>(Field("_rasterStatus")).Text);
         Assert.True(Assert.IsType<Button>(Field("_rasterUvHelp")).IsEffectivelyVisible);
         await Layout();
         Capture("06-sans-couverture");
@@ -108,10 +108,11 @@ public sealed class RasterToolbarDockTests
         Call("SetRasterTool", RasterTool.Spray);
         Scope(RasterPaintScope.Uv);
         var diameter = Stepper("Diamètre (px)");
-        var opacity = Stepper("Opacité (%)");
+        var opacity = window.GetVisualDescendants().OfType<Slider>().Single(slider =>
+            AutomationProperties.GetName(slider) == "Opacité de l’outil de peinture" && slider.IsEffectivelyVisible);
         var hardness = Stepper("Dureté (%)");
         diameter.FindControl<TextBox>("ValueEditor")!.Text = "168";
-        opacity.FindControl<TextBox>("ValueEditor")!.Text = "62";
+        opacity.Value = 62;
         hardness.FindControl<TextBox>("ValueEditor")!.Text = "49";
         var pressure = window.GetVisualDescendants().OfType<CheckBox>().Single(Box("Pression stylet"));
         pressure.IsChecked = false;
@@ -119,7 +120,7 @@ public sealed class RasterToolbarDockTests
         limit.IsChecked = true;
         var dock = Assert.IsType<ToolbarDockController>(Field("_toolbarDock"));
         var frame = Assert.IsType<ToolbarFrame>(Field("_contextFrame"));
-        var controls = new[] { "Diamètre (px)", "Opacité (%)", "Dureté (%)", "Débit (%)", "Espacement (%)", "Diffusion (%)", "Densité" }.Select(Stepper).ToArray();
+        var controls = new[] { "Diamètre (px)", "Dureté (%)", "Débit (%)", "Espacement (%)", "Diffusion (%)", "Densité" }.Select(Stepper).ToArray();
         var brushBefore = Assert.IsType<RasterBrush>(Field("_rasterBrush"));
         Assert.Equal(168, brushBefore.Diameter);
         Assert.Equal(.62, brushBefore.Opacity);
@@ -128,6 +129,7 @@ public sealed class RasterToolbarDockTests
             (ToolbarDock.Left, "03-gauche"), (ToolbarDock.Right, "04-droite") })
         {
             dock.Update("context", position, inside: true);
+
             await Layout();
             Assert.Equal(brushBefore, Field("_rasterBrush"));
             Assert.Equal(RasterTool.Spray, Field("_rasterTool"));
@@ -136,7 +138,12 @@ public sealed class RasterToolbarDockTests
             Assert.True(limit.IsChecked);
             Assert.True(frame.IsEffectivelyVisible);
             Assert.Equal(position is ToolbarDock.Left or ToolbarDock.Right, frame.IsVertical);
-            Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b => Equals(b.Content, "Sélection raster") && b.IsEffectivelyVisible);
+            Assert.True(opacity.IsEffectivelyVisible);
+            Assert.Equal(62, opacity.Value);
+            opacity.Value++;
+            Assert.Equal(.63, Assert.IsType<RasterBrush>(Field("_rasterBrush")).Opacity);
+            opacity.Value--;
+            Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b => AutomationProperties.GetName(b) == "Sélections raster" && b.IsEffectivelyVisible);
             Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b => Equals(b.Content, "Profil UV") && b.IsEffectivelyVisible);
             var scroll = frame.Children.OfType<ScrollViewer>().Single();
             scroll.Offset = default;
@@ -248,14 +255,17 @@ public sealed class RasterToolbarDockTests
         async Task Open(string path)
         {
             await (Task)Call("OpenOdlProjectAsync", path)!;
+            window = WorkshopRecipe.Active(window);
+            document = WorkshopRecipe.DocumentOf(window);
+            viewport = window.GetVisualDescendants().OfType<CanvasViewportControl>().Single();
+            stage = viewport.InteractionSurface;
             await Layout();
             viewport.FitWorldBounds(document.PageBounds);
             await Layout();
         }
         ILayer NewPaintLayer()
         {
-            Click(window.GetVisualDescendants().OfType<Button>().Last(b => b.IsEffectivelyVisible
-                && (Equals(b.Content, "+ Raster") || AutomationProperties.GetName(b) == "+ Raster")));
+            WorkshopRecipe.AddRaster(window);
             return document.Layers.Last();
         }
         void Stroke((double X, double Y) from, (double X, double Y) to)

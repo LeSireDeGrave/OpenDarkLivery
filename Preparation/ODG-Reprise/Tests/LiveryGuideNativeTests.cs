@@ -62,13 +62,17 @@ public sealed partial class LiveryGuideNativeTests
         var copy = Path.Combine(output, "McLaren-" + Guid.NewGuid().ToString("N") + ".odl");
         File.Copy(source, copy);
         await (Task)Run("OpenOdlProjectAsync", copy)!;
+        window = WorkshopRecipe.Active(window);
         await Layout();
         var model = typeof(MainWindow).GetField("_viewModel", flags)!.GetValue(window)!;
         var document = (Document)model.GetType().GetProperty("Document", flags | BindingFlags.Public)!.GetValue(model)!;
         Assert.Equal("ams2", document.Livery?.Game);
         var key = LiveryGuideJournal.Key(document);
 
-        await Press(window, Button(window, caption));
+        var guideItem = window.FindControl<Menu>("MainMenu")!.GetLogicalDescendants().OfType<MenuItem>()
+            .Single(item => Equals(item.Header, "Guide de création…"));
+        Assert.True(guideItem.IsEnabled);
+        guideItem.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
         var guide = CurrentGuide();
         Assert.Contains("McLaren", Labels(guide));
         Assert.Contains("carrosserie reste non vérifiée", Labels(guide));
@@ -99,8 +103,8 @@ public sealed partial class LiveryGuideNativeTests
         var destination = profile.Destination(root, document.Livery);
         var before = LiveryDelivery.Inspect(destination, Ams2Overrides.InstallationNames(observed.Id, profile.Car));
         await Press(guide, Button(guide, "Choisir l’installation"));
-        var installer = await WaitOwned("Installer la livrée");
-        await Press(installer, Button(installer, "Je le fais manuellement"));
+        var installer = await WaitOwned("Installer ma livrée");
+        await Press(installer, Button(installer, "Mode manuel"));
         installer = await WaitOwned("Installer la livrée");
         var inlineSlots = installer.GetVisualDescendants().OfType<ComboBox>().Single(control => control.Name == "Ams2SlotPicker");
         Assert.Equal(observed.Id, Assert.IsType<Ams2SlotCatalog.Slot>(inlineSlots.SelectedItem).Id);
@@ -127,12 +131,13 @@ public sealed partial class LiveryGuideNativeTests
         Assert.Equal(key, LiveryGuideJournal.Key(document));
 
         Run("BeginWorkshopCreation", false, null, null);
+        window = WorkshopRecipe.Active(window);
         await Layout();
         Capture(window, "06-cartes-des-jeux");
         foreach (var (game, marker, file) in new[]
         {
             ("lmu", "RELOAD", "07-LMU"), ("acevo", "Mes voitures", "08-AC-EVO"),
-            ("acr", "spéciale", "09-AC-Rally"), ("iracing", "session d’essai", "10-iRacing")
+            ("acr", "spéciale", "09-AC-Rally"), ("ac", "Content Manager", "10-AC"), ("pmr", "ModHub", "11-PMR")
         })
         {
             var name = LiveryGames.Get(game).Name;
@@ -182,6 +187,8 @@ public sealed partial class LiveryGuideNativeTests
     private static async Task Press(Window window, Button button)
     {
         Assert.Same(window, TopLevel.GetTopLevel(button));
+        for (var i = 0; i < 100 && !button.IsEffectivelyEnabled; i++)
+            await Task.Delay(100);
         Assert.True(button.IsEffectivelyEnabled);
         typeof(Button).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(button, null);
         await Layout();

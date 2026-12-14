@@ -125,7 +125,13 @@ public sealed class LayeredArtworkRecipeTests
                                 var added = new CircleShape(new OpenDarkLivery.Candidate.Core.Point(12, 12), 4);
                                 document.ActiveLayer.AddShape(added);
                                 Assert.True(await (Task<bool>)Invoke(window, "SaveDocumentAsync", false)!);
+                                var savedTab = window;
                                 await (Task)Invoke(window, "OpenOdlProjectAsync", savedPath)!;
+                                window = WorkshopRecipe.Active(window);
+                                document = WorkshopRecipe.DocumentOf(window);
+                                Assert.NotSame(window, savedTab);
+                                Assert.False(WorkshopRecipe.DocumentOf(savedTab).IsModified);
+                                savedTab.Close();
                                 Assert.Equal("Décoration recette", document.ActiveLayer.Name);
                                 Assert.Equal(added.Id, Assert.Single(document.ActiveLayer.Shapes).Id);
                                 Capture(window, folder, $"{extension}-calques");
@@ -147,6 +153,8 @@ public sealed class LayeredArtworkRecipeTests
                                 savedPath = Path.Combine(folder, $"Porsche-{extension}-applique.odl");
                                 Assert.True(await (Task<bool>)Invoke(window, "SaveDocumentAsync", true)!);
                                 await (Task)Invoke(window, "OpenOdlProjectAsync", savedPath)!;
+                                window = WorkshopRecipe.Active(window);
+                                document = WorkshopRecipe.DocumentOf(window);
                                 AssertLivery(document, hasArtwork: true);
                                 var project = document.Livery!;
                                 Assert.All(document.Layers.Where(l => l.Name is "Plastic" or "Carbon" or "Mask(Disable for export)"),
@@ -169,6 +177,8 @@ public sealed class LayeredArtworkRecipeTests
                                 mode = await Until(() => window.OwnedWindows.OfType<Window>().SingleOrDefault());
                                 Click(await Until(() => FindButton(mode, "Template UV pour une voiture")));
                                 await uv;
+                                window = WorkshopRecipe.Active(window);
+                                document = WorkshopRecipe.DocumentOf(window);
                                 await SelectVehicle(window, source);
                                 Click(await Until(() => FindButton(window, "Importer et ouvrir l’atelier")));
                                 await Until(() => document.Livery is { } livery && !document.Layers.Any(l => l.Name == "Wireframe")
@@ -178,6 +188,8 @@ public sealed class LayeredArtworkRecipeTests
                                 savedPath = Path.Combine(folder, $"Porsche-{extension}-uv.odl");
                                 Assert.True(await (Task<bool>)Invoke(window, "SaveDocumentAsync", false)!);
                                 await (Task)Invoke(window, "OpenOdlProjectAsync", savedPath)!;
+                                window = WorkshopRecipe.Active(window);
+                                document = WorkshopRecipe.DocumentOf(window);
                                 AssertLivery(document, hasArtwork: false);
                                 Assert.Equal(original, Hash(source));
                             }

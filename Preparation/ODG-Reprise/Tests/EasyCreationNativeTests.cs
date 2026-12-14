@@ -121,7 +121,8 @@ public sealed class EasyCreationNativeTests
         Assert.Equal("porsche-911-rsr-19", project.Vehicle);
         Assert.NotNull(document.LayeredSource);
         var viewport = window.GetLogicalDescendants().OfType<CanvasViewportControl>().Single();
-        Assert.Equal(Avalonia.Media.Color.Parse(project.BaseColor),
+        Assert.Equal("#FFFFFF", project.BaseColor);
+        Assert.Equal(Avalonia.Media.Color.Parse("#2A2C30"),
             Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(viewport.BoundsOverlay.DocumentBackgroundBrush).Color);
         var surface = viewport.InteractionSurface;
         var selection = (ISelectionService)Field(window, "_selectionService")!;
@@ -129,34 +130,46 @@ public sealed class EasyCreationNativeTests
         var guide = document.Layers.Single(layer => layer.Id == project.GuideLayer);
         var technical = document.Layers.Where(layer => ArtworkLayerRoles.ForLayer(document, layer) != ArtworkLayerRole.Decoration).ToArray();
         Assert.True(guide.IsLocked);
-        Assert.Contains(browser.Rows, row => row is ObjectBrowserSection section && section.Title == "Ma livrée");
+        Assert.False(browser.ShowsVehicleLayers);
+        Assert.NotEmpty(browser.CreationLayers);
         Assert.DoesNotContain(browser.Rows.OfType<ObjectBrowserLayerRowViewModel>(), row => row.Layer == guide);
         var creationTab = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CreationLayersTab");
         var technicalTab = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "TechnicalLayersTab");
         Assert.Contains("accent", creationTab.Classes);
         Assert.All(browser.CreationLayers, row => Assert.Equal(ArtworkLayerRole.Decoration, ArtworkLayerRoles.ForLayer(document, row.Layer)));
+        technicalTab.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.True(browser.ShowsVehicleLayers);
         browser.FullLayerStructure = true;
         Assert.Contains(browser.Rows.OfType<ObjectBrowserLayerRowViewModel>(), row => row.Layer == guide);
         Assert.Contains(browser.Rows.OfType<ObjectBrowserShapeRowViewModel>(), row =>
             row.Layer.Name.Contains("Number Plates", StringComparison.OrdinalIgnoreCase) && row.Shape is ImageShape &&
             row.ArtworkType.Contains("texte non éditable"));
         browser.FullLayerStructure = false;
+        creationTab.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.False(browser.ShowsVehicleLayers);
         Assert.All(guide.Shapes, shape => Assert.False(IsRendered(shape)));
+        var visibleInitially = guide.IsVisible;
+        Assert.False(document.IsModified);
+        if (!visibleInitially) await Mode("UV");
+        Assert.True(guide.IsVisible);
         Assert.False(ReferenceVisual().IsHitTestVisible);
-        Assert.Equal(.35, ReferenceVisual().Opacity);
-        var resources = window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>()
-            .Single(button => Equals(button.Content, "Ressources et aperçu 3D"));
-        Assert.False(resources.IsChecked);
-        resources.IsChecked = true;
-        await Layout();
+        Assert.Equal(.78, ReferenceVisual().Opacity);
+        Assert.Contains(window.GetVisualDescendants().OfType<Button>(), button =>
+            Equals(button.Content, "Ressources UV") && button.IsEffectivelyVisible);
         Assert.Contains(window.GetVisualDescendants().OfType<Button>(), button =>
             Equals(button.Content, "Cadrer l'UV") && button.IsEffectivelyVisible);
-        resources.IsChecked = false;
         var opacity = window.GetVisualDescendants().OfType<Slider>()
-            .Single(slider => AutomationProperties.GetName(slider) == "Opacité du fond de référence");
+            .Single(slider => AutomationProperties.GetName(slider) == "Opacité UV");
         opacity.Value = 50;
         Assert.Equal(.5, ReferenceVisual().Opacity);
-        opacity.Value = 35;
+        opacity.Value = 78;
+        if (!visibleInitially)
+        {
+            Assert.True(document.IsModified);
+            Command("edit.undo");
+            await Layout();
+            Assert.False(guide.IsVisible);
+        }
         Assert.False(document.IsModified);
         Capture("01-creation-sans-uv");
 
@@ -250,7 +263,7 @@ public sealed class EasyCreationNativeTests
         Assert.Equal(new VectorColor(231, 53, 80), text.VisualStyle.FillColor);
         var decorationLayer = document.ActiveLayer;
         var visibility = window.GetVisualDescendants().OfType<Button>().Single(button =>
-            AutomationProperties.GetName(button) == "Visibilité du calque" &&
+            AutomationProperties.GetName(button) == "Visibilité dans l’atelier" &&
             button.DataContext is ObjectBrowserLayerRowViewModel row && ReferenceEquals(row.Layer, decorationLayer));
         visibility.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.False(decorationLayer.IsVisible);
@@ -265,11 +278,12 @@ public sealed class EasyCreationNativeTests
         Assert.Same(text, Assert.Single(selection.GetSelectedShapes()));
         Capture("04-texte-edite-et-deplace");
 
-        await Mode("Template UV");
+        await Mode("UV seuls");
         Assert.Same(text, Assert.Single(selection.GetSelectedShapes()));
         Assert.All(guide.Shapes, shape => Assert.False(IsRendered(shape)));
         Assert.Equal(.78, ReferenceVisual("UvContours").Opacity);
-        Assert.Equal(.35, ReferenceVisual().Opacity);
+        Assert.False(ReferenceVisual().IsHitTestVisible);
+        await Mode("Création");
         Assert.True(IsRendered(text) && IsRendered(rectangle));
         var oldPosition = text.PositionX;
         center = Center(text);
@@ -370,10 +384,14 @@ public sealed class EasyCreationNativeTests
         var selected = Assert.Single(selection.GetSelectedShapes());
         Capture("05b-image-placee");
 
-        await Mode("Export final");
+        Assert.True(guide.IsVisible);
+        if (!visibleInitially) await Mode("UV");
+        Assert.Equal(technicalState, technical.Select(layer => (layer.Id, layer.IsVisible, layer.IsLocked)));
+        await Mode("Texture finale");
         Assert.Same(selected, Assert.Single(selection.GetSelectedShapes()));
         Assert.False(viewport.IsVisible);
-        Assert.False(resources.IsEffectivelyEnabled);
+        Assert.False(window.GetVisualDescendants().OfType<Button>().Single(button =>
+            Equals(button.Content, "Ressources UV")).IsEffectivelyEnabled);
         var bitmap = Assert.IsType<Bitmap>(Field(window, "_finalExportBitmap"));
         Assert.Equal(project.Width, bitmap.PixelSize.Width);
         Assert.Equal(project.Height, bitmap.PixelSize.Height);
@@ -409,11 +427,13 @@ public sealed class EasyCreationNativeTests
         Assert.True(await (Task<bool>)Invoke(window, "SaveDocumentAsync", true)!);
         using (var zip = ZipFile.OpenRead(output))
         using (var manifest = JsonDocument.Parse(zip.GetEntry("manifest.json")!.Open()))
-            Assert.Equal(4, manifest.RootElement.GetProperty("schemaVersion").GetInt32());
+            Assert.Equal(6, manifest.RootElement.GetProperty("schemaVersion").GetInt32());
         Invoke(window, "OnCloseWorkshopProject", null, new RoutedEventArgs());
         await Layout();
         Assert.Null(document.Livery);
         await (Task)Invoke(window, "OpenOdlProjectAsync", output)!;
+        window = WorkshopRecipe.Active(window);
+        document = WorkshopRecipe.DocumentOf(window);
         await Layout();
         var reopenedText = Assert.IsType<TextShape>(model.GetAllDocumentNodes().Single(shape => shape.Id == textId));
         var reopenedRectangle = Assert.IsType<RectangleShape>(model.GetAllDocumentNodes().Single(shape => shape.Id == rectangleId));
@@ -426,7 +446,7 @@ public sealed class EasyCreationNativeTests
         Assert.Equal(technicalState, document.Layers.Where(layer => technical.Any(original => original.Id == layer.Id))
             .Select(layer => (layer.Id, layer.IsVisible, layer.IsLocked)));
         Assert.Equal(beforeSource, SHA256.HashData(File.ReadAllBytes(input)));
-        Capture("07-v4-reouvert");
+        Capture("07-v6-reouvert");
         var savedPosition = (reopenedText.PositionX, reopenedText.PositionY);
         center = Center(reopenedText);
         Drag(center, center + new Screen(19, 13));
@@ -454,7 +474,7 @@ public sealed class EasyCreationNativeTests
         void CenterClick(IShape shape, int clicks) => Click(Center(shape), clicks);
         bool IsRendered(IShape shape) => viewport.GetVisualDescendants().OfType<Control>()
             .Any(control => ReferenceEquals(control.Tag, shape));
-        Image ReferenceVisual(string name = "CreationReference") => viewport.GetVisualDescendants().OfType<Image>()
+        Image ReferenceVisual(string name = "UvContours") => viewport.GetVisualDescendants().OfType<Image>()
             .Single(image => image.Name == name);
         TransformationOverlayLayout Handles() => viewport.CurrentTransformationLayout();
         void Command(string id) => window.UiCommands.FindCommand(id)!.Execute(null);

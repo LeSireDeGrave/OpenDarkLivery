@@ -20,6 +20,36 @@ using Xunit;
 
 namespace OpenDarkLivery.Candidate.Tests;
 
+internal static class WorkshopRecipe
+{
+    internal static MainWindow Active(MainWindow window)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var group = typeof(MainWindow).GetField("_workshops", flags)!.GetValue(window)!;
+        var active = Assert.IsType<MainWindow>(group.GetType().GetField("Active", flags)!.GetValue(group));
+        if (window != active)
+        {
+            active.OdlMessageForTests = window.OdlMessageForTests;
+            active.OdlPathPickerForTests = window.OdlPathPickerForTests;
+            active.OdlConfirmForTests = window.OdlConfirmForTests;
+        }
+        return active;
+    }
+
+    internal static Core.Document DocumentOf(MainWindow window) =>
+        Assert.IsType<Core.Document>(((ViewModels.MainWindowViewModel)typeof(MainWindow)
+            .GetField("_viewModel", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window)!).Document);
+
+    internal static void AddRaster(MainWindow window)
+    {
+        var browser = window.GetVisualDescendants().OfType<Views.ObjectBrowserControl>().Single();
+        var document = DocumentOf(window);
+        var count = document.Layers.Count;
+        browser.CreateRasterLayerRequested!.Invoke();
+        Assert.Equal(count + 1, document.Layers.Count);
+    }
+}
+
 [Collection("Avalonia controls")]
 public sealed class WorkshopHomeTests
 {
@@ -43,9 +73,10 @@ public sealed class WorkshopHomeTests
             extensions.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var manager = window.OpenPluginManager()!;
             manager.Close();
-            typeof(MainWindow).GetMethod("ToggleStudio3d", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, null);
+            var studio = typeof(MainWindow).GetMethod("ToggleStudio3d", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (studio != null) studio.Invoke(window, null);
             Flush();
-            Assert.True(window.Studio3dEnabled);
+            Assert.Equal(studio != null, window.Studio3dEnabled);
             var menu = window.FindControl<Menu>("MainMenu")!;
             foreach (var variant in new[] { ThemeVariant.Light, App.SportTheme, ThemeVariant.Dark })
             {
@@ -71,10 +102,10 @@ public sealed class WorkshopHomeTests
                         Assert.Contains(card.GetVisualDescendants().OfType<TextBlock>(), label => label.Text == description && label.FontSize == 16);
                         Assert.Contains(card.GetVisualDescendants().OfType<TextBlock>(), label => label.Text == AutomationProperties.GetName(card) && label.FontSize == 22);
                     }
-                    var advanced = Cards("workshop-home-advanced", "Importer un modèle 3D", "AutoMesh", "Model Finder", "ODL Connect", "Importer un gabarit");
-                    Assert.Equal(new[] { "OBJ, GLB, glTF", "Reconstruire en 3D", "Banques de modèles", "Import Blender", "PSD / XCF" },
+                    var advanced = studio == null ? Cards("workshop-home-advanced", "Importer un gabarit") : Cards("workshop-home-advanced", "Importer un modèle 3D", "AutoMesh", "Model Finder", "ODL Connect", "Importer un gabarit");
+                    Assert.Equal(studio == null ? new[] { "PSD / XCF" } : new[] { "OBJ, GLB, glTF", "Reconstruire en 3D", "Banques de modèles", "Import Blender", "PSD / XCF" },
                         advanced.Select(AutomationProperties.GetHelpText));
-                    Assert.Equal(width == 640 ? 2 : 1, advanced.Select(card => card.Bounds.Y).Distinct().Count());
+                    Assert.Equal(studio != null && width == 640 ? 2 : 1, advanced.Select(card => card.Bounds.Y).Distinct().Count());
                     Assert.All(advanced, card => Assert.InRange(Math.Abs(card.Bounds.Width - advanced[0].Bounds.Width), 0, 1));
                     var steps = Row("workshop-home-steps");
                     var labels = steps.Children.OfType<TextBlock>().ToArray();

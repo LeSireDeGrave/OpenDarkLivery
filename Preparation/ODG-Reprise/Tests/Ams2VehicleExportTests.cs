@@ -118,7 +118,7 @@ public sealed class Ams2VehicleExportTests(UiSmokeSession runtime) : IClassFixtu
             shape.VisualStyle.Stroke.IsEnabled = false;
             document.NotifyModified();
             fixture.Flush();
-            Click(await WaitFor(() => FindButton("Export final")));
+            Click(await WaitFor(() => FindButton("Texture finale")));
             var host = Assert.IsType<Border>(Field("_finalExportHost"));
             CheckPreview(4096, 6144, blocked: false, null);
             SaveFrame("McLaren-export-final.png");
@@ -134,6 +134,9 @@ public sealed class Ams2VehicleExportTests(UiSmokeSession runtime) : IClassFixtu
             Assert.True(ReadPreview().Rgba.SequenceEqual(decoded.Rgba));
             Assert.True(await (Task<bool>)Invoke("SaveDocumentAsync", true)!);
             await (Task)Invoke("OpenOdlProjectAsync", authoring)!;
+            window = WorkshopRecipe.Active(window);
+            document = WorkshopRecipe.DocumentOf(window);
+            host = Assert.IsType<Border>(Field("_finalExportHost"));
             var persisted = Assert.IsType<LiveryProject>(document.Livery);
             Assert.Equal(project.Vehicle, persisted.Vehicle);
             Assert.Equal(project.VehicleClass, persisted.VehicleClass);
@@ -142,7 +145,7 @@ public sealed class Ams2VehicleExportTests(UiSmokeSession runtime) : IClassFixtu
             var reopened = Assert.IsType<RectangleShape>(document.Layers.SelectMany(layer => layer.Shapes).Single(node => node.Id == shape.Id));
             Assert.Equal(shape.VisualStyle.FillColor, reopened.VisualStyle.FillColor);
             Assert.Equal(shape.GetWorldBounds(), reopened.GetWorldBounds());
-            Click(await WaitFor(() => FindButton("Export final")));
+            Click(await WaitFor(() => FindButton("Texture finale")));
             CheckPreview(4096, 6144, blocked: false, null);
 
             document.Livery = persisted with { Template = Mercedes.Template };
@@ -151,8 +154,12 @@ public sealed class Ams2VehicleExportTests(UiSmokeSession runtime) : IClassFixtu
             SaveFrame("McLaren-refus-template.png");
             document.Livery = persisted with { Vehicle = "bmw-m4-gt3", Template = "Guide-BMW" };
             Invoke("RefreshFinalExport");
-            CheckPreview(persisted.Width, persisted.Height, blocked: true, Automobilista2Profile.NoExport,
+            CheckPreview(persisted.Width, persisted.Height, blocked: true, "Identité du template UV non vérifiée",
                 vehicleName: "BMW M4 GT3");
+            document.Livery = persisted with { Vehicle = "vehicule-hors-catalogue-recette", Template = "Guide-Hors-Catalogue" };
+            Invoke("RefreshFinalExport");
+            CheckPreview(persisted.Width, persisted.Height, blocked: true, Automobilista2Profile.NoExport,
+                vehicleName: WorkshopCatalog.Resolve("ams2", persisted.VehicleClass, document.Livery.Vehicle).Label);
             SaveFrame("Composition-export-indisponible.png");
             document.Livery = persisted;
 

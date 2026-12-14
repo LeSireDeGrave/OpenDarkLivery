@@ -93,7 +93,10 @@ public sealed class BasePaintTests(UiSmokeSession runtime) : IClassFixture<UiSmo
             Click(await WaitFor(() => Find(window, "Importer et ouvrir l’atelier")));
             var original = await WaitFor(() => document.Livery);
             Assert.True(original.LevelsPrepared);
-            Assert.Null(original.Paint);
+            var initialPaint = Assert.IsType<LiveryBasePaint>(original.Paint);
+            Assert.Equal("Free", initialPaint.Origin);
+            Assert.Equal("#FFFFFF", initialPaint.Color);
+            document.Layers.Single(layer => layer.Id == initialPaint.Layer).IsLocked = false;
             var baseBefore = Raster();
             Invoke("OpenPaintProperties");
             Assert.Empty(window.OwnedWindows);
@@ -149,10 +152,10 @@ public sealed class BasePaintTests(UiSmokeSession runtime) : IClassFixture<UiSmo
             Assert.Equal(3, document.ActiveLayer.Shapes.Count);
             Assert.DoesNotContain(stripe, layer.Shapes);
             var visibilities = document.Layers.Select(l => l.IsVisible).ToArray();
-            Click(Find(window, "Template UV")!);
+            Click(Find(window, "UV seuls")!);
             Assert.Contains(window.GetVisualDescendants().OfType<Image>(), image => image.Name == "UvContours" && !image.IsHitTestVisible);
             SaveFrame(window, "04-template-uv.png");
-            Click(Find(window, "Export final")!);
+            Click(Find(window, "Texture finale")!);
             var final = Assert.IsType<Bitmap>(Field("_finalExportBitmap"));
             Assert.Equal((4096, 6144), (final.PixelSize.Width, final.PixelSize.Height));
             Assert.DoesNotContain(window.GetVisualDescendants().OfType<Image>(), image => image.Name == "UvContours" && image.IsEffectivelyVisible);
@@ -182,8 +185,10 @@ public sealed class BasePaintTests(UiSmokeSession runtime) : IClassFixture<UiSmo
             Assert.True(await (Task<bool>)Invoke("SaveDocumentAsync", true)!);
             using (var zip = ZipFile.OpenRead(file))
             using (var manifest = JsonDocument.Parse(zip.GetEntry("manifest.json")!.Open()))
-                Assert.Equal(4, manifest.RootElement.GetProperty("schemaVersion").GetInt32());
+                Assert.Equal(6, manifest.RootElement.GetProperty("schemaVersion").GetInt32());
             await (Task)Invoke("OpenOdlProjectAsync", file)!;
+            window = WorkshopRecipe.Active(window);
+            document = WorkshopRecipe.DocumentOf(window);
             Assert.Equal(red, document.Livery!.Paint);
             Assert.NotNull(BasePaint.Pixels(document, document.Livery));
             Assert.Equal(3, document.ActiveLayer.Shapes.Count);

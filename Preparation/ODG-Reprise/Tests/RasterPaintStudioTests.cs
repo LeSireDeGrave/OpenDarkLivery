@@ -132,7 +132,43 @@ public sealed class RasterPaintStudioTests
         var viewport = window.GetVisualDescendants().OfType<CanvasViewportControl>().Single();
         var profile = LiveryGames.Get(project.Game);
         var prior = Prepare().Paint;
-        Assert.True(prior.AsSpan().SequenceEqual(LiveryTextures.ReadTga(originalTexture).Rgba), "L’export Porsche V4 de départ a changé.");
+        // The archived TGA used the local image origin for both copies. Verify its
+        // entire pixel buffer separately, then check the opposite-side placement
+        // specified by the Horizon recipe using detached images, without clone rendering.
+        var logos = document.Layers.Single(l => l.Name == "Logos");
+        var linked = logos.Shapes.OfType<LinkedCloneShape>().ToArray();
+        Assert.Equal(2, linked.Length);
+        var indices = linked.Select(c => logos.Shapes.IndexOf(c)).ToArray();
+        var referencePixels = LiveryTextures.ReadTga(originalTexture).CopyRgba();
+        try
+        {
+            for (var i = 0; i < linked.Length; ++i)
+            {
+                var clone = linked[i];
+                var copy = Assert.IsType<ImageShape>(clone.Source.Clone());
+                copy.DocumentTransform = DocumentAffine.Identity;
+                copy.MoveTo(clone.Transform.X, clone.Transform.Y);
+                copy.DocumentTransform = clone.DocumentTransform;
+                logos.Shapes[indices[i]] = copy;
+            }
+            Assert.True(Prepare().Paint.AsSpan().SequenceEqual(referencePixels), "Témoin historique V4 différent.");
+            for (var i = 0; i < linked.Length; ++i)
+            {
+                var source = linked[i].Source;
+                var bounds = source.GetWorldBounds();
+                var copy = Assert.IsType<ImageShape>(source.Clone());
+                copy.DocumentTransform = DocumentAffine.Translation(0,
+                    document.PageBounds.Height * 1.202 - 2 * bounds.CenterY) * source.DocumentTransform;
+                logos.Shapes[indices[i]] = copy;
+                Assert.Equal(bounds.CenterX, linked[i].GetWorldBounds().CenterX, 6);
+                Assert.Equal(document.PageBounds.Height * 1.202 - bounds.CenterY, linked[i].GetWorldBounds().CenterY, 6);
+            }
+            Assert.True(prior.AsSpan().SequenceEqual(Prepare().Paint), "Les logos liés diffèrent des images indépendantes.");
+        }
+        finally
+        {
+            for (var i = 0; i < linked.Length; ++i) logos.Shapes[indices[i]] = linked[i];
+        }
         var guide = LiveryTextures.TechnicalImage(document, project.GuideLayer, project.GuideHash);
         var guideKey = Assert.IsType<ImagePixels>(guide).ContentKey;
         var originalIds = document.Layers.Select(layer => layer.Id).ToArray();
@@ -154,7 +190,7 @@ public sealed class RasterPaintStudioTests
         var selected = Assert.IsType<PixelSelection>(Field("_pixelSelection"));
         Assert.False(selected.IsEmpty);
         Capture("02-lasso-sur-le-gabarit");
-        await Button("+ Raster");
+        WorkshopRecipe.AddRaster(window);
         var paint = document.Layers.Last();
         Assert.NotSame(free, paint);
         await Button("Aérographe");
@@ -192,7 +228,7 @@ public sealed class RasterPaintStudioTests
         Capture("05-gomme-et-historique");
 
         Call("ShowStudioLayerProperties", document, paint);
-        var opacity = (NumericUpDown)Field("_studioLayerOpacity")!;
+        var opacity = ((OpenDarkLivery.Candidate.Views.OpacityControl)Field("_studioLayerOpacity")!).Children.OfType<Slider>().Single();
         opacity.Value = 78;
         var blend = (ComboBox)Field("_studioRasterBlend")!;
         blend.SelectedIndex = (int)RasterBlend.Screen;
@@ -233,6 +269,8 @@ public sealed class RasterPaintStudioTests
         await Button("Création");
         Assert.True(await (Task<bool>)Call("SaveDocumentAsync", true)!);
         await (Task)Call("OpenOdlProjectAsync", file)!;
+        window = WorkshopRecipe.Active(window);
+        document = WorkshopRecipe.DocumentOf(window);
         await Layout();
         var current = document.Livery!;
         Assert.Equal(guideKey, LiveryTextures.TechnicalImage(document, current.GuideLayer, current.GuideHash)?.ContentKey);

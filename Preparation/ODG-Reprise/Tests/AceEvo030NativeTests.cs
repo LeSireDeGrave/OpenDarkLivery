@@ -69,6 +69,7 @@ public sealed partial class LiveryGuideNativeTests
             Assert.NotEqual(IntPtr.Zero, window.TryGetPlatformHandle()!.Handle);
             window.Width = 1440;
             window.Height = 1000;
+            var savedTab = window;
             await (Task)Call("OpenOdlProjectAsync", projectFile)!;
             await Layout();
             var model = typeof(MainWindow).GetField("_viewModel", flags)!.GetValue(window)!;
@@ -78,7 +79,12 @@ public sealed partial class LiveryGuideNativeTests
             {
                 await Press(window, Button(window, "Préflight"));
                 var refused = await Owned("Préflight de la livrée");
-                Assert.Contains("PNG de travail", Labels(refused));
+                Assert.Contains("Associez une sauvegarde compatible dans Options du jeu", Labels(refused));
+                Assert.True(Button(refused, "Exporter la texture seule…").IsEnabled);
+                await Press(refused, Button(refused, "Installer dans le jeu…"));
+                var assistant = await Owned("Installer ma livrée");
+                await Press(assistant, Button(assistant, "Mode manuel"));
+                refused = await Owned("Installer la livrée");
                 Assert.False(Button(refused, "Installer dans le jeu…").IsEnabled);
                 Capture(refused, "01-garde-garage-reel");
                 refused.Close();
@@ -89,6 +95,7 @@ public sealed partial class LiveryGuideNativeTests
             Capture(actual, "02-options-garage-reel");
             actual.Close(false);
             await Layout();
+
 
             window.EvoGarageRootForTests = root;
             var linked = Assert.IsType<AceEvoGarage.SavedCar>(AceEvoGarage.Find(root, document.Livery.AceEvo));
@@ -111,11 +118,17 @@ public sealed partial class LiveryGuideNativeTests
             document.NotifyModified();
             Assert.True(await (Task<bool>)Call("SaveDocumentAsync", false)!);
             await (Task)Call("OpenOdlProjectAsync", projectFile)!;
+            window = WorkshopRecipe.Active(window);
+            document = WorkshopRecipe.DocumentOf(window);
+            Assert.NotSame(savedTab, window);
+            Assert.False(WorkshopRecipe.DocumentOf(savedTab).IsModified);
+            savedTab.Close();
+            window.EvoGarageRootForTests = root;
             await Layout();
             using (var reopened = File.OpenRead(projectFile))
                 Assert.Equal(4, OdlArchive.Read(reopened).SchemaVersion);
             Assert.Single(document.Layers.Single(item => item.Name == art.Name).Shapes);
-            await Press(window, Button(window, "Export final"));
+            await Press(window, Button(window, "Texture finale"));
             Capture(window, "04-apercu-final");
             var preview = Assert.IsType<Bitmap>(typeof(MainWindow).GetField("_finalExportBitmap", flags)!.GetValue(window));
             using var png = new MemoryStream();
@@ -160,6 +173,9 @@ public sealed partial class LiveryGuideNativeTests
             var previousId = document.OdlId;
             var template = Path.Combine(recipe, "Templates", "Porsche_992_GT3_Cup", "EXT_Skin.psd");
             Call("BeginWorkshopCreation", false, null, template);
+            window = WorkshopRecipe.Active(window);
+            document = WorkshopRecipe.DocumentOf(window);
+            window.EvoGarageRootForTests = root;
             await Layout();
             var evo = Assert.Single(window.GetVisualDescendants().OfType<ToggleButton>(),
                 button => AutomationProperties.GetName(button) == "Assetto Corsa EVO" && button.IsEffectivelyVisible);
@@ -187,6 +203,11 @@ public sealed partial class LiveryGuideNativeTests
                 Assert.Contains("Prêt à exporter", Labels(preflight));
                 Assert.True(Button(preflight, "Exporter un ZIP…").IsEnabled);
                 await Press(preflight, Button(preflight, "Installer dans le jeu…"));
+                var guided = await Owned("Installer ma livrée");
+                await Press(guided, Button(guided, "Mode manuel"));
+                var manual = await Owned("Installer la livrée");
+                Assert.Contains(root, Labels(manual));
+                await Press(manual, Button(manual, "Installer dans le jeu…"));
                 var confirmation = await Owned("Confirmer l’installation active");
                 Assert.Contains(root, Labels(confirmation));
                 Capture(confirmation, capture);

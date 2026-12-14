@@ -190,7 +190,7 @@ public sealed class UvProfileStudioTests
         Capture("05-inversion-dans-les-zones");
         Call("SelectPaintableSurfaces");
         both = Assert.IsType<PixelSelection>(Field("_pixelSelection"));
-        await Button("+ Raster");
+        WorkshopRecipe.AddRaster(window);
         var spray = document.Layers.Last();
         await Button("Aérographe");
         SetBrush(420, "#D2A9F6");
@@ -198,12 +198,13 @@ public sealed class UvProfileStudioTests
         Gesture((.51, .799), (.89, .799));
         AssertPaintWithin(spray, both);
         Capture("06-aerographe-sans-debordement");
-        await Button("+ Raster");
+        WorkshopRecipe.AddRaster(window);
         var gradient = document.Layers.Last();
         await Button("Dégradé raster");
         SetBrush(150, "#365A9F");
         typeof(MainWindow).GetField("_rasterOtherInk", flags)!.SetValue(window, VectorColor.Parse("#9FC9E4"));
         Call("BuildRasterContext");
+
         await Layout();
         Gesture((.20, .58), (.80, .79));
         AssertPaintWithin(gradient, both);
@@ -222,6 +223,10 @@ public sealed class UvProfileStudioTests
         Assert.True(await (Task<bool>)Call("SaveDocumentAsync", true)!);
 
         Call("BeginWorkshopCreation", false, null, null);
+        window = WorkshopRecipe.Active(window);
+        document = WorkshopRecipe.DocumentOf(window);
+        viewport = window.GetVisualDescendants().OfType<CanvasViewportControl>().Single();
+        stage = viewport.InteractionSurface;
         var draft = Field("_workshopDraft")!;
         draft.GetType().GetProperty("Game", flags)!.SetValue(draft, LiveryGames.Get("lmu"));
         draft.GetType().GetProperty("Vehicle", flags)!.SetValue(draft, WorkshopCatalog.PorscheRsr);
@@ -244,7 +249,8 @@ public sealed class UvProfileStudioTests
         Assert.True(In(Assert.IsType<PixelSelection>(Field("_pixelSelection")), b));
         await Button("Pinceau");
         ((ComboBox)Field("_rasterScopeChoice")!).SelectedIndex = (int)RasterPaintScope.Uv;
-        var limit = window.GetVisualDescendants().OfType<CheckBox>().Single(box => Equals(box.Content, "Limiter aux surfaces peinturables"));
+        var limit = window.GetVisualDescendants().OfType<CheckBox>().Single(box =>
+            Avalonia.Automation.AutomationProperties.GetName(box) == "Limiter aux surfaces peinturables");
         limit.IsChecked = true;
         SetBrush(390, "#DC8267");
         await Layout();
@@ -256,6 +262,8 @@ public sealed class UvProfileStudioTests
         file = Path.Combine(output, "Porsche-47-Nouvelle-Livree.odl");
         Assert.True(await (Task<bool>)Call("SaveDocumentAsync", true)!);
         await (Task)Call("OpenOdlProjectAsync", file)!;
+        window = WorkshopRecipe.Active(window);
+        document = WorkshopRecipe.DocumentOf(window);
         await Layout();
         ReleasePreviousFrames();
         ExportCurrent();

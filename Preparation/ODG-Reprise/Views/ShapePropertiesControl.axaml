@@ -23,7 +23,7 @@
         </Grid>
 
         <Panel x:Name="PropertiesIllustration" Grid.Row="1" IsHitTestVisible="False">
-            <Border Background="{DynamicResource ShellRallyPropertiesBrush}" IsVisible="{Binding HasNoSelection}" />
+            <Border IsHitTestVisible="False" Background="{DynamicResource ShellRallyPropertiesBrush}" IsVisible="{Binding HasNoSelection}" />
         </Panel>
         <ScrollViewer Grid.Row="1" Classes="od-panel-scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="8">

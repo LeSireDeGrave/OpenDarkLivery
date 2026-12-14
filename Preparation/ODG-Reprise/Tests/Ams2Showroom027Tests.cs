@@ -22,7 +22,10 @@ public sealed class Ams2Showroom027Tests
     private const string OriginalHash = "24F03676D5FEE7633D48CED0D25BA87EDE3983009D831E328D8A166127A54B90";
     private const string TrialHash = "C3244C9241F4B1CA604195C61E2031EB41449D65CE26635D1F92CD606AD43D56";
     private const string Qualification = @"E:\OpenDarkLivery\Development\qualification";
-    private static readonly string Evidence = Path.Combine(Qualification, "ODL-AMS2-SHOWROOM-027");
+    private static readonly string Evidence = Environment.GetEnvironmentVariable("ODL_027_ACTION") == "preflight"
+        && Environment.GetEnvironmentVariable("ODL_REPRISE_OUTPUT_BASE") is { } output
+        ? Path.Combine(output, "showroom-027")
+        : Path.Combine(Qualification, "ODL-AMS2-SHOWROOM-027");
     private static readonly string From025B = Path.Combine(Qualification, "ODL-AMS2-IN-GAME-025B",
         "resultats", "recette-3655e6bf56914c4bb53098bde2ea7724");
     private static readonly Ams2Vehicle Car = Ams2Vehicle.McLaren;
@@ -58,6 +61,17 @@ public sealed class Ams2Showroom027Tests
         }
 
         Assert.False(File.Exists(receiptPath), "Une transaction active a déjà été consignée.");
+        if (action == "preflight" && Environment.GetEnvironmentVariable("ODL_027_ARCHIVE") is { } archive)
+        {
+            var expected = new Dictionary<string, string>(reference, StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(archive))!)
+            {
+                Assert.StartsWith("ODL-Sauvegarde-", entry.Key);
+                expected.Add(entry.Key, entry.Value);
+            }
+            VerifyBaseline(expected, Snapshot(destination));
+            destination = Path.Combine(Qualification, "ODL-AMS2-SHOWROOM-027", "originaux");
+        }
         VerifyBaseline(reference, Snapshot(destination));
         var choice = Assert.Single(Ams2SlotCatalog.Read(root, Car), item => item.Id == Slot);
         Assert.Equal("Arrow McLaren Racing #72", choice.Name);
@@ -138,7 +152,7 @@ public sealed class Ams2Showroom027Tests
     {
         var path = Path.Combine(Qualification, "ODL-AMS2-IN-GAME-025B", "sauvegarde-avant-ecriture", "empreintes-initiales.json");
         using var json = JsonDocument.Parse(File.ReadAllBytes(path));
-        Assert.Equal(destination, json.RootElement.GetProperty("dest").GetString(), ignoreCase: true);
+        Assert.Equal(Path.GetFullPath(destination), Path.GetFullPath(json.RootElement.GetProperty("dest").GetString()!), ignoreCase: true);
         var reference = json.RootElement.GetProperty("items").EnumerateObject().ToDictionary(
             pair => pair.Name, pair => pair.Value.GetProperty("sha256").GetString()!.ToUpperInvariant(),
             StringComparer.OrdinalIgnoreCase);

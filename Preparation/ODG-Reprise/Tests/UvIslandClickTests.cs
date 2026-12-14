@@ -213,11 +213,10 @@ public sealed class UvIslandClickTests
         async Task Paint(RasterTool tool, (double X, double Y) start, (double X, double Y) end, byte[]? scope = null)
         {
             Call("SetRasterTool", tool);
-            var add = window.GetVisualDescendants().OfType<Button>().Last(button => button.IsEffectivelyVisible
-                && (Equals(button.Content, "+ Raster") || AutomationProperties.GetName(button) == "+ Raster"));
-            typeof(Button).GetMethod("OnClick", flags)!.Invoke(add, null);
+            WorkshopRecipe.AddRaster(window);
             var layer = document.Layers.Last();
             Stroke(start, end);
+
             await Layout();
             var allowed = Assert.IsType<byte[]>(Call("ProtectRasterScope", document, document.Livery!, (4096, 4096), scope ?? selected.Coverage));
             var inside = 0;
@@ -248,6 +247,10 @@ public sealed class UvIslandClickTests
         async Task Open()
         {
             await (Task)Call("OpenOdlProjectAsync", working)!;
+            window = WorkshopRecipe.Active(window);
+            document = WorkshopRecipe.DocumentOf(window);
+            viewport = window.GetVisualDescendants().OfType<CanvasViewportControl>().Single();
+            stage = viewport.InteractionSurface;
             await Layout();
             viewport.FitWorldBounds(document.PageBounds);
             await Layout();

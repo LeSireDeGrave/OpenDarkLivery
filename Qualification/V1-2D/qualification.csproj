@@ -1,0 +1,86 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <DefaultItemExcludes>bin/**;obj/**</DefaultItemExcludes>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>OpenDarkLivery.Candidate.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="../../Preparation/ODG-Reprise/Tests/Fixtures/Typography/DejaVuSans.ttf" Link="Fixtures/Typography/DejaVuSans.ttf" />
+    <ProjectReference Include="../../Preparation/ODG-Reprise/OpenDarkLivery.Candidate.csproj" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" PrivateAssets="all" />
+    <PackageReference Include="Avalonia.Headless" Version="12.1.1" PrivateAssets="all" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/AceEvo030NativeTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/AceEvoQualificationTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/AceEvoReceivedTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/Ams2Bc3QualificationTests.BorderReview.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/Ams2Bc3QualificationTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/Ams2Gen1Tests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/Ams2InGame025EvidenceTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/Ams2LiveryCatalogueTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/Ams2PremiumTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/Ams2ReceivedTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/Ams2SelectorTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/Ams2Showroom027Tests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/Ams2VehicleExportTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/AngleGuideBasicTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/BasePaintTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/CandidateBoundaryTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/DegeneratePathResizeTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/EasyCreationNativeTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/GuideCloneLifecycleTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/GuideSymmetryTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/LayeredArtworkRecipeTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/LibreCorsa2dTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/LiveryGuideNativeTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/LiveryGuideTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/LiveryLocalRecipeTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/LiveryRecipeTestSession.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/LiveryV1029NativeTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/LmuIsolatedTransferTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/LmuReceivedTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/OdgTestDependencies.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/OdlPersistenceEdgesTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/OdlPersistenceTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/OdlProjectCommandTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/PaintWorkshopNativeTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/RallyDelivery029Tests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/RallyReceivedTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/RasterPaintStudioTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/RasterToolbarDockTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/SportNativeVisualEvidenceTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/SportRacingNativeCapture.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/StartupLayoutTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/StudioModelTests.GuideCloneBenchmark.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/StudioModelTests.GuideSymmetry.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/StudioModelTests.IRacing.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/StudioModelTests.NativeCapture.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/StudioPorscheNativeTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/TestOutput.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/ToolPaletteCleanupTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/UiCommandSmokeTests.CoreStabilisation.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/UiCommandSmokeTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/UiCommandSmokeTests.EditingGuideVisibility.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/UiCommandSmokeTests.GroupSelection.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/UiCommandSmokeTests.ImageShape.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/UiCommandSmokeTests.LayerSelection.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/UiCommandSmokeTests.Locks.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/UvIslandClickTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/UvProfileStudioTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/WorkshopGameLogoRecipeTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/WorkshopHomeTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/WorkshopLayersTests.cs" />
+    <Compile Include="../../Preparation/ODG-Reprise/Tests/NativeDesktop/GuideCloneCorrectionTests.cs" />
+    <Compile Include="LiveryProductTests.cs" />
+    <Compile Include="CandidateInputAndThemeTests.cs" />
+    <Compile Include="LiveryContinuityTests.cs" />
+    <Compile Include="Studio3dExtensionTests.cs" />
+    <Compile Include="Baseline2d.cs" />
+    <Compile Include="Transactions.cs" />
+  </ItemGroup>
+</Project>

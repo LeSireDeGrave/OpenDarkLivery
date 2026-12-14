@@ -75,6 +75,8 @@ public sealed partial class LiveryGuideNativeTests
             }
             else File.Copy(source, path, overwrite: true);
             await (Task)Call("OpenOdlProjectAsync", path)!;
+            window = WorkshopRecipe.Active(window);
+            document = WorkshopRecipe.DocumentOf(window);
             await Layout();
             var initial = document.Livery!;
             Assert.Equal(rally ? "acr" : "lmu", initial.Game);
@@ -96,6 +98,8 @@ public sealed partial class LiveryGuideNativeTests
             GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
             Assert.True(await (Task<bool>)Call("SaveDocumentAsync", false)!);
             await (Task)Call("OpenOdlProjectAsync", path)!;
+            window = WorkshopRecipe.Active(window);
+            document = WorkshopRecipe.DocumentOf(window);
             await Layout();
             Assert.Equal(3, document.Layers.Single(layer => layer.Name == art.Name).Shapes.Count);
             Assert.Equal(initial.Vehicle, document.Livery!.Vehicle);
@@ -117,7 +121,7 @@ public sealed partial class LiveryGuideNativeTests
             var files = profile.Encode(project, paint, regions);
             var export = LiveryDelivery.Export(output, files, "Paquet");
             LiveryDelivery.VerifyExport(export, files);
-            await Press(window, Button(window, "Export final"));
+            await Press(window, Button(window, "Texture finale"));
             Capture(window, "03-export-final");
             var preview = Assert.IsType<Bitmap>(typeof(MainWindow).GetField("_finalExportBitmap", flags)!.GetValue(window));
             using var buffer = new MemoryStream();

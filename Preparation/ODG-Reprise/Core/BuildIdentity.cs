@@ -25,6 +25,12 @@ public sealed record BuildIdentity(string Version, string Commit, DateTimeOffset
             .GroupBy(item => item.Key).ToDictionary(group => group.Key, group => group.Last().Value);
         metadata.TryGetValue("BuildCommit", out var commit);
         metadata.TryGetValue("BuildTimestampUtc", out var timestamp);
+        if (metadata.TryGetValue("OdlTarget", out var target) && target == "2D")
+        {
+            var revision = informational?.Split('+', 2).ElementAtOrDefault(1);
+            var fingerprint = assembly.ManifestModule.ModuleVersionId.ToString("N");
+            return FromMetadata($"{version} 2D", $"{revision ?? "local"} / {fingerprint}", timestamp);
+        }
         return FromMetadata(version, commit, timestamp);
     }
 

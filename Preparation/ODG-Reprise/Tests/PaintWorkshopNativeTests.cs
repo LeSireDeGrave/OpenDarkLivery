@@ -68,13 +68,20 @@ public sealed partial class LiveryGuideNativeTests
             await (Task)Call("OpenOdlProjectAsync", file)!;
             await Layout();
             Assert.Equal(Environment.GetEnvironmentVariable("ODL_PAINT_NATIVE_GAME") ?? "lmu", document.Livery!.Game);
-            var selector = window.GetVisualDescendants().OfType<ComboBox>().Single(box => AutomationProperties.GetName(box) == "Affichage de l’atlas");
-            selector.SelectedIndex = 1;
+            await Press(window, Button(window, "UV seuls"));
             await Layout();
             Capture("01-uv-seul");
-            await Press(window, Button(window, "Peinture de base"));
+            await Press(window, Button(window, "Création"));
+            if (document.Livery.Paint is { } existing)
+                document.Layers.Single(item => item.Id == existing.Layer).IsLocked = false;
+            Call("OpenPaintProperties");
+            await Layout();
             Assert.DoesNotContain(window.OwnedWindows, owned => owned.Title == "Peinture de la voiture");
             await SetSwatch("Blanc");
+            var maskPanel = window.GetVisualDescendants().OfType<Expander>().Single(panel =>
+                Equals(panel.Header, "Masque de carrosserie"));
+            maskPanel.IsExpanded = true;
+            await Layout();
             await Press(window, Button(window, "Polygone · ajouter"));
             var surface = window.GetVisualDescendants().OfType<CanvasViewportControl>().Single().InteractionSurface;
             var viewport = window.GetVisualDescendants().OfType<CanvasViewportControl>().Single();
@@ -97,8 +104,8 @@ public sealed partial class LiveryGuideNativeTests
             Assert.False(layer.IsVisible);
             await Press(window, Button(window, "Afficher"));
             Assert.True(layer.IsVisible);
-            var opacity = window.GetVisualDescendants().OfType<NumericUpDown>()
-                .Single(input => AutomationProperties.GetName(input) == "Opacité de la peinture (%)" && input.IsEffectivelyVisible);
+            var opacity = window.GetVisualDescendants().OfType<Slider>()
+                .Single(input => AutomationProperties.GetName(input) == "Opacité de la peinture" && input.IsEffectivelyVisible);
             opacity.Value = 65;
             Assert.Equal(.65, Assert.IsType<ImageShape>(layer.Shapes.Single()).VisualStyle.Opacity);
             Assert.NotNull(BasePaint.Pixels(document, document.Livery));
@@ -143,12 +150,14 @@ public sealed partial class LiveryGuideNativeTests
             Assert.True(await (Task<bool>)Call("SaveDocumentAsync", false)!);
             using (var input = File.OpenRead(file)) Assert.Equal(4, OdlArchive.Read(input).SchemaVersion);
             await (Task)Call("OpenOdlProjectAsync", file)!;
+            window = WorkshopRecipe.Active(window);
+            document = WorkshopRecipe.DocumentOf(window);
             await Layout();
             Assert.Equal(edited, document.Livery!.Paint);
             Assert.Equal(copy, Assert.Single(document.Livery.PaintCopies!));
             Assert.Equal(2, document.Layers.Single(item => item.Name == art.Name).Shapes.Count);
             GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
-            await Press(window, Button(window, "Export final"));
+            await Press(window, Button(window, "Texture finale"));
             await Layout();
             Capture("04-export-final");
             var final = typeof(MainWindow).GetField("_finalExportBitmap", flags)!.GetValue(window) as Bitmap;

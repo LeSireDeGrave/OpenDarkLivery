@@ -46,6 +46,7 @@ public sealed class LiveryGuideTests(UiSmokeSession runtime) : IClassFixture<UiS
             File.Copy(source, copy);
             await (Task)Invoke("OpenOdlProjectAsync", copy)!;
             fixture.Flush();
+            window = WorkshopRecipe.Active(window);
             Assert.Equal(Ams2Vehicle.McLaren.Id, document.Livery!.Vehicle);
             var key = LiveryGuideJournal.Key(document);
             OpenStudioGuide();
@@ -60,7 +61,7 @@ public sealed class LiveryGuideTests(UiSmokeSession runtime) : IClassFixture<UiS
             for (var i = 0; i < 2; i++) Click(Find(guide, "Suivant"));
             Assert.Contains("4/7 · Vérifier", Labels(guide));
             Assert.Contains(document.Livery.Template, Labels(guide));
-            Assert.Contains("slot AMS2", Labels(guide), StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("slot attesté pour la voiture et le build", Labels(guide), StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("Mercedes", Labels(guide));
             Save(guide, "02-mclaren-verifier.png");
             guide.Close();
@@ -107,9 +108,10 @@ public sealed class LiveryGuideTests(UiSmokeSession runtime) : IClassFixture<UiS
             guide.Close();
 
             Invoke("BeginWorkshopCreation", false, null, null);
+            window = WorkshopRecipe.Active(window);
             fixture.Flush();
             foreach (var (game, marker) in new[] { ("ams2", "Reiza"), ("lmu", "LiveryTemplates"),
-                ("acevo", "Mes voitures"), ("acr", "Readme.pdf"), ("iracing", "PSD officiel"), ("librecorsa", "PNG officiel") })
+                ("acevo", "Mes voitures"), ("acr", "Readme.pdf"), ("ac", "SDK"), ("pmr", "GIANTS") })
             {
                 var gameLabel = LiveryGames.Get(game).Name;
                 var help = window.GetVisualDescendants().OfType<Button>().Single(button =>
