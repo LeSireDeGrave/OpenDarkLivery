@@ -414,7 +414,7 @@
           "OpenDark.DocumentContracts": "[0.1.0, )"
         }
       },
-      "opendarklivery.candidate": {
+      "opendarklivery.studio3d": {
         "type": "Project",
         "dependencies": {
           "ACadSharp": "[3.7.16, )",

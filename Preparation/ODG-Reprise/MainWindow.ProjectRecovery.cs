@@ -26,7 +26,7 @@ public partial class MainWindow
 
     private void TrackProjectRecovery(Document document)
     {
-        if (!IsVisible) return;
+        if (!IsVisible && !_workshopShown) return;
         if (!document.IsModified || _recoveryDocument != document.OdlId) RetireProjectRecovery();
         if (!document.IsModified) return;
         _recoveryDocument = document.OdlId;
@@ -51,7 +51,7 @@ public partial class MainWindow
 
     private async Task WriteProjectRecoveryAsync()
     {
-        if (!IsVisible || _viewModel?.Document is not Document { IsModified: true } document) return;
+        if ((!IsVisible && !_workshopShown) || _viewModel?.Document is not Document { IsModified: true } document) return;
         if (_odlIoBusy)
         {
             ScheduleProjectRecovery();
@@ -74,7 +74,7 @@ public partial class MainWindow
         finally
         {
             _recoveryWriting = false;
-            if (_recoveryRevision != revision && IsVisible && document.IsModified) ScheduleProjectRecovery();
+            if (_recoveryRevision != revision && _recoveryDocument == document.OdlId && document.IsModified) ScheduleProjectRecovery();
         }
     }
 

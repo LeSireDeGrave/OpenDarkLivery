@@ -313,14 +313,7 @@ public sealed partial class Document : IDocument
             PageOriginXmm = _pageOriginXmm,
             PageOriginYmm = _pageOriginYmm,
             ActiveLayerId = ActiveLayerId,
-            Guides = Guides.Select(guide => new WorkspaceGuideData
-            {
-                Id = guide.Id,
-                Orientation = guide.Orientation,
-                PositionMm = guide.PositionMm,
-                IsLocked = guide.IsLocked,
-                IsVisible = guide.IsVisible
-            }).ToList(),
+            Guides = Guides.Select(WorkspaceGuideData.FromGuide).ToList(),
             Layers = this.Layers.Select(layer => new PersistenceLayerData
             {
                 Id = layer.Id,
@@ -598,11 +591,13 @@ public sealed partial class Document : IDocument
     {
         layer.PropertyChanged -= OnLayerPropertyChanged;
         layer.Shapes.CollectionChanged -= OnLayerShapesChanged;
+        LinkedCloneShape.ReleaseProjections(layer.Shapes);
     }
 
     private void OnLayerPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => MarkModified();
     private void OnLayerShapesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
+        if (e.OldItems != null) LinkedCloneShape.ReleaseProjections(e.OldItems.Cast<IShape>());
         if (e.NewItems != null) AttachGroupCloneGuards(e.NewItems.Cast<IShape>());
         if (e.NewItems != null)
             foreach (var text in e.NewItems.Cast<IShape>().SelectMany(GroupHierarchy.Leaves).OfType<TextShape>()) text.AttachPathDocument(this);

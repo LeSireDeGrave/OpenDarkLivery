@@ -1060,18 +1060,20 @@ public partial class MainWindow
         if (target?.TryGetLocalPath() is not { } path || !ReferenceEquals(document.Livery, project)) return;
         var (width, height) = profile.OutputSize(project);
         var pixels = CaptureLiveryPaint(document, project, overlay, width, height, variant, profile.PreserveAlpha(project));
-        await RunLiveryIo(() =>
-        {
-            var staged = Path.Combine(Path.GetDirectoryName(path)!, ".odl-texture-" + Guid.NewGuid().ToString("N"));
-            try
-            {
-                LiveryDelivery.Write(staged, LiveryTextures.EncodePng(width, height, pixels));
-                File.Move(staged, path, overwrite: true);
-                return path;
-            }
-            finally { if (File.Exists(staged)) File.Delete(staged); }
-        });
+        await RunLiveryIo(() => WriteLiveryTexture(path, width, height, pixels));
         await ShowMessage("Texture exportée", path);
+    }
+
+    internal static string WriteLiveryTexture(string path, int width, int height, byte[] pixels)
+    {
+        var staged = Path.Combine(Path.GetDirectoryName(path)!, ".odl-texture-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            LiveryDelivery.Write(staged, LiveryTextures.EncodePng(width, height, pixels));
+            File.Move(staged, path, overwrite: true);
+            return path;
+        }
+        finally { if (File.Exists(staged)) File.Delete(staged); }
     }
 
     private List<string> PrepareLiveryPaint(Document document, LiveryProject project, LiveryGameProfile profile,

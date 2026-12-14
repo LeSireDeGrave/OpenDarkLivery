@@ -208,6 +208,7 @@
 
         <!-- ==================== MENU ==================== -->
         <Menu x:Name="MainMenu" Grid.Row="0" FontSize="14">
+            <MenuItem x:Name="WorkshopTabMenu" Header="Ateliers" />
             <MenuItem Header="{DynamicResource Menu.File}">
                 <MenuItem x:Name="NewProjectMenu" Header="Nouveau" />
                 <MenuItem Header="Nouvelle livrée…" Click="OnNewLivery" />
@@ -485,7 +486,16 @@
                         HorizontalContentAlignment="Stretch" />
         <Border x:Name="WorkshopStart" Grid.Row="1" Grid.RowSpan="3" ZIndex="100" IsVisible="False"
                 Background="{DynamicResource WindowBackground}">
-            <ContentControl x:Name="WorkshopStartContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+            <DockPanel>
+                <ContentControl DockPanel.Dock="Top" x:Name="HomeTabHost" HorizontalContentAlignment="Stretch">
+                    <Grid x:Name="DocumentTabStrip" Margin="4,1">
+                        <ScrollViewer x:Name="WorkshopTabScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <StackPanel x:Name="WorkshopTabs" Orientation="Horizontal" Spacing="3" />
+                        </ScrollViewer>
+                    </Grid>
+                </ContentControl>
+                <ContentControl x:Name="WorkshopStartContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+            </DockPanel>
         </Border>
         <ContentControl x:Name="WorkshopOperation" Grid.Row="1" Grid.RowSpan="3" ZIndex="110"
                         IsVisible="False" Background="{DynamicResource PanelBackground}" />

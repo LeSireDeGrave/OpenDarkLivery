@@ -75,8 +75,11 @@ public partial class MainWindow
     private Task<string?> PickLiveryDirectory(string title, string? initialDirectory = null) =>
         PickLiveryDirectory(this, title, initialDirectory);
 
-    private static async Task<string?> PickLiveryDirectory(Window owner, string title, string? initialDirectory)
+    internal Func<string, Task<string?>>? LiveryFolderPickerForTests { get; set; }
+
+    private async Task<string?> PickLiveryDirectory(Window owner, string title, string? initialDirectory)
     {
+        if (LiveryFolderPickerForTests != null) return await LiveryFolderPickerForTests(title);
         var initial = initialDirectory == null ? null : await owner.StorageProvider.TryGetFolderFromPathAsync(initialDirectory);
         var folders = await owner.StorageProvider.OpenFolderPickerAsync(new()
         {

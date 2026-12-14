@@ -73,6 +73,11 @@ public partial class MainWindow
 
     private async Task OpenOdlProjectAsync(string path)
     {
+        if (_workshopEditorOpened && IsVisible)
+        {
+            await NewWorkshopTab().OpenOdlProjectAsync(path);
+            return;
+        }
         try
         {
             OdlLoadedFile prepared;

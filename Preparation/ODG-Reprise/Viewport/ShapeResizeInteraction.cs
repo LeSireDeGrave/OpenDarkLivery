@@ -50,7 +50,7 @@ public sealed class ShapeResizeInteraction : ITransformationDragInteraction
         InitialWidth = shape.Width;
         InitialHeight = shape.Height;
         InitialRotationDegrees = shape.RotationDegrees;
-        _visualRotation = ReflectionGeometry.VisualRotation(shape);
+        _visualRotation = shape is LinkedCloneShape { IsGuideClone: true } ? 0 : ReflectionGeometry.VisualRotation(shape);
         _initialBounds = CalculateLocalBounds(shape, InitialCenter, _visualRotation);
         _centerFractionX = _initialBounds.Width == 0 ? .5 : -_initialBounds.MinX / _initialBounds.Width;
         _centerFractionY = _initialBounds.Height == 0 ? .5 : -_initialBounds.MinY / _initialBounds.Height;
@@ -156,7 +156,16 @@ public sealed class ShapeResizeInteraction : ITransformationDragInteraction
         }
 
         if (_shape is LinkedCloneShape clone && _initialCloneTransform is { } initial && !clone.IsLocked)
-            clone.Transform = initial with { ScaleX = Math.Clamp(initial.ScaleX * scaleX, .001, 1000), ScaleY = Math.Clamp(initial.ScaleY * scaleY, .001, 1000) };
+        {
+            clone.Transform = initial;
+            if (clone.IsGuideClone)
+            {
+                var previous = initial.GuideDimensions ?? new GuideCloneDimensions(1, 1);
+                clone.Resize(InitialWidth * Math.Clamp(scaleX, .001 / previous.X, 1000 / previous.X),
+                    InitialHeight * Math.Clamp(scaleY, .001 / previous.Y, 1000 / previous.Y));
+            }
+            else clone.Transform = initial with { ScaleX = Math.Clamp(initial.ScaleX * scaleX, .001, 1000), ScaleY = Math.Clamp(initial.ScaleY * scaleY, .001, 1000) };
+        }
         else _shape.Resize(width, height);
         var canonicalLocal = new WorldPoint(
             target.MinX + target.Width * _centerFractionX,
@@ -417,6 +426,13 @@ public sealed class ShapeResizeInteraction : ITransformationDragInteraction
 
     private static LocalBounds CalculateLocalBounds(IShape shape, WorldPoint center, double rotation)
     {
+        if (shape is LinkedCloneShape { IsGuideClone: true })
+        {
+            var bounds = shape.GetWorldBounds();
+            return new LocalBounds(bounds.MinX - center.X, bounds.MinY - center.Y,
+                bounds.MaxX - center.X, bounds.MaxY - center.Y);
+        }
+
         if (shape is IStarShape star)
         {
             return new LocalBounds(

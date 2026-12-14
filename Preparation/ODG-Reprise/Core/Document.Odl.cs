@@ -31,8 +31,7 @@ public sealed partial class Document
         foreach (var guide in prepared.Guides)
         {
             if (keepGuides) guide.Changed -= prepared.OnGuideChanged;
-            Guides.Add(keepGuides ? guide : new WorkspaceGuide(guide.Orientation, guide.PositionMm, guide.Id)
-                { IsLocked = guide.IsLocked, IsVisible = guide.IsVisible });
+            Guides.Add(keepGuides ? guide : WorkspaceGuideData.FromGuide(guide).ToGuide());
         }
         Created = prepared.Created;
         _modified = prepared.Modified;

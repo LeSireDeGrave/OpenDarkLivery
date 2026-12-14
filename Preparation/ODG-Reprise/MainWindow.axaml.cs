@@ -116,8 +116,11 @@ public partial class MainWindow : Window
     private IShapeStateSnapshot? _inlineTextHistoryBefore;
     private readonly ActiveLayerIndicatorState _activeLayerIndicator = new();
 
-    public MainWindow()
+    public MainWindow() : this(new WorkshopGroup()) { }
+
+    private MainWindow(WorkshopGroup group)
     {
+        _workshops = group;
         UiCommands = new MainWindowCommands(
             CreateShape,
             DeleteSelected,
@@ -148,6 +151,7 @@ public partial class MainWindow : Window
         InitializeContourTools();
         InitializeSmartCut();
         InitializeSymmetry();
+        CanvasViewport.GuideSymmetryRequested += guide => _ = ShowGuideDuplication(guide);
 
         CanvasViewport.ZoomChanged += OnViewportZoomChanged;
         UpdateZoomText();
@@ -172,7 +176,7 @@ public partial class MainWindow : Window
                 _viewModel.Document.WidthMm,
                 _viewModel.Document.HeightMm, _viewModel.Document.PageBounds.MinX, _viewModel.Document.PageBounds.MinY);
             CanvasViewport.SetGraphicsWorkspace(_graphicsWorkspace);
-            CanvasViewport.SetGuides(_viewModel.Document.Guides);
+            CanvasViewport.SetGuides(_viewModel.Document.Guides, _viewModel.Document.History);
         }
 
         if (_viewModel != null && CreationToolPalette != null)
@@ -240,10 +244,12 @@ public partial class MainWindow : Window
         InitializeImageTools();
         InitializeAgent();
         InitializeCanvasNavigation();
+        InitializeWorkshopTabs();
     }
 
     private void OnWindowClosed(object? sender, EventArgs e)
     {
+        RemoveWorkshopTab();
         _snapAnchorTargets=null;
         ClearTranslationVisuals();
         ClearDenseDragVisuals();
@@ -268,7 +274,10 @@ public partial class MainWindow : Window
         _objectBrowser?.Dispose();
         _shapeProperties?.Dispose();
         if (_viewModel != null)
+        {
             _viewModel.Document.StateChanged -= OnDocumentStateChanged;
+            LinkedCloneShape.ReleaseProjections(_viewModel.Document.Layers.SelectMany(layer => layer.Shapes));
+        }
         RetireProjectRecovery();
         Closing -= OnWindowClosing;
         App.LanguageChanged -= OnHistoryLanguageChanged;
@@ -277,8 +286,10 @@ public partial class MainWindow : Window
 
     private void OnWindowOpened(object? sender, EventArgs e)
     {
+        if (_workshopShown) return;
+        _workshopShown = true;
         // Candidate isolation: do not occupy ODG's existing Stream Deck endpoint.
-        ShowWorkshopHome();
+        if (!_skipWorkshopHome) ShowWorkshopHome();
     }
 
     private void ZoomIn() => CanvasViewport.ZoomIn();
@@ -1013,8 +1024,7 @@ public partial class MainWindow : Window
 
         if (_resizeInteraction != null)
         {
-            var pointer = _resizeInteraction is DynamicArrayDragInteraction ? new OpenDarkLivery.Candidate.Core.Point(worldPosition.X, worldPosition.Y)
-                : AffineGeometry.ToNative(_resizeInteraction.Shape,new OpenDarkLivery.Candidate.Core.Point(worldPosition.X, worldPosition.Y));
+            var pointer = TransformationPointer(_resizeInteraction.Shape, new(worldPosition.X, worldPosition.Y));
             _lastTransformationPointerWorld = pointer;
             if (_resizeInteraction is ShapeRotationInteraction)
                 ApplyActiveRotation(pointer, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
@@ -1567,7 +1577,7 @@ public partial class MainWindow : Window
             _resizeInteraction = TransformationDragInteraction.Begin(
                 selectedShapes[0],
                 handle,
-                AffineGeometry.ToNative(selectedShapes[0],new OpenDarkLivery.Candidate.Core.Point(position.X, position.Y)),
+                TransformationPointer(selectedShapes[0], new(position.X, position.Y)),
                 _editingPreferences.LineAngularConstraint,
                 _shapeProperties?.IsAspectRatioLocked ?? true,
                 MeasureTextRenderBounds);
@@ -2877,7 +2887,8 @@ public partial class MainWindow : Window
                 rotation.RotationPivot, pointer, rotation.Shape.RotationDegrees, rotation.IsAngleSnapped);
             // The gesture works in native coordinates; every feedback point is
             // consumed in document coordinates, as with node/Bezier feedback.
-            var matrix = AffineGeometry.EffectiveTransform(rotation.Shape);
+            var matrix = rotation.Shape is LinkedCloneShape { IsGuideClone: true }
+                ? DocumentAffine.Identity : AffineGeometry.EffectiveTransform(rotation.Shape);
             var pivotWorld = matrix.Apply(rotation.RotationPivot);
             CanvasViewport.SetTransformationFeedback(feedback with
             {
@@ -2920,7 +2931,8 @@ public partial class MainWindow : Window
     // NOUVEAU PROJET
     // ============================================
 
-    private async void OnNewClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)=>await NewProjectAsync();
+    private async void OnNewClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+        await (_workshopEditorOpened ? NewWorkshopTab() : this).NewProjectAsync();
     private async Task NewProjectAsync()
     {
         if (_odlIoBusy || !await ConfirmDiscardChangesAsync()) return;
@@ -2936,7 +2948,7 @@ public partial class MainWindow : Window
         if (_viewModel != null)
         {
             _viewModel.RecentShapes.Clear();
-            CanvasViewport.SetGuides(_viewModel.Document.Guides);
+            CanvasViewport.SetGuides(_viewModel.Document.Guides, _viewModel.Document.History);
         }
         _objectBrowser?.RefreshTree();
         _shapeProperties?.Refresh();
@@ -3030,6 +3042,11 @@ public partial class MainWindow : Window
             saveAs |= OdlSession.CurrentPath == null || OdlSession.SourceV1 != null;
             var path = saveAs ? await PickOdlPathAsync(true, OdlSession.CurrentPath) : OdlSession.CurrentPath;
             if (string.IsNullOrWhiteSpace(path)) return false;
+            if (_workshops.Pages.Any(page => page != this &&
+                ((page._odlSession?.CurrentPath is string open && OpenDarkLivery.Candidate.Core.Persistence.OdlProjectSession.SamePath(path, open)) ||
+                 (page._pendingSavePath is string pending && OpenDarkLivery.Candidate.Core.Persistence.OdlProjectSession.SamePath(path, pending)))))
+                throw new System.IO.IOException("Ce fichier est ouvert dans un autre atelier. Utilisez Enregistrer sous et choisissez un autre nom.");
+            _pendingSavePath = path;
             if (!string.Equals(System.IO.Path.GetExtension(path), ".odl", StringComparison.OrdinalIgnoreCase))
                 throw new System.IO.IOException("L'extension du projet doit être .odl.");
             if (_workshopDesignSourcePath != null
@@ -3055,9 +3072,27 @@ public partial class MainWindow : Window
             return true;
         }
         catch (Exception ex) { await OdlMessage("Enregistrement ODL non confirmé", ex.Message); return false; }
+        finally { _pendingSavePath = null; }
     }
 
-    private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
+    private async void OnCloseClick(object? sender, RoutedEventArgs e)
+    {
+        var pages = _workshops.Pages.ToArray();
+        if (pages.Length == 1) { Close(); return; }
+        if (_workshops.ClosingAll || pages.Any(page => page._odlIoBusy || !page.IsEnabled)) return;
+        _workshops.ClosingAll = true;
+        try
+        {
+            foreach (var page in pages)
+            {
+                if (page._viewModel?.Document.IsModified != true) continue;
+                SelectTab(page);
+                if (!await page.ConfirmDiscardChangesAsync()) return;
+            }
+            foreach (var page in pages) { page._allowWindowClose = true; page.Close(); }
+        }
+        finally { _workshops.ClosingAll = false; }
+    }
 
     private async void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
@@ -3242,7 +3277,7 @@ public partial class MainWindow : Window
             ConfigureLockProperties();
             CanvasViewport.SetDocumentSize(_viewModel.Document.WidthMm, _viewModel.Document.HeightMm,
                 _viewModel.Document.PageBounds.MinX, _viewModel.Document.PageBounds.MinY);
-            CanvasViewport.SetGuides(_viewModel.Document.Guides);
+            CanvasViewport.SetGuides(_viewModel.Document.Guides, _viewModel.Document.History);
             UpdateSelectionUI();
             UpdateShapeCount();
             RedrawShapes();
@@ -3712,9 +3747,11 @@ public partial class MainWindow : Window
 
         var selectionRect = _selectionRect;
 
-        SynchronizeDrawingVisuals(selectionRect);
-
-        PublishPointerIndex();
+        using (new LinkedCloneReadScope())
+        {
+            SynchronizeDrawingVisuals(selectionRect);
+            PublishPointerIndex();
+        }
         DrawActiveGroupIndicator();
 
         RefreshPathInteractionVisuals();
@@ -3723,6 +3760,8 @@ public partial class MainWindow : Window
         DrawSmartCutPreview();
         DrawContourToolPreview();
         DrawSymmetryPreview();
+        if (_guideDuplicationPreview != null && !DrawingCanvas.Children.Contains(_guideDuplicationPreview))
+            DrawingCanvas.Children.Add(_guideDuplicationPreview);
 
         if (selectionRect != null && !DrawingCanvas.Children.Contains(selectionRect))
         {
@@ -4216,11 +4255,13 @@ public partial class MainWindow : Window
     {
         RefreshStatusBarPremium();
         Title = DocumentWindowTitle.Format(_workshopEditorOpened ? _viewModel?.Document : null);
+        RefreshTabLabel();
         WorkspaceStatusBar.SetSaveState(SaveProjectMenu.Command!, _viewModel?.Document.IsModified == true);
     }
 
     private void OnDocumentStateChanged(object? sender, EventArgs e)
     {
+        ScheduleTabThumbnail();
         using var performance=InteractionPerformance.Measure("Document.UIStateChanged");
         if (sender is Document changedDocument) TrackProjectRecovery(changedDocument);
         QueueFinalExportRefresh();

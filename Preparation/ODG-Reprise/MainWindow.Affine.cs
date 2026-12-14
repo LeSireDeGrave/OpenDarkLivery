@@ -6,6 +6,9 @@ namespace OpenDarkLivery.Candidate;
 
 public partial class MainWindow
 {
+    private static Point TransformationPointer(IShape shape, Point world) =>
+        shape is DynamicArrayShape or LinkedCloneShape { IsGuideClone: true } ? world : AffineGeometry.ToNative(shape, world);
+
     // Foundation entry point for commands and the future shear gesture. No new UI handles.
     internal void ApplyDocumentAffine(DocumentAffine delta)
     {

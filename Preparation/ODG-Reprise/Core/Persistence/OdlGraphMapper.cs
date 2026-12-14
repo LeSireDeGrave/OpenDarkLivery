@@ -20,6 +20,25 @@ internal static class OdlGraphMapper
     };
 
     private static readonly ConditionalWeakTable<ImagePixels, List<(string Path, byte[] Bytes)>> CompressedImages = new();
+    private static readonly Dictionary<string, WeakReference<ImagePixels>> SharedPixels = new(StringComparer.Ordinal);
+    private static int _imagesSincePruning;
+
+    private static ImagePixels ShareVerifiedPixels(ImagePixels pixels)
+    {
+        lock (SharedPixels)
+        {
+            if (SharedPixels.TryGetValue(pixels.ContentKey, out var reference) && reference.TryGetTarget(out var existing))
+                return existing;
+            if (++_imagesSincePruning >= 64)
+            {
+                foreach (var key in SharedPixels.Where(entry => !entry.Value.TryGetTarget(out _)).Select(entry => entry.Key).ToArray())
+                    SharedPixels.Remove(key);
+                _imagesSincePruning = 0;
+            }
+            SharedPixels[pixels.ContentKey] = new(pixels);
+            return pixels;
+        }
+    }
 
     private static List<(string Path, byte[] Bytes)> CompressImage(ImagePixels p)
     {
@@ -160,8 +179,7 @@ internal static class OdlGraphMapper
             Layers = doc.Layers.Select(l => new OdlLayer(l.Id, l.Name, l.Color, l.IsVisible, l.IsLocked,
                 l.Shapes.Select(s => s.Id).ToArray(), l.ExportVisibility, l.BrowserFolder)).ToList(),
             Objects = nodes, Resources = resources,
-            Guides = doc.Guides.Select(g => new WorkspaceGuideData { Id = g.Id, Orientation = g.Orientation,
-                PositionMm = g.PositionMm, IsVisible = g.IsVisible, IsLocked = g.IsLocked }).ToList()
+            Guides = doc.Guides.Select(WorkspaceGuideData.FromGuide).ToList()
         }, blobs);
     }
 
@@ -242,7 +260,7 @@ internal static class OdlGraphMapper
             var p = ImagePixels.TakeRgba(r.Width, r.Height, raw, r.DpiX, r.DpiY, r.OriginX, r.OriginY, r.Orientation, compressed);
             if (compressed != null)
                 CompressedImages.Add(p, new[] { r.Path }.Concat(r.Parts).Select(path => (path, snapshot.Blobs[path])).ToList());
-            OdlArchive.Require(p.ContentKey == r.Id && pixels.TryAdd(r.Id, p), "Identité de ressource incohérente/dupliquée.");
+            OdlArchive.Require(p.ContentKey == r.Id && pixels.TryAdd(r.Id, ShareVerifiedPixels(p)), "Identité de ressource incohérente/dupliquée.");
             OdlArchive.Require(r.Originals != null && r.Originals.Length <= 128, "Originaux invalides.");
             foreach (var path in r.Originals)
             {
@@ -403,7 +421,7 @@ internal static class OdlGraphMapper
             && doc.BrowserFolders.Distinct(StringComparer.Ordinal).Count() == doc.BrowserFolders.Length
             && doc.Layers.All(layer => layer.BrowserFolder?.Contains('\0') != true), "Dossiers de calques invalides.");
         doc.PageBounds = new ShapeBounds(s.Page.X, s.Page.Y, s.Page.X + s.Page.Width, s.Page.Y + s.Page.Height);
-        foreach (var g in s.Guides) doc.Guides.Add(new WorkspaceGuide(g.Orientation, g.PositionMm, g.Id) { IsLocked = g.IsLocked, IsVisible = g.IsVisible });
+        foreach (var g in s.Guides) doc.Guides.Add(g.ToGuide());
         foreach (var (id, bytes) in originals) doc.OdlOriginalImages.Add(id, bytes);
         foreach (var n in table.Values.Where(n => n.OriginalImage != null))
             doc.OdlOriginalImageObjects.Add(n.Id, new(Path.GetFileNameWithoutExtension(n.OriginalImage!), State<ImageShapeData>(n).RasterAssetId!));

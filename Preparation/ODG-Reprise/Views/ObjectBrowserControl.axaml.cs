@@ -134,6 +134,7 @@ public partial class ObjectBrowserControl : UserControl
     public event EventHandler<LayerRequestedEventArgs>? DeleteLayerRequested;
     public event EventHandler<LayerRequestedEventArgs>? DuplicateLayerRequested;
     public event Action<IShape>? SelectCloneSourceRequested;
+    internal event Action<LinkedCloneShape>? ResetCloneSymmetryRequested;
 
     private System.Windows.Input.ICommand? _mergeLayersCommand;
     private string _mergeLayersHeader = "Fusionner les calques sélectionnés";

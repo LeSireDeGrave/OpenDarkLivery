@@ -7,8 +7,6 @@
     <OdlMeshoptBinary>$(BaseIntermediateOutputPath)native/$(Configuration)/OdlMeshNative.dll</OdlMeshoptBinary>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Resources/Ams2BodyProfiles.json" LogicalName="ODL.Ams2BodyProfiles.json" />
-    <EmbeddedResource Include="Resources/AceEvoTemplateFolders.json" LogicalName="ODL.AceEvoTemplateFolders.json" />
     <Compile Include="*.cs;Core/**/*.cs;Services/**/*.cs;Views/**/*.cs;ViewModels/**/*.cs;Viewport/**/*.cs"
              Exclude="MainWindow.StainedGlassDemo.cs;TestVisibility.cs" />
     <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" />

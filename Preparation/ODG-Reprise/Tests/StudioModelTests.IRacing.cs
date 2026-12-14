@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -18,9 +19,10 @@ namespace OpenDarkLivery.Candidate.Tests;
 
 public sealed partial class StudioModelTests
 {
-    private static async Task RunIRacing(MainWindow window, string output)
+    internal static async Task RunIRacing(MainWindow window, string output, string? sourcePsd = null,
+        bool captureNative = true)
     {
-        var psd = Path.Combine(output, "source", "Mazda MX5 2016.psd");
+        var psd = sourcePsd ?? Path.Combine(output, "source", "Mazda MX5 2016.psd");
         var vehicle = WorkshopCatalog.Resolve("iracing", "", WorkshopCatalog.IRacingMazdaId);
         Assert.Equal("Global Mazda MX-5 Cup", vehicle.Label);
         Assert.Equal(WorkshopCatalog.IRacingMazdaPsdHash, WorkshopAsset.Read(psd, "iRacing").Sha256);
@@ -58,7 +60,7 @@ public sealed partial class StudioModelTests
         Stripe(.42, .50, .02, 0.72, "#F2C156");
         Stripe(.65, .50, .068, 0.72, "#057D96");
         Stripe(.59, .50, .014, 0.72, "#F2C156");
-        var raster = new Layer("Accent peint au pinceau");
+        var raster = new Layer("Accent peint au pinceau") { ExportVisibility = true };
         var brush = new RasterPaintStroke(guide.Width, guide.Height, new Dictionary<PaintTile, ImageShape>(), null,
             RasterTool.Brush, new RasterBrush(24, .65, .95, .9, .18, 1, 15, false), VectorColor.Parse("#23D1D8"));
         brush.Move(new SKPoint(700, 500), 1);
@@ -114,11 +116,13 @@ public sealed partial class StudioModelTests
         using (var stream = File.Create(project)) OdlArchive.Write(stream, OdlGraphMapper.Capture(doc));
         using (var stream = File.OpenRead(project))
         {
-            var reopened = OdlArchive.Read(stream).Document;
+            var archive = OdlArchive.Read(stream);
+            Assert.Equal(6, archive.SchemaVersion);
+            var reopened = archive.Document;
             Assert.Equal(team.IRacing, reopened.Livery!.IRacing);
             Assert.Equal(team.GuideHash, reopened.Livery.GuideHash);
             Assert.NotNull(reopened.EmbeddedUvProfile);
-            Assert.Contains(reopened.Layers, layer => reopened.Livery.IsRasterLayer(layer.Id));
+            Assert.Contains(reopened.Layers, layer => reopened.Livery.IsRasterLayer(layer.Id) && layer.ExportVisibility == true);
             Assert.Contains(reopened.Layers.SelectMany(layer => layer.Shapes), shape => shape is TextShape { Content: "31" });
         }
         foreach (var shape in studio.Shapes.OfType<TextShape>().ToArray()) studio.Shapes.Remove(shape);
@@ -152,9 +156,12 @@ public sealed partial class StudioModelTests
         Assert.Equal(24, driverFiles["car_31.tga"][16]);
         Assert.Equal(32, profile.Encode(alphaProject, alphaPaint, null)["car_31.tga"][16]);
 
-        await (Task)typeof(MainWindow).GetMethod("OpenOdlProjectAsync", flags)!.Invoke(window, [project])!;
-        await Dispatcher.UIThread.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
-        CaptureNativeClient(window, Path.Combine(output, "atelier-uv.png"));
+        if (captureNative)
+        {
+            await (Task)typeof(MainWindow).GetMethod("OpenOdlProjectAsync", flags)!.Invoke(window, [project])!;
+            await Dispatcher.UIThread.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            CaptureNativeClient(window, Path.Combine(output, "atelier-uv.png"));
+        }
 
         byte[] Prepare(LiveryProject settings)
         {
@@ -184,5 +191,23 @@ public sealed partial class StudioModelTests
             }
             return ImagePixels.FromRgba(dimension, dimension, pixels);
         }
+    }
+}
+
+[Collection("Avalonia controls")]
+public sealed class IRacing2dQualificationTests(LiveryRecipeTestSession runtime) : IClassFixture<LiveryRecipeTestSession>
+{
+    [Fact]
+    public async Task MazdaOfficialPsdExportsAndRestoresWithoutDesktop()
+    {
+        var source = Environment.GetEnvironmentVariable("ODL_IRACING_OFFICIAL_PSD");
+        if (source == null) return;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        var output = TestOutput.WorkDirectory("iracing-mazda");
+        await runtime.Session.Dispatch(async () =>
+        {
+            using var fixture = new LiveryRecipeTestWindow();
+            await StudioModelTests.RunIRacing(fixture.Window, output, source, captureNative: false);
+        }, timeout.Token);
     }
 }

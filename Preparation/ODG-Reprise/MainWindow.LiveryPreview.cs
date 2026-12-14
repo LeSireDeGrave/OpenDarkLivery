@@ -58,9 +58,10 @@ public partial class MainWindow
         _finalExportHost[!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("PanelBackground");
         Grid.SetRow(_finalExportHost, 2);
         _workshopViews.Children.Add(_finalExportHost);
-        var root = new Grid { RowDefinitions = new("Auto,Auto,*"), Children = { _workshopToolbarFrame, _artworkViewBar, _workshopViews } };
+        var root = new Grid { RowDefinitions = new("Auto,Auto,Auto,*"), Children = { _workshopToolbarFrame, _artworkViewBar, _editorTabHost, _workshopViews } };
         Grid.SetRow(_artworkViewBar, 1);
-        Grid.SetRow(_workshopViews, 2);
+        Grid.SetRow(_editorTabHost, 2);
+        Grid.SetRow(_workshopViews, 3);
         WorkspaceGrid.SizeChanged += (_, e) =>
         {
 #if ODL_STUDIO_3D
@@ -84,6 +85,8 @@ public partial class MainWindow
 
     private void ResumeWorkshopEditor()
     {
+        PlaceEditorDocumentTabs();
+        ScheduleTabThumbnail();
         WorkshopStart.IsVisible = false;
         WorkshopStartContent.Content = null;
         _refreshLibreCorsaStudioOptions = null;
@@ -102,6 +105,7 @@ public partial class MainWindow
 
     private void EnterWorkshopEditor()
     {
+        _previousWorkshop = null;
 #if ODL_STUDIO_3D
         var preferBody = _preferBodyAtlasOnOpen;
         _preferBodyAtlasOnOpen = false;

@@ -41,6 +41,10 @@ public sealed class ViewportState
     public double EffectivePixelsPerMillimeter => PixelsPerMillimeter * Zoom;
     public Point ScreenOrigin { get; private set; }
     internal int QuarterTurns { get; private set; }
+    internal readonly record struct Camera(Point Origin, double Zoom, double ReferenceZoom, int QuarterTurns);
+    internal Camera CaptureCamera() => new(ScreenOrigin, Zoom, ReferenceZoom, QuarterTurns);
+    internal void RestoreCamera(Camera camera) =>
+        (ScreenOrigin, Zoom, ReferenceZoom, QuarterTurns) = (camera.Origin, camera.Zoom, camera.ReferenceZoom, camera.QuarterTurns);
     internal bool SwapsAxes => QuarterTurns % 2 != 0;
     internal Matrix Transform
     {

@@ -300,6 +300,7 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
     public bool ShowsDimensions => HasSingleSelection && !IsGroup && !IsLine && !ShowsRegularPolygonGeometry && !ShowsStarGeometry && !ShowsSpiralGeometry;
     public bool ShowsAspectRatioControl => ShowsDimensions || HasMultipleSelection;
     public bool ShowsRotation => HasSingleSelection && !IsGroup && !IsLine;
+    public string RotationHeading => GetSelectedShape() is LinkedCloneShape { IsGuideClone: true } ? "ROTATION LOCALE" : "ROTATION";
     public bool ShowsRotationPivot => HasSingleSelection && !IsGroup;
     public bool ShowsResetActions => HasSingleSelection && !IsGroup && !IsLine && !HasLinkedCloneSelection;
     public bool CanResetSize => GetSelectedShape() is { } shape && ShapeResetService.CanResetSize(shape);
@@ -1038,6 +1039,7 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
         RaisePropertyChanged(nameof(ShowsDimensions));
         RaisePropertyChanged(nameof(ShowsAspectRatioControl));
         RaisePropertyChanged(nameof(ShowsRotation));
+        RaisePropertyChanged(nameof(RotationHeading));
         RaisePropertyChanged(nameof(ShowsRotationPivot));
         RaisePropertyChanged(nameof(RotationPivotStatus));
         RaisePropertyChanged(nameof(IsPivotTopLeft));

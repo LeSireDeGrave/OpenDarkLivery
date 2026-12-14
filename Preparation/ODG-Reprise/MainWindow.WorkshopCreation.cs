@@ -26,6 +26,7 @@ public partial class MainWindow
     private sealed class WorkshopDraft(bool derive)
     {
         internal bool Derive { get; } = derive;
+        internal bool Quick { get; init; }
         internal string? PendingTemplate { get; set; }
         internal int Step { get; set; }
         internal bool Busy { get; set; }
@@ -79,6 +80,7 @@ public partial class MainWindow
 
     private void SetWorkshopScreen(Control content, bool isHome = false)
     {
+        PlaceDocumentTabs(HomeTabHost);
         _refreshLibreCorsaStudioOptions = null;
 #if ODL_STUDIO_3D
         _cancelWorkshopOperation?.Invoke();
@@ -94,6 +96,7 @@ public partial class MainWindow
 
     private async void OnCloseWorkshopProject(object? sender, RoutedEventArgs e)
     {
+        if (_workshops.Pages.Count > 1) { Close(); return; }
         if (!_workshopEditorOpened) { ShowWorkshopHome(); return; }
         if (_odlIoBusy || !await ConfirmDiscardChangesAsync()) return;
         DetachWorkshopPreview();
@@ -123,6 +126,11 @@ public partial class MainWindow
     private void BeginWorkshopCreation(bool derive, LiveryGameProfile? game = null, string? template = null)
     {
         if (_odlIoBusy) return;
+        if (!derive && _workshopEditorOpened && IsVisible)
+        {
+            NewWorkshopTab().BeginWorkshopCreation(false, game, template);
+            return;
+        }
         if (game?.Id == "ac") AcGarage.Refresh();
         if (game is LibreCorsaProfile)
         {
@@ -138,6 +146,11 @@ public partial class MainWindow
     private void RenderWorkshopCreation()
     {
         var draft = _workshopDraft!;
+        if (draft.Quick)
+        {
+            RenderQuickWorkshop(draft);
+            return;
+        }
         if (draft.Step < 3)
         {
             ShowWorkshopSelection(draft);
@@ -223,6 +236,74 @@ public partial class MainWindow
             Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
+    private void RenderQuickWorkshop(WorkshopDraft draft)
+    {
+        var page = WorkshopPage();
+        page.MaxWidth = 720;
+        var body = new StackPanel { Spacing = 10 };
+        page.Children.Add(WorkshopPanel(body));
+        body.Children.Add(WorkshopHeading("Nouvel atelier"));
+        var cancel = WorkshopButton("Annuler", Close);
+        if (draft.Step < 3)
+        {
+            var games = new ComboBox { Name = "QuickWorkshopSimulator", PlaceholderText = "Simulateur", ItemsSource = LiveryGames.Profiles,
+                SelectedItem = draft.Game, HorizontalAlignment = HorizontalAlignment.Stretch };
+            var vehicles = new AutoCompleteBox { Name = "QuickWorkshopVehicle", PlaceholderText = "Rechercher un véhicule", MinimumPrefixLength = 0,
+                FilterMode = AutoCompleteFilterMode.Contains, ValueMemberBinding = new Avalonia.Data.Binding(nameof(WorkshopVehicle.Label)) };
+            var next = WorkshopButton("Continuer", () =>
+            {
+                draft.Vehicle = (WorkshopVehicle)vehicles.SelectedItem!;
+                draft.Step = 3;
+                RenderWorkshopCreation();
+            }, major: true);
+            void LoadVehicles()
+            {
+                draft.Game = games.SelectedItem as LiveryGameProfile;
+                vehicles.SelectedItem = null;
+                vehicles.Text = "";
+                vehicles.IsEnabled = draft.Game != null;
+                if (draft.Game is not { } game) return;
+                if (game.Id == "ac") AcGarage.Refresh();
+                var snapshot = VehicleCatalog.For(game.Id);
+                vehicles.ItemsSource = snapshot.Classes.SelectMany(group => group.Cars.Select(car =>
+                    WorkshopCatalog.Describe(new CatalogVehicle(snapshot, group, car))))
+                    .Concat(_workshopCatalog.KnownVehicles.Keys.Select(key => key.Split('/', 3))
+                        .Where(key => key.Length == 3 && key[0] == game.Id)
+                        .Select(key => WorkshopCatalog.Resolve(key[0], key[1], key[2])))
+                    .DistinctBy(car => car.Key).OrderBy(car => car.Label).ToArray();
+            }
+            vehicles.SelectionChanged += (_, _) => next.IsEnabled = vehicles.SelectedItem is WorkshopVehicle;
+            games.SelectionChanged += (_, _) => LoadVehicles();
+            LoadVehicles();
+            vehicles.SelectedItem = draft.Vehicle;
+            next.IsEnabled = vehicles.SelectedItem is WorkshopVehicle;
+            body.Children.Add(games);
+            body.Children.Add(vehicles);
+            body.Children.Add(LiveryRow(cancel, next));
+        }
+        else
+        {
+            body.Children.Add(WorkshopSecondary($"{draft.Game!.Name} · {draft.Vehicle!.Label}"));
+            var error = LiveryLabel("");
+            var next = WorkshopButton("Ouvrir l’atelier", async () =>
+            {
+                if (draft.Busy) return;
+                draft.Busy = true;
+                try { await CreateWorkshopDocument(draft, body, error); }
+                finally { draft.Busy = false; }
+            }, major: true);
+            if (draft.Inputs.Guide == null) BuildWorkshopResources(draft, body, next, error);
+            else body.Children.Add(WorkshopSecondary($"Gabarit UV · {Path.GetFileName(draft.Inputs.Guide)}"));
+            body.Children.Add(error);
+            body.Children.Add(LiveryRow(cancel, WorkshopButton("Changer de véhicule", () =>
+            {
+                draft.Step = 1;
+                RenderWorkshopCreation();
+            }), next));
+        }
+        SetWorkshopScreen(new ScrollViewer { Content = page });
+    }
+
     private static string WorkshopVehicleDetails(WorkshopVehicle car)
     {
         var template = car.Template == null ? "Gabarit à rechercher" : $"Gabarit attendu · {car.Template}";
@@ -253,8 +334,8 @@ public partial class MainWindow
                 RenderWorkshopCreation();
             }
         }), major: !reizaTemplate));
-        body.Children.Add(WorkshopHeading(vehicle.ExportStatus, 19));
-        if (vehicle.Reference is { } reference)
+        if (!draft.Quick) body.Children.Add(WorkshopHeading(vehicle.ExportStatus, 19));
+        if (!draft.Quick && vehicle.Reference is { } reference)
         {
             var notes = new[] { reference.Car.Manufacturer, reference.Car.Generation, reference.Car.Year?.ToString(), reference.Car.Conditions };
             body.Children.Add(WorkshopSecondary(string.Join(" · ", notes.OfType<string>().Distinct())));
@@ -263,11 +344,11 @@ public partial class MainWindow
             if (reference.Car.Store != null)
                 body.Children.Add(WorkshopButton("Consulter le DLC", () => OpenSource(reference.Car.Store)));
         }
-        body.Children.Add(WorkshopSecondary(WorkshopVehicleDetails(vehicle)));
+        if (!draft.Quick) body.Children.Add(WorkshopSecondary(WorkshopVehicleDetails(vehicle)));
         var steam = WorkshopCatalog.SteamInstallation(game.Id);
         var installed = game.Id == "ac" ? AcGarage.Current.Root : steam?.Root ?? (game.Id == "iracing" ? game.DetectRoot() : null);
         if (game.Id == "ac" && installed != steam?.Root) steam = null;
-        body.Children.Add(LiveryLabel(steam is { } local
+        if (!draft.Quick) body.Children.Add(LiveryLabel(steam is { } local
             ? $"Installation Steam détectée · build {local.Build}\n{local.Root}"
             : installed != null ? game.Id == "ac" ? $"Dossier Assetto Corsa sélectionné\n{installed}" : $"Dossier de peintures iRacing détecté\n{installed}"
                 : "Installation du jeu non détectée · import local possible."));
@@ -447,7 +528,7 @@ public partial class MainWindow
             confirmation.IsCheckedChanged += (_, _) => { inputs.ModelConfirmed = confirmation.IsChecked == true; Update(); };
         }
         else if (Studio3dEnabled) details.Children.Add(LiveryLabel("Sans OBJ compatible, l'atelier s'ouvre en UV 2D."));
-        body.Children.Add(new Expander { Header = reizaTemplate ? "Options avancées · archive Reiza et ressources"
+        if (!draft.Quick) body.Children.Add(new Expander { Header = reizaTemplate ? "Options avancées · archive Reiza et ressources"
                 : Studio3dEnabled ? "Ajouter des ressources · matériaux, protections, OBJ et vignette"
                 : "Ajouter des ressources · matériaux, protections et vignette",
             IsExpanded = (game.Id == "lmu" && inputs.Guide == null) || Studio3dEnabled && inputs.Model != null,
@@ -504,7 +585,7 @@ public partial class MainWindow
                 StringComparison.OrdinalIgnoreCase);
         Task OpenPrepared()
         {
-            if (vehicle.Game != "ac") return CreateWorkshopDocument(draft, body, error);
+            if (draft.Quick || vehicle.Game != "ac") return CreateWorkshopDocument(draft, body, error);
             draft.Step = 4;
             RenderWorkshopCreation();
             return Task.CompletedTask;
@@ -525,7 +606,7 @@ public partial class MainWindow
             inputs.Source = $"PSD officiel Reiza vérifié · {Path.GetFileName(path)}";
             inputs.Prepared = true;
             error.Text = "";
-            draft.Step = 4;
+            if (!draft.Quick) draft.Step = 4;
             RenderWorkshopCreation();
         }
         void Associate(string path, PsdTemplateResult prepared, TemplateCompanion[] companions)

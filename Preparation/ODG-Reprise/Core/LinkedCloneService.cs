@@ -26,6 +26,27 @@ public static class LinkedCloneService
     public static bool CanEdit(IDocument document, IShape shape) => !shape.IsLocked &&
         DocumentHierarchyLocator.Find(document, shape) is { IsEffectivelyLocked: false };
 
+    public static bool CanResetSymmetry(IDocument document, LinkedCloneShape clone) =>
+        clone.Transform.GuidePlacement is { } guide && CanEdit(document, clone) &&
+        ShapeEditPolicy.CanEdit(document, clone, ShapeEditingLocks.All) &&
+        (clone.Transform != new CloneTransform(0, 0) { GuidePlacement = guide } || !clone.DocumentTransform.IsIdentity);
+
+    public static void ResetSymmetry(IDocument document, LinkedCloneShape clone)
+    {
+        if (!CanResetSymmetry(document, clone)) return;
+        var previous = clone.Transform;
+        var affine = clone.DocumentTransform;
+        var reset = new CloneTransform(0, 0) { GuidePlacement = previous.GuidePlacement };
+        void Set(CloneTransform transform, DocumentAffine matrix)
+        {
+            clone.Transform = transform;
+            clone.DocumentTransform = matrix;
+            document.NotifyModified();
+        }
+        document.History.Push(new UndoableAction("Réinitialiser la symétrie",
+            () => Set(previous, affine), () => Set(reset, DocumentAffine.Identity)));
+    }
+
     // Changing a leaf source to a group changes its placement contract: leaf
     // rotation is absolute, while a group projects already-positioned children.
     // Preserve the clone's complete world placement during that identity migration.
@@ -35,6 +56,7 @@ public static class LinkedCloneService
         foreach (var clone in clones.Where(c=>c.SourceId==replacement.Id))
         {
             var t = clone.Transform;
+            if (t.GuidePlacement != null) continue;
             var cloneFrame = DocumentAffine.Translation(t.X,t.Y) * DocumentAffine.Rotation(t.Rotation) *
                 DocumentAffine.Scale(t.ScaleX,t.ScaleY*(t.FlipY ? -1 : 1));
             var sourceFrame = DocumentAffine.Translation(previous.PositionX,previous.PositionY) * DocumentAffine.Rotation(previous.RotationDegrees);
@@ -82,11 +104,19 @@ public static class LinkedCloneService
     public static IShape BreakLink(IDocument document, LinkedCloneShape clone, Action<IReadOnlyList<IShape>>? select = null)
     {
         if (!CanEdit(document, clone)) throw new InvalidOperationException("Le clone est verrouillé.");
-        var parent = DocumentHierarchyLocator.Find(document, clone)!; var independent = clone.IndependentCopy(true);
+        var parent = DocumentHierarchyLocator.Find(document, clone)!; var independent = CopyForReplacement(clone);
         document.History.Push(new UndoableAction("Rompre le lien",
             () => { Replace(parent, independent, clone); select?.Invoke(new[] { clone }); document.NotifyModified(); },
             () => { Replace(parent, clone, independent); select?.Invoke(new[] { independent }); document.NotifyModified(); }));
         return independent;
+    }
+
+    private static IShape CopyForReplacement(LinkedCloneShape clone)
+    {
+        var copy = clone.IndependentCopy(true);
+        if (clone.Transform.GuidePlacement != null)
+            copy.DocumentTransform = AffineGeometry.ParentTransform(clone).Inverse() * copy.DocumentTransform;
+        return copy;
     }
 
     public static IReadOnlyList<LinkedCloneShape> ExternalDependents(IDocument document, IEnumerable<IShape> selected)
@@ -108,7 +138,7 @@ public static class LinkedCloneService
         var removed = (choice == CloneSourceDeletion.DeleteClones ? dependents.Cast<IShape>() : Array.Empty<IShape>()).Concat(roots).ToArray();
         var locations = removed.Select(s => (Shape: s, Location: DocumentHierarchyLocator.Find(document, s)!)).ToArray();
         var unlinked = choice == CloneSourceDeletion.UnlinkClones ? dependents.Select(c =>
-            (Clone: c, Copy: c.IndependentCopy(true), Location: DocumentHierarchyLocator.Find(document, c)!)).ToArray() : Array.Empty<(LinkedCloneShape Clone, IShape Copy, DocumentNodeLocation Location)>();
+            (Clone: c, Copy: CopyForReplacement(c), Location: DocumentHierarchyLocator.Find(document, c)!)).ToArray() : Array.Empty<(LinkedCloneShape Clone, IShape Copy, DocumentNodeLocation Location)>();
         var retainedSources = Nodes(document).ToArray();
         var textDependents = TextPathService.DetachDeletedSupports(document, removed);
         var parents = locations.Select(l => l.Location).Concat(unlinked.Select(u => u.Location)).GroupBy(l => (l.Layer, l.ParentGroup))

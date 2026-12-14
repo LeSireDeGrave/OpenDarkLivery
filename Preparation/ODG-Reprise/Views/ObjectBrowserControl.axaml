@@ -240,7 +240,7 @@
                             <views:OpenDarkIcon Key="{Binding ExpansionIcon}" />
                         </Button>
                         <Button Classes="layer-action" AutomationProperties.Name="Visibilité de l’objet" ToolTip.Tip="Visibilité de l’objet" Click="OnVisibilityClick" Grid.Column="1"><views:OpenDarkIcon Key="{Binding VisibilityIcon}" /></Button>
-                        <views:OpenDarkIcon Grid.Column="2" Key="{Binding TypeIcon}" Width="16" Height="16" />
+                        <views:OpenDarkIcon Grid.Column="2" Key="{Binding TypeIcon}" Width="16" Height="16" ToolTip.Tip="{Binding LinkToolTip}" />
                         <Grid Grid.Column="3" DoubleTapped="OnRenameDoubleTapped">
                             <TextBlock Classes="layer-name" Text="{Binding DisplayText}" />
                             <TextBox Classes="layer-name-editor" IsVisible="False" />

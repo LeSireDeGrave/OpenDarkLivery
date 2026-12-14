@@ -25,6 +25,7 @@ public partial class MainWindow
         (model.Document.IsModified||model.Document.FilePath!=null||model.GetAllShapes().Any()||model.Document.Guides.Count>0);
     private async Task CloseCurrentDocumentAsync()
     {
+        if (_workshops.Pages.Count > 1) { Close(); return; }
         if(!CanCloseCurrentDocument())return;
         _closingDocument=true;RefreshStatusBarPremium();
         try{await NewProjectAsync();}

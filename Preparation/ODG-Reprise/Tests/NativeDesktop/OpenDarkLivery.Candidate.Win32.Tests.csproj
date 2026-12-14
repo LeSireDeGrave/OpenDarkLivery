@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>OpenDarkLivery.Candidate.Tests</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../OpenDarkLivery.Candidate.csproj" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" PrivateAssets="all" />
+    <Compile Include="../GuideSymmetryTests.cs;../StudioModelTests.GuideSymmetry.cs;../StudioModelTests.NativeCapture.cs" />
+    <Compile Include="../Ams2ReceivedTests.cs;../AceEvoReceivedTests.cs;../RallyReceivedTests.cs;../LmuIsolatedTransferTests.cs;../OdlPersistenceTests.cs;../TestOutput.cs" />
+    <Compile Include="GuideCloneCorrectionTests.cs;../GuideCloneLifecycleTests.cs" />
+  </ItemGroup>
+</Project>

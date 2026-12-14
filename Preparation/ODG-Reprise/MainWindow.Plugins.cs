@@ -42,6 +42,7 @@ public partial class MainWindow
     internal void PreparePluginCommand() { EndMeasurement(); EndColorTool(); }
     private async void OnPluginsOpened(object? sender, EventArgs e)
     {
+        Opened -= OnPluginsOpened;
         if (App.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime) await StartPluginsAsync();
     }
     internal async Task StartPluginsAsync()

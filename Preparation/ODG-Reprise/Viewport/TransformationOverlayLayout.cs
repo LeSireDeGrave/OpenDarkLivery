@@ -110,8 +110,9 @@ public static class TransformationOverlayLayoutCalculator
     public static TransformationOverlayLayout Calculate(IShape shape, ViewportState viewport)
     {
         if (shape is DynamicArrayShape array) return DynamicArrayDragInteraction.Layout(array, viewport);
-        // Master bounds already include the complete document transform.
-        if (shape is VectorMasterShape) return CalculateAxisAlignedBounds(shape, viewport);
+        // These bounds already include the complete document transform and placement.
+        if (shape is VectorMasterShape or LinkedCloneShape { Transform.GuidePlacement: not null })
+            return CalculateAxisAlignedBounds(shape, viewport);
         var layout = CalculateNative(shape, viewport);
         var matrix = AffineGeometry.EffectiveTransform(shape);
         if (matrix.IsIdentity) return layout;

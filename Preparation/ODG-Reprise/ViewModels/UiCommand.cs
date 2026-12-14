@@ -59,7 +59,9 @@ public sealed class MainWindowCommands
     }
 
     // Call on the UI thread. Availability is queried again at execution time.
-    public bool TryExecute(string id) => _registered.TryGetValue(id, out var entry) && entry.TryExecute();
+    internal Func<bool>? IsCurrentDocument { get; set; }
+    public bool TryExecute(string id) => (IsCurrentDocument?.Invoke() ?? true) &&
+        _registered.TryGetValue(id, out var entry) && entry.TryExecute();
     // Scoped contributors must never remove another owner's replacement command.
     internal bool Unregister(string id, InputCommand expected)
     {

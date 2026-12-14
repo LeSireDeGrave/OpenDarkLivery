@@ -55,6 +55,12 @@ AGENTS.md
 # Local qualification sources, projects, fixtures and recipes.
 /tests/
 /Preparation/ODG-Reprise/Tests/*
+!/Preparation/ODG-Reprise/Tests/Ams2LiveryCatalogueTests.cs
+!/Preparation/ODG-Reprise/Tests/Ams2SelectorTests.cs
+!/Preparation/ODG-Reprise/Tests/Ams2PremiumTests.cs
+!/Preparation/ODG-Reprise/Tests/Ams2Gen1Tests.cs
+!/Preparation/ODG-Reprise/Tests/Ams2ReceivedTests.cs
+!/Preparation/ODG-Reprise/Tests/LibreCorsa2dTests.cs
 !/Preparation/ODG-Reprise/Tests/WorkshopHomeTests.cs
 !/Preparation/ODG-Reprise/Tests/WorkshopLayersTests.cs
 /Preparation/ODG-Reprise/TestVisibility.cs

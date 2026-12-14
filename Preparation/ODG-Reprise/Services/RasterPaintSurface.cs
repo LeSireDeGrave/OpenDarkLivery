@@ -78,10 +78,28 @@ internal static class RasterPaintLayers
     };
 }
 
+internal readonly record struct RasterSymmetry(GuideOrientation Axis, double Position, SymmetrySourceSide SourceSide)
+{
+    private bool IsHorizontal => Axis == GuideOrientation.Horizontal;
+    internal bool IsSource(double x, double y)
+    {
+        var coordinate = IsHorizontal ? y : x;
+        return SourceSide == SymmetrySourceSide.Negative ? coordinate <= Position : coordinate >= Position;
+    }
+
+    internal SKPoint Reflect(SKPoint point) => IsHorizontal
+        ? new(point.X, (float)(2 * Position - point.Y))
+        : new((float)(2 * Position - point.X), point.Y);
+
+    internal (int X, int Y) ReflectPixel(int x, int y) => IsHorizontal
+        ? (x, (int)Math.Floor(2 * Position - y - .5))
+        : ((int)Math.Floor(2 * Position - x - .5), y);
+}
+
 internal sealed class RasterPaintStroke(int width, int height, IReadOnlyDictionary<PaintTile, ImageShape> source,
     byte[]? coverage, RasterTool tool, RasterBrush brush, VectorColor color,
     Func<SKPoint, double, IEnumerable<(int X, int Y, SKPoint Screen)>>? project = null,
-    Func<SKPoint, (int X, int Y)?>? projectCenter = null)
+    Func<SKPoint, (int X, int Y)?>? projectCenter = null, RasterSymmetry? symmetry = null)
 {
     private readonly Dictionary<PaintTile, byte[]> _original = new();
     private readonly Dictionary<PaintTile, byte[]> _changed = new();
@@ -168,10 +186,11 @@ internal sealed class RasterPaintStroke(int width, int height, IReadOnlyDictiona
 
     internal void Bucket(int x, int y, int tolerance, Func<int, int, bool>? surface = null)
     {
-        if (!Allows(x, y)) return;
+        if (!Allows(x, y) || symmetry?.IsSource(x + .5, y + .5) == false) return;
         var target = Sample(x, y);
         var area = PixelSelection.Flood(width, height, x, y,
-            (px, py) => Allows(px, py) && surface?.Invoke(px, py) != false && PixelSelection.Similar(Sample(px, py), target, tolerance));
+            (px, py) => Allows(px, py) && symmetry?.IsSource(px + .5, py + .5) != false &&
+                surface?.Invoke(px, py) != false && PixelSelection.Similar(Sample(px, py), target, tolerance));
         ApplyArea(area, (_, _) => color, brush.Opacity);
     }
 
@@ -215,7 +234,7 @@ internal sealed class RasterPaintStroke(int width, int height, IReadOnlyDictiona
     private void ApplyArea(PixelSelection area, Func<int, int, VectorColor> ink, double amount)
     {
         foreach (var (x, y) in area.CoveredPixels())
-            Paint(x, y, ink(x, y), amount);
+            PaintWithSymmetry(x, y, ink(x, y), amount);
     }
 
     private double Interval(double pressure) => Math.Max(.75, brush.Diameter * Math.Sqrt(pressure) * brush.Spacing);
@@ -282,7 +301,7 @@ internal sealed class RasterPaintStroke(int width, int height, IReadOnlyDictiona
             // Modified port of the cubic brush mask from ArmorPaint paint/sources/render/make_paint.c
             // (zlib, f6b4bbe6fe6526a24308961884adb684a33f868f). Keep ODL's texel antialias margin.
             if (project != null) falloff *= falloff * (3 - 2 * falloff);
-            Paint(x, y, ink, amount * falloff);
+            PaintWithSymmetry(x, y, ink, amount * falloff);
         }
     }
 
@@ -291,6 +310,18 @@ internal sealed class RasterPaintStroke(int width, int height, IReadOnlyDictiona
         if (_original.TryGetValue(key, out var cache)) return cache;
         if (!source.TryGetValue(key, out var original)) return null;
         return _original[key] = original.Pixels.CopyRgba();
+    }
+
+    private void PaintWithSymmetry(int x, int y, VectorColor ink, double amount)
+    {
+        if (symmetry is { } axis)
+        {
+            if (!axis.IsSource(x + .5, y + .5)) return;
+            var (mirrorX, mirrorY) = axis.ReflectPixel(x, y);
+            if ((mirrorX != x || mirrorY != y) && !axis.IsSource(mirrorX + .5, mirrorY + .5) && Allows(mirrorX, mirrorY))
+                Paint(mirrorX, mirrorY, ink, amount);
+        }
+        Paint(x, y, ink, amount);
     }
 
     private void Paint(int x, int y, VectorColor ink, double amount)

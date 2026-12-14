@@ -184,7 +184,7 @@ public partial class MainWindow
         cards.Children.Add(ActionCard("Créer pour une voiture", "Partez du gabarit d’un véhicule et des ressources disponibles.",
             "shapes", () => BeginWorkshopCreation(false), true));
         cards.Children.Add(ActionCard("Créer un design libre", "Dessinez un motif vectoriel que vous pourrez appliquer à une voiture.",
-            "path", async () => await NewProjectAsync()));
+            "path", async () => await (_workshopEditorOpened ? NewWorkshopTab() : this).NewProjectAsync()));
         cards.Children.Add(ActionCard("Ouvrir un projet .odl", "Reprenez une livrée ou un design existant.",
             "import", async () => await OpenWorkshopPicker()));
         main.Children.Add(cards);

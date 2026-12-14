@@ -52,8 +52,13 @@ public partial class App : Application
     };
 
     public static string CurrentLanguage => _currentLanguage;
-    public static event Action? LanguageChanged;
-    private static ShellPreferenceStore? _shellPreferences;
+    private event Action? _languageChanged;
+    public static event Action? LanguageChanged
+    {
+        add { if (Current is App app) app._languageChanged += value; }
+        remove { if (Current is App app) app._languageChanged -= value; }
+    }
+    private ShellPreferenceStore? _shellPreferences;
     private Core.EditingGuidePreferences _editingGuideVisibility = new();
     private System.Collections.Generic.Dictionary<string, int> _templateOrientations = new(StringComparer.Ordinal);
     public RecentFileService RecentFiles { get; } = new();
@@ -177,9 +182,16 @@ public partial class App : Application
                 app.Resources.MergedDictionaries.Remove(resource);
             app.Resources.MergedDictionaries.Add(new Avalonia.Markup.Xaml.Styling.ResourceInclude(new Uri($"avares://{typeof(App).Assembly.GetName().Name}/")) { Source=new Uri($"avares://{typeof(App).Assembly.GetName().Name}/{LanguageFiles[culture]}") });
         }
-        SaveShellPreferences();LanguageChanged?.Invoke();
+        SaveShellPreferences();
+        if (Current is App current) current._languageChanged?.Invoke();
     }
-    private static void SaveShellPreferences()=>_shellPreferences?.Save(new(_currentLanguage,CompactColorPickerControl.RecentColors.Colors.ToArray(), (Current as App)?._editingGuideVisibility, (Current as App)?.RecentFiles.Files, (Current as App)?.DocumentBackground ?? DocumentBackgroundMode.Auto, (Current as App)?.FileBrowserSize, (Current as App)?.HiddenDockSides, (Current as App)?._templateOrientations, (Current as App)?.Studio3dEnabled == true));
+    private static void SaveShellPreferences()
+    {
+        if (Current is App app)
+            app._shellPreferences?.Save(new(_currentLanguage, CompactColorPickerControl.RecentColors.Colors.ToArray(),
+                app._editingGuideVisibility, app.RecentFiles.Files, app.DocumentBackground, app.FileBrowserSize,
+                app.HiddenDockSides, app._templateOrientations, app.Studio3dEnabled));
+    }
 
     internal int TemplateOrientation(string key) => _templateOrientations.TryGetValue(key, out var turns) ? turns : 0;
 

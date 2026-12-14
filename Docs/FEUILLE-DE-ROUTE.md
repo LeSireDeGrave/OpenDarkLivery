@@ -1,10 +1,14 @@
-# Feuille de route OpenDarkLivery
+﻿# Feuille de route OpenDarkLivery
 
 **V1 — Création et installation des livrées 2D : PRIORITÉ ABSOLUE.**
 
 **Studio 3D et AutoMesh suspendus.**
 
 ## Parcours V1
+
+Le propriétaire a retenu la présentation des onglets du lot ODL-UX-MULTIDOCUMENT-002.
+
+**ODL-UX-SYMETRIE-001 à 001F — Clôturés le 14 décembre 2026.** Le propriétaire a validé les sept contrôles Oreca 07 PX dans AMS2. La Release 2D installée a réussi 18 contrôles ciblés, dont la réouverture V6, et reproduit le DDS validé. Les 634 scénarios restent la référence de la fabrication Studio 001E. Le propriétaire a confirmé que la capture d’écran expliquait l’écart de teinte. Réserve levée. [Rapport de clôture](ODL-UX-SYMETRIE-001F.md)
 
 Project Motor Racing porte à six le nombre de simulateurs qualifiés. Le propriétaire a validé les deux parcours Porsche du [lot 001B](ODL-PMR-ASSISTANT-INSTALLATION-001B.md).
 
@@ -22,6 +26,7 @@ Project Motor Racing porte à six le nombre de simulateurs qualifiés. Le propri
 
 ## Travaux suspendus
 
+- **Studio 3D et AutoMesh.** Toute qualification future du Studio est suspendue, y compris les essais du repli logiciel sous Linux et macOS natifs et les extensions de couverture par pilote, format ou voiture. Les 78 scénarios historiques dépendants de la 3D sont identifiés dans la [matrice 001](ODL-V1-BASELINE-001-matrice.csv).
 - Prioriser les maillages extérieurs autorisés de la Peugeot 306 Maxi Kit Car 1997 dans Assetto Corsa Rally et de la Porsche 911 RSR-19 GTE dans Le Mans Ultimate. Vérifier l’alignement avec le gabarit officiel et comparer des livrées en jeu. Les cinq courriers attendent la validation de l’utilisateur. [Courriers](ODL-3D-UV-TRANSFER-018-PROVIDERS.md) · [Recette Rally](ODL-3D-AUTONOMIE-010.md)
 - Qualifier des modèles de moddeurs sur leur propre gabarit d’après l’autorisation publiée et la source importable. [Pistes Model Finder](ODL-MODEL-FINDER-MODELES-REELS.md)
 - Tester l’authentification Sketchfab et un téléchargement autorisé avec une configuration OAuth de recette.
@@ -32,8 +37,8 @@ Project Motor Racing porte à six le nombre de simulateurs qualifiés. Le propri
 
 ## Qualification et livraison
 
-- Vérifier le Studio et le repli logiciel sur Linux et macOS natifs. Étendre les recettes selon les pilotes, les formats et les voitures.
-- Reproduire et traiter les échecs historiques de persistance et de sélection signalés au [registre](REGISTRE-FONCTIONNEL.md).
+- **ODL-PERFORMANCE-CLONES-001 — À planifier.** Diagnostiquer la RAM privée, la rétention après fermeture et la cadence du canevas à forte charge. En 001E, à 128 clones, le P95 entre trames passe de 128,35 à 85,02 ms et celui de la propagation de 5,96 à 1,15 ms. Le relevé final indique 1 269 Mio de RAM privée en activité et 739 Mio après fermeture. Reprendre les mesures sur des processus indépendants aux paliers 1, 16, 64 et 128, avec le partage du raster, la fidélité graphique, la suppression et l’historique comme contrôles. Ces paliers servent à la mesure. Développement reporté à un lot distinct. [Mesures et réserves 001E](ODL-UX-SYMETRIE-001E.md#performances)
+- **ODL-V1-BASELINE-001 — Qualification partielle.** La fabrication canonique 2D est reproductible localement. Analyser les 19 échecs du périmètre historique 2D et l’identification de version affichée. Distinguer les attentes anciennes des défauts de l’application avant correction. Les deux échecs historiques de persistance et de sélection du lot 006 sont déjà clos. [Rapport et matrice](ODL-V1-BASELINE-001.md)
 - Maintenir une installation de référence et des recettes reproductibles. Les composants externes restent facultatifs.
 
 La qualification conditionne la publication de la V1. La feuille de route ne fixe aucune date de publication.

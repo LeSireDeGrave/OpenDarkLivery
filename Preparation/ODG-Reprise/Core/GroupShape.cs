@@ -108,11 +108,19 @@ public class GroupShape : IGroupShape
         _children.Insert(index, child);
         AffineGeometry.SetParent(child, this);
     }
-    public bool RemoveChild(IShape child) { if (!_children.Remove(child)) return false; if (ReferenceEquals(AffineGeometry.Parent(child), this)) AffineGeometry.SetParent(child, null); return true; }
-
-    public virtual IShape Clone()
+    public bool RemoveChild(IShape child)
     {
-        var copy = new GroupShape(_children.Select(child => child.Clone()), name: Name)
+        if (!_children.Remove(child)) return false;
+        if (ReferenceEquals(AffineGeometry.Parent(child), this)) AffineGeometry.SetParent(child, null);
+        LinkedCloneShape.ReleaseProjections([child]);
+        return true;
+    }
+
+    public virtual IShape Clone() => CloneWithIdentity(null);
+
+    internal GroupShape CloneWithIdentity(Guid? id)
+    {
+        var copy = new GroupShape(_children.Select(child => child.Clone()), id, Name)
         { IsVisible = IsVisible, IsLocked = IsLocked, EditingLocks = EditingLocks, IsFlattened = IsFlattened, DocumentTransform = DocumentTransform, AffinePivot = AffinePivot };
         copy.VisualStyle.Opacity = VisualStyle.Opacity;
         TextPathService.RemapCopies(new[] { ((IShape)this, (IShape)copy) });

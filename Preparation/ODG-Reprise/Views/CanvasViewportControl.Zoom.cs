@@ -11,6 +11,16 @@ namespace OpenDarkLivery.Candidate.Views;
 public partial class CanvasViewportControl
 {
     private readonly Viewbox _templateOrientationHost;
+    private ViewportState.Camera? _hiddenCamera;
+    internal void SuspendTabCamera() => _hiddenCamera = ViewportState.CaptureCamera();
+    internal void ResumeTabCamera()
+    {
+        if (_hiddenCamera is not { } camera) return;
+        _hiddenCamera = null;
+        ViewportState.RestoreCamera(camera);
+        ApplyViewportTransform();
+        ZoomChanged?.Invoke(this, EventArgs.Empty);
+    }
     public double MinimumZoomPercentage=>OpenDarkLivery.Candidate.Viewport.ViewportState.MinZoom/ViewportState.ReferenceZoom*100;
     public double MaximumZoomPercentage=>OpenDarkLivery.Candidate.Viewport.ViewportState.MaxZoom*100;
     public bool SetZoomPercentage(double percentage)

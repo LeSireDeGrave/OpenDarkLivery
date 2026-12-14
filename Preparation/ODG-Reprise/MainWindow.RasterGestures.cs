@@ -34,6 +34,19 @@ public partial class MainWindow
     private static double RasterPressure(PointerPoint point) =>
         point.Pointer.Type == PointerType.Pen && point.Properties.IsLeftButtonPressed ? Math.Clamp(point.Properties.Pressure, .03, 1) : 1;
 
+    private static RasterSymmetry? ActiveRasterSymmetry(Document document, (int Width, int Height) size)
+    {
+        var axis = document.Guides.FirstOrDefault(guide => guide.Symmetry?.IsLive == true);
+        if (axis?.Symmetry is not { } settings) return null;
+        var page = document.PageBounds;
+        var position = axis.Orientation == GuideOrientation.Horizontal
+            ? (axis.PositionMm - page.MinY) / page.Height * size.Height
+            : (axis.PositionMm - page.MinX) / page.Width * size.Width;
+        return position > 0 && position < (axis.Orientation == GuideOrientation.Horizontal ? size.Height : size.Width)
+            ? new(axis.Orientation, position, settings.SourceSide)
+            : null;
+    }
+
     private bool PressRasterPointer(PointerPressedEventArgs e)
     {
         var surface = CanvasViewport.InteractionSurface;
@@ -90,7 +103,13 @@ public partial class MainWindow
             CanvasViewport.RefreshPaintOverlay();
             return true;
         }
-        if (!BeginRasterStroke(document, project, size)) return true;
+        var symmetry = ActiveRasterSymmetry(document, size);
+        if (symmetry?.IsSource(at.X, at.Y) == false)
+        {
+            RasterStatus("Commencez le geste du côté source de l’axe de symétrie.");
+            return true;
+        }
+        if (!BeginRasterStroke(document, project, size, symmetry: symmetry)) return true;
         var gesture = _rasterGesture!;
         if (_rasterTool == RasterTool.Bucket)
         {
@@ -169,7 +188,7 @@ public partial class MainWindow
 
     private bool BeginRasterStroke(Document document, LiveryProject project, (int Width, int Height) size,
         RasterBrush? projectedBrush = null, Func<SKPoint, double, IEnumerable<(int X, int Y, SKPoint Screen)>>? projection = null,
-        Func<SKPoint, (int X, int Y)?>? center = null)
+        Func<SKPoint, (int X, int Y)?>? center = null, RasterSymmetry? symmetry = null)
     {
         byte[]? coverage = null;
         if (_rasterScope == RasterPaintScope.Selection)
@@ -220,7 +239,7 @@ public partial class MainWindow
             return false;
         }
         _rasterGesture = CreateRasterGesture(document, project, size, originalLayer, coverage,
-            projectedBrush ?? _rasterBrush, projection, center);
+            projectedBrush ?? _rasterBrush, projection, center, symmetry);
         if (_rasterGesture == null) return false;
         if (_rasterTool != RasterTool.Bucket) RedrawShapes();
         return true;
@@ -229,7 +248,7 @@ public partial class MainWindow
     private RasterGesture? CreateRasterGesture(Document document, LiveryProject project, (int Width, int Height) size,
         ILayer? originalLayer, byte[]? coverage, RasterBrush brush,
         Func<SKPoint, double, IEnumerable<(int X, int Y, SKPoint Screen)>>? projection = null,
-        Func<SKPoint, (int X, int Y)?>? center = null)
+        Func<SKPoint, (int X, int Y)?>? center = null, RasterSymmetry? symmetry = null)
     {
         var layer = originalLayer ?? NewRasterLayer(document);
         var settings = originalLayer == null ? new LiveryLayerSettings(layer.Id, Raster: new(size.Width, size.Height)) : project.Settings(layer);
@@ -239,7 +258,7 @@ public partial class MainWindow
             return null;
         }
         var tiles = RasterPaintLayers.Read(document, layer.Shapes, size.Width, size.Height);
-        var stroke = new RasterPaintStroke(size.Width, size.Height, tiles, coverage, _rasterTool, brush, _rasterInk, projection, center);
+        var stroke = new RasterPaintStroke(size.Width, size.Height, tiles, coverage, _rasterTool, brush, _rasterInk, projection, center, symmetry);
         var visual = new RasterPaintLayerControl(document, layer, settings, layer.Shapes);
         return new(document, project, layer, originalLayer == null, settings, tiles, stroke, visual);
     }
@@ -509,6 +528,15 @@ public partial class MainWindow
             var height = Math.Max(2, diameter * (Math.Abs(x.Y) / size.Width + Math.Abs(y.Y) / size.Height));
             DrawEllipse(screen, width, height, Brushes.Black, 2.5);
             DrawEllipse(screen, width, height, Brushes.White, 1);
+            if (ActiveRasterSymmetry(document, size) is { } axis && axis.IsSource(at.X, at.Y))
+            {
+                var reflected = RasterScreen(axis.Reflect(at), document, size);
+                if (reflected != screen)
+                {
+                    DrawEllipse(reflected, width, height, Brushes.Black, 2.5);
+                    DrawEllipse(reflected, width, height, Brushes.White, 1);
+                }
+            }
         }
         if (_rasterPoints.Count == 0) return;
         var start = RasterScreen(_rasterPoints[0], document, size);

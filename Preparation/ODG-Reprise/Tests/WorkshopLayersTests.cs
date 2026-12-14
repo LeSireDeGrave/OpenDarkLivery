@@ -32,7 +32,7 @@ public sealed class WorkshopLayersTests
     [Fact]
     public async Task WorkspaceVisibilityAndFoldersRoundTripWithoutChangingExport()
     {
-        using var session = new LiveryRecipeTestSession();
+        var session = new LiveryRecipeTestSession();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
         await session.Session.Dispatch(() =>
         {

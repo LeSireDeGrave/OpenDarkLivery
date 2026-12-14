@@ -638,7 +638,13 @@ public sealed class ObjectBrowserShapeRowViewModel : ObjectBrowserRowViewModel
     public string ExpansionGlyph => !IsGroup ? "◇" : IsExpanded ? "▾" : "▸";
     public string ExpansionIcon => IsLinkedClone ? "select" : !IsGroup ? "rectangle" : IsExpanded ? "down" : "right";
     public string ExpansionToolTip => IsLinkedClone ? "Sélectionner la source" : "Développer / Réduire le groupe";
-    public string TypeIcon => Shape switch { IGroupShape => "folder-open", ITextShape => "text", ImageShape => "image", _ => "path" };
+    public string TypeIcon => Shape switch
+    {
+        LinkedCloneShape => "link", IGroupShape => "folder-open", ITextShape => "text", ImageShape => "image", _ => "path"
+    };
+    public string? LinkToolTip => Shape is LinkedCloneShape clone
+        ? $"{(clone.IsGuideClone ? "Clone symétrique lié" : "Clone lié")} · Source : {clone.Source.Name}"
+        : null;
     public string VisibilityIcon => Shape.IsVisible ? "visible" : "hidden";
     public string LockIcon => Shape.IsLocked ? "locked" : "unlocked";
     public bool LockedState => Shape.IsLocked;
@@ -661,7 +667,7 @@ public sealed class ObjectBrowserShapeRowViewModel : ObjectBrowserRowViewModel
     public override string ToolTip => string.Create(
         CultureInfo.InvariantCulture,
         $"{Shape.Name}\n" +
-        $"{(Shape is LinkedCloneShape clone ? $"Source : {clone.Source.Name}\n" : "")}" +
+        $"{(LinkToolTip is { } link ? link + "\n" : "")}" +
         $"Type : {Shape.Type}\n" +
         $"X : {Shape.PositionX:F2} mm\n" +
         $"Y : {Shape.PositionY:F2} mm\n" +
@@ -673,6 +679,7 @@ public sealed class ObjectBrowserShapeRowViewModel : ObjectBrowserRowViewModel
     public override void Refresh()
     {
         base.Refresh();
+        RaisePropertyChanged(nameof(LinkToolTip));
         RaisePropertyChanged(nameof(VisibilityGlyph)); RaisePropertyChanged(nameof(LockGlyph));
         RaisePropertyChanged(nameof(VisibilityIcon)); RaisePropertyChanged(nameof(LockIcon)); RaisePropertyChanged(nameof(LockedState));
     }

@@ -10,6 +10,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -25,7 +26,7 @@ public sealed class WorkshopHomeTests
     [Fact]
     public async Task WorkshopHomeKeepsItsCardRowsAndGuidedStepsWithinTheViewport()
     {
-        using var session = new LiveryRecipeTestSession();
+        var session = new LiveryRecipeTestSession();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
         await session.Session.Dispatch(() =>
         {
@@ -34,6 +35,17 @@ public sealed class WorkshopHomeTests
             var app = Assert.IsAssignableFrom<App>(Application.Current);
             typeof(MainWindow).GetMethod("ShowWorkshopHome", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, null);
             window.Height = 900;
+            Flush();
+            Assert.False(window.Studio3dEnabled);
+            Cards("workshop-home-advanced", "Importer un gabarit");
+            var extensions = window.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "Extensions"));
+            Assert.Null(extensions.Flyout);
+            extensions.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var manager = window.OpenPluginManager()!;
+            manager.Close();
+            typeof(MainWindow).GetMethod("ToggleStudio3d", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, null);
+            Flush();
+            Assert.True(window.Studio3dEnabled);
             var menu = window.FindControl<Menu>("MainMenu")!;
             foreach (var variant in new[] { ThemeVariant.Light, App.SportTheme, ThemeVariant.Dark })
             {

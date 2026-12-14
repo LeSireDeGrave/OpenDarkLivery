@@ -1,15 +1,31 @@
-# Registre fonctionnel OpenDarkLivery
+﻿# Registre fonctionnel OpenDarkLivery
 
 **V1 — Création et installation des livrées 2D : PRIORITÉ ABSOLUE.**
 
 **Studio 3D et AutoMesh suspendus.** Les résultats 3D ci-dessous décrivent les travaux antérieurs.
 
-Périmètre actif du 13 décembre 2026. La V1 privilégie la création sans modèle 3D, l’export natif et le transfert réversible. [Feuille de route](FEUILLE-DE-ROUTE.md)
+Périmètre actif du 14 décembre 2026. La V1 privilégie la création sans modèle 3D, l’export natif et le transfert réversible. [Feuille de route](FEUILLE-DE-ROUTE.md)
 
 **Opérationnel** désigne un parcours utilisable et exercé sur un périmètre défini. **Expérimental** désigne une méthode accessible dont les résultats dépendent fortement des entrées. **À qualifier** signale une validation manquante ou limitée.
 
 | Domaine | État | Périmètre et preuves |
 | --- | --- | --- |
+| [ODL-V1-BASELINE-001 · Release 2D](ODL-V1-BASELINE-001.md) | Qualification partielle | 102 fichiers livrés reproduits à l’identique. Sur 556 scénarios historiques 2D, 537 réussites et 19 échecs. Sur 11 contrôles supplémentaires, 10 réussites et un écart de version. Les 78 scénarios 3D restent suspendus. [Matrice nominative](ODL-V1-BASELINE-001-matrice.csv) |
+| Ateliers, récupération et guides 2D | Contrôles complémentaires réussis | Bascule entre deux projets AMS2 et LMU, reprise après libération du verrou, sept étapes des six guides et restauration isolée AC 2014 et PMR. Les parcours complets d’installation restent partiellement qualifiés. |
+| AMS2 · Oreca 07 PX | Restauration contrôlée après redémarrage | Retour au menu principal du simulateur, sept empreintes conformes et affectations 53 et 55 préservées. |
+| [ODL-UX-SYMETRIE-001 à 001F · Clôture](ODL-UX-SYMETRIE-001F.md) | Opérationnel en 2D | Sept contrôles utilisateur conformes sur Oreca 07 PX dans AMS2. Slot 53 restauré, slot 55 préservé. Réserve levée sur confirmation du propriétaire, qui attribue l’écart de teinte à la capture d’écran. |
+| [ODL-UX-SYMETRIE-001E · Symétrie dynamique liée](ODL-UX-SYMETRIE-001E.md#performances) | 18 contrôles ciblés réussis sur la Release 2D | Lien au maître, corrections locales, historique et persistance V6. Les 634 scénarios réussis concernent le binaire Studio 001E. RAM et fluidité à 128 clones suivies dans ODL-PERFORMANCE-CLONES-001. |
+| [ODL-UX-SYMETRIE-001E · Export de texture](ODL-UX-SYMETRIE-001E.md#oreca-07-px-dans-automobilista-2) | Export Oreca vérifié | PNG de contrôle et DDS DXT1 natif 4 096 × 4 096 produits à partir de la copie liée Oreca 07 PX. |
+| [ODL-UX-SYMETRIE-001E · Livrée dans le simulateur](ODL-UX-SYMETRIE-001F.md) | Rendu validé | AMS2 build 25391793. Les sept fichiers d’origine ont retrouvé leurs empreintes. Le DDS de la Release 2D est identique à celui de la recette. |
+| [Showroom ODL · Compatibilité par véhicule](ODL-UX-SYMETRIE-001E.md#oreca-07-px-dans-automobilista-2) | Oreca PX réservée | Aucun modèle compatible avec l’atlas Oreca PX dans ODL. Concordance texture/showroom démontrée pour l’atlas d’aperçu de la Porsche 911 RSR-19 en 001D. |
+| Fidélité géométrique des modèles 3D | À qualifier par modèle | Le modèle de recette Porsche porte la mention **UV à vérifier**. La concordance des pixels de texture sur cet atlas ne qualifie pas la géométrie par rapport au véhicule de référence. |
+| [ODL-UX-SYMETRIE-001D — Consolidation](ODL-UX-SYMETRIE-001D.md) | Clôturé · historique | 634 scénarios réussis, dont les 17 contrôles ciblés. Export PNG Oreca PX et concordance showroom/export sur la Porsche 911 RSR-19 vérifiés sous Windows. Mesures de 1 à 128 clones. |
+| [ODL-UX-SYMETRIE-001C · Qualification intégrale](ODL-UX-SYMETRIE-001.md#qualification-intégrale--001c) | Clôturé · historique | 17 contrôles ciblés réussis. Campagne générale à 617 réussites sur 626. Les 626 scénarios figurent dans la campagne réussie de 001E. |
+| [ODL-UX-SYMETRIE-001B · Ajustement du clone lié](ODL-UX-SYMETRIE-001.md#ajustements-du-clone-lié--001b) | Qualification ciblée sur Windows | Décalage, rotation locale et dimensions corrigées sur la copie liée. Mise à jour du maître, réinitialisation annulable, dissociation et conservation du lien et des corrections à la réouverture ODL V6. |
+| [ODL-UX-SYMETRIE-001 · Guides et duplication symétrique](ODL-UX-SYMETRIE-001.md) | Qualifié sur PC-GAMING, Release 2D sur E: | Oreca 07 PX avec axe horizontal et guide vertical d’alignement. Aperçu, trois orientations, lien et dissociation, peinture UV, zoom, historique, ateliers et réouverture ODL V6. 75 tests exécutés avec succès. |
+| [ODL-UX-MULTIDOCUMENT-003 · Ajout d’atelier](CHARTE-UX.md#ateliers-par-onglets) | Qualifié sur PC-GAMING, Bureau 2 | Bouton après le dernier onglet. Sélection annulée sans ouvrir d’atelier, projet AMS2 ouvert directement, atelier Porsche créé à partir du gabarit local et ZIP PMR ouvert dans l’assistant existant. |
+| [ODL-UX-MULTIDOCUMENT-002 · Présentation des documents](CHARTE-UX.md#ateliers-par-onglets) | Disposition retenue par le propriétaire | Vignettes du contenu sous les commandes communes dans la zone de création, onglet actif en couleur d’accent, titre complet en infobulle et fermeture individuelle. |
+| [ODL-UX-MULTIDOCUMENT-001 · Ateliers par onglets](CHARTE-UX.md#ateliers-par-onglets) | Qualifié en fenêtre Windows sur PC-GAMING, Bureau 2 | Trois ateliers simultanés, une McLaren AMS2 et deux projets Porsche Cup PMR. Calques, guides, sélection, zoom, cadrage et historique indépendants. Copier-coller d’un groupe avec forme, texte et logo, annulation et rétablissement dans la destination. Conflit de fichier détecté, sauvegarde sous un autre nom et réouverture ODL V6. Les trois décisions de fermeture ont été exercées. Export du ZIP Porsche et installation dans un profil de qualification isolé. Captures des thèmes Système, Clair et Sport. |
 | [ODL-PMR-ASSISTANT-INSTALLATION-001B · Project Motor Racing](ODL-PMR-ASSISTANT-INSTALLATION-001B.md) | Qualifié sur déclaration du propriétaire | Porsche 911 GT3 Cup (992), parcours Glasurit #54 et ODL 992 - Repères. BMW M4 GT3 EVO disponible en alternative technique. |
 | Studio UV raster et vectoriel | Opérationnel | Calques, sélection, protections, peinture et export. Import PSD/XCF selon les fonctions du fichier. [Import](ODL-PSD-XCF-IMPORT-007.md), [profils UV](ODL-UX-UV-004.md), [peinture raster](ODL-UX-PAINT-003.md) |
 | ODL-UV-IMAGE-IMPORT-001 · Import et cadre UV | Opérationnel | La validation évite la duplication des pixels déjà présents. L’ajustement au cadre respecte les proportions. Un avertissement signale une texture connue incompatible avec l’atlas choisi. |

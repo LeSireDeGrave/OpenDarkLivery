@@ -32,5 +32,7 @@
     <ProjectReference Include="$(OdlDesktopSources)Contracts/OpenDark.DocumentContracts/OpenDark.DocumentContracts.csproj" />
     <ProjectReference Include="$(OdlDesktopSources)PluginSdk/OpenDark.PluginSdk/OpenDark.PluginSdk.csproj" />
     <EmbeddedResource Include="$(OdlDesktopSources)Resources/VehicleCatalog/*.json" LogicalName="ODL.VehicleCatalog.%(Filename)" />
+    <EmbeddedResource Include="$(OdlDesktopSources)Resources/Ams2BodyProfiles.json" LogicalName="ODL.Ams2BodyProfiles.json" />
+    <EmbeddedResource Include="$(OdlDesktopSources)Resources/AceEvoTemplateFolders.json" LogicalName="ODL.AceEvoTemplateFolders.json" />
   </ItemGroup>
 </Project>

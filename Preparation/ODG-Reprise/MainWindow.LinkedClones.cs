@@ -19,6 +19,7 @@ public partial class MainWindow
     private void InitializeLinkedClones()
     {
         ObjectBrowserView.SelectCloneSourceRequested += SelectLinkedSource;
+        ObjectBrowserView.ResetCloneSymmetryRequested += ResetCloneSymmetry;
         void Add(string id, string label, Action action, Func<bool> enabled)
         {
             var command = new UiCommand(() => { if (!enabled()) return; EndColorTool(); action(); }, enabled);
@@ -34,6 +35,10 @@ public partial class MainWindow
         {
             LinkedCloneService.BreakLink(_viewModel!.Document, (LinkedCloneShape)SingleCloneSelection!, SelectHistoryShapes); RefreshAfterHistory();
         }, () => _viewModel != null && SingleCloneSelection is LinkedCloneShape clone && LinkedCloneService.CanEdit(_viewModel.Document, clone));
+        Add("clone.resetSymmetry", "Réinitialiser la symétrie",
+            () => ResetCloneSymmetry((LinkedCloneShape)SingleCloneSelection!),
+            () => _viewModel != null && SingleCloneSelection is LinkedCloneShape clone &&
+                LinkedCloneService.CanResetSymmetry(_viewModel.Document, clone));
         Add("clone.source", "Sélectionner la source", () =>
         {
             SelectLinkedSource(((LinkedCloneShape)SingleCloneSelection!).Source);
@@ -42,6 +47,13 @@ public partial class MainWindow
         {
             SelectHistoryShapes(LinkedCloneService.ClonesOf(_viewModel!.Document, SingleCloneSelection!).Where(IsShapeEffectivelyVisible).ToArray()); RefreshAfterHistory();
         }, () => _viewModel != null && SingleCloneSelection is { } shape && LinkedCloneService.ClonesOf(_viewModel.Document, shape).Any(IsShapeEffectivelyVisible));
+    }
+
+    private void ResetCloneSymmetry(LinkedCloneShape clone)
+    {
+        if (_viewModel == null) return;
+        LinkedCloneService.ResetSymmetry(_viewModel.Document, clone);
+        RefreshAfterHistory();
     }
 
     private void SelectLinkedSource(IShape source)

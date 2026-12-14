@@ -421,9 +421,9 @@ public partial class MainWindow
         _workshopFooterContext = WorkshopSecondary("");
         _workshopFooterContext.VerticalAlignment = VerticalAlignment.Center;
         var actions = project.Game == "studio3d" ? new WrapPanel() : LiveryRow(
-            WorkshopButton("Exporter…", () => OpenLiveryDelivery(LiveryDeliveryIntent.Export)),
-            WorkshopButton("Préflight", () => OpenLiveryDelivery(LiveryDeliveryIntent.Preflight)),
-            WorkshopButton("Installer…", () => OpenLiveryDelivery(LiveryDeliveryIntent.Install), true));
+            WorkshopButton("Exporter…", () => UiCommands.TryExecute("livery.export")),
+            WorkshopButton("Préflight", () => UiCommands.TryExecute("livery.preflight")),
+            WorkshopButton("Installer…", () => UiCommands.TryExecute("livery.install"), true));
         foreach (var button in actions.Children.OfType<Button>())
         {
             if (Equals(button.Content, "Exporter…")) button.IsEnabled = exportSupported;

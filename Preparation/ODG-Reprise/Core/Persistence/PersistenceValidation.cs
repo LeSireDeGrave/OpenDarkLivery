@@ -49,11 +49,18 @@ public static class PersistenceValidation
         if (data.Guides.Count > ProjectPersistenceLimits.MaxGuides)
             throw ImportDiagnostics.WithKind(new InvalidDataException($"Le projet dépasse la limite de {ProjectPersistenceLimits.MaxGuides} guides."), ImportDiagnosticKind.Limit);
         var guideIds = new HashSet<Guid>();
+        var hasSymmetryAxis = false;
         foreach (var guide in data.Guides)
         {
             if (guide == null || guide.Id == Guid.Empty || !guideIds.Add(guide.Id) ||
-                !Enum.IsDefined(guide.Orientation))
+                !Enum.IsDefined(guide.Orientation) || guide.Name?.Length > GeometryConstants.MaxShapeNameLength)
                 throw new InvalidDataException("Un guide persistant est invalide.");
+            if (guide.Symmetry is { } symmetry)
+            {
+                if (hasSymmetryAxis || !Enum.IsDefined(symmetry.SourceSide) || !Enum.IsDefined(symmetry.ContentOrientation))
+                    throw new InvalidDataException("Les paramètres de symétrie des guides sont invalides.");
+                hasSymmetryAxis = true;
+            }
             ValidateCoordinate(guide.PositionMm, nameof(guide.PositionMm));
         }
 

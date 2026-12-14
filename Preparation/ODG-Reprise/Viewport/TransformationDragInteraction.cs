@@ -84,8 +84,9 @@ public sealed class ShapeRotationInteraction : ITransformationDragInteraction
 
     public static bool CanRotate(IShape shape, TransformationHandleKind handle) =>
         handle == TransformationHandleKind.Rotation &&
-        shape.Type is ShapeType.Rectangle or ShapeType.Circle or ShapeType.Ellipse or
-            ShapeType.Triangle or ShapeType.Diamond or ShapeType.RegularPolygon or ShapeType.Star or ShapeType.Spiral or ShapeType.Path or ShapeType.VectorMaster or ShapeType.Text or ShapeType.Image;
+        (shape is LinkedCloneShape { IsGuideClone: true } ||
+         shape.Type is ShapeType.Rectangle or ShapeType.Circle or ShapeType.Ellipse or
+            ShapeType.Triangle or ShapeType.Diamond or ShapeType.RegularPolygon or ShapeType.Star or ShapeType.Spiral or ShapeType.Path or ShapeType.VectorMaster or ShapeType.Text or ShapeType.Image);
 
     public static ShapeRotationInteraction Begin(IShape shape, WorldPoint initialPointerWorld)
     {

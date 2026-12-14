@@ -146,6 +146,7 @@ public static class OpenDarkIcons
         ["minus"]="M3,10 H21 V14 H3 Z",
         ["paste"]="M8,2 H16 V5 H21 V23 H3 V5 H8 Z M10,4 V7 H14 V4 Z M5,7 V21 H19 V7 H16 V9 H8 V7 Z",
         ["copy"]="M2,2 H17 V5 H5 V17 H2 Z M7,7 H22 V22 H7 Z M9,9 V20 H20 V9 Z",
+        ["link"]="M8,3 H13 A6,6 0 0 1 13,15 H10 V12 H13 A3,3 0 0 0 13,6 H8 A3,3 0 0 0 5,9 H2 A6,6 0 0 1 8,3 Z M16,9 H14 V12 H16 A3,3 0 0 1 16,18 H11 A3,3 0 0 1 8,15 H5 A6,6 0 0 0 11,21 H16 A6,6 0 0 0 16,9 Z",
         ["dock-left"]="M2,3 H22 V21 H2 Z M10,5 V19 H20 V5 Z",
         ["dock-right"]="M2,3 H22 V21 H2 Z M4,5 V19 H14 V5 Z",
         ["dock-bottom"]="M2,3 H22 V21 H2 Z M4,5 V14 H20 V5 Z",

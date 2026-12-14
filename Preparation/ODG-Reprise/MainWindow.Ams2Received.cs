@@ -16,6 +16,11 @@ namespace OpenDarkLivery.Candidate;
 public partial class MainWindow
 {
     private bool _readingReceived;
+    private static readonly FilePickerFileType ReceivedLiveryFileType = new("Livrée LMU, AMS2, Rally, AC EVO, Assetto Corsa 2014 ou PMR")
+    {
+        Patterns = ["*.dds", "*.zip", "*.xml", "ui_skin.json", "livery.json", "body_livery_albedo.png",
+            AceEvoTextures.Manifest, AceEvoTextures.Color, LeMansUltimateProfile.Body, LeMansUltimateProfile.Region]
+    };
 
     private async Task OpenReceivedLivery(string? path = null)
     {
@@ -29,9 +34,7 @@ public partial class MainWindow
                 var files = await StorageProvider.OpenFilePickerAsync(new()
                 {
                     Title = "J’ai une livrée", AllowMultiple = false,
-                    FileTypeFilter = [new FilePickerFileType("Livrée LMU, AMS2, Rally, AC EVO, Assetto Corsa 2014 ou PMR")
-                        { Patterns = ["*.dds", "*.zip", "*.xml", "ui_skin.json", "livery.json", "body_livery_albedo.png",
-                            AceEvoTextures.Manifest, AceEvoTextures.Color, LeMansUltimateProfile.Body, LeMansUltimateProfile.Region] }]
+                    FileTypeFilter = [ReceivedLiveryFileType]
                 });
                 if (files.Count == 0) return;
                 path = files[0].TryGetLocalPath() ?? throw new IOException("Choisissez une livrée locale.");

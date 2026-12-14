@@ -84,6 +84,21 @@ public sealed class WorkspaceGuideData
     public double PositionMm { get; set; }
     public bool IsLocked { get; set; }
     public bool IsVisible { get; set; } = true;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GuideSymmetry? Symmetry { get; set; }
+
+    internal static WorkspaceGuideData FromGuide(WorkspaceGuide guide) => new()
+    {
+        Id = guide.Id, Orientation = guide.Orientation, PositionMm = guide.PositionMm,
+        IsLocked = guide.IsLocked, IsVisible = guide.IsVisible, Name = guide.Name, Symmetry = guide.Symmetry
+    };
+
+    internal WorkspaceGuide ToGuide() => new(Orientation, PositionMm, Id)
+    {
+        IsLocked = IsLocked, IsVisible = IsVisible, Name = Name, Symmetry = Symmetry
+    };
 }
 
 /// <summary>

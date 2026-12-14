@@ -12,13 +12,16 @@ public sealed class AffineHandleInteraction
 {
     private readonly IShape[] _shapes;
     private readonly DocumentAffine[] _initial;
+    private readonly CloneTransform? _initialGuideClone;
     public TransformationHandleKind Handle { get; }
     public Point Pivot { get; }
     public Point Start { get; }
     public Point HandlePoint { get; }
     public bool Horizontal => Handle is TransformationHandleKind.ShearNorth or TransformationHandleKind.ShearSouth;
     public bool IsShear => IsShearHandle(Handle);
-    public bool HasChanged => _shapes.Where((s, i) => s.DocumentTransform != _initial[i]).Any();
+    public bool HasChanged => _initialGuideClone != null
+        ? ((LinkedCloneShape)_shapes[0]).Transform != _initialGuideClone
+        : _shapes.Where((s, i) => s.DocumentTransform != _initial[i]).Any();
     public double AppliedDegrees { get; private set; }
     public Point Actual { get; private set; }
     public bool IsSnapped { get; private set; }
@@ -33,6 +36,8 @@ public sealed class AffineHandleInteraction
     public AffineHandleInteraction(IReadOnlyList<IShape> shapes, TransformationHandleKind handle, Point pointer, Point handlePoint, Point pivot)
     {
         _shapes = shapes.ToArray(); _initial = _shapes.Select(s => s.DocumentTransform).ToArray();
+        if (IsRotationHandle(handle) && _shapes is [LinkedCloneShape { IsGuideClone: true } clone])
+            _initialGuideClone = clone.Transform;
         Handle = handle; Start = pointer; HandlePoint = handlePoint; Pivot = pivot; Actual = handlePoint;
         if (IsShear && Math.Abs(Horizontal ? handlePoint.Y - pivot.Y : handlePoint.X - pivot.X) < 1e-9)
             throw new ArgumentException("La poignée est sur l'axe du pivot ; déplacez le pivot ou utilisez la poignée opposée.");
@@ -83,6 +88,19 @@ public sealed class AffineHandleInteraction
             var resolved = RotationSnap.Resolve(RotationSnap.ShortestDelta(startAngle, angle), shift, angles);
             AppliedDegrees = resolved.Angle; IsSnapped = resolved.Snapped;
             delta = DocumentAffine.Around(Pivot, DocumentAffine.Rotation(AppliedDegrees));
+        }
+        if (_initialGuideClone != null)
+        {
+            var clone = (LinkedCloneShape)_shapes[0];
+            var previousClone = clone.Transform;
+            try
+            {
+                clone.Transform = _initialGuideClone;
+                RotationGeometry.RotateAround(clone, Pivot, AppliedDegrees);
+                Actual = delta.Apply(HandlePoint);
+            }
+            catch (ArgumentException) { clone.Transform = previousClone; throw; }
+            return;
         }
         var previous = _shapes.Select(s => s.DocumentTransform).ToArray();
         try

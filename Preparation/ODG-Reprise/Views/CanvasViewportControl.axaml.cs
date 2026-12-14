@@ -12,6 +12,9 @@ using Avalonia.VisualTree;
 using Avalonia.Threading;
 using System.Collections.ObjectModel;
 using System.Collections.Generic;
+using IHistory = OpenDarkLivery.Candidate.Core.IHistory;
+using UndoableAction = OpenDarkLivery.Candidate.Core.UndoableAction;
+using GeometryConstants = OpenDarkLivery.Candidate.Core.GeometryConstants;
 using WorkspaceGuide = OpenDarkLivery.Candidate.Core.WorkspaceGuide;
 using GuideOrientation = OpenDarkLivery.Candidate.Core.GuideOrientation;
 using ShapeSnapResult = OpenDarkLivery.Candidate.Core.ShapeSnapResult;
@@ -45,6 +48,9 @@ public partial class CanvasViewportControl : UserControl
     private OpenDarkLivery.Candidate.Core.Point? _groupRotationPivot;
     private readonly TransformationHandleStateTracker _transformationHandleStates = new();
     private ObservableCollection<WorkspaceGuide>? _guides;
+    private IHistory? _guideHistory;
+    private double _guideDragPosition;
+    internal event Action<WorkspaceGuide>? GuideSymmetryRequested;
     private WorkspaceGuide? _hoveredGuide;
     private WorkspaceGuide? _activeGuide;
     private WorkspaceGuide? _draftGuide;
@@ -242,13 +248,21 @@ public partial class CanvasViewportControl : UserControl
         ActiveLayerIndicatorVisual.IsVisible = !string.IsNullOrWhiteSpace(name);
     }
 
-    public void SetGuides(ObservableCollection<WorkspaceGuide> guides)
+    public void SetGuides(ObservableCollection<WorkspaceGuide> guides, IHistory? history = null)
     {
         ArgumentNullException.ThrowIfNull(guides);
+        if (ReferenceEquals(_guides, guides) && ReferenceEquals(_guideHistory, history)) return;
         if (_guides != null) _guides.CollectionChanged -= OnGuidesChanged;
+        foreach (var guide in _observedGuides) guide.Changed -= OnGuideVisualChanged;
+        _observedGuides.Clear();
         _guides = guides;
+        _guideHistory = history;
+        _activeGuide = _hoveredGuide = _draftGuide = null;
+        var pointer = _guidePointer;
+        _guidePointer = null;
+        pointer?.Capture(null);
         _guides.CollectionChanged += OnGuidesChanged;
-        RedrawTransformationOverlay();
+        OnGuidesChanged(this, new(System.Collections.Specialized.NotifyCollectionChangedAction.Reset));
     }
 
     public void SetSnapFeedback(ShapeSnapResult? feedback)
@@ -283,8 +297,19 @@ public partial class CanvasViewportControl : UserControl
     private IReadOnlyList<OpenDarkLivery.Candidate.Core.Point>? _smartGuideProjectionSource;
     private SmartGuideProjectionIndex? _smartGuideProjection;
 
-    private void OnGuidesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) =>
+    private readonly HashSet<WorkspaceGuide> _observedGuides = new();
+
+    private void OnGuidesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        var current = _guides!.ToHashSet();
+        foreach (var guide in _observedGuides.Except(current)) guide.Changed -= OnGuideVisualChanged;
+        foreach (var guide in current.Except(_observedGuides)) guide.Changed += OnGuideVisualChanged;
+        _observedGuides.Clear();
+        _observedGuides.UnionWith(current);
         RedrawTransformationOverlay();
+    }
+
+    private void OnGuideVisualChanged(object? sender, EventArgs e) => RedrawTransformationOverlay();
 
     private void OnTopRulerPointerPressed(object? sender, PointerPressedEventArgs e) =>
         BeginGuideFromRuler(e, GuideOrientation.Horizontal);
@@ -323,6 +348,7 @@ public partial class CanvasViewportControl : UserControl
         }
         if (!point.Properties.IsLeftButtonPressed || guide == null || guide.IsLocked) return;
         _activeGuide = guide;
+        _guideDragPosition = guide.PositionMm;
         _guidePointer = e.Pointer;
         e.Pointer.Capture(InteractionSurface);
         RedrawTransformationOverlay();
@@ -333,10 +359,18 @@ public partial class CanvasViewportControl : UserControl
     {
         if (IsMeasuring) return;
         var screen = e.GetPosition(InteractionSurface);
-        var moving = _draftGuide ?? _activeGuide;
-        if (moving != null)
+        if (_draftGuide is { } draft)
         {
-            WorkspaceGuideEditor.Move(moving, screen, ViewportState);
+            WorkspaceGuideEditor.Move(draft, screen, ViewportState);
+            RedrawTransformationOverlay();
+            e.Handled = true;
+            return;
+        }
+        if (_activeGuide is { } active)
+        {
+            var world = ViewportState.ScreenToWorld(screen);
+            _guideDragPosition = active.Orientation == GuideOrientation.Horizontal ? world.Y : world.X;
+            _guideDragPosition = Math.Clamp(_guideDragPosition, -GeometryConstants.MaxCoordinate, GeometryConstants.MaxCoordinate);
             RedrawTransformationOverlay();
             e.Handled = true;
             return;
@@ -350,13 +384,23 @@ public partial class CanvasViewportControl : UserControl
 
     private void OnGuidePointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (_draftGuide != null)
+        if (_draftGuide is { } draft)
         {
-            if (InteractionSurface.Bounds.Contains(e.GetPosition(InteractionSurface)))
-                _guides?.Add(_draftGuide);
             _draftGuide = null;
+            if (InteractionSurface.Bounds.Contains(e.GetPosition(InteractionSurface)))
+            {
+                var guides = _guides!;
+                ChangeGuide("Ajouter un guide", () => guides.Remove(draft), () => guides.Add(draft));
+            }
         }
-        else if (_activeGuide == null) return;
+        else if (_activeGuide is { } guide)
+        {
+            var before = guide.PositionMm;
+            var after = _guideDragPosition;
+            if (before != after && !guide.IsLocked)
+                ChangeGuide("Déplacer le guide", () => guide.PositionMm = before, () => guide.PositionMm = after);
+        }
+        else return;
         _activeGuide = null;
         var pointer = _guidePointer;
         _guidePointer = null;
@@ -374,14 +418,81 @@ public partial class CanvasViewportControl : UserControl
         RedrawTransformationOverlay();
     }
 
-    private void ShowGuideContextMenu(WorkspaceGuide guide)
+    internal ContextMenu ShowGuideContextMenu(WorkspaceGuide guide)
     {
-        var lockItem = new MenuItem { Header = guide.IsLocked ? "Déverrouiller le guide" : "Verrouiller le guide" };
-        lockItem.Click += (_, _) => { guide.IsLocked = !guide.IsLocked; RedrawTransformationOverlay(); };
-        var deleteItem = new MenuItem { Header = "Supprimer le guide" };
-        deleteItem.Click += (_, _) => _guides?.Remove(guide);
-        var menu = new ContextMenu { ItemsSource = new object[] { lockItem, deleteItem } };
+        var guides = _guides!;
+        MenuItem Command(string title, Action run)
+        {
+            var item = new MenuItem { Header = title };
+            item.Click += (_, _) => { if (ReferenceEquals(guides, _guides) && guides.Contains(guide)) run(); };
+            return item;
+        }
+        var items = new List<MenuItem>();
+        if (guide.Symmetry is { } settings)
+        {
+            items.Add(Command("Duplication symétrique…", () => GuideSymmetryRequested?.Invoke(guide)));
+            items.Add(Command(settings.IsLive ? "Désactiver la symétrie active" : "Activer la symétrie active", () =>
+                ChangeGuide("Symétrie active", () => guide.Symmetry = settings,
+                    () => guide.Symmetry = settings with { IsLive = !settings.IsLive })));
+            items.Add(Command("Revenir au mode alignement", () =>
+                ChangeGuide("Guide d’alignement", () => guide.Symmetry = settings, () => guide.Symmetry = null)));
+        }
+        else items.Add(Command("Utiliser comme axe de symétrie", () =>
+        {
+            var previous = guides.FirstOrDefault(item => item.Symmetry != null);
+            var oldSettings = previous?.Symmetry;
+            ChangeGuide("Choisir l’axe de symétrie",
+                () => { guide.Symmetry = null; if (previous != null) previous.Symmetry = oldSettings; },
+                () => { if (previous != null) previous.Symmetry = null; guide.Symmetry = oldSettings ?? new(); });
+        }));
+        items.Add(Command("Renommer…", () => _ = RenameGuide(guide)));
+        items.Add(Command(guide.IsLocked ? "Déverrouiller" : "Verrouiller", () =>
+        {
+            var locked = guide.IsLocked;
+            ChangeGuide("Verrouillage du guide", () => guide.IsLocked = locked, () => guide.IsLocked = !locked);
+        }));
+        items.Add(Command("Supprimer", () =>
+        {
+            var index = guides.IndexOf(guide);
+            ChangeGuide("Supprimer le guide", () => guides.Insert(index, guide), () => guides.Remove(guide));
+        }));
+        var menu = new ContextMenu { ItemsSource = items };
         menu.Open(InteractionSurface);
+        return menu;
+    }
+
+    private void ChangeGuide(string label, Action undo, Action redo)
+    {
+        if (_guideHistory is { } history) history.Push(new UndoableAction(label, undo, redo));
+        else redo();
+    }
+
+    private async System.Threading.Tasks.Task RenameGuide(WorkspaceGuide guide)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner) return;
+        var guides = _guides;
+        var input = new TextBox { Text = guide.Name ?? "", PlaceholderText = guide.DisplayName, MaxLength = GeometryConstants.MaxShapeNameLength };
+        var apply = new Button { Content = "Renommer", IsDefault = true };
+        var cancel = new Button { Content = "Annuler", IsCancel = true };
+        var dialog = new Window
+        {
+            Title = "Renommer le guide", Width = 380, SizeToContent = SizeToContent.Height, CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new StackPanel
+            {
+                Margin = new Thickness(18), Spacing = 12,
+                Children = { input, new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8, Children = { apply, cancel } } }
+            }
+        };
+        apply.Click += (_, _) => dialog.Close(true);
+        cancel.Click += (_, _) => dialog.Close(false);
+        dialog.Opened += (_, _) => { input.Focus(); input.SelectAll(); };
+        WindowUx.Prepare(dialog);
+        if (!await dialog.ShowDialog<bool>(owner) || !ReferenceEquals(guides, _guides) || guides?.Contains(guide) != true) return;
+        var before = guide.Name;
+        var name = input.Text?.Trim();
+        if (string.IsNullOrEmpty(name)) name = null;
+        if (before != name) ChangeGuide("Renommer le guide", () => guide.Name = before, () => guide.Name = name);
     }
 
     public void ZoomIn() => ZoomAtViewportCenter(WheelZoomFactor);
@@ -601,7 +712,7 @@ public partial class CanvasViewportControl : UserControl
 
     private void OnViewportSizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        if (PreserveCenterOnResize && e.PreviousSize.Width > 0 && e.PreviousSize.Height > 0
+        if (_hiddenCamera == null && PreserveCenterOnResize && e.PreviousSize.Width > 0 && e.PreviousSize.Height > 0
             && e.NewSize.Width > 0 && e.NewSize.Height > 0)
         {
             ViewportState.PanBy(new((e.NewSize.Width - e.PreviousSize.Width) / 2,
@@ -1041,15 +1152,33 @@ public partial class CanvasViewportControl : UserControl
             if (!guide.IsVisible) continue;
             var active = ReferenceEquals(guide, _activeGuide) || ReferenceEquals(guide, _draftGuide);
             var hovered = ReferenceEquals(guide, _hoveredGuide);
-            var (start, end) = WorldAxisLine(guide.Orientation == GuideOrientation.Horizontal, guide.PositionMm);
+            var symmetry = guide.Symmetry;
+            var position = ReferenceEquals(guide, _activeGuide) ? _guideDragPosition : guide.PositionMm;
+            var (start, end) = WorldAxisLine(guide.Orientation == GuideOrientation.Horizontal, position);
             InteractionOverlayCanvas.Children.Add(new Line
             {
                 StartPoint = start, EndPoint = end,
-                Stroke = active || hovered ? accentBrush : guide.IsLocked ? lockedBrush : normalBrush,
-                StrokeThickness = active || hovered ? 2 : 1,
-                StrokeDashArray = guide.IsLocked ? new Avalonia.Collections.AvaloniaList<double> { 4, 3 } : null,
+                Stroke = symmetry != null || active || hovered ? accentBrush : guide.IsLocked ? lockedBrush : normalBrush,
+                StrokeThickness = symmetry != null || active || hovered ? 2 : 1,
+                StrokeDashArray = symmetry != null ? [8, 3, 2, 3] : guide.IsLocked ? [4, 3] : null,
                 IsHitTestVisible = false
             });
+            if (symmetry == null && guide.Name == null) continue;
+            var horizontal = start.Y == end.Y;
+            var label = new Border
+            {
+                Background = GetSemanticBrush("ShellSurfaceBrush"), Padding = new Thickness(5, 2), IsHitTestVisible = false,
+                Child = new TextBlock
+                {
+                    Text = symmetry == null ? guide.DisplayName :
+                        $"Axe de symétrie · {guide.DisplayName}" + (symmetry.IsLive ? " · Active" : ""),
+                    Foreground = symmetry == null ? lockedBrush : accentBrush, FontSize = 11,
+                    MaxWidth = 370, TextTrimming = TextTrimming.CharacterEllipsis
+                }
+            };
+            Canvas.SetLeft(label, horizontal ? 8 : start.X + 5);
+            Canvas.SetTop(label, horizontal ? start.Y + 4 : 8);
+            InteractionOverlayCanvas.Children.Add(label);
         }
     }
 

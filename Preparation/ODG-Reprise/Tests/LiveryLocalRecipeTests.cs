@@ -36,6 +36,7 @@ public sealed class LiveryLocalRecipeTests(LiveryRecipeTestSession runtime) : IC
             var technical = new Layer("Guide officiel Peugeot 306 Maxi") { IsLocked = true };
             technical.AddShape(new ImageShape(guide, center) { IsLocked = true });
             var decoration = document.ActiveLayer;
+            if (!lot010) decoration.ExportVisibility = true;
             document.AddLayer(technical);
             for (var i = 0; i < 6; i++)
             {
@@ -95,7 +96,7 @@ public sealed class LiveryLocalRecipeTests(LiveryRecipeTestSession runtime) : IC
         var path = Path.Combine(output, title + ".odl");
         await store.SaveAsync(path, snapshot, null, timeout.Token);
         var reopened = (await store.LoadAsync(path, timeout.Token)).Project;
-        Assert.Equal(lot010 ? 4 : 3, reopened.SchemaVersion);
+        Assert.Equal(lot010 ? 4 : 6, reopened.SchemaVersion);
         var project = reopened.Document.Livery!;
         Assert.Equal("Peugeot306IIMaxi", project.Vehicle);
         var gameFolder = Environment.GetEnvironmentVariable("ODL_REFERENCE_ACR_ROOT")!;
@@ -129,6 +130,71 @@ public sealed class LiveryLocalRecipeTests(LiveryRecipeTestSession runtime) : IC
             LiveryDelivery.VerifyExport(target.Path,package);
             File.WriteAllText(Path.Combine(output,"installation-isolee.txt"),target.Path);
         }
+    }
+
+    [Fact]
+    public async Task WritePorscheCupRecipeFromGiantsGuide()
+    {
+        var output = Environment.GetEnvironmentVariable("ODL_PMR_CUP_RECIPE");
+        if (output == null) return;
+        const string title = "ODL 992 - Repères";
+        const string stem = "Porsche_911_GT3_Cup_2022";
+        var guide = LiveryTextures.ReadPng(Path.Combine(PmrLivery.Resources,"UV-2.4",stem+".png"));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        var snapshot = await runtime.Session.Dispatch(() =>
+        {
+            using var fixture = new LiveryRecipeTestWindow();
+            var doc = (Document)fixture.Model.Document;
+            doc.Title = title;
+            var size = 4096 * 25.4 / 96;
+            doc.PageBounds = new(0,0,size,size);
+            var art = doc.ActiveLayer;
+            art.Name = "Repères de carrosserie";
+            art.ExportVisibility = true;
+            var uv = new Layer("Guide GIANTS 2.4 · 911 GT3 Cup") { IsLocked = true };
+            uv.AddShape(new ImageShape(guide,new Point(size/2,size/2)) { IsLocked=true });
+            doc.AddLayer(uv);
+            doc.Livery = new LiveryProject("pmr",PmrLivery.Porsche,"992 Trophy",stem,4096,4096,
+                uv.Id,null,null,true,[],null,[],guide.ContentKey,null,null,BaseColor:"#15314B");
+            void Fill(ShapeBase shape, string color)
+            {
+                shape.VisualStyle.FillEnabled = true;
+                shape.VisualStyle.FillColor = VectorColor.Parse(color);
+                shape.VisualStyle.Stroke.IsEnabled = false;
+                art.AddShape(shape);
+            }
+            Point At(double x, double y) => new(size*x,size*y);
+            Fill(new RectangleShape(At(.5,.5),size,size),"#15314B");
+            Fill(new PathShape([At(.50,.218), At(.54,.249), At(.513,.249), At(.513,.285),
+                At(.487,.285), At(.487,.249), At(.46,.249)],true),"#FFB52C");
+            foreach (var (diameter,color) in new[] { (.106,"#F8F3DE"),(.069,"#15314B"),(.033,"#FFB52C") })
+                Fill(new EllipseShape(ShapeType.Ellipse,At(.50,.55),size*diameter,size*diameter*2/3),color);
+            Fill(new RectangleShape(At(.185,.493),size*.096,size*.018),"#42DDD1");
+            Fill(new RectangleShape(At(.813,.478),size*.096,size*.018),"#FA7257");
+            Fill(new RectangleShape(At(.813,.508),size*.096,size*.018),"#FA7257");
+            doc.Livery.Validate();
+            return OdlGraphMapper.Capture(doc);
+        }, timeout.Token);
+        var path = Path.Combine(output,"ODL-992-Reperes.odl");
+        var store = new OdlFileStore();
+        await store.SaveAsync(path,snapshot,null,timeout.Token);
+        var loaded = (await store.LoadAsync(path,timeout.Token)).Project.Document;
+        var paint = await runtime.Session.Dispatch(() =>
+        {
+            using var fixture = new LiveryRecipeTestWindow();
+            object?[] args = [loaded,loaded.Livery!,new PmrProfile(),null,null,null];
+            var prepare = typeof(MainWindow).GetMethod("PrepareLiveryPaint",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            Assert.Empty(Assert.IsType<List<string>>(prepare.Invoke(fixture.Window,args)));
+            return Assert.IsType<byte[]>(args[4]);
+        },timeout.Token);
+        var package = PmrLivery.Create(PmrLivery.Porsche,loaded.OdlId,title,paint);
+        var zip = Path.Combine(output,package.FileName);
+        File.WriteAllBytes(zip,package.Bytes);
+        var reread = PmrLivery.Open(zip)!;
+        Assert.Equal(PmrLivery.Porsche, Assert.Single(reread.Skins).Vehicle);
+        var received = PmrLivery.Open(Path.Combine(PmrLivery.Resources,"PMR1_Glasurit_54.zip"))!;
+        Assert.Equal(PmrLivery.Porsche,Assert.Single(received.Skins).Vehicle);
     }
 
     [Fact]

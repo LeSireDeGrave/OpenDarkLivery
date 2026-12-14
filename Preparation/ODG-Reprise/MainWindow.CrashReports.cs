@@ -23,6 +23,7 @@ public partial class MainWindow
         this.FindControl<MenuItem>("CrashReportMenu")!.Command = command;
         Opened += (_, _) =>
         {
+            if (_workshopShown || _workshops.Pages.Count > 1) return;
             Diagnostics?.Record(DiagnosticEvent.Ready);
             command.RaiseCanExecuteChanged();
             Dispatcher.UIThread.Post(async () =>

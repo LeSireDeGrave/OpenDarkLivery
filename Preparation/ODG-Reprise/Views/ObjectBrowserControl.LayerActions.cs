@@ -223,7 +223,13 @@ public partial class ObjectBrowserControl
             Add("Déplacer vers le calque suivant", () => browser.MoveShapeToAdjacentLayer(shape.Shape, 1), !shape.IsVehicleResource && shape.CanMoveToNextLayer);
             if (shape.Shape is IGroupShape objectGroup)
                 Add(shape.IsExpanded ? "Réduire le groupe" : "Développer le groupe", () => browser.ToggleGroup(objectGroup));
-            if (shape.Shape is LinkedCloneShape clone) Add("Sélectionner la source", () => SelectCloneSourceRequested?.Invoke(clone.Source));
+            if (shape.Shape is LinkedCloneShape clone)
+            {
+                Add("Sélectionner la source", () => SelectCloneSourceRequested?.Invoke(clone.Source));
+                if (clone.IsGuideClone)
+                    Add("Réinitialiser la symétrie", () => ResetCloneSymmetryRequested?.Invoke(clone),
+                        LinkedCloneService.CanResetSymmetry(browser.Document, clone));
+            }
         }
         Add("Isoler les calques sélectionnés", () => browser.IsolateLayers(SelectedLayers()), SelectedLayers().Length > 0);
         Add("Restaurer les visibilités précédentes", browser.RestoreVisibility, browser.CanRestoreVisibility);

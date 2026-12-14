@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using System.Reflection;
-using Avalonia;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
@@ -10,31 +10,12 @@ using OpenDarkLivery.Candidate.Views;
 
 namespace OpenDarkLivery.Candidate.Tests;
 
-public sealed class LiveryRecipeTestApplication : App
+public sealed class LiveryRecipeTestSession
 {
-    public override void Initialize()
-    {
-        var resources = typeof(App).GetMethod("!XamlIlPopulateTrampoline",
-            BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)
-            ?? throw new InvalidOperationException("The production Avalonia resources could not be loaded.");
-        resources.Invoke(null, [this]);
-        SetLanguage("fr");
-        RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
-    }
-
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<LiveryRecipeTestApplication>()
-        .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().WithInterFont();
+    internal HeadlessUnitTestSession Session => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(LiveryRecipeTestSession).Assembly);
 }
 
-public sealed class LiveryRecipeTestSession : IDisposable
-{
-    internal HeadlessUnitTestSession Session { get; } = HeadlessUnitTestSession.StartNew(
-        typeof(LiveryRecipeTestApplication),AvaloniaTestIsolationLevel.PerTest);
-
-    public void Dispose() => Session.Dispose();
-}
-
-internal sealed class LiveryRecipeTestWindow : IDisposable
+internal sealed class LiveryRecipeTestWindow : IDisposable, IAsyncDisposable
 {
     internal MainWindow Window { get; } = new() { WindowState = WindowState.Normal, Width = 1400, Height = 1000 };
     internal MainWindowViewModel Model => (MainWindowViewModel)Window.DataContext!;
@@ -55,5 +36,12 @@ internal sealed class LiveryRecipeTestWindow : IDisposable
     {
         Window.Close();
         Dispatcher.UIThread.RunJobs();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Dispose();
+        var recoveryWrite = typeof(MainWindow).GetField("_recoveryWrite", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        await (Task)recoveryWrite.GetValue(Window)!;
     }
 }

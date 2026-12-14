@@ -465,7 +465,7 @@
                         </Grid>
                     </StackPanel>
                     <StackPanel IsVisible="{Binding ShowsRotation}" IsEnabled="{Binding CanChangeRotation}" Spacing="8">
-                        <TextBlock Text="ROTATION"
+                        <TextBlock Text="{Binding RotationHeading}"
                                    FontWeight="Bold"
                                    Margin="0,8,0,0"
                                    Foreground="{DynamicResource PrimaryTextBrush}" />
