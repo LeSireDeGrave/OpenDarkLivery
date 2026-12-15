@@ -32,6 +32,20 @@ internal static class RallyDelivery
         return new(folder, owner, ReadOwnedPackage(folder, owner));
     }
 
+    internal static void PreserveWindow(Target target, Dictionary<string, byte[]> files, bool supplied)
+    {
+        const string name = RallyMaterialFiles.WindowAlbedo;
+        if (supplied || !AssettoCorsaRallyProfile.SupportsBanner(target.Owner.Vehicle)
+            || target.Files?.GetValueOrDefault(name) is not string expected) return;
+        var path = Path.Combine(target.Path, name);
+        if (LiveryDelivery.Fingerprint(path) != expected)
+            throw new IOException("Le vitrage installé a changé. Relancez la vérification.");
+        var bytes = File.ReadAllBytes(path);
+        if (Convert.ToHexString(SHA256.HashData(bytes)) != expected)
+            throw new IOException("Le vitrage installé a changé pendant sa lecture.");
+        files[name] = RallyMaterialFiles.Prepare(name, bytes, png: false);
+    }
+
     internal static string? Install(string vehicleDirectory, Target target, IReadOnlyDictionary<string, byte[]> files)
     {
         if (!CoreFiles.All(files.ContainsKey) || files.Keys.Any(name => !ManagedFiles.Contains(name, StringComparer.Ordinal)))

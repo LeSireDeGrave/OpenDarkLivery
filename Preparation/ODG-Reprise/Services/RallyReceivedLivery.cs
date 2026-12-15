@@ -97,8 +97,7 @@ internal sealed class RallyReceivedLivery
         foreach (var name in Textures)
             if (item.Files.TryGetValue(name, out var data))
                 result.Add(name, RallyMaterialFiles.Prepare(name, data, data.AsSpan().StartsWith(new byte[]{137,80,78,71})));
-        if (vehicle == "Peugeot306IIMaxi" && !result.ContainsKey(RallyMaterialFiles.WindowAlbedo))
-            result.Add(RallyMaterialFiles.WindowAlbedo, AssettoCorsaRallyProfile.EncodeNeutralWindow());
+        AssettoCorsaRallyProfile.CompleteWindows(vehicle, result);
         var json = item.Files.GetValueOrDefault("livery.json") ?? "{}"u8.ToArray();
         using var settings = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 5, AllowDuplicateProperties = false });
         Validate(settings.RootElement);
