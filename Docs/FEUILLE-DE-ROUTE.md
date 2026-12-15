@@ -39,7 +39,7 @@ Project Motor Racing porte à six le nombre de simulateurs qualifiés. Le propri
 
 ## Qualification et livraison
 
-- **ODL-PERFORMANCE-CLONES-001 — À planifier.** Diagnostiquer la RAM privée, la rétention après fermeture et la cadence du canevas à forte charge. En 001E, à 128 clones, le P95 entre trames passe de 128,35 à 85,02 ms et celui de la propagation de 5,96 à 1,15 ms. Le relevé final indique 1 269 Mio de RAM privée en activité et 739 Mio après fermeture. Reprendre les mesures sur des processus indépendants aux paliers 1, 16, 64 et 128, avec le partage du raster, la fidélité graphique, la suppression et l’historique comme contrôles. Ces paliers servent à la mesure. Développement reporté à un lot distinct. [Mesures et réserves 001E](ODL-UX-SYMETRIE-001E.md#performances)
+- **[ODL-PERFORMANCE-CLONES-001](ODL-PERFORMANCE-CLONES-001.md) — Installé le 15 décembre 2026.** Les sept paliers de 0 à 256 clones ont été exercés. À 128 clones, le P95 passe de 38,90 à 23,54 ms et la mémoire privée de 1 293 à 457 Mio. À poursuivre, le coût de propagation à chaud et la réutilisation des projections en translation pour viser 16,67 ms au P95. Les paliers restent des charges de qualification.
 - Maintenir une installation de référence et des recettes reproductibles. Les composants externes restent facultatifs.
 
 La qualification conditionne la publication de la V1. La feuille de route ne fixe aucune date de publication.

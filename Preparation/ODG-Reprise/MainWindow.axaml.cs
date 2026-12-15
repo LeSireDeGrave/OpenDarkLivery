@@ -272,6 +272,7 @@ public partial class MainWindow : Window
         if (_userFontLibrary != null)
             _userFontLibrary.Changed -= OnUserFontLibraryChanged;
         _objectBrowser?.Dispose();
+        _cloneVisuals.Clear();
         _shapeProperties?.Dispose();
         if (_viewModel != null)
         {
@@ -3352,7 +3353,8 @@ public partial class MainWindow : Window
 
         if (shape is ITextShape textShape)
         {
-            var resolved = TextFontResolver.Resolve(textShape.FontFamilyName);
+            var pass = renderText == null ? _drawingTextPass : null;
+            var resolved = pass?.Resolve(textShape.FontFamilyName) ?? TextFontResolver.Resolve(textShape.FontFamilyName);
             // DrawingCanvas est exprimé en millimètres monde avant sa transformation
             // pixels/mm. Avalonia mesure en DIP : on lui fournit donc ici la valeur
             // numérique équivalente en mm, et DesiredSize reste dans ce même repère.
@@ -3366,7 +3368,8 @@ public partial class MainWindow : Window
                 Opacity = isEditing ? 1 : textShape.VisualStyle.Opacity
             };
             if (isEditing) _inlineTextVisual = text;
-            text.Measure(Avalonia.Size.Infinity);
+            if (pass == null) text.Measure(Avalonia.Size.Infinity);
+            else pass.Measure(text);
             var measured = text.DesiredSize;
             text.Width = Math.Max(measured.Width, fontSizeMm * .25);
             text.Height = Math.Max(measured.Height, fontSizeMm);
@@ -3733,6 +3736,8 @@ public partial class MainWindow : Window
         group.Children.Add(path);
     }
 
+    private VectorTextControl.LayoutPass? _drawingTextPass;
+
     private void RedrawShapes()
     {
         if (_resizePreview != null) { RefreshResizePreviewOverlay(); return; }
@@ -3749,7 +3754,10 @@ public partial class MainWindow : Window
 
         using (new LinkedCloneReadScope())
         {
-            SynchronizeDrawingVisuals(selectionRect);
+            var previous = _drawingTextPass;
+            _drawingTextPass = new();
+            try { SynchronizeDrawingVisuals(selectionRect); }
+            finally { _drawingTextPass = previous; }
             PublishPointerIndex();
         }
         DrawActiveGroupIndicator();

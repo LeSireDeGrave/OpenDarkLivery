@@ -155,8 +155,36 @@ public partial class MainWindow
         return saved.FillRule==compound.FillRule && saved.Version==compound.GeometryRevision;
     }
 
+    private sealed record CloneVisual(GroupShape Projection, DocumentAffine Matrix, Control Control,
+        (string Name, ResolvedTextFont Font)[] Fonts);
+    private readonly Dictionary<LinkedCloneShape, CloneVisual> _cloneVisuals = new();
+
+    private Control? CloneGroupControl(LinkedCloneShape clone, GroupShape group, VectorTextControl.LayoutPass pass)
+    {
+        // A source edit replaces the projection. A local or ancestor transform
+        // can instead move that same instance, so compare its placement as well.
+        if (_cloneVisuals.TryGetValue(clone, out var saved) && ReferenceEquals(saved.Projection, group)
+            && saved.Matrix == group.DocumentTransform && saved.Control.Parent == DrawingCanvas
+            && saved.Fonts.All(pair => pair.Font == pass.Resolve(pair.Name)))
+            return saved.Control;
+
+        var control = CreateShapeControl(clone);
+        _cloneVisuals.Remove(clone);
+        if (control != null && group.Children.All(child => !child.VisualStyle.Shadow.Enabled &&
+            child.VisualStyle.StainedGlass == null && child is
+                (ImageShape { Link: null } or TextShape { PathBinding: null } or RectangleShape or TriangleShape)))
+        {
+            var fonts = group.Children.OfType<TextShape>().Select(text => text.FontFamilyName)
+                .Distinct().Select(name => (name, pass.Resolve(name))).ToArray();
+            _cloneVisuals.Add(clone, new(group, group.DocumentTransform, control, fonts));
+        }
+        return control;
+    }
+
     private Control? RetainedShapeControl(IShape shape)
     {
+        if (shape is LinkedCloneShape clone && _drawingTextPass is { } pass && clone.Materialize() is GroupShape group)
+            return CloneGroupControl(clone, group, pass);
         if (shape is not (PathShape or CompoundPathShape) || shape.VisualStyle.StainedGlass != null)
             return CreateShapeControl(shape, null, shape is IGroupShape ? IsArtworkNodeVisible : null);
         var path=(ITypedPathShape)shape;
@@ -287,6 +315,8 @@ public partial class MainWindow
         OpenDarkLivery.Candidate.Views.DocumentImageControl.Compose(desired);
         foreach (var path in _pathVisuals.Keys.Where(path => !paths.Contains(path)).ToArray()) _pathVisuals.Remove(path);
         var keep = desired.ToHashSet();
+        foreach (var pair in _cloneVisuals.ToArray())
+            if (!keep.Contains(pair.Value.Control)) _cloneVisuals.Remove(pair.Key);
         foreach (var control in DrawingCanvas.Children.ToArray())
             if (!keep.Contains(control) && control != selectionRect && control != _inlineTextEditor &&
                 control != _creationPreview && !_pathInteractionVisuals.Owns(control))

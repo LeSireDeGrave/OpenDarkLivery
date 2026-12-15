@@ -84,7 +84,7 @@ public sealed class LinkedCloneShape : IShape
     public DocumentAffine DocumentTransform { get => AffineGeometry.GetTransform(this); set => AffineGeometry.SetTransform(this, value); }
     public Guid Id { get; }
     public Guid SourceId { get; }
-    public IShape Source => (_resolve(SourceId) ?? CloneSourceResolutionScope.Find(SourceId)) is { } source && LinkedCloneService.SupportsSource(source)
+    public IShape Source => (_resolve(SourceId) ?? CloneSourceResolutionScope.Find(SourceId)) is { } source && LinkedCloneReadScope.Supports(source)
         ? source : throw new InvalidDataException($"Source du clone {Name} absente, imbriquée ou invalide : {SourceId}.");
     public CloneTransform Transform { get => _transform; internal set { value.Validate(); _transform = value; } }
     public string Name { get; set; }
@@ -209,7 +209,7 @@ public sealed class LinkedCloneShape : IShape
         var state = LinkedCloneReadScope.SourceState(source);
         if (Transform.GuidePlacement is { } guidePlacement)
         {
-            if (_rendered == null || _sourceState == null || !_sourceState.StateEquals(state))
+            if (_rendered == null || _sourceState == null || !LinkedCloneReadScope.Unchanged(_sourceState, state))
             {
                 _rendered = CopyProjection(source, Id);
                 _sourceState = state;
@@ -242,7 +242,7 @@ public sealed class LinkedCloneShape : IShape
         }
         if (source is IGroupShape)
         {
-            if (_rendered == null || _sourceState == null || !_sourceState.StateEquals(state))
+            if (_rendered == null || _sourceState == null || !LinkedCloneReadScope.Unchanged(_sourceState, state))
             {
                 _rendered = CopyProjection(source, Id);
                 _sourceState = state;
@@ -258,7 +258,7 @@ public sealed class LinkedCloneShape : IShape
             _rendered.IsFlattened = IsFlattened;
             return _rendered;
         }
-        if (_rendered == null || _renderTransform != Transform || _sourceState == null || !_sourceState.StateEquals(state))
+        if (_rendered == null || _renderTransform != Transform || _sourceState == null || !LinkedCloneReadScope.Unchanged(_sourceState, state))
         {
             var copy = source.Clone(); copy.DocumentTransform = DocumentAffine.Identity; copy.IsLocked = false; copy.ResetRotationPivot();
             copy.Rotate(-source.RotationDegrees); copy.MoveTo(0, 0);

@@ -12,6 +12,26 @@ internal sealed class LinkedCloneReadScope : IDisposable
     private readonly Dictionary<IShape, IShapeStateSnapshot> _states = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<IShape, ShapeBounds> _bounds = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<LinkedCloneShape, IShape> _projections = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<IShape, bool> _supported = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<IShapeStateSnapshot, bool> _unchanged = new(ReferenceEqualityComparer.Instance);
+
+    internal static bool Supports(IShape source)
+    {
+        if (_current == null) return LinkedCloneService.SupportsSource(source);
+        if (!_current._supported.TryGetValue(source, out var valid))
+            _current._supported.Add(source, valid = LinkedCloneService.SupportsSource(source));
+        return valid;
+    }
+
+    internal static bool Unchanged(IShapeStateSnapshot previous, IShapeStateSnapshot current)
+    {
+        if (_current == null || !ReferenceEquals(previous.Shape, current.Shape))
+            return previous.StateEquals(current);
+        // SourceState captures exactly one current state per source in this scope.
+        if (!_current._unchanged.TryGetValue(previous, out var equal))
+            _current._unchanged.Add(previous, equal = previous.StateEquals(current));
+        return equal;
+    }
 
     internal LinkedCloneReadScope() => _current = this;
 

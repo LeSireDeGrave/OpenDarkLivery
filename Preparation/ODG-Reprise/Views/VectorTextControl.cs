@@ -32,6 +32,52 @@ internal sealed class VectorTextControl : Control
     private Matrix _pathWorldToLocal;
     internal TextPathLayout? PathLayout => _pathLayout;
 
+    // Only the local, read-only outlines are common. Placement, brushes and
+    // selection belong to the individual control. Drop the index after drawing.
+    internal sealed class LayoutPass
+    {
+        private readonly Dictionary<string, ResolvedTextFont> _fonts = new();
+        private readonly Dictionary<LayoutKey, VectorTextControl> _layouts = new();
+
+        internal ResolvedTextFont Resolve(string name)
+        {
+            if (!_fonts.TryGetValue(name, out var font))
+                _fonts.Add(name, font = TextFontResolver.Resolve(name));
+            return font;
+        }
+
+        internal void Measure(VectorTextControl control)
+        {
+            if (control._inputBackend == null &&
+                control._text is TextShape { PathBinding: null, OdlV1Box: null } text &&
+                TextSpacingLayout.IsDefault(text))
+            {
+                var key = new LayoutKey(control._fontFamily, text.Content, text.FontSize,
+                    text.IsBold, text.IsItalic, text.TextAlignment, OutlineInflation(text),
+                    DecorationRenderPlan(text), CultureInfo.CurrentCulture);
+                text.PathVisualState = null;
+                if (_layouts.TryGetValue(key, out var first))
+                {
+                    control._geometry = first._geometry;
+                    control._highlightGeometry = first._highlightGeometry;
+                    control._layoutSize = first._layoutSize;
+                    control._padding = first._padding;
+                    control._decorationSegments = first._decorationSegments;
+                    control.ReferenceMetrics = first.ReferenceMetrics;
+                }
+                else _layouts.Add(key, control);
+                control._fixedLayout = true;
+            }
+            control.Measure(Size.Infinity);
+        }
+
+        private readonly record struct LayoutKey(FontFamily Family, string Content, double Size,
+            bool Bold, bool Italic, TextHorizontalAlignment Alignment, double Padding,
+            TextDecorationRenderPlan Decorations, CultureInfo Culture);
+    }
+
+    private bool _fixedLayout;
+
     public VectorTextControl(ITextShape text, FontFamily fontFamily, TextBox? inputBackend = null,
         IBrush? editingForeground = null, IBrush? selectionBrush = null)
     {
@@ -47,7 +93,7 @@ internal sealed class VectorTextControl : Control
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        BuildGeometry();
+        if (!_fixedLayout || ReferenceMetrics == null) BuildGeometry();
         if (_text is TextShape { OdlV1Box: { } box }) return new Size(box.Width, box.Height);
         return new Size(
             Math.Max(_layoutSize.Width + _padding * 2,

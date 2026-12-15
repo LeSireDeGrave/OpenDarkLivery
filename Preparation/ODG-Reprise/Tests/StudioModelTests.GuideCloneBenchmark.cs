@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -106,7 +107,12 @@ public sealed partial class StudioModelTests
                     var projections = clones.Select(clone => clone.Materialize()).ToArray();
                     var visuals = ImageControls();
                     var previousFrame = await Frame();
-                    for (int step = 0; step < 24; step++)
+                    using var process = Process.GetCurrentProcess();
+                    var cpu = process.TotalProcessorTime;
+                    var elapsed = Stopwatch.StartNew();
+                    var total = GC.GetTotalAllocatedBytes(true);
+                    object? cold = null;
+                    for (int step = 0; step < 101; step++)
                     {
                         var started = Stopwatch.GetTimestamp();
                         var allocated = GC.GetAllocatedBytesForCurrentThread();
@@ -132,22 +138,80 @@ public sealed partial class StudioModelTests
                         var frame = await Frame();
                         if (frame > previousFrame) intervals.Add((frame - previousFrame).TotalMilliseconds);
                         previousFrame = frame;
+                        if (step == 0)
+                        {
+                            cold = new { memory = Memory(false), frameMs = intervals.Single(), propagationMs = propagation.Single(),
+                                redrawMs = redrawTimes.Single(), projectionBytes, redrawBytes };
+                            propagation.Clear();
+                            redrawTimes.Clear();
+                            intervals.Clear();
+                            projectionBytes = redrawBytes = rebuiltProjections = replacedVisuals = 0;
+                            process.Refresh();
+                            cpu = process.TotalProcessorTime;
+                            elapsed.Restart();
+                            total = GC.GetTotalAllocatedBytes(true);
+                        }
                     }
-                    Assert.NotEmpty(intervals);
-                    var timer = Stopwatch.StartNew();
-                    var graph = OdlGraphMapper.Capture(document);
-                    Assert.Single(graph.Scene.Resources);
-                    using (var stream = File.Create(path)) OdlArchive.Write(stream, graph);
-                    var save = timer.Elapsed.TotalMilliseconds;
-                    long bytes = new FileInfo(path).Length;
-                    timer.Restart();
-                    using (var stream = File.OpenRead(path))
-                        Assert.Equal(count, LinkedCloneService.Leaves(OdlArchive.Read(stream).Document).OfType<LinkedCloneShape>().Count());
-                    var reopen = timer.Elapsed.TotalMilliseconds;
-                    using var process = Process.GetCurrentProcess();
+                    var allocatedBytes = GC.GetTotalAllocatedBytes(true) - total;
                     process.Refresh();
-                    var gpu = await GpuMemory(process.Id);
+                    var cpuPercent = (process.TotalProcessorTime - cpu).TotalMilliseconds * 100 /
+                        (elapsed.Elapsed.TotalMilliseconds * Environment.ProcessorCount);
                     var active = Memory(false);
+                    Assert.NotEmpty(intervals);
+                    double firstSave = 0, firstReopen = 0, save = 0, reopen = 0;
+                    long bytes = 0;
+                    for (var pass = 0; pass < 2; pass++)
+                    {
+                        var timer = Stopwatch.StartNew();
+                        var graph = OdlGraphMapper.Capture(document);
+                        Assert.Single(graph.Scene.Resources);
+                        using (var stream = File.Create(path)) OdlArchive.Write(stream, graph);
+                        save = timer.Elapsed.TotalMilliseconds;
+                        bytes = new FileInfo(path).Length;
+                        timer.Restart();
+                        using (var stream = File.OpenRead(path))
+                            Assert.Equal(count, LinkedCloneService.Leaves(OdlArchive.Read(stream).Document).OfType<LinkedCloneShape>().Count());
+                        reopen = timer.Elapsed.TotalMilliseconds;
+                        if (pass == 0) (firstSave, firstReopen) = (save, reopen);
+                    }
+                    // CIM can take longer than the entire timed series. Keep animating
+                    // in a separate pass so the query samples an active compositor.
+                    var gpuTask = GpuMemory(process.Id);
+                    int extraFrames = 0;
+                    while (!gpuTask.IsCompleted)
+                    {
+                        master.Translate(.4, 0);
+                        redraw();
+                        await Frame();
+                        master.Translate(-.4, 0);
+                        redraw();
+                        await Frame();
+                        extraFrames += 2;
+                    }
+                    var gpu = await gpuTask;
+                    var project = new LiveryProject("acr", "Peugeot306IIMaxi", "Kit Car", "Peugeot306IIMaxi_Body",
+                        1440, 960, Guid.Empty, null, null, true, [], null, [], pixels.ContentKey, null, null);
+                    var texture = editor.CaptureLiveryPaint(document, project, null, 1440, 960,
+                        preserveAlpha: true, applyUvPadding: false);
+                    Assert.True(texture.Distinct().Count() > 16);
+                    var textureSha256 = Convert.ToHexString(SHA256.HashData(texture));
+                    if (Environment.GetEnvironmentVariable("ODL_CLONE_CHECK_REUSE") == "1" && count > 0)
+                    {
+                        redraw();
+                        var stable = ImageControls();
+                        redraw();
+                        Assert.Equal(count, ImageControls().Count(stable.Contains));
+                        clones[0].Rotate(13);
+                        redraw();
+                        Assert.Equal(count - 1, ImageControls().Count(stable.Contains));
+                        master.VisualStyle.Opacity = .65;
+                        redraw();
+                        Assert.DoesNotContain(ImageControls(), stable.Contains);
+                        master.VisualStyle.Opacity = 1;
+                        clones[0].Rotate(-13);
+                    }
+                    if (Environment.GetEnvironmentVariable("ODL_CLONE_CYCLES") == "1")
+                        await CheckCycles(editor, document, path, output);
                     object? release = null;
                     if (configuredCount != null)
                     {
@@ -186,7 +250,9 @@ public sealed partial class StudioModelTests
                     }
                     measurements.Add(new
                     {
-                        clones = count, active.PrivateRamBytes, active.WorkingSetBytes, active.ManagedBytes,
+                        clones = count, textureSha256, cold, firstSave, firstReopen, allocatedBytes, cpuPercent, gpuPercent = gpu?.Load, extraFrames,
+                        active.PrivateRamBytes, active.WorkingSetBytes, active.ManagedBytes, active.Handles, active.CommittedHeap, active.Gdi, active.UserObjects,
+                        frameP99Ms = Percentile(intervals, .99), frames = intervals.Count,
                         dedicatedVramBytes = gpu?.Dedicated, sharedGpuBytes = gpu?.Shared,
                         frameMedianMs = Percentile(intervals, .50), frameP95Ms = Percentile(intervals, .95),
                         propagationMedianMs = Percentile(propagation, .50), propagationP95Ms = Percentile(propagation, .95),
@@ -210,7 +276,72 @@ public sealed partial class StudioModelTests
         }
     }
 
-    private sealed record CloneMemorySample(long PrivateRamBytes, long WorkingSetBytes, long ManagedBytes);
+    private static async Task CheckCycles(MainWindow owner, Document original, string path, string output)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var tabs = new List<WeakReference>();
+        var documents = new List<WeakReference>();
+        var removed = new List<WeakReference>();
+        var samples = new List<object>();
+        var initial = original.ActiveLayer.Shapes.ToArray();
+        for (int i = 1; i <= 20; i++)
+        {
+            await Cycle();
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            await Task.Delay(100);
+            var memory = Memory(true);
+            samples.Add(new { cycle = i, memory, windows = tabs.Count(w => w.IsAlive),
+                documents = documents.Count(w => w.IsAlive), clones = removed.Count(w => w.IsAlive) });
+            File.WriteAllText(Path.Combine(output, "cycles.json"), JsonSerializer.Serialize(samples));
+            Assert.Equal(initial, original.ActiveLayer.Shapes.ToArray());
+        }
+        Assert.DoesNotContain(tabs.Take(19), w => w.IsAlive);
+        Assert.DoesNotContain(documents.Take(19), w => w.IsAlive);
+        Assert.DoesNotContain(removed.Take(19), w => w.IsAlive);
+
+        async Task Cycle()
+        {
+            var tab = (MainWindow)typeof(MainWindow).GetMethod("NewWorkshopTab", flags)!.Invoke(owner, [true])!;
+            tabs.Add(new(tab));
+            tab.OdlConfirmForTests = (_, _) => Task.FromResult(true);
+            await (Task)typeof(MainWindow).GetMethod("OpenOdlProjectAsync", flags)!.Invoke(tab, [path])!;
+            var doc = (Document)((MainWindowViewModel)tab.DataContext!).Document;
+            documents.Add(new(doc));
+            Assert.NotSame(original, doc);
+            var source = Assert.Single(doc.ActiveLayer.Shapes.OfType<GroupShape>());
+            var guide = Assert.Single(doc.Guides);
+            new GuideDuplication(doc, guide, guide.Symmetry!, [source]).Apply(_ => { });
+            var clone = Assert.IsType<LinkedCloneShape>(doc.ActiveLayer.Shapes[1]);
+            removed.Add(new(clone));
+            var projection = clone.Materialize();
+            source.Translate(.75, 0);
+            Assert.NotSame(projection, clone.Materialize());
+            clone.Rotate(17);
+            var bounds = clone.GetWorldBounds();
+            Assert.True(LinkedCloneService.Delete(doc, [clone], CloneSourceDeletion.DeleteClones));
+            doc.History.Undo();
+            Assert.Contains(clone, doc.ActiveLayer.Shapes);
+            Assert.Equal(bounds, clone.GetWorldBounds());
+            doc.History.Redo();
+            Assert.DoesNotContain(clone, doc.ActiveLayer.Shapes);
+            var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            tab.Closed += (_, _) => closed.TrySetResult();
+            tab.Close();
+            if (!closed.Task.IsCompleted)
+            {
+                var dialog = Assert.Single(tab.OwnedWindows, w => w.Name == "SaveChangesDialog");
+                var discard = Assert.Single(dialog.GetVisualDescendants().OfType<Button>(), b => b.Name == "SaveChangesDontSave");
+                discard.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            }
+            await closed.Task.WaitAsync(TimeSpan.FromSeconds(8));
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern int GetGuiResources(IntPtr process, int flags);
+
+    private sealed record CloneMemorySample(long PrivateRamBytes, long WorkingSetBytes, long ManagedBytes,
+        int Handles, long CommittedHeap, int Gdi, int UserObjects);
 
     private static CloneMemorySample Memory(bool collect)
     {
@@ -220,7 +351,8 @@ public sealed partial class StudioModelTests
             GC.WaitForPendingFinalizers();
         }
         using var process = Process.GetCurrentProcess();
-        return new(process.PrivateMemorySize64, process.WorkingSet64, GC.GetTotalMemory(collect));
+        return new(process.PrivateMemorySize64, process.WorkingSet64, GC.GetTotalMemory(collect), process.HandleCount,
+            GC.GetGCMemoryInfo().TotalCommittedBytes, GetGuiResources(process.Handle, 0), GetGuiResources(process.Handle, 1));
     }
 
     private static double Percentile(List<double> values, double fraction)
@@ -229,7 +361,7 @@ public sealed partial class StudioModelTests
         return values[(int)Math.Ceiling(values.Count * fraction) - 1];
     }
 
-    private static async Task<(long Dedicated, long Shared)?> GpuMemory(int id)
+    private static async Task<(long Dedicated, long Shared, long Load)?> GpuMemory(int id)
     {
         using var sample = new Process
         {
@@ -240,7 +372,7 @@ public sealed partial class StudioModelTests
         };
         sample.StartInfo.ArgumentList.Add("-NoProfile");
         sample.StartInfo.ArgumentList.Add("-Command");
-        sample.StartInfo.ArgumentList.Add($"$m = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory -ErrorAction Stop | Where-Object Name -Like 'pid_{id}_*'; if ($m) {{ '{{0}} {{1}}' -f [long](($m | Measure-Object DedicatedUsage -Sum).Sum), [long](($m | Measure-Object SharedUsage -Sum).Sum) }}");
+        sample.StartInfo.ArgumentList.Add($"$g = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine | Where-Object Name -Like 'pid_{id}_*'; $m = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory -ErrorAction Stop | Where-Object Name -Like 'pid_{id}_*'; if ($m) {{ '{{0}} {{1}} {{2}}' -f [long](($m | Measure-Object DedicatedUsage -Sum).Sum), [long](($m | Measure-Object SharedUsage -Sum).Sum), [long](($g | Measure-Object UtilizationPercentage -Maximum).Maximum) }}");
         sample.Start();
         var stdout = sample.StandardOutput.ReadToEndAsync();
         var stderr = sample.StandardError.ReadToEndAsync();
@@ -249,7 +381,7 @@ public sealed partial class StudioModelTests
         catch (OperationCanceledException) { sample.Kill(); await sample.WaitForExitAsync(); return null; }
         _ = await stderr;
         var parts = (await stdout).Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return sample.ExitCode == 0 && parts.Length == 2 && long.TryParse(parts[0], out var dedicated) &&
-            long.TryParse(parts[1], out var shared) ? (dedicated, shared) : null;
+        return sample.ExitCode == 0 && parts.Length == 3 && long.TryParse(parts[0], out var dedicated) &&
+            long.TryParse(parts[1], out var shared) && long.TryParse(parts[2], out var load) ? (dedicated, shared, load) : null;
     }
 }

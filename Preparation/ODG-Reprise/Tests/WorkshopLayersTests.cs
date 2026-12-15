@@ -30,6 +30,56 @@ namespace OpenDarkLivery.Candidate.Tests;
 public sealed class WorkshopLayersTests
 {
     [Fact]
+    public async Task CloneRedrawSharesOutlinesAndInvalidatesOnlyChangedGroups()
+    {
+        var session = new LiveryRecipeTestSession();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        await session.Session.Dispatch(() =>
+        {
+            using var fixture = new LiveryRecipeTestWindow();
+            var window = fixture.Window;
+            var document = (Document)fixture.Model.Document;
+            var canvas = window.FindControl<CanvasViewportControl>("CanvasViewport")!.DrawingCanvas;
+            var redraw = typeof(MainWindow).GetMethod("RedrawShapes", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .CreateDelegate<Action>(window);
+            var text = new TextShape(new Point(18, 19), "PX");
+            var master = new GroupShape([text, new TriangleShape(new Point(14, 14), 3, 5)]);
+            document.ActiveLayer.AddShape(master);
+            var axis = new WorkspaceGuide(GuideOrientation.Vertical, 100) { Symmetry = new(IsLive: true) };
+            document.Guides.Add(axis);
+            for (int i = 0; i < 2; i++)
+                new GuideDuplication(document, axis, axis.Symmetry!, [master]).Apply(_ => { });
+            var clones = LinkedCloneService.ClonesOf(document, master);
+            Canvas Visual(int index) => Assert.IsType<Canvas>(Assert.Single(canvas.Children,
+                control => ReferenceEquals(control.Tag, clones[index])));
+            VectorTextControl Label(int index) => Assert.Single(Visual(index).Children.OfType<VectorTextControl>());
+            // Creation redraws once per insertion. Invalidate both projections in
+            // one pass before checking the lifetime of the shared geometry.
+            text.Content = "PX 07";
+            redraw();
+            var first = Visual(0);
+            var second = Visual(1);
+            Assert.NotNull(Label(0).GlyphGeometry);
+            Assert.Same(Label(0).GlyphGeometry, Label(1).GlyphGeometry);
+            redraw();
+            Assert.Same(first, Visual(0));
+            Assert.Same(second, Visual(1));
+            clones[0].Translate(4, 9);
+            redraw();
+            Assert.NotSame(first, Visual(0));
+            Assert.Same(second, Visual(1));
+            text.Content = "Équipe 47";
+            redraw();
+            Assert.NotSame(second, Visual(1));
+            Assert.Equal(text.Content, Assert.IsType<TextShape>(Label(1).Tag).Content);
+            Assert.True(LinkedCloneService.Delete(document, clones, CloneSourceDeletion.DeleteClones));
+            redraw();
+            Assert.DoesNotContain(canvas.Children, control => control.Tag is LinkedCloneShape);
+            return true;
+        }, timeout.Token);
+    }
+
+    [Fact]
     public async Task WorkspaceVisibilityAndFoldersRoundTripWithoutChangingExport()
     {
         var session = new LiveryRecipeTestSession();
