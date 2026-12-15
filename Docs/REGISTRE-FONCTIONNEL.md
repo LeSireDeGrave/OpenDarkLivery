@@ -1,5 +1,7 @@
 ﻿# Registre fonctionnel OpenDarkLivery
 
+La candidate `1.0.0-consolidation2d001` réunit la sauvegarde V6, les matériaux de vitrage ACR et les trois évolutions d’atelier sur le checkpoint des clones `8f34347f`. La recette a observé le passage physique entre 120 et 96 DPI, puis la restauration des deux écrans à 96 DPI. [Bilan de consolidation](ODL-2D-CONSOLIDATION-001.md).
+
 **V1 — Création et installation des livrées 2D : PRIORITÉ ABSOLUE.**
 
 **Studio 3D et AutoMesh suspendus.** Les résultats 3D ci-dessous décrivent les travaux antérieurs.

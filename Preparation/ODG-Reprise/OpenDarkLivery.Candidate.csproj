@@ -2,9 +2,9 @@
   <Import Project="OpenDarkLivery.Desktop.props" />
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>1.0.0-stabilisation001</Version>
+    <Version>1.0.0-consolidation2d001</Version>
     <!-- UTC de référence du checkpoint, indépendant de l'horloge de compilation. -->
-    <OdlReferenceUtc Condition="'$(OdlReferenceUtc)' == ''">2026-12-14T22:07:25Z</OdlReferenceUtc>
+    <OdlReferenceUtc Condition="'$(OdlReferenceUtc)' == ''">2026-12-15T20:00:00Z</OdlReferenceUtc>
     <AssemblyName>OpenDarkLivery.Candidate</AssemblyName>
     <OdlMeshoptDirectory>$(MSBuildProjectDirectory)/Native/Meshoptimizer</OdlMeshoptDirectory>
     <OdlMeshoptBinary>$(BaseIntermediateOutputPath)native/$(Configuration)/OdlMeshNative.dll</OdlMeshoptBinary>
