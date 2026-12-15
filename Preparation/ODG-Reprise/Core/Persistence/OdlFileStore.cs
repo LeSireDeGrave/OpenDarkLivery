@@ -63,7 +63,7 @@ internal sealed class OdlFileStore(IOdlFileCommitter? committer = null)
             {
                 OdlArchive.Write(stream, snapshot);
                 stream.Flush(flushToDisk: true);
-                stream.Position = 0; _ = OdlArchive.Read(stream);
+                stream.Position = 0; _ = OdlArchive.Read(stream, frozen: snapshot.Raw);
                 stream.Position = 0;
                 written = new(Convert.ToHexStringLower(SHA256.HashData(stream)), stream.Length);
             }
@@ -89,8 +89,11 @@ internal sealed class OdlFileStore(IOdlFileCommitter? committer = null)
         {
             // Never remove or roll back a destination, recovery copy or verified temporary on failure.
             var recovery = new[] { temporary, backup }.Where(p => p != null && File.Exists(p));
-            throw new IOException("Enregistrement non confirmé : " + ex.Message +
-                " Le document reste en mémoire. Fichiers de travail/secours conservés : " + string.Join(", ", recovery), ex);
+            var message = "Enregistrement non confirmé : " + ex.Message +
+                " Le document reste en mémoire. Fichiers de travail/secours conservés : " + string.Join(", ", recovery);
+            if (ex is RasterImportException { Kind: RasterImportFailure.Limit })
+                throw new RasterImportException(message, ex, RasterImportFailure.Limit);
+            throw new IOException(message, ex);
         }
     }, token);
 

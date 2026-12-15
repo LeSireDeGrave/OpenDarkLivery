@@ -3072,6 +3072,15 @@ public partial class MainWindow : Window
 #endif
             return true;
         }
+        catch (RasterImportException ex) when (ex.Kind == RasterImportFailure.Limit &&
+            _viewModel.Document is Document { IsModified: true } pending)
+        {
+            TrimRasterCaches();
+            TrackProjectRecovery(pending);
+            await OdlMessage("Enregistrement ODL non confirmé", ex.Message +
+                "\nGardez le document ouvert. Une copie de récupération sera tentée en arrière-plan. Libérez de la mémoire, puis réessayez l’enregistrement.");
+            return false;
+        }
         catch (Exception ex) { await OdlMessage("Enregistrement ODL non confirmé", ex.Message); return false; }
         finally { _pendingSavePath = null; }
     }

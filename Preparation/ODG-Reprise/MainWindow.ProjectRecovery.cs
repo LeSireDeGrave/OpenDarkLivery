@@ -24,6 +24,14 @@ public partial class MainWindow
     private string? _recoveryError;
     private long _recoveryRevision;
 
+    private void TrimRasterCaches()
+    {
+        _uvPaintCache = null;
+        Views.DocumentImageControl.TrimCache();
+        Views.RasterPaintLayerControl.TrimCache();
+        SkiaSharp.SKGraphics.PurgeAllCaches();
+    }
+
     private void TrackProjectRecovery(Document document)
     {
         if (!IsVisible && !_workshopShown) return;
@@ -34,7 +42,7 @@ public partial class MainWindow
         ScheduleProjectRecovery();
     }
 
-    private void ScheduleProjectRecovery()
+    private void ScheduleProjectRecovery(bool memoryRetry = false)
     {
         if (_recoveryTimer == null)
         {
@@ -46,6 +54,7 @@ public partial class MainWindow
                 else _recoveryWrite = WriteProjectRecoveryAsync();
             };
         }
+        _recoveryTimer.Interval = TimeSpan.FromSeconds(memoryRetry ? 30 : 2);
         if (!_recoveryTimer.IsEnabled) _recoveryTimer.Start();
     }
 
@@ -63,13 +72,18 @@ public partial class MainWindow
         try
         {
             checkpoint = _recoveryCheckpoint ??= OdlRecoveryCheckpoint.Create(ProjectRecoveryDirectory);
-            var snapshot = OdlGraphMapper.Capture(document);
+            var snapshot = OdlGraphMapper.CaptureForSave(document);
             await checkpoint.WriteAsync(snapshot);
             if (_recoveryCheckpoint == checkpoint) SetProjectRecoveryError(null);
         }
         catch (Exception error) when (IsRecoveryError(error))
         {
             if (_recoveryCheckpoint == checkpoint) SetProjectRecoveryError(error.Message);
+            if (error is RasterImportException { Kind: RasterImportFailure.Limit } && _recoveryDocument == document.OdlId)
+            {
+                TrimRasterCaches();
+                ScheduleProjectRecovery(memoryRetry: true);
+            }
         }
         finally
         {
