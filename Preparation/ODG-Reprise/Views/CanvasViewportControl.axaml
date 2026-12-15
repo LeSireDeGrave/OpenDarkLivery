@@ -39,12 +39,14 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Row="0" Grid.ColumnSpan="3">
-            <Viewbox x:Name="TemplateOrientationHost"
-                     Margin="4,2" HorizontalAlignment="Right" StretchDirection="DownOnly"
-                     IsVisible="False" />
-            <ContentControl x:Name="ViewportDocumentTabs" HorizontalContentAlignment="Stretch" />
-            </StackPanel>
+            <ContentControl x:Name="CanvasHeaderHost" Grid.Row="0" Grid.ColumnSpan="3" HorizontalContentAlignment="Stretch">
+            <Grid x:Name="CanvasHeader" ColumnDefinitions="*,Auto">
+                <ContentControl x:Name="ViewportDocumentTabs" HorizontalContentAlignment="Stretch" />
+                <Viewbox Grid.Column="1" x:Name="TemplateOrientationHost"
+                         Margin="4,2" HorizontalAlignment="Right" StretchDirection="DownOnly"
+                         IsVisible="False" />
+            </Grid>
+            </ContentControl>
 
             <Border Grid.Row="1" Grid.Column="1"
                     Background="{DynamicResource CanvasRulerBackground}"

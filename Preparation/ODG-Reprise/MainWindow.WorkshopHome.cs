@@ -145,7 +145,15 @@ public partial class MainWindow
 
     private void ShowWorkshopHome()
     {
+        if (!_workshopEditorOpened && _workshopDraft != null &&
+            _workshops.Pages.FirstOrDefault(p => p != this && p.IsHomePage) is { } home)
+        {
+            _previousWorkshop = home;
+            OdlLastOperation = CloseCurrentDocumentAsync();
+            return;
+        }
         _workshopDraft = null;
+        if (!_workshopEditorOpened) _skipWorkshopHome = false;
         var page = WorkshopPage();
         var heading = new StackPanel { Spacing = 4 };
         heading.Children.Add(WorkshopHeading("Atelier de création de livrées", 17));

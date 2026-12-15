@@ -6,6 +6,22 @@ l’atelier. Leur organisation, leurs proportions validées, leurs libellés,
 leurs descriptions et leurs icônes requièrent un accord explicite de
 l’utilisateur avant modification.
 
+## Ateliers par onglets
+
+Dans l’éditeur, les onglets occupent la largeur du canevas, sous les commandes communes et juste au-dessus des règles. Chaque document présente une miniature de son contenu et un nom court. La couleur d’accent identifie l’onglet actif. Un point signale les modifications à enregistrer. L’infobulle donne le titre complet, le simulateur du projet et le chemin du fichier enregistré. Le bouton **+** ouvre un atelier et chaque bouton **×** ferme son document.
+
+Les lots ODL-UX-CANEVA-COMPACT-001 et ODL-UX-MULTIDOCUMENT-003 réunissent les onglets et les quatre commandes d’orientation du gabarit sur une ligne. Ces commandes restent à droite avec leurs icônes, infobulles et cibles de 36 × 36 unités logiques. Si le canevas devient trop étroit, la rangée s’étend sur toute la largeur de l’atelier.
+
+**Accueil** reste épinglé à gauche, sans bouton de fermeture. Un clic affiche l’accueil en conservant les ateliers ouverts, leurs calques, leurs modifications et leur état de travail. Seuls les onglets de documents défilent. La molette et les flèches permettent de parcourir la rangée en cas de débordement. L’activation d’un document révèle son onglet. Le menu de recherche liste tous les ateliers ouverts et les filtre par nom.
+
+Le bouton **+** reste accessible à côté de la liste des ateliers. Il propose **Nouvel atelier** et **Ouvrir une livrée**. Le nouveau document demande le simulateur et le véhicule, puis le gabarit si nécessaire. L’ouverture d’une livrée lance directement le sélecteur de fichiers.
+
+**Ctrl+Tab** et **Ctrl+Maj+Tab** passent à l’atelier suivant ou précédent. **Ctrl+Maj+Page précédente** et **Ctrl+Maj+Page suivante** déplacent l’onglet actif. Ces commandes figurent aussi dans le menu **Ateliers**. **Ctrl+T** ouvre un atelier et **Ctrl+W** ferme l’atelier actif.
+
+Un changement d’onglet conserve le cadrage, la sélection et l’historique. Pour enregistrer une deuxième version d’un projet déjà ouvert dans un autre onglet, utiliser **Enregistrer sous** et choisir un nom distinct. À la fermeture d’un projet modifié, les choix sont **Enregistrer**, **Ne pas enregistrer** et **Annuler**.
+
+Le lot ODL-UX-ATELIER-CLOSE-001 applique la même protection à la croix d’onglet, à **Ctrl+W**, au menu de fermeture du projet et à la barre d’état. Une annulation ou un échec d’enregistrement laisse le document ouvert. La fermeture du dernier atelier affiche l’accueil sans créer de projet à enregistrer. L’arrêt de l’application exige une action explicite.
+
 ## Accueil
 
 - Trois grandes cartes d’origine avec leurs descriptions complètes, leurs
