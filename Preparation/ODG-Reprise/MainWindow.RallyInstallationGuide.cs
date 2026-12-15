@@ -226,8 +226,9 @@ public partial class MainWindow
                     }
                     maps.Text = materials == null ? "Carrosserie, paramètres et icône préparés automatiquement."
                         : "Cartes jointes · " + string.Join(", ", materials.Keys);
-                    if (car == "Peugeot306IIMaxi" && materials?.ContainsKey(RallyMaterialFiles.WindowAlbedo) != true)
-                        maps.Text += "\nUn vitrage transparent sera ajouté pour la Peugeot 306 Maxi.";
+                    if (AssettoCorsaRallyProfile.SupportsBanner(car) &&
+                        (Item()?.Files.ContainsKey(RallyMaterialFiles.WindowAlbedo) ?? materials?.ContainsKey(RallyMaterialFiles.WindowAlbedo)) != true)
+                        maps.Text += "\nVitrage existant conservé ou vitrage transparent par défaut.";
                 }
                 page.Fit();
             }
@@ -259,6 +260,7 @@ public partial class MainWindow
                     {
                         package.Verify(target.Path);
                         var prepared = package.Prepare(item, car);
+                        RallyDelivery.PreserveWindow(target, prepared, item.Files.ContainsKey(RallyMaterialFiles.WindowAlbedo));
                         LiveryGuideTransfer.VerifyRally(target.Owner.Project, car, prepared);
                         return prepared;
                     });
@@ -268,7 +270,12 @@ public partial class MainWindow
                     var chosen = Variant();
                     var errors = PrepareLiveryPaint(document, project, profile, chosen, out var paint, out _);
                     if (errors.Count != 0 || paint == null) throw new IOException(string.Join("\n", errors));
-                    files = await RunLiveryIo(() => profile.EncodeWithMaterials(project, paint, materials));
+                    files = await RunLiveryIo(() =>
+                    {
+                        var prepared = profile.EncodeWithMaterials(project, paint, materials);
+                        RallyDelivery.PreserveWindow(target, prepared, materials?.ContainsKey(RallyMaterialFiles.WindowAlbedo) == true);
+                        return prepared;
+                    });
                     await CheckInstallationInSandbox(document, project, profile, root, directory, files, key);
                     warnings = LiveryPaintLeaves(document, project, chosen).OfType<ImageShape>()
                         .Select(image => KnownLiveryTexture.Warning(image.AvailablePixels, project)).OfType<string>().Distinct().ToArray();

@@ -420,10 +420,11 @@
             </SplitButton>
         </StackPanel>
 
-        <Grid x:Name="WorkspaceGrid" Grid.Row="1" Margin="6,2" ColumnDefinitions="Auto,*">
-            <ContentControl x:Name="WorkshopEditorNavigation" IsVisible="False"
+        <Grid x:Name="WorkspaceGrid" Grid.Row="1" Margin="6,2" ColumnDefinitions="Auto,*" RowDefinitions="Auto,*">
+            <ContentControl x:Name="NarrowTabHost" Grid.ColumnSpan="2" HorizontalContentAlignment="Stretch" />
+            <ContentControl Grid.Row="1" x:Name="WorkshopEditorNavigation" IsVisible="False"
                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-            <views:ToolbarDockHost x:Name="OuterToolbarHost" Grid.Column="1" />
+            <views:ToolbarDockHost x:Name="OuterToolbarHost" Grid.Row="1" Grid.Column="1" />
             <StackPanel x:Name="ShellControlStorage" IsVisible="False" Grid.Column="1">
                 <views:DockWorkspace x:Name="DockShell" />
                 <views:ResponsiveToolBar x:Name="MainToolBar" />
@@ -488,10 +489,24 @@
                 Background="{DynamicResource WindowBackground}">
             <DockPanel>
                 <ContentControl DockPanel.Dock="Top" x:Name="HomeTabHost" HorizontalContentAlignment="Stretch">
-                    <Grid x:Name="DocumentTabStrip" Margin="4,1">
-                        <ScrollViewer x:Name="WorkshopTabScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <Grid x:Name="DocumentTabStrip" Margin="4,1" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto">
+                        <Button x:Name="WorkshopHomeTab" Content="Accueil" Padding="6,2" MinHeight="36"
+                                ToolTip.Tip="Accueil" AutomationProperties.Name="Accueil" Click="OnLiveryHome" />
+                        <Button Grid.Column="1" x:Name="TabsBack" Content="‹" Width="28" Height="32" Padding="0" IsVisible="False"
+                                HorizontalContentAlignment="Center" FontSize="18" Margin="2,0"
+                                ToolTip.Tip="Défiler vers la gauche" AutomationProperties.Name="Défiler vers la gauche" />
+                        <ScrollViewer Grid.Column="2" x:Name="WorkshopTabScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
                             <StackPanel x:Name="WorkshopTabs" Orientation="Horizontal" Spacing="3" />
                         </ScrollViewer>
+                        <Button Grid.Column="3" x:Name="TabsForward" Content="›" Width="28" Height="32" Padding="0" IsVisible="False"
+                                HorizontalContentAlignment="Center" FontSize="18" Margin="2,0"
+                                ToolTip.Tip="Défiler vers la droite" AutomationProperties.Name="Défiler vers la droite" />
+                        <Button Grid.Column="4" x:Name="WorkshopIndex" Content="▾" Width="32" Height="32" Padding="0"
+                                HorizontalContentAlignment="Center" FontSize="16"
+                                ToolTip.Tip="Rechercher un atelier" AutomationProperties.Name="Liste des ateliers" />
+                        <Button Grid.Column="5" x:Name="AddWorkshopTab" Content="+" Width="32" Height="32" Padding="0" Margin="3,0"
+                                HorizontalContentAlignment="Center" FontSize="16"
+                                ToolTip.Tip="Ajouter un atelier" AutomationProperties.Name="Ajouter un atelier" />
                     </Grid>
                 </ContentControl>
                 <ContentControl x:Name="WorkshopStartContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />

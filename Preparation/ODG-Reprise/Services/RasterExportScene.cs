@@ -200,7 +200,7 @@ internal sealed class RasterExportScene
     internal byte[] EncodeTexture(int width, int height)
     {
         Dispatcher.UIThread.VerifyAccess();
-        if (width is < 1 or > 6144 || height is < 1 or > 6144 || (long)width * height > 4096L * 6144
+        if (width < 1 || height < 1 || (long)width * height > Array.MaxLength / 4
             || Bounds.Width <= 0 || Bounds.Height <= 0)
             throw new ArgumentException("Dimensions de texture invalides.");
         var bytes = (long)width * height * 4;

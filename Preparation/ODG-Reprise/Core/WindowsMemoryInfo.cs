@@ -28,6 +28,9 @@ internal static class WindowsMemoryInfo
         var status = new MemoryStatus { Size = (uint)Marshal.SizeOf<MemoryStatus>() };
         if (!GlobalMemoryStatusEx(ref status) || status.TotalPhysical is 0 or > long.MaxValue
             || status.AvailablePhysical > status.TotalPhysical) return null;
-        return ((long)status.TotalPhysical, (long)status.AvailablePhysical);
+        // AvailablePageFile is the remaining commit available to this process,
+        // not the amount of free disk space on the page-file volume.
+        return ((long)status.TotalPhysical, (long)System.Math.Min(status.AvailablePhysical,
+            System.Math.Min(status.AvailablePageFile, status.AvailableVirtual)));
     }
 }

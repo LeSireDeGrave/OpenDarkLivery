@@ -43,9 +43,10 @@ internal static class OdlArchive
         WriteEntry(zip, "manifest.json", JsonSerializer.SerializeToUtf8Bytes(manifest, Json));
         WriteEntry(zip, "document.json", document);
         foreach (var (path, bytes) in snapshot.Blobs.OrderBy(p => p.Key, StringComparer.Ordinal)) WriteEntry(zip, path, bytes);
+        snapshot.Raw?.Write(zip);
     }
 
-    internal static OdlLoaded Read(Stream input, bool allowAtlases = true)
+    internal static OdlLoaded Read(Stream input, bool allowAtlases = true, OdlRawBlocks? frozen = null)
     {
         try
         {
@@ -70,11 +71,19 @@ internal static class OdlArchive
             var manifest = Parse<OdlManifest>(ReadEntry(entries["manifest.json"]));
             Require(manifest.Format == "OpenDarkLivery" && manifest.SchemaVersion is >= 1 and <= 6 && manifest.DocumentId != Guid.Empty, "Format ou version ODL non pris en charge.");
             Require(manifest.SchemaVersion != 1 || input.Length <= LegacyArchiveBytes, "Archive incompatible avec le lecteur historique V1.");
+            bool StreamRaw(ZipArchiveEntry e) => manifest.SchemaVersion > 1 && e.FullName.EndsWith(".rgba", StringComparison.Ordinal);
+            var raw = new OdlRawBlocks(zip.Entries.Where(StreamRaw));
+            if (frozen != null && frozen.Count == raw.Count)
+            {
+                frozen.Verify(zip.Entries.Where(StreamRaw));
+                raw = frozen;
+            }
+            expanded -= zip.Entries.Where(StreamRaw).Sum(e => e.Length);
             using var memory = RasterMemoryBudget.Reserve(checked(expanded * 3 + entries["document.json"].Length * 8
                 + zip.Entries.Count * 256L + RasterMemoryBudget.WorkspaceBytes));
             var bytes = ReadEntry(entries["document.json"]);
             Require(Hash(bytes) == manifest.DocumentSha256, "Empreinte du document incorrecte.");
-            var blobs = entries.Where(p => p.Key.StartsWith("assets/", StringComparison.Ordinal)).ToDictionary(p => p.Key, p => ReadEntry(p.Value), StringComparer.Ordinal);
+            var blobs = entries.Where(p => p.Key.StartsWith("assets/", StringComparison.Ordinal) && !StreamRaw(p.Value)).ToDictionary(p => p.Key, p => ReadEntry(p.Value), StringComparer.Ordinal);
             ValidateBlobs(blobs, manifest.SchemaVersion);
             if (manifest.SchemaVersion == 1)
             {
@@ -87,7 +96,7 @@ internal static class OdlArchive
             Require(SceneVersion(scene) == manifest.SchemaVersion, "Schéma des données de projet incohérent.");
             scene.Livery?.Validate();
             Require(scene.Id == manifest.DocumentId, "Identité documentaire incohérente.");
-            var doc = OdlGraphMapper.Restore(new(scene, blobs));
+            var doc = OdlGraphMapper.Restore(new(scene, blobs) { Raw = raw });
             var roundTrip = OdlGraphMapper.Capture(doc, captureBlobs: false);
             var expected = JsonSerializer.SerializeToElement(scene, Json);
             var actual = JsonSerializer.SerializeToElement(roundTrip.Scene, Json);

@@ -20,6 +20,12 @@ namespace OpenDarkLivery.Candidate.Views;
 internal sealed class DocumentImageControl : Control
 {
     private static readonly ConditionalWeakTable<ImagePixels,SKBitmap> Bitmaps = new();
+    // Drop cache ownership only. An outstanding draw operation may still use the bitmap.
+    internal static void TrimCache() => Bitmaps.Clear();
+    internal void ReleaseBitmapCache()
+    {
+        if (_shape.AvailablePixels is { } pixels) Bitmaps.Remove(pixels);
+    }
     private readonly ImageShape _shape;
     private readonly bool _previewResolution;
     private RasterPaintRegion? _paintRegion;

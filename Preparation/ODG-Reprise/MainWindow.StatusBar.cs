@@ -21,15 +21,28 @@ public partial class MainWindow
     private bool _closingDocument;
     private Flyout? _zoomFlyout;
     private ZoomPaletteControl? _zoomPalette;
-    private bool CanCloseCurrentDocument()=>!_closingDocument&&!OperationPaletteDecisionPending&&_viewModel is { } model&&
-        (model.Document.IsModified||model.Document.FilePath!=null||model.GetAllShapes().Any()||model.Document.Guides.Count>0);
+    private bool CanCloseCurrentDocument() => !IsHomePage && !_closingDocument && !_closeConfirmationActive &&
+        !_odlIoBusy && !_workshops.ClosingAll && !OperationPaletteDecisionPending && _workshopDraft?.Busy != true;
     private async Task CloseCurrentDocumentAsync()
     {
-        if (_workshops.Pages.Count > 1) { Close(); return; }
-        if(!CanCloseCurrentDocument())return;
-        _closingDocument=true;RefreshStatusBarPremium();
-        try{await NewProjectAsync();}
-        finally{_closingDocument=false;RefreshStatusBarPremium();}
+        if (!CanCloseCurrentDocument()) return;
+        _closingDocument = true;
+        try
+        {
+            EndInlineTextEditing();
+            if (!await ConfirmDiscardChangesAsync()) return;
+            if (_workshops.Pages.Count == 1) ReturnToEmptyHome();
+            else
+            {
+                _allowWindowClose = true;
+                Close();
+            }
+        }
+        finally
+        {
+            _closingDocument = false;
+            if (IsVisible) RefreshStatusBarPremium();
+        }
     }
     private void InitializeStatusBarPremium()
     {

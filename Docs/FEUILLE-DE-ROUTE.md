@@ -1,5 +1,7 @@
 ﻿# Feuille de route OpenDarkLivery
 
+**Arbitrage de la Release 2D consolidée.** Le prochain jalon est la décision du propriétaire sur la conservation Git depuis `8f34347f` et le remplacement sur E:. Le plan porte sur 102 fichiers et le retour arrière a été exercé en isolation. Les 18 observations Q2C suivent leur recette distincte. [Bilan de consolidation](ODL-2D-CONSOLIDATION-001.md).
+
 **V1 — Création et installation des livrées 2D : PRIORITÉ ABSOLUE.**
 
 **Studio 3D et AutoMesh suspendus.**

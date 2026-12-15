@@ -17,6 +17,12 @@ namespace OpenDarkLivery.Candidate.Views;
 internal sealed class RasterPaintLayerControl : Control
 {
     private static readonly ConditionalWeakTable<ImagePixels, SKBitmap> Bitmaps = new();
+    internal static void TrimCache() => Bitmaps.Clear();
+    internal void ReleaseBitmapCache()
+    {
+        foreach (var pixels in _pixels.Values) Bitmaps.Remove(pixels);
+        if (_mask != null) Bitmaps.Remove(_mask);
+    }
     private readonly Dictionary<PaintTile, ImagePixels> _pixels;
     private readonly LiveryRasterLayer _raster;
     private readonly ImagePixels? _mask;

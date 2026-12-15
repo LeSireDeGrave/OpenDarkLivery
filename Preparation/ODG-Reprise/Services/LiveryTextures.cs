@@ -121,16 +121,18 @@ internal static class LiveryTextures
     {
         using var stream = new MemoryStream(bytes, writable: false);
         using var codec = SKCodec.Create(stream) ?? throw new InvalidDataException("Rendu de texture illisible.");
-        return Decode(codec, 6144);
+        // Internal render. Only external templates carry format-specific limits.
+        return Decode(codec, null);
     }
 
-    private static ImagePixels Decode(SKCodec codec, int limit)
+    private static ImagePixels Decode(SKCodec codec, int? limit)
     {
         var width = codec.Info.Width;
         var height = codec.Info.Height;
-        if (width < 1 || width > limit || height < 1 || height > limit || (long)width * height > 4096L * limit || codec.FrameCount > 1)
+        if (width < 1 || height < 1 || (long)width * height > Array.MaxLength / 4 || codec.FrameCount > 1
+            || (limit is int max && (width > max || height > max || (long)width * height > 4096L * max)))
             throw new InvalidDataException("PNG fixe hors du budget de dimensions.");
-        RasterMemoryBudget.Ensure((long)width * height * 8, width, height);
+        using var decodeBudget = RasterMemoryBudget.Reserve(RasterMemoryBudget.PixelBytes(width, height) * 2, width, height);
         using var colorSpace = SKColorSpace.CreateSrgb();
         var info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul, colorSpace);
         using var bitmap = new SKBitmap(info);

@@ -89,23 +89,40 @@ public partial class MainWindow
         MainMenu.IsVisible = !isHome;
         WorkspaceGrid.IsVisible = false;
         WorkshopStart.IsVisible = true;
+        RefreshWorkshopTabs();
     }
 
-    private void OnLiveryHome(object? sender, RoutedEventArgs e) => ShowWorkshopHome();
+    private void OnLiveryHome(object? sender, RoutedEventArgs e) => ActivateHome();
     private void OnNewLivery(object? sender, RoutedEventArgs e) => BeginWorkshopCreation(false);
 
-    private async void OnCloseWorkshopProject(object? sender, RoutedEventArgs e)
+    private async void OnCloseWorkshopProject(object? sender, RoutedEventArgs e) => await CloseCurrentDocumentAsync();
+
+    private void ReturnToEmptyHome()
     {
-        if (_workshops.Pages.Count > 1) { Close(); return; }
-        if (!_workshopEditorOpened) { ShowWorkshopHome(); return; }
-        if (_odlIoBusy || !await ConfirmDiscardChangesAsync()) return;
         DetachWorkshopPreview();
+        _finalExportRefresh?.Stop();
+        ClearFinalExport();
+        ClearCreationReference();
+        ReleaseCanvasCaches();
+        _thumbnailTimer.Stop();
+        _workshopEditorOpened = false;
+        _skipWorkshopHome = false;
+        _previousWorkshop = null;
+        _tabThumbnail?.Dispose();
+        _tabThumbnail = null;
+        _displayedThumbnail = null;
         ResetTransientEditorState();
         _viewModel?.Document.New();
         _odlSession?.Reset();
+        DrawingCanvas.Children.Clear();
+        _viewModel?.RecentShapes.Clear();
+        _objectBrowser?.RefreshTree();
+        _shapeProperties?.Refresh();
+        RefreshDocumentBackground();
+        RestoreTemplateOrientation(null);
+        RetireProjectRecovery();
         _liveryMesh = null;
         _workshopThumbnail = null;
-        _workshopEditorOpened = false;
         ShowWorkshopEditorChrome(null);
         ShowWorkshopHome();
         UpdateWindowTitle();
@@ -243,7 +260,7 @@ public partial class MainWindow
         var body = new StackPanel { Spacing = 10 };
         page.Children.Add(WorkshopPanel(body));
         body.Children.Add(WorkshopHeading("Nouvel atelier"));
-        var cancel = WorkshopButton("Annuler", Close);
+        var cancel = WorkshopButton("Annuler", () => OdlLastOperation = CloseCurrentDocumentAsync());
         if (draft.Step < 3)
         {
             var games = new ComboBox { Name = "QuickWorkshopSimulator", PlaceholderText = "Simulateur", ItemsSource = LiveryGames.Profiles,

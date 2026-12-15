@@ -32,11 +32,17 @@ internal sealed record AssettoCorsaRallyProfile() : LiveryGameProfile("acr", "As
     internal override bool InstallAsNewFolder => true;
     internal override bool PreservePaintAlpha => true;
     internal override (int Width, int Height) OutputSize(LiveryProject project) => (4096, 4096);
-    internal override string[] TextureNames(LiveryProject project) => NeedsNeutralWindow(project)
+    internal override string[] TextureNames(LiveryProject project) => SupportsBanner(project.Vehicle)
         ? ["body_livery_albedo.dds", "livery.json", "icon.png", RallyMaterialFiles.WindowAlbedo]
         : ["body_livery_albedo.dds", "livery.json", "icon.png"];
 
-    private static bool NeedsNeutralWindow(LiveryProject project) => project.Vehicle == "Peugeot306IIMaxi";
+    internal static void CompleteWindows(string vehicle, Dictionary<string, byte[]> files)
+    {
+        // ACR uses a visible fallback on some vehicles when the window map is missing.
+        // Zero coverage is independent of UV layout. Never transfer artwork between cars.
+        if (SupportsBanner(vehicle) && !files.ContainsKey(RallyMaterialFiles.WindowAlbedo))
+            files.Add(RallyMaterialFiles.WindowAlbedo, EncodeNeutralWindow());
+    }
 
     internal static byte[] EncodeNeutralWindow() => LiveryDds.EncodeTransparentBc3(4096, 4096);
 
@@ -124,8 +130,7 @@ internal sealed record AssettoCorsaRallyProfile() : LiveryGameProfile("acr", "As
         };
         if (materials != null)
             foreach (var (name, bytes) in materials) files.Add(name, bytes);
-        if (NeedsNeutralWindow(project) && !files.ContainsKey(RallyMaterialFiles.WindowAlbedo))
-            files.Add(RallyMaterialFiles.WindowAlbedo, EncodeNeutralWindow());
+        CompleteWindows(project.Vehicle, files);
         return files;
     }
 }

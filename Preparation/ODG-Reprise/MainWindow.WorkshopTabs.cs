@@ -12,6 +12,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Avalonia.Platform.Storage;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using OpenDarkLivery.Candidate.Core;
@@ -41,7 +42,24 @@ public partial class MainWindow
     private Image? _displayedThumbnail;
     private bool _skipWorkshopHome;
     private MainWindow? _previousWorkshop;
-    private readonly Button _addWorkshopTab = new() { Name = "AddWorkshopTab", Content = "+", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0) };
+    private bool IsHomePage => !_workshopEditorOpened && _workshopDraft == null && !_skipWorkshopHome;
+    private string? TabPath => _odlSession?.CurrentPath ?? _viewModel?.Document.FilePath;
+    private string TabName => !_workshopEditorOpened ? "Nouvel atelier" :
+        TabPath is string path ? System.IO.Path.GetFileNameWithoutExtension(path) : _viewModel?.Document.Title ?? Document.DefaultTitle;
+    private string TabHint => string.Join(Environment.NewLine, new[] { TabName, TabLabel, TabPath }
+        .Where(value => !string.IsNullOrWhiteSpace(value)).Distinct());
+
+    private void ActivateHome()
+    {
+        if (_workshops.Active != this || _odlIoBusy || _workshops.ClosingAll) return;
+        var home = _workshops.Pages.FirstOrDefault(p => p.IsHomePage);
+        if (home == null) NewWorkshopTab();
+        else
+        {
+            SelectTab(home);
+            home.ShowWorkshopHome();
+        }
+    }
 
     private void PlaceDocumentTabs(ContentControl host)
     {
@@ -50,17 +68,34 @@ public partial class MainWindow
         host.Content = DocumentTabStrip;
     }
 
-    private void PlaceEditorDocumentTabs() => PlaceDocumentTabs(CanvasViewport.IsVisible
-        ? CanvasViewport.FindControl<ContentControl>("ViewportDocumentTabs")! : _editorTabHost);
+    private void PlaceEditorDocumentTabs()
+    {
+        PlaceDocumentTabs(CanvasViewport.IsVisible
+            ? CanvasViewport.FindControl<ContentControl>("ViewportDocumentTabs")! : _editorTabHost);
+        ArrangeCanvasHeader();
+    }
+
+    private void ArrangeCanvasHeader()
+    {
+        // Keep space for a complete tab, navigation and four unscaled orientation buttons.
+        var host = CanvasViewport.FindControl<ContentControl>("CanvasHeaderHost")!;
+        var narrow = CanvasViewport.IsVisible && CanvasViewport.Bounds.Width < 550;
+        var target = narrow ? NarrowTabHost : host;
+        var source = narrow ? host : NarrowTabHost;
+        if (source.Content is not Control header) return;
+        source.Content = null;
+        target.Content = header;
+    }
 
     private void ScheduleTabThumbnail()
     {
-        if (_workshopEditorOpened && !_thumbnailTimer.IsEnabled) _thumbnailTimer.Start();
+        if (_workshops.Active == this && _workshopEditorOpened && !_thumbnailTimer.IsEnabled) _thumbnailTimer.Start();
     }
 
     private void UpdateTabThumbnail(object? sender, EventArgs e)
     {
         _thumbnailTimer.Stop();
+        if (_workshops.Active != this) return;
         Bitmap? next = null;
         if (_workshopEditorOpened && _viewModel?.Document is Document document)
         {
@@ -88,7 +123,7 @@ public partial class MainWindow
         {
             var document = _viewModel?.Document as Document;
             var game = document?.Livery?.Game;
-            var title = _workshopEditorOpened ? document?.Title : "Accueil";
+            var title = _workshopEditorOpened ? document?.Title : TabName;
             if (_workshopEditorOpened && (string.IsNullOrWhiteSpace(title) || title == Document.DefaultTitle))
                 title = System.IO.Path.GetFileNameWithoutExtension(document?.FilePath) ?? Document.DefaultTitle;
             return (document?.IsModified == true ? "● " : "") + title +
@@ -99,6 +134,7 @@ public partial class MainWindow
     private void InitializeWorkshopTabs()
     {
         _thumbnailTimer.Tick += UpdateTabThumbnail;
+        CanvasViewport.SizeChanged += (_, _) => ArrangeCanvasHeader();
         CanvasViewport.PropertyChanged += (_, change) =>
         {
             if (change.Property == IsVisibleProperty && !WorkshopStart.IsVisible) PlaceEditorDocumentTabs();
@@ -107,7 +143,7 @@ public partial class MainWindow
         _workshops.Active ??= this;
         UiCommands.IsCurrentDocument = () => _workshops.Active == this;
         Register("new", "Nouvel atelier", BeginQuickWorkshop, Key.T, KeyModifiers.Control);
-        Register("close", "Fermer cet atelier", Close, Key.W, KeyModifiers.Control);
+        Register("close", "Fermer cet atelier", () => OdlLastOperation = CloseCurrentDocumentAsync(), Key.W, KeyModifiers.Control);
         Register("next", "Atelier suivant", () => CycleTab(1), Key.Tab, KeyModifiers.Control);
         Register("previous", "Atelier précédent", () => CycleTab(-1), Key.Tab, KeyModifiers.Control | KeyModifiers.Shift);
         Register("moveLeft", "Déplacer vers la gauche", () => MoveTab(-1), Key.PageUp, KeyModifiers.Control | KeyModifiers.Shift);
@@ -127,13 +163,13 @@ public partial class MainWindow
         var open = new MenuItem { Header = "Ouvrir une livrée" };
         open.Click += (_, _) => OdlLastOperation = OpenWorkshopLiveryAsync();
         choices.Items.Add(open);
-        _addWorkshopTab.Flyout = choices;
-        AutomationProperties.SetName(_addWorkshopTab, "Ajouter un atelier");
+        AddWorkshopTab.Flyout = choices;
+        InitializeTabNavigation();
         RefreshWorkshopTabs();
 
         void Register(string id, string label, Action run, Key key, KeyModifiers modifiers)
         {
-            var command = new UiCommand(run, () => _workshops.Active == this && !_closeConfirmationActive && IsEnabled);
+            var command = new UiCommand(run, () => _workshops.Active == this && !_closeConfirmationActive && IsEnabled && (id != "close" || CanCloseCurrentDocument()));
             UiCommands.Register("workshop." + id, command, label, "Ateliers");
             var gesture = new KeyGesture(key, modifiers);
             KeyBindings.Add(new KeyBinding { Gesture = gesture, Command = command });
@@ -143,6 +179,11 @@ public partial class MainWindow
 
     private MainWindow NewWorkshopTab(bool skipHome = false)
     {
+        if (!skipHome && _workshops.Pages.FirstOrDefault(p => p != this && p.IsHomePage && !p._odlIoBusy) is { } home)
+        {
+            SelectTab(home);
+            return home;
+        }
         var page = new MainWindow(_workshops) { _skipWorkshopHome = skipHome, _previousWorkshop = skipHome ? this : null };
         SelectTab(page);
         return page;
@@ -184,7 +225,8 @@ public partial class MainWindow
             }
             finally
             {
-                if (!tab._workshopEditorOpened && tab._workshopDraft == null && _workshops.Pages.Contains(tab)) tab.Close();
+                if (!tab._workshopEditorOpened && tab._workshopDraft == null && _workshops.Pages.Contains(tab))
+                    await tab.CloseCurrentDocumentAsync();
             }
         }
         catch (Exception error) when (error is not OutOfMemoryException)
@@ -195,15 +237,20 @@ public partial class MainWindow
 
     private void CycleTab(int delta)
     {
-        var pages = _workshops.Pages;
-        SelectTab(pages[(pages.IndexOf(this) + delta + pages.Count) % pages.Count]);
+        var pages = _workshops.Pages.Where(p => !p.IsHomePage).ToList();
+        if (pages.Count == 0) return;
+        var index = IsHomePage && delta < 0 ? 0 : pages.IndexOf(this);
+        SelectTab(pages[(index + delta + pages.Count) % pages.Count]);
     }
 
     private void MoveTab(int delta)
     {
         var pages = _workshops.Pages;
+        if (IsHomePage) return;
         var from = pages.IndexOf(this);
-        var to = Math.Clamp(from + delta, 0, pages.Count - 1);
+        var to = from + delta;
+        while (to >= 0 && to < pages.Count && pages[to].IsHomePage) to += delta;
+        if (to < 0 || to >= pages.Count) return;
         if (from == to) return;
         pages.RemoveAt(from);
         pages.Insert(to, this);
@@ -213,11 +260,13 @@ public partial class MainWindow
     private void SelectTab(MainWindow page)
     {
         var old = _workshops.Active;
-        if (old == page) return;
+        if (old == page) { page.RevealTab(); return; }
+        if (!_workshops.Pages.Contains(page)) return;
         _workshops.Active = page;
         if (old != null)
         {
             old.CanvasViewport.SuspendTabCamera();
+            old._thumbnailTimer.Stop();
             foreach (var tool in old.OwnedWindows.Where(tool => tool.IsVisible).ToArray())
             {
                 old._hiddenWorkshopTools.Add(tool);
@@ -234,15 +283,32 @@ public partial class MainWindow
         page.Show();
         page.UpdateLayout();
         page.CanvasViewport.ResumeTabCamera();
+        if (page._tabThumbnail == null) page.ScheduleTabThumbnail();
         foreach (var tool in page._hiddenWorkshopTools.Where(page.OwnedWindows.Contains)) tool.Show(page);
         page._hiddenWorkshopTools.Clear();
         old?.Hide();
+        old?.ReleaseCanvasCaches();
         old?.WorkshopTabs.Children.Clear();
+        if (old != null) old._activeTabFrame = null;
         page.Activate();
+    }
+
+    private void ReleaseCanvasCaches()
+    {
+        _uvPaintCache = null;
+        if (!_workshopEditorOpened) return;
+        foreach (var visual in DrawingCanvas.GetVisualDescendants())
+        {
+            if (visual is Views.DocumentImageControl image) image.ReleaseBitmapCache();
+            if (visual is Views.RasterPaintLayerControl raster) raster.ReleaseBitmapCache();
+        }
     }
 
     private void RemoveWorkshopTab()
     {
+        WorkshopTabs.Children.Clear();
+        _activeTabFrame = null;
+        ReleaseCanvasCaches();
         _thumbnailTimer.Stop();
         _thumbnailTimer.Tick -= UpdateTabThumbnail;
         if (_displayedThumbnail != null) _displayedThumbnail.Source = null;
@@ -251,19 +317,30 @@ public partial class MainWindow
         var index = pages.IndexOf(this);
         if (index < 0) return;
         pages.RemoveAt(index);
+        foreach (var other in pages)
+            if (other._previousWorkshop == this) other._previousWorkshop = null;
         if (_workshops.Active == this)
         {
             _workshops.Active = null;
             if (pages.Count > 0 && !_workshops.ClosingAll)
-                SelectTab(!_workshopEditorOpened && _previousWorkshop is { } previous && pages.Contains(previous)
-                    ? previous : pages[Math.Min(index, pages.Count - 1)]);
+            {
+                var next = !_workshopEditorOpened && _previousWorkshop is { } previous && pages.Contains(previous)
+                    ? previous : pages.Skip(index).Concat(pages.Take(index).Reverse()).FirstOrDefault(p => !p.IsHomePage) ?? pages[0];
+                next.WindowStartupLocation = WindowStartupLocation.Manual;
+                next.Position = Position;
+                if (WindowState == WindowState.Normal) { next.Width = Bounds.Width; next.Height = Bounds.Height; }
+                next.WindowState = WindowState;
+                SelectTab(next);
+            }
         }
         else _workshops.Active?.RefreshWorkshopTabs();
+        _previousWorkshop = null;
+        _displayedThumbnail = null;
     }
 
     private void RefreshTabLabel()
     {
-        var label = TabLabel;
+        var label = TabHint;
         if (_lastTabLabel == label) return;
         _lastTabLabel = label;
         _workshops.Active?.RefreshWorkshopTabs();
@@ -271,15 +348,17 @@ public partial class MainWindow
 
     private void RefreshWorkshopTabs()
     {
+        if (_workshops.Active != this) return;
+        WorkshopHomeTab.Classes.Set("accent", IsHomePage);
+        (UiCommands.FindCommand("workshop.close") as UiCommand)?.RaiseCanExecuteChanged();
+        _activeTabFrame = null;
         WorkshopTabs.Children.Clear();
         foreach (var page in _workshops.Pages)
         {
+            if (page.IsHomePage) continue;
             var active = page == this;
             var label = page.TabLabel;
-            var path = page._odlSession?.CurrentPath;
-            var name = page._workshopEditorOpened
-                ? (path != null ? System.IO.Path.GetFileNameWithoutExtension(path) : page._viewModel?.Document.Title)
-                : "Accueil";
+            var name = page.TabName;
             var thumbnail = new Image { Width = 38, Height = 34, Stretch = Stretch.Uniform, Source = page._workshopEditorOpened ? page._tabThumbnail : null };
             page._displayedThumbnail = thumbnail;
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
@@ -290,17 +369,85 @@ public partial class MainWindow
             var select = new Button { Content = content, Padding = new Thickness(3, 1), MinHeight = 36 };
             if (active) select.Classes.Add("accent");
             AutomationProperties.SetName(select, label);
-            ToolTip.SetTip(select, path == null ? label : label + Environment.NewLine + path);
+            ToolTip.SetTip(select, page.TabHint);
             select.Click += (_, _) => SelectTab(page);
             var close = new Button { Content = "×", Padding = new Thickness(3, 0), MinWidth = 18, VerticalAlignment = VerticalAlignment.Center };
             AutomationProperties.SetName(close, "Fermer " + page.TabLabel);
-            close.Click += (_, _) => { SelectTab(page); page.Close(); };
+            close.Click += async (_, _) => { SelectTab(page); await page.CloseCurrentDocumentAsync(); };
             var strip = new StackPanel { Orientation = Orientation.Horizontal, Children = { select, close } };
             var frame = new Border { Child = strip, BorderThickness = new Thickness(0, 0, 0, active ? 3 : 0) };
             frame.Bind(Border.BorderBrushProperty, new DynamicResourceExtension("AccentBrush"));
             WorkshopTabs.Children.Add(frame);
-            if (active) Avalonia.Threading.Dispatcher.UIThread.Post(() => frame.BringIntoView());
+            if (active) _activeTabFrame = frame;
         }
-        WorkshopTabs.Children.Add(_addWorkshopTab);
+        Dispatcher.UIThread.Post(RevealTab, DispatcherPriority.Loaded);
+    }
+
+    private Border? _activeTabFrame;
+
+    private void RevealTab()
+    {
+        if (_activeTabFrame is not { } frame || _workshops.Active != this) return;
+        var width = WorkshopTabScroll.Viewport.Width;
+        var left = WorkshopTabScroll.Offset.X;
+        if (width <= 0) return;
+        var target = Math.Clamp(left, Math.Min(frame.Bounds.Left, frame.Bounds.Right - width), frame.Bounds.Left);
+        if (frame.Bounds.Width > width) target = frame.Bounds.Left;
+        WorkshopTabScroll.Offset = new Vector(target, 0);
+    }
+
+    private void InitializeTabNavigation()
+    {
+        var scroll = WorkshopTabScroll;
+        void Shift(double amount) => scroll.Offset = new Vector(scroll.Offset.X + amount, 0);
+        TabsBack.Click += (_, _) => Shift(-Math.Max(80, scroll.Viewport.Width * .8));
+        TabsForward.Click += (_, _) => Shift(Math.Max(80, scroll.Viewport.Width * .8));
+        scroll.AddHandler(PointerWheelChangedEvent, (_, e) =>
+        {
+            if (scroll.Extent.Width <= scroll.Viewport.Width) return;
+            Shift(-100 * (e.Delta.Y != 0 ? e.Delta.Y : e.Delta.X));
+            e.Handled = true;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        scroll.ScrollChanged += (_, e) =>
+        {
+            var available = scroll.Bounds.Width;
+            if (TabsBack.IsVisible)
+                available += TabsBack.DesiredSize.Width + TabsForward.DesiredSize.Width;
+            var overflow = scroll.Extent.Width > available + .5;
+            TabsBack.IsVisible = TabsForward.IsVisible = overflow;
+            TabsBack.IsEnabled = scroll.Offset.X > .5;
+            TabsForward.IsEnabled = scroll.Offset.X + scroll.Viewport.Width < scroll.Extent.Width - .5;
+            if (e.ViewportDelta.X != 0 || e.ExtentDelta.X != 0)
+                Dispatcher.UIThread.Post(RevealTab, DispatcherPriority.Loaded);
+        };
+
+        var search = new TextBox { Name = "WorkshopSearch", PlaceholderText = "Rechercher un atelier" };
+        var results = new StackPanel { Spacing = 2 };
+        var list = new ScrollViewer { Content = results, MaxHeight = 320 };
+        var menu = new Flyout { Content = new StackPanel { Width = 310, Spacing = 6, Children = { search, list } } };
+        WorkshopIndex.Flyout = menu;
+        void Populate()
+        {
+            results.Children.Clear();
+            list.Offset = default;
+            foreach (var page in _workshops.Pages.Where(p => !p.IsHomePage &&
+                         p.TabHint.Contains(search.Text?.Trim() ?? "", StringComparison.CurrentCultureIgnoreCase)))
+            {
+                var item = new Button
+                {
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    Content = new TextBlock { Text = (page._viewModel?.Document.IsModified == true ? "● " : "") + page.TabName,
+                        TextTrimming = TextTrimming.CharacterEllipsis }
+                };
+                if (page == this) item.Classes.Add("accent");
+                ToolTip.SetTip(item, page.TabHint);
+                item.Click += (_, _) => { menu.Hide(); SelectTab(page); };
+                results.Children.Add(item);
+            }
+            if (results.Children.Count == 0) results.Children.Add(new TextBlock { Text = "Aucun atelier" });
+        }
+        search.TextChanged += (_, _) => { if (menu.IsOpen) Populate(); };
+        menu.Opened += (_, _) => { search.Text = ""; Populate(); search.Focus(); };
+        menu.Closed += (_, _) => results.Children.Clear();
     }
 }

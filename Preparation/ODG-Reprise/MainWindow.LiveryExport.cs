@@ -239,8 +239,8 @@ public partial class MainWindow
         installPreview.IsEnabled = false;
         if (profile is AssettoCorsaRallyProfile)
         {
-            var defaultMaps = project.Vehicle == "Peugeot306IIMaxi"
-                ? "Peugeot 306 Maxi · vitrage transparent si aucun bandeau n'est joint."
+            var defaultMaps = AssettoCorsaRallyProfile.SupportsBanner(project.Vehicle)
+                ? "Sans bandeau joint, vitrage transparent à l’export et vitrage existant conservé à la mise à jour."
                 : "Dossier facultatif pour les cartes de vernis, rugosité, métal et bandeau.";
             var maps = LiveryLabel(materials == null ? defaultMaps : string.Join(", ", materials.Keys));
             advanced.Children.Add(LiveryRow(LiveryButton("Joindre des cartes Rally…", async () =>
@@ -874,6 +874,11 @@ public partial class MainWindow
         if (profile is AssettoCorsaRallyProfile)
         {
             var target = await RunLiveryIo(() => RallyDelivery.Inspect(destination, document.OdlId, project.Vehicle, variant));
+            await RunLiveryIo(() =>
+            {
+                RallyDelivery.PreserveWindow(target, files, materials?.ContainsKey(RallyMaterialFiles.WindowAlbedo) == true);
+                return true;
+            });
             var before = target.Files?.Where(entry => entry.Value != null).ToDictionary(entry => entry.Key, entry => entry.Value);
             var restoration = before == null
                 ? "Fermez Rally. Une nouvelle livrée sera associée à ce projet pour les prochaines mises à jour."

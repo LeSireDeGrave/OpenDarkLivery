@@ -39,8 +39,7 @@ internal sealed class OdlProjectSession(Document document, OdlFileStore? store =
         history.OdlPendingSave = state;
         try
         {
-            var snapshot = OdlGraphMapper.Capture(document);
-            // Snapshot is frozen (JsonElements and copied resource bytes) on the UI thread.
+            var snapshot = OdlGraphMapper.CaptureForSave(document);
             var expected = CurrentPath != null && SamePath(CurrentPath, path) ? _fingerprint : expectedForSaveAs;
             var saved = await _store.SaveAsync(path, snapshot, expected);
             var unrecordedChange = history.OdlState == state && !OdlArchive.Equivalent(

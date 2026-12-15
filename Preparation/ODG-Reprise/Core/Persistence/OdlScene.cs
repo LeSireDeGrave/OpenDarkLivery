@@ -89,6 +89,9 @@ internal sealed record OdlOwnedPath(PathShapeData Geometry, DocumentAffine Trans
 internal sealed record OdlRaster(string Id, string Path, int Width, int Height, double DpiX, double DpiY,
     ImageDpiOrigin OriginX, ImageDpiOrigin OriginY, ImageOrientation Orientation, string[] Originals, string[] Parts);
 internal sealed record OdlOriginalImage(string Hash, string Pixels);
-internal sealed record OdlSnapshot(OdlScene Scene, Dictionary<string, byte[]> Blobs);
+internal sealed record OdlSnapshot(OdlScene Scene, Dictionary<string, byte[]> Blobs)
+{
+    internal OdlRawBlocks? Raw { get; init; }
+}
 internal sealed record OdlManifest(string Format, int SchemaVersion, Guid DocumentId, string DocumentSha256);
 internal sealed record OdlLoaded(Document Document, int SchemaVersion);
