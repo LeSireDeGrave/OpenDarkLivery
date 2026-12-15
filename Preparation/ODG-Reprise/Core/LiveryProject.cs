@@ -27,7 +27,16 @@ internal sealed record LiveryModel(string Path, string Sha256, bool UvConfirmed,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     int ReconstructionVersion = 0);
 internal sealed record LiveryVariant(string Name, string Driver, string Number, string Country, string Sponsor, string Category,
-    Guid? CustomLayer = null);
+    Guid? CustomLayer = null, Guid? VariantId = null, VariantChange[]? Changes = null, bool Detached = false,
+    Guid[]? LocalLayers = null)
+{
+    internal bool Owns(Guid layer) => CustomLayer == layer || LocalLayers?.Contains(layer) == true;
+    internal LiveryVariant Set(VariantChange change) => this with
+    {
+        Changes = (Changes ?? []).Where(x => x.Shape != change.Shape)
+            .Concat(change.Empty ? [] : new[] { change }).ToArray()
+    };
+}
 internal sealed record IRacingPaint(bool Team, bool CustomNumber, bool Alpha);
 internal sealed record Ams2SlotObservation(string Vehicle, string Build, int Slot)
 {
@@ -152,7 +161,7 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
 {
     internal bool IsTechnical(Guid id) => id == GuideLayer || id == RegionLayer || id == ProtectedLayer
         || UvCoverage?.Layer == id || TemplateLayers?.Contains(id) == true;
-    internal bool IsVariantLayer(Guid id) => Variants?.Any(variant => variant?.CustomLayer == id) == true;
+    internal bool IsVariantLayer(Guid id) => Variants?.Any(variant => variant?.Owns(id) == true) == true;
     internal bool IsPaintLayer(Guid id) => Paint?.Layer == id || PaintCopies?.Any(copy => copy.Layer == id) == true;
     internal bool IsRasterLayer(Guid id) => LayerSettings?.Any(settings => settings.Layer == id && settings.Raster != null) == true;
     internal bool IsStudioChannel(Guid id) => LayerSettings?.Any(settings => settings.Layer == id && settings.StudioChannel.HasValue) == true;
@@ -167,7 +176,7 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
 
     internal bool IncludesPaintLayer(ILayer layer, LiveryVariant? variant) =>
         !IsTechnical(layer.Id) && !IsStudioChannel(layer.Id)
-        && (variant?.CustomLayer == layer.Id || (IsExportVisible(layer) && !IsVariantLayer(layer.Id)));
+        && (variant?.Owns(layer.Id) == true || (variant?.Detached != true && IsExportVisible(layer) && !IsVariantLayer(layer.Id)));
 
     internal void Validate()
     {
@@ -219,14 +228,20 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
                 || copies.Any(copy => copy.Layer == Paint.Layer) || copies.Select(copy => copy.Layer).Distinct().Count() != copies.Length))
             || (Continuities is { } routes && (routes.Any(r => r is not { IsValid: true })
                 || routes.Select(r => r.Group).Distinct().Count() != routes.Length))
-            || CustomerId < 0 || Zones is not { Length: <= 256 } || Variants is not { Length: <= 128 }
+            || CustomerId < 0 || Zones is not { Length: <= 256 } || Variants == null
+            || Variants.Any(v => v == null || v.VariantId == Guid.Empty || v.Detached && (v.CustomLayer == null || v.Changes?.Length > 0)
+                || v.Changes != null && (v.Changes.Any(c => c == null || !c.Valid)
+                    || v.Changes.Select(c => c.Shape).Distinct().Count() != v.Changes.Length))
+            || Variants.Where(v => v.VariantId.HasValue).GroupBy(v => v.VariantId).Any(g => g.Count() > 1)
             || Zones.Any(z => z == null || !Text(z.Name) || (z.Surface != null && !Text(z.Surface))
                 || !double.IsFinite(z.U) || !double.IsFinite(z.V) || !double.IsFinite(z.Width) || !double.IsFinite(z.Height)
                 || z.U < 0 || z.V < 0 || z.Width <= 0 || z.Height <= 0 || z.U + z.Width > 1 || z.V + z.Height > 1)
             || Variants.Any(v => v == null || !Text(v.Name) || !Text(v.Driver) || !Text(v.Number)
                 || !Text(v.Country) || !Text(v.Sponsor) || !Text(v.Category)
                 || (v.CustomLayer is { } layer && (layer == Guid.Empty || IsTechnical(layer))))
-            || Variants.Where(v => v.CustomLayer.HasValue).GroupBy(v => v.CustomLayer).Any(variants => variants.Count() > 1)
+            || Variants.Any(v => v.LocalLayers != null && (!v.Detached || v.LocalLayers.Any(id => id == Guid.Empty || IsTechnical(id) || IsPaintLayer(id))))
+            || Variants.SelectMany(v => v.CustomLayer is Guid id ? (v.LocalLayers ?? []).Append(id) : v.LocalLayers ?? [])
+                .GroupBy(id => id).Any(group => group.Count() > 1)
             || (Symmetries is { } pairs && pairs.Any(pair => pair == null
                 || !Text(pair.Source) || !Text(pair.Target) || pair.Source == pair.Target
                 || Zones.Count(z => z.Name == pair.Source) != 1 || Zones.Count(z => z.Name == pair.Target) != 1))

@@ -300,80 +300,212 @@ public partial class MainWindow
 
     private async void OnLiveryVariants(object? sender, RoutedEventArgs e)
     {
-        if (_viewModel?.Document is not Document { Livery: { } project } document)
-        {
-            await ShowMessage("Variantes d’équipe", "Ouvrez ou créez une livrée avec un template UV.");
-            return;
-        }
-        var dialog = LiveryDialog("Variantes d’équipe", out var body);
-        body.Children.Add(LiveryLabel("Dans les objets texte de la livrée maître, utilisez {pilote}, {numero}, {pays}, "
-            + "{sponsor} et {categorie}. Le préflight et l’aperçu appliquent la variante sélectionnée. "
-            + "Son calque personnel peut contenir des drapeaux, des sponsors ou d’autres objets indépendants."));
-        var variants = project.Variants.ToList();
-        var list = new ComboBox();
-        body.Children.Add(list);
-        var name = LiveryField(body, "Nom de la variante", "");
-        var driver = LiveryField(body, "Pilote", "");
-        var number = LiveryField(body, "Numéro", "");
-        var country = LiveryField(body, "Pays", "");
-        var sponsor = LiveryField(body, "Sponsor", "");
-        var category = LiveryField(body, "Catégorie", "");
+        if (_viewModel?.Document is not Document { Livery: { } project } document) return;
+        var dialog = LiveryDialog("Variantes d’équipe", out _);
+        dialog.Width = 1080;
+        dialog.Height = 730;
+        dialog.MinWidth = 520;
+        dialog.MinHeight = 420;
+        var shell = new Grid { Margin = new Thickness(14), ColumnDefinitions = new("2*,7*"),
+            RowDefinitions = new("*,Auto"), ColumnSpacing = 16, RowSpacing = 8 };
+        dialog.Content = shell;
+        var rail = new Grid { RowDefinitions = new("Auto,*,Auto"), RowSpacing = 8 };
+        shell.Children.Add(rail);
+        var heading = LiveryLabel("ÉQUIPE");
+        heading.FontWeight = Avalonia.Media.FontWeight.Bold;
+        rail.Children.Add(heading);
+        var list = new ListBox { Name = "TeamDrivers" };
+        Grid.SetRow(list, 1);
+        rail.Children.Add(list);
+        var actions = new StackPanel { Spacing = 5 };
+        Grid.SetRow(actions, 2);
+        rail.Children.Add(actions);
+        var details = new StackPanel { Spacing = 9 };
+        var right = new ScrollViewer { Content = details };
+        Grid.SetColumn(right, 1);
+        shell.Children.Add(right);
+        var footer = new StackPanel { Spacing = 5 };
+        Grid.SetRow(footer, 1);
+        Grid.SetColumnSpan(footer, 2);
+        shell.Children.Add(footer);
         var warning = LiveryLabel("");
-        body.Children.Add(warning);
-        void Refresh(int selected)
+        footer.Children.Add(warning);
+        var variants = project.Variants.Select(v => v.VariantId == null ? v with { VariantId = Guid.NewGuid() } : v).ToList();
+        var rows = new System.Collections.ObjectModel.ObservableCollection<string> { "Livrée maître" };
+        string Label(LiveryVariant v) => (v.Number.Length == 0 ? "" : v.Number + "  ·  ") + v.Name;
+        foreach (var v in variants) rows.Add(Label(v));
+        list.ItemsSource = rows;
+        int Index() => list.SelectedIndex - 1;
+        var title = LiveryLabel("");
+        title.FontSize = 19;
+        title.FontWeight = Avalonia.Media.FontWeight.Bold;
+        var identity = new WrapPanel();
+        TextBox Entry(string key, string caption)
         {
-            list.ItemsSource = new[] { "Nouvelle variante" }.Concat(variants.Select(v => v.Name)).ToArray();
-            list.SelectedIndex = selected;
+            var box = new StackPanel { Width = 218, Margin = new Thickness(0,0,8,4) };
+            identity.Children.Add(box);
+            var field = LiveryField(box, caption, "");
+            field.Name = key;
+            return field;
         }
-        list.SelectionChanged += (_, _) =>
+        var name = Entry("TeamName", "Variante");
+        var driver = Entry("TeamDriver", "Pilote");
+        var number = Entry("TeamNumber", "Numéro");
+        var country = Entry("TeamCountry", "Nationalité");
+        var sponsor = Entry("TeamSponsor", "Sponsor");
+        var category = Entry("TeamCategory", "Catégorie");
+        var edit = new StackPanel { Spacing = 7 };
+        bool loading = false;
+        int current = -1;
+        Func<bool> commit = () => true;
+        var personal = LiveryButton("Objets propres dans l’atelier", () => Finish(Index(), true));
+        var reset = LiveryButton("Réinitialiser…", () => Manage("Réinitialiser"));
+        var unlink = LiveryButton("Dissocier…", () => Manage("Dissocier"));
+        var tools = LiveryRow(personal, reset, unlink);
+        var duplicate = LiveryButton("Dupliquer", () => Manage("Dupliquer"));
+        var delete = LiveryButton("Supprimer…", () => Manage("Supprimer"));
+        var add = LiveryButton("+ Variante", () =>
         {
-            var variant = list.SelectedIndex > 0 ? variants[list.SelectedIndex - 1] : new LiveryVariant("", "", "", "", "", "");
-            (name.Text, driver.Text, number.Text, country.Text, sponsor.Text, category.Text) =
-                (variant.Name, variant.Driver, variant.Number, variant.Country, variant.Sponsor, variant.Category);
+            if (!Valid()) return;
+            var n = variants.Count + 1;
+            while (variants.Any(v => v.Name == "Pilote " + n)) n++;
+            var item = new LiveryVariant("Pilote " + n, "", "", "", "", "", VariantId: Guid.NewGuid());
+            variants.Add(item);
+            rows.Add(Label(item));
+            list.SelectedIndex = variants.Count;
+            name.Focus();
+            name.SelectAll();
+        });
+        foreach (var button in new[] { add, duplicate, delete })
+        {
+            button.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+            actions.Children.Add(button);
+        }
+        var export = LiveryButton("Exporter la sélection…", () => Finish(-3));
+        var workshop = LiveryButton("Éditer dans l’atelier UV", () => Finish(Index()));
+        workshop.Classes.Add("accent");
+        footer.Children.Add(LiveryRow(workshop, LiveryButton("Appliquer au projet", () => Finish(-1, false, true)),
+            export, LiveryButton("Annuler", () => dialog.Close())));
+        var objects = VariantObjects(document, project).ToArray();
+
+        bool Valid()
+        {
+            if (!commit()) return false;
+            if (variants.Any(v => string.IsNullOrWhiteSpace(v.Name)) ||
+                variants.GroupBy(v => v.Name, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
+            {
+                warning.Text = "Chaque variante doit avoir un nom unique.";
+                return false;
+            }
+            return true;
+        }
+        void Finish(int index, bool own = false, bool apply = false)
+        {
+            Store();
+            if (Valid()) dialog.Close((true, apply ? -1 : index == -1 ? -2 : index, own));
+        }
+        void Store()
+        {
+            if (loading || current < 0) return;
+            variants[current] = variants[current] with { Name = name.Text?.Trim() ?? "", Driver = driver.Text ?? "",
+                Number = number.Text ?? "", Country = country.Text ?? "", Sponsor = sponsor.Text ?? "", Category = category.Text ?? "" };
+            var label = Label(variants[current]);
+            if (rows[current+1] != label)
+            {
+                loading = true;
+                var selected = list.SelectedIndex;
+                rows[current+1] = label;
+                list.SelectedIndex = selected;
+                loading = false;
+            }
+        }
+        foreach (var box in new[] { name, driver, number, country, sponsor, category })
+            box.TextChanged += (_, _) => Store();
+        async void Manage(string operation)
+        {
+            Store();
+            if (current < 0 || !Valid()) return;
+            var index = current;
+            if (operation != "Dupliquer" && !await ConfirmVariantAction(dialog, operation, variants[index].Name)) return;
+            if (!ReferenceEquals(document.Livery, project)) return;
+            try
+            {
+                ChangeVariant(document, project, variants, index, operation);
+                dialog.Close();
+                if (_artworkView == ArtworkView.Variant) ShowPilotCanvas();
+                UpdateTeamContext();
+            }
+            catch (Exception ex) { warning.Text = ex.Message; }
+        }
+        void Display()
+        {
+            if (loading || list.SelectedIndex < 0) return;
+            Store();
+            if (!commit())
+            {
+                loading = true;
+                list.SelectedIndex = current+1;
+                loading = false;
+                return;
+            }
+            loading = true;
+            current = Index();
+            var index = current;
+            warning.Text = "";
+            details.Children.Clear();
+            edit.Children.Clear();
+            details.Children.Add(title);
+            duplicate.IsEnabled = delete.IsEnabled = index >= 0;
+            export.IsEnabled = variants.Count > 0;
+            var v = index >= 0 ? variants[index] : null;
+            title.Text = v == null ? "Livrée maître" : v.Detached ? "Variante dissociée" : "Variante liée au maître";
+            if (v != null)
+            {
+                (name.Text, driver.Text, number.Text, country.Text, sponsor.Text, category.Text) =
+                    (v.Name, v.Driver, v.Number, v.Country, v.Sponsor, v.Category);
+                details.Children.Add(identity);
+                unlink.IsEnabled = !v.Detached;
+                details.Children.Add(tools);
+            }
+            else details.Children.Add(LiveryLabel("Les objets communs se propagent aux pilotes liés. Variables de texte disponibles\n{pilote}   {numero}   {pays}   {sponsor}   {categorie}"));
+            details.Children.Add(edit);
+            commit = ShowVariantProperties(edit, document, objects, v, warning,
+                updated => variants[index] = updated with { Name = variants[index].Name, Driver = variants[index].Driver,
+                    Number = variants[index].Number, Country = variants[index].Country, Sponsor = variants[index].Sponsor,
+                    Category = variants[index].Category });
+            right.Offset = default;
+            loading = false;
+        }
+        list.SelectionChanged += (_, _) => Display();
+        identity.SizeChanged += (_, _) =>
+        {
+            double width = identity.Bounds.Width;
+            if (width <= 0) return;
+            foreach (var field in identity.Children) field.Width = Math.Max(90, Math.Floor(width / (width < 560 ? 2 : 3)) - 9);
         };
-        body.Children.Add(LiveryRow(
-            LiveryButton("Enregistrer la variante", () =>
-            {
-                var index = list.SelectedIndex - 1;
-                var label = name.Text?.Trim() ?? "";
-                if (label.Length == 0 || variants.Where((_, i) => i != index).Any(v => v.Name == label)
-                    || (index < 0 && variants.Count >= 128))
-                {
-                    warning.Text = "Choisissez un nom unique (128 variantes maximum).";
-                    return;
-                }
-                var variant = new LiveryVariant(label, driver.Text ?? "", number.Text ?? "", country.Text ?? "",
-                    sponsor.Text ?? "", category.Text ?? "", index < 0 ? null : variants[index].CustomLayer);
-                if (index < 0) { variants.Add(variant); index = variants.Count - 1; }
-                else variants[index] = variant;
-                warning.Text = "";
-                Refresh(index + 1);
-            }),
-            LiveryButton("Supprimer la variante", () =>
-            {
-                if (list.SelectedIndex <= 0) return;
-                var layerId = variants[list.SelectedIndex - 1].CustomLayer;
-                if (document.Layers.FirstOrDefault(layer => layer.Id == layerId) is { Shapes.Count: > 0 })
-                {
-                    warning.Text = "Déplacez ou retirez les objets du calque personnel avant de supprimer cette variante.";
-                    return;
-                }
-                variants.RemoveAt(list.SelectedIndex - 1);
-                Refresh(0);
-            }),
-            LiveryButton("Appliquer au projet", () => dialog.Close((true, -1)))));
-        body.Children.Add(LiveryRow(
-            LiveryButton("Éditer le calque personnel", () =>
-            {
-                if (list.SelectedIndex > 0) dialog.Close((true, list.SelectedIndex - 1));
-            }),
-            LiveryButton("Afficher la livrée maître", () => dialog.Close((true, -2)))));
-        Refresh(0);
-        var (accepted, focus) = await dialog.ShowDialog<(bool Accepted, int Focus)>(this);
+        dialog.SizeChanged += (_, _) => shell.ColumnDefinitions[0].Width = new GridLength(Math.Clamp(dialog.Bounds.Width * .22, 142, 240));
+        list.SelectedIndex = 1 + Array.FindIndex(variants.ToArray(), v => v.Owns(document.ActiveLayerId));
+        var (accepted, focus, own) = await dialog.ShowDialog<(bool Accepted, int Focus, bool Own)>(this);
         if (!accepted || !ReferenceEquals(document.Livery, project)) return;
-        if (focus != -1) FocusLiveryVariant(document, project, variants, focus);
-        else if (!project.Variants.SequenceEqual(variants))
-            UpdateLiveryMetadata(document, project with { Variants = variants.ToArray() }, "Variantes d’équipe");
+        if (focus is -3 or -1)
+        {
+            if (!project.Variants.SequenceEqual(variants))
+                UpdateLiveryMetadata(document, project with { Variants = variants.ToArray() }, "Variantes d’équipe");
+            UpdateTeamContext();
+            if (focus == -3) await ExportLiveryVariants(document, document.Livery!, document.Livery!, LiveryGames.Get(document.Livery!), null, null);
+            if (_artworkView == ArtworkView.Variant) ShowPilotCanvas();
+        }
+        else
+        {
+            FocusLiveryVariant(document, project, variants, focus);
+            if (focus >= 0 && !own)
+            {
+                if (_artworkView == ArtworkView.Variant) ShowPilotCanvas();
+                else SetArtworkView(ArtworkView.Variant);
+            }
+            else SetArtworkView(ArtworkView.Creation);
+            UpdateTeamContext();
+        }
     }
 
     private void FocusLiveryVariant(Document document, LiveryProject project, List<LiveryVariant> variants, int index)
@@ -396,7 +528,7 @@ public partial class MainWindow
         {
             if (newLayer != null) document.AddLayer(newLayer);
             document.Livery = updated;
-            foreach (var (layer, _) in scoped) layer.IsVisible = ReferenceEquals(layer, target);
+            foreach (var (layer, _) in scoped) layer.IsVisible = ReferenceEquals(layer, target) || variants.ElementAtOrDefault(index)?.Owns(layer.Id) == true;
             var active = target ?? document.Layers.FirstOrDefault(layer =>
                 layer.IsVisible && !layer.IsLocked && !updated.IsTechnical(layer.Id) && !updated.IsVariantLayer(layer.Id));
             if (active != null) document.ActiveLayerId = active.Id;

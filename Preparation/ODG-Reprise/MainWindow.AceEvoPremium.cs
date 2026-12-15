@@ -50,6 +50,7 @@ public partial class MainWindow
         dialog.Closed += (_, _) => { timer.Stop(); ClearPreviews(); };
         timer.Tick += (_, _) => CheckGame();
         var showing = dialog.ShowDialog<bool>(this);
+        if (variant != null) variant.SelectionChanged += async (_, _) => await Run(Choose);
         await Run(Choose);
         var switchToManual = await showing;
         if (edit != null) await edit();
@@ -205,7 +206,7 @@ public partial class MainWindow
             else heading.Text = "À quel modèle cette livrée est-elle destinée ?";
             var matches = garage.Where(c => (model == null || c.Model == model) && c.CanAssociate).ToArray();
             var title = Title();
-            var documentId = document?.OdlId;
+            Guid? documentId = document == null ? null : PackageIdentity(document, Variant());
             var choices = new List<EvoChoice>();
             var blocked = new List<string>();
             await RunLiveryIo(() =>
@@ -281,6 +282,8 @@ public partial class MainWindow
             var choice = Selection();
             var root = Root();
             var expected = choice.Snapshot;
+            if (document != null && expected.Owner.Project != PackageIdentity(document, Variant()))
+                throw new IOException("Pilote modifié. Actualisez le garage avant de continuer.");
             var target = choice.Target(project?.GuideHash ?? "");
             var key = Key();
             var title = Title();

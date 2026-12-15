@@ -22,7 +22,7 @@ public partial class MainWindow
     private TextBlock? _artworkInteractionHint;
     private Control? _workshopCreationTools;
 
-    private bool IsFinalArtworkPreview => _artworkView == ArtworkView.FinalExport;
+    private bool IsFinalArtworkPreview => _artworkView is ArtworkView.FinalExport or ArtworkView.Variant;
 
     private void CreationHint(string message)
     {

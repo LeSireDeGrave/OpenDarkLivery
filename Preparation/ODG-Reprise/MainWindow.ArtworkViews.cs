@@ -15,7 +15,7 @@ namespace OpenDarkLivery.Candidate;
 
 public partial class MainWindow
 {
-    private enum ArtworkView { Creation, TemplateUv, FinalExport }
+    private enum ArtworkView { Creation, TemplateUv, FinalExport, Variant }
     private enum WorkshopDisplay { Composition, Regions, Materials }
     private ArtworkView _artworkView;
     private WorkshopDisplay _workshopDisplay;
@@ -75,6 +75,12 @@ public partial class MainWindow
         ];
         _artworkViewButtons[0].Classes.Add("accent");
         var row = LiveryRow(_artworkViewButtons);
+        if (document?.Livery != null)
+        {
+            _teamContext = WorkshopButton("Variantes d’équipe", () => OnLiveryVariants(null, new Avalonia.Interactivity.RoutedEventArgs()));
+            row.Children.Add(_teamContext);
+            UpdateTeamContext();
+        }
         if (document?.Livery is { } livery)
         {
 #if ODL_STUDIO_3D
@@ -149,15 +155,31 @@ public partial class MainWindow
         _workshopDisplay = WorkshopDisplay.Composition;
         if (view == ArtworkView.TemplateUv)
             _objectBrowser?.ShowLayers(document.Layers.Where(layer => IsUvOverlay(document, layer)));
-        if (view == ArtworkView.FinalExport) ResetPaintMaskEdit();
-        if (_referenceOptions != null) _referenceOptions.IsVisible = view != ArtworkView.FinalExport;
-        if (_artworkTechnicalViews != null) _artworkTechnicalViews.IsVisible = view != ArtworkView.FinalExport;
+        if (view == ArtworkView.Variant) ResetPaintMaskEdit();
+        if (view == ArtworkView.FinalExport)
+        {
+            ResetPaintMaskEdit();
+            if (_artworkVariant is { } selector && document.Livery is { } team)
+            {
+                var previous = selector.SelectedItem as string;
+                selector.ItemsSource = new[] { "Livrée maître" }.Concat(team.Variants.Select(v => v.Name)).ToArray();
+                var active = Array.FindIndex(team.Variants, v => v.Owns(document.ActiveLayerId));
+                selector.SelectedIndex = 1 + (active >= 0 ? active : Array.FindIndex(team.Variants, v => v.Name == previous));
+            }
+        }
+        if (_referenceOptions != null) _referenceOptions.IsVisible = !IsFinalArtworkPreview;
+        if (_artworkTechnicalViews != null) _artworkTechnicalViews.IsVisible = !IsFinalArtworkPreview;
         SetArtworkEditingAvailability();
         SetWorkshopLayout(view != ArtworkView.Creation || _workshopLayout == 1 ? 0 : _workshopLayout);
         for (var i = 0; i < _artworkViewButtons.Length; i++)
             _artworkViewButtons[i].Classes.Set("accent", i == (int)view);
         if (_artworkVariant != null)
             _artworkVariant.IsVisible = view == ArtworkView.FinalExport && document.Livery?.Variants.Length > 0;
+        if (view == ArtworkView.Variant)
+        {
+            ShowPilotCanvas();
+            return;
+        }
         if (view == ArtworkView.FinalExport)
         {
             CreationHint("Aperçu en lecture seule. Revenez en Création pour modifier la livrée.");
@@ -321,7 +343,7 @@ public partial class MainWindow
         if (document.Livery != null && (_artworkView == ArtworkView.TemplateUv || _workshopDisplay != WorkshopDisplay.Composition))
             return false;
         if (document.Livery is { } project && DocumentHierarchyLocator.Find(document, shape) is { } rasterLocation
-            && project.IsRasterLayer(rasterLocation.Layer.Id)) return false;
+            && (project.IsRasterLayer(rasterLocation.Layer.Id) || ActivePilot(document) is { } pilot && !pilot.Owns(rasterLocation.Layer.Id))) return false;
         return ArtworkRole(document, shape) == ArtworkLayerRole.Decoration &&
             (document.Livery == null || !ShapeEditPolicy.IsGloballyLocked(document, shape));
     }

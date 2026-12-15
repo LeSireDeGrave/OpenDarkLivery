@@ -4,6 +4,26 @@
 
 **Studio 3D et AutoMesh suspendus.** Les résultats 3D ci-dessous décrivent les travaux antérieurs.
 
+## Q2C · 18 validations visuelles en attente sur 18
+
+[Checkpoint local 003 et restauration](ODL-V1-CHECKPOINT-003.md) · [Fiche des 18 essais](ODL-V1-MULTIDRIVER-DELIVERY-001C.html)
+
+Q2 et Q2B sont qualifiés dans ODL. Les 18 contrôles de livraison isolée ne valent pas verdict en jeu. Les installations temporaires et leurs sauvegardes restent en place. Q2C demeure ouvert, sans promotion de la candidate.
+
+## Q2B · Fenêtre d’équipe et canevas pilote
+
+[Rapport Q2B et captures natives](ODL-V1-MULTIDRIVER-DELIVERY-001-Q2B.md) · [Recette graphique](../Qualification/V1-2D/DeliveryQ2/Q2B.cs)
+
+La fenêtre propose la liste permanente des pilotes, le maître en tête, des filtres d’état, la recherche d’objets et la réinitialisation par propriété. Dans l’atelier UV, le bandeau identifie le pilote. Le glisser-déposer conserve le rendu du maître et des autres pilotes. Les essais couvrent les trois thèmes, la largeur de 540 pixels, les groupes imbriqués, les clones liés, les images transparentes, l’historique et les rendus V6 à 4 096 pixels. Les 18 paquets sont prêts pour le verdict visuel dans les six jeux.
+
+## Q2 - Variantes liées et livraison du 15 décembre 2026
+
+[Rapport Q2, matrice et captures](ODL-V1-MULTIDRIVER-DELIVERY-001.md) · [Banc de recette](../Qualification/V1-2D/DeliveryQ2/README.md)
+
+Sur la candidate 2D locale, les variantes héritent du maître avec des écarts par objet et propriété, des calques personnels, une réinitialisation et une dissociation annulable. Trois pilotes ont été relus en V6. La sélection, l’interruption et la reprise ont été exercées dans le dialogue de série. Les six profils ont produit 18 sorties contrôlées. Les 568 tests généraux et les 42 contrôles graphiques Q1 passent.
+
+Les preuves d’installation et de restauration portent sur des destinations isolées. La sélection et le rendu réels dans les jeux restent soumis au verdict du propriétaire. La Release canonique conserve le comportement de Q1. Studio 3D et AutoMesh restent suspendus.
+
 Périmètre actif du 15 décembre 2026. La V1 privilégie la création sans modèle 3D, l'export natif et le transfert réversible. [Feuille de route](FEUILLE-DE-ROUTE.md)
 
 **Opérationnel** désigne un parcours utilisable et exercé sur un périmètre défini. **Expérimental** désigne une méthode accessible dont les résultats dépendent fortement des entrées. **À qualifier** signale une validation manquante ou limitée.

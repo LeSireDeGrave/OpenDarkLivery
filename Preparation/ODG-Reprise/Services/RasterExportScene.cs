@@ -30,7 +30,8 @@ internal sealed class RasterExportScene
         IReadOnlyDictionary<IShape, ImageShape?>? substitutions = null, bool keepOriginals = false, ShapeBounds? frameBounds = null,
         Func<ILayer, bool>? includeLayer = null, bool respectLayerVisibility = true,
         Func<ILayer, IEnumerable<IShape>>? rootShapes = null, Func<ILayer, IShape, bool>? includeShape = null,
-        Guid? firstLayer = null, Func<IShape, DocumentAffine?>? previewTransform = null, RasterDraft? rasterDraft = null)
+        Guid? firstLayer = null, Func<IShape, DocumentAffine?>? previewTransform = null, RasterDraft? rasterDraft = null,
+        VariantProjection? variant = null)
     {
         Dispatcher.UIThread.VerifyAccess();
         if (!Enum.IsDefined(scope)) throw new ArgumentException("Zone d'export invalide.");
@@ -40,7 +41,7 @@ internal sealed class RasterExportScene
         // in their original containers/order; the canvas factory remains the renderer.
         IEnumerable<(IShape Shape, IShape Context)> Visit(ILayer layer, IShape node, bool original = false)
         {
-            if (!node.IsVisible || includeShape?.Invoke(layer, node) == false) yield break;
+            if (!(variant?.For(node)?.Visible ?? node.IsVisible) || includeShape?.Invoke(layer, node) == false) yield break;
             if (!original && substitutions != null && substitutions.TryGetValue(node, out var image))
             {
                 if (keepOriginals) foreach (var item in Visit(layer, node, true)) yield return item;
@@ -93,6 +94,12 @@ internal sealed class RasterExportScene
             // Text layout may update render metrics; only detached copies are allowed to receive those updates.
             var copy = projected.Clone();
             var transform = AffineGeometry.EffectiveTransform(projected);
+            if (variant != null)
+            {
+                copy.IsVisible = true;
+                variant.For(source)?.Style(copy);
+                transform = variant.Transform(source) * transform;
+            }
             if (previewTransform?.Invoke(source) is { } delta) transform = delta * transform;
             // Avalonia vector shapes use document coordinates inside their local geometry.
             // Normalize the detached copy's origin so negative-only paths have a valid layout box,
@@ -133,10 +140,11 @@ internal sealed class RasterExportScene
             foreach (var group in localSelectionOpacity ? ancestors.SkipWhile(g => !selection.Contains(g)) : ancestors)
             {
                 // Match the live canvas for imported groups with no group opacity.
-                if (document is Document { LayeredSource: not null } && group.VisualStyle.Opacity == 1) continue;
+                var opacity = variant?.For(group)?.Opacity / 100 ?? group.VisualStyle.Opacity;
+                if (document is Document { LayeredSource: not null } && opacity == 1) continue;
                 if (!groups.TryGetValue(group, out var container))
                 {
-                    container = new Canvas { UseLayoutRounding = false, ClipToBounds = false, Opacity = group.VisualStyle.Opacity };
+                    container = new Canvas { UseLayoutRounding = false, ClipToBounds = false, Opacity = opacity };
                     RenderOptions.SetRequiresFullOpacityHandling(container, true);
                     groups.Add(group, container); parent.Children.Add(container);
                 }

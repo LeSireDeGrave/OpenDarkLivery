@@ -6,6 +6,24 @@
 
 ## Parcours V1
 
+### Q2C · 18 validations visuelles en attente sur 18
+
+[Checkpoint local 003 et restauration](ODL-V1-CHECKPOINT-003.md) · [Fiche des 18 essais](ODL-V1-MULTIDRIVER-DELIVERY-001C.html)
+
+Q2 et Q2B sont qualifiés dans ODL. Les 18 contrôles de livraison isolée ne valent pas verdict en jeu. Les installations temporaires et leurs sauvegardes restent en place. Q2C demeure ouvert, sans promotion de la candidate.
+
+### Q2B · Qualification finale dans ODL
+
+[Campagne Q2B, preuves et fiche de verdict](ODL-V1-MULTIDRIVER-DELIVERY-001-Q2B.md)
+
+La candidate 2D regroupe les fonctions de la maquette approuvée et l’édition sur le canevas par pilote. Les paquets de trois pilotes par simulateur restent isolés. Recueillir séparément le verdict de sélection et de rendu sur piste pour les six jeux. Aucune autre phase engagée.
+
+### ODL-V1-MULTIDRIVER-DELIVERY-001 - Q2 en validation
+
+[Résultats, captures et procédure de verdict](ODL-V1-MULTIDRIVER-DELIVERY-001.md)
+
+Architecture et disposition approuvées. Le modèle existant et la fenêtre Variantes d’équipe ont été étendus sur la candidate 2D. La recette couvre trois pilotes, les six profils, la série de 1 à 32 pilotes et les transactions en environnement isolé. Le verdict en jeu reste à consigner séparément pour chaque simulateur avant de statuer sur la promotion. La Release canonique reste inchangée. Aucun démarrage de S1, U1, P1 ou P2.
+
 **ODL-V1-STABILISATION-001 — Clôturé le 14 décembre 2026.** Les 20 écarts de la baseline sont résolus. La Release 2D `1.0.0-stabilisation001` a réussi les 567 scénarios applicables, dont les 41 recettes conditionnelles avec données. Les 102 empreintes sont identiques entre reconstruction, banc et installation. [Rapport](ODL-V1-STABILISATION-001.md) · [Matrice](ODL-V1-STABILISATION-001-matrice.csv)
 
 Le propriétaire a retenu la présentation des onglets du lot ODL-UX-MULTIDOCUMENT-002.

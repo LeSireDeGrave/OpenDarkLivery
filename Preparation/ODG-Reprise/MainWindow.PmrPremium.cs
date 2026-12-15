@@ -32,6 +32,11 @@ public partial class MainWindow
         page.Next.Click += async (_,_) => await Run(Advance);
         page.Dialog.Closing += (_,e) => { if (busy) e.Cancel = true; };
         page.Dialog.Closed += (_,_) => bitmap?.Dispose();
+        if (received == null && variant != null)
+            variant.SelectionChanged += (_, _) =>
+            {
+                if (!busy && step == 0) Choose();
+            };
         Choose();
         await page.Dialog.ShowDialog<bool>(this);
 
@@ -60,6 +65,8 @@ public partial class MainWindow
         void Choose()
         {
             SetStep(0);
+            if (received == null)
+                name = $"PMR1_odl_{PackageIdentity(document!, SelectedLiveryVariant(project!, variant!)):N}.zip";
             package = received;
             page.Next.Content = "Continuer";
             page.Vehicle.Text = received == null ? WorkshopCatalog.Resolve("pmr",project!.VehicleClass,project.Vehicle).Label :
@@ -133,7 +140,8 @@ public partial class MainWindow
                     var errors=PrepareLiveryPaint(document,project!,new PmrProfile(),SelectedLiveryVariant(project!,variant!),out var pixels,out _);
                     if (errors.Count>0) throw new IOException(string.Join("\n",errors));
                     var label=title.Text ?? "";
-                    package=await RunLiveryIo(() => PmrLivery.Create(project!.Vehicle,document.OdlId,label,pixels!));
+                    var identity = PackageIdentity(document, SelectedLiveryVariant(project!, variant!));
+                    package=await RunLiveryIo(() => PmrLivery.Create(project!.Vehicle,identity,label,pixels!));
                 }
                 SetStep(1);
                 var updating=expected[name]!=null;

@@ -733,6 +733,12 @@ public partial class MainWindow : Window
         {
             await ShowMessage("Suppression impossible", "Le document doit conserver au moins un calque."); return;
         }
+        if (_viewModel.Document is Document { Livery: { } team } && (team.IsVariantLayer(e.Layer.Id)
+            || HasTeamChanges(team, e.Layer.Shapes)))
+        {
+            await ShowMessage("Calque lié", "Gérez ce calque dans Variantes d’équipe. Dissociez les pilotes concernés avant de supprimer la source.");
+            return;
+        }
         if (LinkedCloneService.ExternalDependents(_viewModel.Document, e.Layer.Shapes).Count > 0)
         {
             await ShowMessage("Sources liées dans ce calque", "Supprimez d’abord les sources avec la commande Supprimer : elle permet de supprimer ou de délier leurs clones. Supprimez ensuite le calque vide."); return;
@@ -2199,6 +2205,11 @@ public partial class MainWindow : Window
         selectedShapes = selectedShapes.Where(shape => CanEditShape(shape, ShapeEditingLocks.None)).ToList();
         if (selectedShapes.Count == 0) return;
 
+        if (_viewModel.Document is Document { Livery: { } team } && HasTeamChanges(team, selectedShapes))
+        {
+            await ShowMessage("Objet personnalisé", "Suppression annulée. Dissociez les variantes concernées pour garder leur décoration ou réinitialisez les écarts de cet objet.");
+            return;
+        }
         if (selectedShapes.SelectMany(GroupHierarchy.Nodes).Any(s => s is LinkedCloneShape || LinkedCloneService.HasClones(_viewModel.Document, s)))
         {
             var choice = selectedShapes.SelectMany(GroupHierarchy.Nodes).Any(s => s is not LinkedCloneShape && LinkedCloneService.HasClones(_viewModel.Document, s))
@@ -2537,6 +2548,12 @@ public partial class MainWindow : Window
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
+        if (_artworkView == ArtworkView.Variant && e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key is Key.Z or Key.Y)
+        {
+            PilotHistory(e.Key == Key.Y || e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            e.Handled = true;
+            return;
+        }
         if (IsFinalArtworkPreview) return;
         if (WorkshopOperation.IsVisible)
         {
@@ -4353,6 +4370,7 @@ public partial class MainWindow : Window
     private void RefreshAfterHistory()
     {
         using var performance=InteractionPerformance.Measure("History.RefreshUI");
+        UpdateTeamContext();
         SelectHistoryShapes(_selectionService.GetSelectedShapes());
         _isSynchronizingObjectBrowserSelection = true;
         try { _objectBrowser?.RefreshTree(); }

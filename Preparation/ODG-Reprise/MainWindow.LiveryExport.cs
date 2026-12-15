@@ -477,7 +477,7 @@ public partial class MainWindow
         {
             paint = null;
             export.IsEnabled = zip.IsEnabled = install.IsEnabled = false;
-            batch.IsEnabled = false;
+            batch.IsEnabled = batch.IsVisible;
             isolated.IsEnabled = false;
             installPreview.IsEnabled = false;
             zip.IsVisible = evoNative || libreCorsaZip;
@@ -714,36 +714,98 @@ public partial class MainWindow
     private async Task ExportLiveryVariants(Document document, LiveryProject project, LiveryProject exportProject, LiveryGameProfile profile,
         IReadOnlyDictionary<string, byte[]>? materials, string? inlineAms2Root)
     {
+        var chooser = LiveryDialog("Export des variantes", out var body);
+        var choices = project.Variants.Select(v => new CheckBox { Content = v.Name + " · " + v.Driver, IsChecked = true }).ToArray();
+        body.Children.Add(LiveryLabel("Chaque pilote sera publié dans un nouveau sous-dossier. Aucun fichier existant ne sera remplacé."));
+        body.Children.Add(LiveryRow(
+            LiveryButton("Toutes", () => Array.ForEach(choices, c => c.IsChecked = true)),
+            LiveryButton("Aucune", () => Array.ForEach(choices, c => c.IsChecked = false)),
+            LiveryButton("Choisir le dossier…", () => chooser.Close(true)),
+            LiveryButton("Annuler", () => chooser.Close(false))));
+        foreach (var choice in choices) body.Children.Add(choice);
+        if (!await chooser.ShowDialog<bool>(this)) return;
+        var pending = project.Variants.Where((_, i) => choices[i].IsChecked == true).ToArray();
+        if (pending.Length == 0) return;
         var parent = await PickLiveryDirectory("Dossier de destination des variantes");
         if (parent == null || !ReferenceEquals(document.Livery, project)) return;
         var completed = new List<string>();
-        foreach (var variant in project.Variants)
+        while (pending.Length > 0 && ReferenceEquals(document.Livery, project))
         {
-            var errors = CheckLivery(document, project, profile, out _, out _, variant);
-            if (errors.Count != 0)
+            var progress = LiveryDialog("Export des variantes", out var panel);
+            bool stop = false, running = true;
+            var status = LiveryLabel(parent);
+            panel.Children.Add(status);
+            panel.Children.Add(LiveryButton("Interrompre après le pilote en cours", () => stop = true));
+            progress.Closing += (_, e) => { if (running) { stop = true; e.Cancel = true; } };
+            var modal = progress.ShowDialog(this);
+            var retry = new List<LiveryVariant>();
+            var report = new List<string>();
+            try
             {
-                await ShowMessage("Export des variantes", variant.Name + "\n" + string.Join("\n", errors));
-                return;
+                foreach (var v in pending)
+                {
+                    status.Text = $"Export · {v.Name}  ({completed.Count} terminés)";
+                    await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+                    if (stop || !ReferenceEquals(document.Livery, project))
+                    {
+                        retry.Add(v);
+                        report.Add(v.Name + " · non traité");
+                        continue;
+                    }
+                    try
+                    {
+                        var dest = await ExportTeamMember(document, exportProject, profile, v, parent, materials, inlineAms2Root);
+                        completed.Add(v.Name + " → " + Path.GetFileName(dest));
+                    }
+                    catch (Exception ex)
+                    {
+                        retry.Add(v);
+                        report.Add(v.Name + " · échec · " + ex.Message);
+                    }
+                }
             }
+            finally { running = false; progress.Close(); await modal; }
+            var summary = LiveryDialog("Résultats par pilote", out var result);
+            result.Children.Add(LiveryLabel(parent));
+            if (retry.Count > 0) result.Children.Add(LiveryButton("Reprendre les échecs et les pilotes non traités", () => summary.Close(true)));
+            result.Children.Add(LiveryButton("Fermer", () => summary.Close(false)));
+            result.Children.Add(LiveryLabel(string.Join("\n", completed.Concat(report))));
+            if (!await summary.ShowDialog<bool>(this)) return;
+            pending = retry.ToArray();
         }
-        SetOdlBusy(true);
-        string? failure = null;
-        try
+    }
+
+    private static Guid PackageIdentity(Document document, LiveryVariant? v)
+    {
+        if (v == null) return document.OdlId;
+        var id = v.VariantId ?? v.CustomLayer;
+        var seed = document.OdlId.ToString("N") + "/" + (id?.ToString("N") ?? v.Name);
+        return new Guid(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(seed)).AsSpan(0, 16));
+    }
+
+    private async Task<string> ExportTeamMember(Document document, LiveryProject project, LiveryGameProfile profile,
+        LiveryVariant v, string parent, IReadOnlyDictionary<string, byte[]>? materials, string? ams2Root)
+    {
+        int position = Array.IndexOf(project.Variants, v);
+        if (position < 0) throw new InvalidDataException("Variante étrangère à ce projet.");
+        var errors = PrepareLiveryOutputForTarget(document, project, profile, v, ams2Root,
+            out var paint, out var regions, out var bc3);
+        if (errors.Count != 0) throw new InvalidDataException(string.Join("\n", errors));
+        var label = "Variante-" + (position + 1).ToString("000");
+        var identity = PackageIdentity(document, v);
+        return await Task.Run(() =>
         {
-            foreach (var variant in project.Variants)
+            Dictionary<string, byte[]> files;
+            if (profile is PmrProfile)
             {
-                var errors = PrepareLiveryOutputForTarget(document, exportProject, profile, variant, inlineAms2Root,
-                    out var paint, out var regions, out var bc3);
-                if (errors.Count != 0) throw new InvalidDataException(string.Join("\n", errors));
-                var label = "Variante-" + (completed.Count + 1).ToString("000");
-                var result = await Task.Run(() => LiveryDelivery.Export(parent, EncodeLivery(profile, exportProject, paint!, regions, materials, bc3), label));
-                completed.Add(variant.Name + " → " + Path.GetFileName(result));
+                var package = PmrLivery.Create(project.Vehicle, identity, v.Name, paint!);
+                files = new() { [package.FileName] = package.Bytes };
             }
-        }
-        catch (Exception ex) { failure = ex.Message; }
-        finally { SetOdlBusy(false); }
-        await ShowMessage("Export des variantes", parent + "\n\n" + string.Join("\n", completed)
-            + (failure == null ? "" : "\n\nExport interrompu. " + failure));
+            else files = EncodeLivery(profile, project, paint!, regions, materials, bc3);
+            var path = LiveryDelivery.Export(parent, files, label);
+            LiveryDelivery.VerifyExport(path, files);
+            return path;
+        });
     }
 
     private static Dictionary<string, byte[]> EncodeLivery(LiveryGameProfile profile, LiveryProject project, byte[] paint,
@@ -1016,6 +1078,15 @@ public partial class MainWindow
     {
         project.Validate();
         var errors = new List<string>();
+        if (variant != null && document.Layers.Count(l => variant.Owns(l.Id)) !=
+            (variant.CustomLayer.HasValue ? 1 : 0) + (variant.LocalLayers?.Length ?? 0))
+            errors.Add("Calque de variante absent. Annulez la suppression avant l’export.");
+        if (variant?.Changes is { Length: > 0 } changes)
+        {
+            var ids = VariantObjects(document, project).Select(s => s.Id).ToHashSet();
+            if (changes.Any(c => !ids.Contains(c.Shape)))
+                errors.Add("Objet personnalisé absent. Annulez la suppression ou résolvez le conflit dans Variantes d’équipe.");
+        }
         var guide = LiveryTextures.TechnicalImage(document, project.GuideLayer, project.GuideHash);
         regions = LiveryTextures.TechnicalImage(document, project.RegionLayer, project.RegionHash);
         overlay = LiveryTextures.TechnicalImage(document, project.ProtectedLayer, project.ProtectedHash);
@@ -1193,6 +1264,14 @@ public partial class MainWindow
         bool applyUvPadding = true, bool matchWorkingVisibility = false, Avalonia.PixelRect? previewArea = null,
         Func<IShape, DocumentAffine?>? previewTransform = null, RasterDraft? rasterDraft = null)
     {
+        // A hidden personal layer has not passed through the canvas since opening.
+        // Resolve its text bounds before a clone computes its source group's pivot.
+        if (variant != null)
+        {
+            foreach (var text in document.Layers.Where(l => variant.Owns(l.Id))
+                .SelectMany(l => l.Shapes).SelectMany(GroupHierarchy.Nodes).OfType<ITextShape>())
+                if (text.RenderBounds.VisualBounds == null) MeasureTextRenderBounds(text);
+        }
         ITextShape RenderText(ITextShape source)
         {
             if (variant == null || !LiveryToken.IsMatch(source.Content)) return source;
@@ -1216,7 +1295,8 @@ public partial class MainWindow
                 : (layer.Id == paintLayer && project.IsExportVisible(layer)) || ArtworkLayerRoles.IncludesPaintLayer(document, project, layer, variant),
             respectLayerVisibility: false, rootShapes: rootShapes,
             includeShape: (layer, shape) => layer.Id == paintLayer || ArtworkLayerRoles.ForShape(document, layer, shape) == ArtworkLayerRole.Decoration,
-            firstLayer: paintLayer, previewTransform: previewTransform, rasterDraft: rasterDraft);
+            firstLayer: paintLayer, previewTransform: previewTransform, rasterDraft: rasterDraft,
+            variant: variant?.Changes is { Length: > 0 } changes ? new VariantProjection(changes) : null);
         var artwork = previewArea is { } area ? scene.ReadTexturePixels(width, height, area)
             : project.Game == "studio3d" ? scene.ReadTexturePixels(width, height, new Avalonia.PixelRect(0, 0, width, height))
             : LiveryTextures.ReadRenderedPng(scene.EncodeTexture(width, height));
@@ -1253,7 +1333,8 @@ public partial class MainWindow
     };
 
     private static LiveryVariant? SelectedLiveryVariant(LiveryProject project, ComboBox selector) =>
-        selector.SelectedIndex > 0 ? project.Variants[selector.SelectedIndex - 1] : null;
+        selector.SelectedIndex > 0 && selector.SelectedIndex <= project.Variants.Length
+            ? project.Variants[selector.SelectedIndex - 1] : null;
 
     private async void OnLiveryMaterials(object? sender, RoutedEventArgs e)
     {
