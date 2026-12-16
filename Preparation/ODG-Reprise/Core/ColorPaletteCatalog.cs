@@ -4,8 +4,7 @@ using System.Linq;
 
 namespace OpenDarkLivery.Candidate.Core;
 
-/// <summary>Named palettes can later include user collections without changing
-/// the consumers of this catalog. No user palette manager in this version.</summary>
+/// <summary>Named color collection shared by the standard and personal palettes.</summary>
 public sealed record ColorPalette(string Id,string Name,IReadOnlyList<string> Colors);
 public static class ColorPaletteCatalog
 {

@@ -110,7 +110,7 @@ internal static class RasterVectorization
             : new(rgba[p],rgba[p+1],rgba[p+2],a);
     }
     private static (VectorColor[] Colors, Dictionary<int,int> Map) Quantize(ReadOnlySpan<byte> rgba, int count, int colors,
-        bool premultiplied, CancellationToken token,VectorizationMetrics metrics,bool nearest)
+        bool premultiplied, CancellationToken token,VectorizationMetrics metrics,bool nearest, long[]? populations = null)
     {
         var bins = new SortedDictionary<int,Bin>();var minimumAlpha=255;var maximumAlpha=0;
         for (var i=0;i<count;i++)
@@ -183,9 +183,21 @@ internal static class RasterVectorization
                 for(var i=0;i<palette.Count;i++)
                 {var distance=Squared(bin,palette[i]);if(distance<error){selected=i;error=distance;}}
             if(selected!=map[key])metrics.ReassignedColorBins++;map[key]=selected;after+=error;
+            if (populations != null) populations[selected] += bin.Count;
         }
         metrics.QuantizationMeanSquaredBefore=pixels>0?before/pixels:0;metrics.QuantizationMeanSquaredAfter=pixels>0?after/pixels:0;
         return (palette.ToArray(),map);
+    }
+
+    internal static string[] DominantColors(ImagePixels image, int count, CancellationToken token)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+        var populations = new long[count];
+        var (colors, _) = Quantize(image.Rgba, checked(image.Width * image.Height), count,
+            false, token, new VectorizationMetrics(), true, populations);
+        return colors.Select((color, index) => (Color: color, Population: populations[index]))
+            .Where(item => item.Population > 0).OrderByDescending(item => item.Population)
+            .Select(item => item.Color.ToHex()).ToArray();
     }
 
     internal static VectorizationResult Calculate(int width, int height, ReadOnlySpan<byte> rgba,
