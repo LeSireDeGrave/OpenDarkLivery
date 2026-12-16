@@ -18,15 +18,13 @@ using OpenDarkLivery.Candidate.Services;
 
 namespace OpenDarkLivery.Candidate.Views;
 
-internal sealed record PersonalLibraryDrag(Guid Id, string Root);
-
 /// <summary>Virtualized rows of small cached thumbnails; no documentary geometry is loaded by the grid.</summary>
 public sealed class PersonalLibraryPanelControl : UserControl
 {
-    internal static readonly DataFormat<PersonalLibraryDrag> DragFormat = DataFormat.CreateInProcessFormat<PersonalLibraryDrag>("odg-personal-library-entry");
     private readonly TextBox _search = new() { Name = "LibrarySearch" };
     private readonly ComboBox _category = new() { Name = "LibraryCategory", HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly ListBox _items = new() { Name = "LibraryItems" };
+    private readonly CheckBox _favorites = new() { Name = "LibraryFavorites" };
     private readonly TextBlock _status = new() { Name = "LibraryStatus", TextWrapping = TextWrapping.NoWrap, MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _errors = new() { TextWrapping = TextWrapping.Wrap };
     private readonly ToggleButton _details = new() { Name = "LibraryDetails", IsVisible = false };
@@ -45,6 +43,11 @@ public sealed class PersonalLibraryPanelControl : UserControl
     internal PersonalLibraryEntry? Selected { get; private set; }
     internal Task Completion { get; private set; } = Task.CompletedTask;
     internal event Action<Guid>? InsertRequested;
+    internal event Action<Guid, PointerEventArgs>? DragStarted;
+    internal event Action<PointerEventArgs>? DragMoved;
+    internal event Action<PointerEventArgs>? DragReleased;
+    internal event Action? DragCancelled;
+    internal Func<Task>? ImportGraphic { get; set; }
     public PersonalLibraryPanelControl()
     {
         var grid = new Grid { RowDefinitions = new("Auto,Auto,*,Auto,Auto"), Margin = new Thickness(8), RowSpacing = 6 };
@@ -63,10 +66,33 @@ public sealed class PersonalLibraryPanelControl : UserControl
         var menu = new Menu(); menu.Items.Add(more); commands.Children.Add(menu);
         void MenuAction(string key, Func<Task> action)
         { var item = new MenuItem(); item.Bind(MenuItem.HeaderProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("Library." + key)); item.Click += (_, _) => Start(action); more.Items.Add(item); }
-        MenuAction("NewCategory", AddCategoryAsync); MenuAction("Backup", () => ArchiveAsync(false)); MenuAction("Restore", () => ArchiveAsync(true));
+        MenuAction("ImportGraphic", () => ImportGraphic?.Invoke() ?? Task.CompletedTask);
+        MenuAction("NewCategory", AddCategoryAsync);
+        MenuAction("Backup", () => ArchiveAsync(false));
+        MenuAction("ExportCategory", ExportCategoryAsync);
+        MenuAction("Restore", () => ArchiveAsync(true));
         grid.Children.Add(header);
         _search.PlaceholderText = WindowUx.Text("Library.Search"); header.Children.Add(_search);
-        Grid.SetRow(_category, 1); grid.Children.Add(_category);
+        var clearSearch = OpenDarkIcons.Button("close", WindowUx.Text("Library.ClearSearch"));
+        clearSearch.Name = "LibraryClearSearch";
+        clearSearch.Classes.Add("od-small");
+        clearSearch.IsVisible = false;
+        var clearLabel = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("Library.ClearSearch");
+        clearSearch.Bind(ToolTip.TipProperty, clearLabel);
+        clearSearch.Bind(Avalonia.Automation.AutomationProperties.NameProperty,
+            new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("Library.ClearSearch"));
+        clearSearch.Click += (_, _) =>
+        {
+            _search.Focus();
+            _search.Clear();
+        };
+        _search.InnerRightContent = clearSearch;
+        var filters = new DockPanel();
+        _favorites.Content = WindowUx.Text("Library.Favorites");
+        DockPanel.SetDock(_favorites, Dock.Right);
+        filters.Children.Add(_favorites);
+        filters.Children.Add(_category);
+        Grid.SetRow(filters, 1); grid.Children.Add(filters);
         _items.ItemTemplate = new FuncDataTemplate<PersonalLibraryEntry[]>((entries, _) =>
         {
             if (entries == null) return null; // Avalonia clears recycled containers with null data.
@@ -114,7 +140,12 @@ public sealed class PersonalLibraryPanelControl : UserControl
         var footer = new StackPanel { Spacing = 4 }; footer.Children.Add(_progress); footer.Children.Add(_status);
         _status.Bind(ToolTip.TipProperty, new Avalonia.Data.Binding(nameof(TextBlock.Text)) { Source = _status });
         Grid.SetRow(footer, 4); grid.Children.Add(footer); Content = grid;
-        _search.TextChanged += (_, _) => Filter();
+        _search.TextChanged += (_, _) =>
+        {
+            clearSearch.IsVisible = !string.IsNullOrEmpty(_search.Text);
+            Filter();
+        };
+        _favorites.IsCheckedChanged += (_, _) => Filter();
         _category.SelectionChanged += (_, _) => { if (!_settingCategories) Filter(); };
         SizeChanged += (_, _) => { var columns = Bounds.Width < 240 ? 1 : 2; var compact = Bounds.Height < 300; if (columns != _columns || compact != _compactTiles) { _columns = columns; _compactTiles = compact; Filter(); } };
         UpdateActions();
@@ -171,7 +202,7 @@ public sealed class PersonalLibraryPanelControl : UserControl
         var basis = ListingRevision == seedRevision ? seed : _listing;
         ApplyListing(new(basis.Entries.Where(e => e.Id != entry.Id).Append(entry)
             .OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase).ToArray(),
-            basis.Categories.Append(entry.Category).Where(c => c.Length > 0)
+            basis.Categories.Concat(PersonalLibraryStore.CategoryPaths(entry.Category)).Where(c => c.Length > 0)
                 .Distinct(StringComparer.OrdinalIgnoreCase).Order().ToArray(), basis.Errors));
         Reveal(entry.Id);
     }
@@ -185,8 +216,8 @@ public sealed class PersonalLibraryPanelControl : UserControl
     {
         _status.MaxLines = 1;
         var query = _search.Text?.Trim() ?? ""; var category = _category.SelectedIndex > 0 ? _category.SelectedItem as string : null;
-        var entries = _listing.Entries.Where(e => (category == null || string.Equals(e.Category, category, StringComparison.OrdinalIgnoreCase)) &&
-            (query.Length == 0 || (e.Name + " " + e.Category + " " + e.Description).Contains(query, StringComparison.CurrentCultureIgnoreCase))).ToArray();
+        var entries = _listing.Entries.Where(e => e.InCategory(category) && e.Matches(query) &&
+            (_favorites.IsChecked != true || e.Favorite)).ToArray();
         if (Selected != null && entries.All(e => e.Id != Selected.Id)) Selected = null;
         _items.ItemsSource = entries.Chunk(_columns).ToArray();
         UpdateStatus(entries.Length); UpdateActions();
@@ -203,13 +234,14 @@ public sealed class PersonalLibraryPanelControl : UserControl
     }
     internal void Reveal(Guid id)
     {
-        _search.Text = ""; _category.SelectedIndex = 0; Filter(); Select(id);
+        _search.Text = ""; _category.SelectedIndex = 0; _favorites.IsChecked = false; Filter(); Select(id);
         var row = _items.ItemsSource?.Cast<PersonalLibraryEntry[]>().FirstOrDefault(r => r.Any(e => e.Id == id));
         if (row != null) _items.ScrollIntoView(row);
     }
     private void RefreshLanguage()
     {
         _search.PlaceholderText = WindowUx.Text("Library.Search");
+        _favorites.Content = WindowUx.Text("Library.Favorites");
         var category = _category.SelectedIndex > 0 ? _category.SelectedItem as string : null;
         _settingCategories = true;
         try { _category.ItemsSource = new[] { WindowUx.Text("Library.AllCategories") }.Concat(_listing.Categories).ToArray(); _category.SelectedItem = category ?? WindowUx.Text("Library.AllCategories"); }
@@ -228,9 +260,11 @@ public sealed class PersonalLibraryPanelControl : UserControl
     private async Task EditAsync()
     {
         if (Selected is not { } entry) return;
-        var edit = await PersonalLibraryEntryDialog.Edit(Owner, entry.Name, entry.Category, entry.Description, _listing.Categories, updating: true);
+        var edit = await PersonalLibraryEntryDialog.Edit(Owner, entry.Name, entry.Category, entry.Description, _listing.Categories,
+            updating: true, tags: entry.Tags, favorite: entry.Favorite);
         if (edit == null) return;
-        await _store!().UpdateAsync(entry.Id, edit.Name, edit.Category, edit.Description); await ReloadAsync(); Select(entry.Id);
+        await _store!().UpdateAsync(entry.Id, edit.Name, edit.Category, edit.Description, tags: edit.Tags, favorite: edit.Favorite);
+        await ReloadAsync();
     }
     private Task PropertiesAsync()
     {
@@ -248,7 +282,7 @@ public sealed class PersonalLibraryPanelControl : UserControl
     private async Task AddCategoryAsync()
     {
         var value = await PersonalLibraryEntryDialog.Edit(Owner, "", "", "", [], categoryOnly: true);
-        if (value == null) return; await _store!().AddCategoryAsync(value.Name); await ReloadAsync();
+        if (value == null) return; await _store!().AddCategoryAsync(PersonalLibraryStore.NormalizeCategory(value.Name)); await ReloadAsync();
     }
     private async Task DeleteAsync()
     {
@@ -256,7 +290,11 @@ public sealed class PersonalLibraryPanelControl : UserControl
         if (!await PersonalLibraryEntryDialog.Confirm(Owner, WindowUx.Text("Library.DeleteQuestion") + "\n" + entry.Name)) return;
         await _store!().DeleteAsync(entry.Id); Selected = null; await ReloadAsync();
     }
-    private async Task ArchiveAsync(bool restore)
+    private Task ExportCategoryAsync() => _category.SelectedIndex > 0 && _category.SelectedItem is string category
+        ? ArchiveAsync(false, category)
+        : PersonalLibraryEntryDialog.Message(Owner, WindowUx.Text("Library.ExportCategory"), WindowUx.Text("Library.ChooseCategory"));
+
+    private async Task ArchiveAsync(bool restore, string? category = null)
     {
         if (restore)
         {
@@ -267,8 +305,9 @@ public sealed class PersonalLibraryPanelControl : UserControl
         }
         else
         {
-            var file = await Owner.StorageProvider.SaveFilePickerAsync(new() { Title = WindowUx.Text("Library.Backup"), SuggestedFileName = "ODG-library.odglibrary.zip" });
-            if (file == null) return; await _store!().BackupAsync(file.TryGetLocalPath() ?? throw new IOException("Choisissez un fichier local."));
+            var file = await Owner.StorageProvider.SaveFilePickerAsync(new() { Title = WindowUx.Text(category == null ? "Library.Backup" : "Library.ExportCategory"),
+                SuggestedFileName = "ODL.odglibrary.zip" });
+            if (file == null) return; await _store!().BackupAsync(file.TryGetLocalPath() ?? throw new IOException("Choisissez un fichier local."), category: category);
             _status.Text = WindowUx.Text("Library.BackupWritten");
         }
     }
@@ -280,7 +319,9 @@ public sealed class PersonalLibraryPanelControl : UserControl
         internal readonly PersonalLibraryEntry Entry;
         private readonly Image _image = new() { Height = 96, Stretch = Stretch.Uniform };
         private Bitmap? _bitmap; private CancellationTokenSource? _request;
-        private PointerPressedEventArgs? _press; private Avalonia.Point _start;
+        private IPointer? _pointer;
+        private Avalonia.Point _start;
+        private bool _dragged, _doubleClick;
         internal Tile(PersonalLibraryPanelControl owner, PersonalLibraryEntry entry)
         {
             _owner = owner; Entry = entry; IsChecked = owner.Selected?.Id == entry.Id; Tag = entry.Id;
@@ -288,24 +329,50 @@ public sealed class PersonalLibraryPanelControl : UserControl
             var compact = owner._compactTiles;
             _image.Height = compact ? 32 : 96; if (compact) _image.Width = 40;
             var card = new StackPanel { Spacing = 6, Orientation = compact ? Orientation.Horizontal : Orientation.Vertical }; card.Children.Add(new Border { Background = Brushes.White, Padding = new Thickness(3), Child = _image }); card.Children.Add(new TextBlock { Text = entry.Name, TextWrapping = TextWrapping.Wrap, MaxLines = 2, MaxWidth = compact ? Math.Max(40, owner.Bounds.Width / owner._columns - 80) : double.PositiveInfinity, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }); Content = card;
-            Avalonia.Automation.AutomationProperties.SetName(this, entry.Name); ToolTip.SetTip(this, entry.Name + "\n" + entry.Description);
+            Avalonia.Automation.AutomationProperties.SetName(this, entry.Name); ToolTip.SetTip(this, entry.Name + "\n" + entry.Description + "\n" + entry.Tags);
             Click += (_, _) => owner.Select(entry.Id);
-            DoubleTapped += (_, e) => { if (owner._canInsert?.Invoke() == true) owner.InsertRequested?.Invoke(entry.Id); e.Handled = true; };
             ContextMenu = new ContextMenu();
             var insert = new MenuItem { Header = WindowUx.Text("Library.Insert") }; insert.Click += (_, _) => { if (owner._canInsert?.Invoke() == true) owner.InsertRequested?.Invoke(entry.Id); }; ContextMenu.Items.Add(insert);
             ContextMenu.Opening += (_, _) => { owner.Select(entry.Id); insert.IsEnabled = owner._canInsert?.Invoke() == true; };
-            AddHandler(PointerPressedEvent, (_, e) => { if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) { _press = e; _start = e.GetPosition(this); } }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-            PointerReleased += (_, _) => _press = null;
-            PointerMoved += async (_, e) =>
+            AddHandler(PointerPressedEvent, (_, e) =>
             {
-                if (_press is not { } press || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Math.Abs(e.GetPosition(this).X - _start.X) + Math.Abs(e.GetPosition(this).Y - _start.Y) < 8) return;
-                _press = null;
+                if (_pointer != null || e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed ||
+                    owner._canInsert?.Invoke() != true) return;
+                Focus();
+                owner.Select(entry.Id);
+                _pointer = e.Pointer;
+                _start = e.GetPosition(this);
+                _dragged = false;
+                _doubleClick = e.ClickCount == 2;
+                e.Pointer.Capture(this);
+                e.Handled = true;
+            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+            AddHandler(PointerMovedEvent, (_, e) =>
+            {
+                if (!ReferenceEquals(_pointer, e.Pointer)) return;
+                e.Handled = true;
+                if (_dragged) { owner.DragMoved?.Invoke(e); return; }
+                if (Avalonia.Point.Distance(e.GetPosition(this), _start) < 8) return;
+                _dragged = true;
+                owner.DragStarted?.Invoke(entry.Id, e);
+            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+            AddHandler(PointerReleasedEvent, (_, e) =>
+            {
+                if (!ReferenceEquals(_pointer, e.Pointer) || e.InitialPressMouseButton != MouseButton.Left) return;
+                e.Handled = true;
+                _pointer = null;
                 try
                 {
-                    using var data = new DataTransfer(); var item = new DataTransferItem(); item.Set(DragFormat, new PersonalLibraryDrag(entry.Id, owner._store!().Root)); data.Add(item);
-                    await DragDrop.DoDragDropAsync(press, data, DragDropEffects.Copy);
+                    if (_dragged) owner.DragReleased?.Invoke(e);
+                    else if (_doubleClick && owner._canInsert?.Invoke() == true) owner.InsertRequested?.Invoke(entry.Id);
                 }
-                catch (Exception ex) when (ex is not OutOfMemoryException) { owner.ShowError(ex.Message); }
+                finally { e.Pointer.Capture(null); }
+            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+            PointerCaptureLost += (_, e) =>
+            {
+                if (!ReferenceEquals(_pointer, e.Pointer)) return;
+                _pointer = null;
+                if (_dragged) owner.DragCancelled?.Invoke();
             };
         }
         protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

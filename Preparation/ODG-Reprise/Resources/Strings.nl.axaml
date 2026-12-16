@@ -622,6 +622,15 @@ Werkgebied: {4} × {5} px · bezet oppervlak: {6:0.##} mm².</x:String>
     <x:String x:Key="Vectorize.DetailUnavailable">Detailzoom niet beschikbaar: voorbeeld behouden</x:String>
     <x:String x:Key="Library.Add">Add to my library…</x:String>
     <x:String x:Key="Library.Search">Search creations…</x:String>
+    <x:String x:Key="Library.ClearSearch">Zoekopdracht wissen</x:String>
+    <x:String x:Key="Library.ImportGraphic">Grafisch bestand importeren…</x:String>
+    <x:String x:Key="Library.ExportCategory">Categorie en subcategorieën exporteren…</x:String>
+    <x:String x:Key="Library.ChooseCategory">Kies een categorie om te exporteren.</x:String>
+    <x:String x:Key="Library.CategoryPath">Categorie / Subcategorie</x:String>
+    <x:String x:Key="Library.Tags">Labels</x:String>
+    <x:String x:Key="Library.Favorite">Toevoegen aan favorieten</x:String>
+    <x:String x:Key="Library.Favorites">Favorieten</x:String>
+    <x:String x:Key="Library.Duplicate">Deze bron staat al in de bibliotheek onder de naam</x:String>
     <x:String x:Key="Library.AllCategories">All categories</x:String>
     <x:String x:Key="Library.NewCategory">New category…</x:String>
     <x:String x:Key="Library.Insert">Insert</x:String>

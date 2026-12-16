@@ -622,6 +622,15 @@ Obszar roboczy: {4} × {5} px · zajęta powierzchnia: {6:0.##} mm².</x:String>
     <x:String x:Key="Vectorize.DetailUnavailable">Szczegółowe powiększenie niedostępne: podgląd zachowany</x:String>
     <x:String x:Key="Library.Add">Add to my library…</x:String>
     <x:String x:Key="Library.Search">Search creations…</x:String>
+    <x:String x:Key="Library.ClearSearch">Wyczyść wyszukiwanie</x:String>
+    <x:String x:Key="Library.ImportGraphic">Importuj plik graficzny…</x:String>
+    <x:String x:Key="Library.ExportCategory">Eksportuj kategorię i podkategorie…</x:String>
+    <x:String x:Key="Library.ChooseCategory">Wybierz kategorię do eksportu.</x:String>
+    <x:String x:Key="Library.CategoryPath">Kategoria / Podkategoria</x:String>
+    <x:String x:Key="Library.Tags">Tagi</x:String>
+    <x:String x:Key="Library.Favorite">Dodaj do ulubionych</x:String>
+    <x:String x:Key="Library.Favorites">Ulubione</x:String>
+    <x:String x:Key="Library.Duplicate">Ten zasób jest już w bibliotece pod nazwą</x:String>
     <x:String x:Key="Library.AllCategories">All categories</x:String>
     <x:String x:Key="Library.NewCategory">New category…</x:String>
     <x:String x:Key="Library.Insert">Insert</x:String>

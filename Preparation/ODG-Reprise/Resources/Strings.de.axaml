@@ -622,6 +622,15 @@ Arbeitsbereich: {4} × {5} px · belegte Fläche: {6:0.##} mm².</x:String>
     <x:String x:Key="Vectorize.DetailUnavailable">Detailzoom nicht verfügbar: Vorschau beibehalten</x:String>
     <x:String x:Key="Library.Add">Add to my library…</x:String>
     <x:String x:Key="Library.Search">Search creations…</x:String>
+    <x:String x:Key="Library.ClearSearch">Suche löschen</x:String>
+    <x:String x:Key="Library.ImportGraphic">Grafikdatei importieren…</x:String>
+    <x:String x:Key="Library.ExportCategory">Kategorie und Unterkategorien exportieren…</x:String>
+    <x:String x:Key="Library.ChooseCategory">Kategorie zum Exportieren auswählen.</x:String>
+    <x:String x:Key="Library.CategoryPath">Kategorie / Unterkategorie</x:String>
+    <x:String x:Key="Library.Tags">Schlagwörter</x:String>
+    <x:String x:Key="Library.Favorite">Zu Favoriten hinzufügen</x:String>
+    <x:String x:Key="Library.Favorites">Favoriten</x:String>
+    <x:String x:Key="Library.Duplicate">Diese Ressource ist bereits in der Bibliothek unter dem Namen</x:String>
     <x:String x:Key="Library.AllCategories">All categories</x:String>
     <x:String x:Key="Library.NewCategory">New category…</x:String>
     <x:String x:Key="Library.Insert">Insert</x:String>

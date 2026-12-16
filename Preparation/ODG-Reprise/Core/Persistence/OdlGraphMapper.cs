@@ -23,7 +23,7 @@ internal static class OdlGraphMapper
     private static readonly Dictionary<string, WeakReference<ImagePixels>> SharedPixels = new(StringComparer.Ordinal);
     private static int _imagesSincePruning;
 
-    private static ImagePixels ShareVerifiedPixels(ImagePixels pixels)
+    internal static ImagePixels ShareVerifiedPixels(ImagePixels pixels)
     {
         lock (SharedPixels)
         {

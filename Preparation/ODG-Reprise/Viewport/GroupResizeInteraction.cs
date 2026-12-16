@@ -24,7 +24,12 @@ public sealed class GroupResizeInteraction
         CurrentBounds = InitialBounds;
         _initialPointer = pointer;
         _preserveAspectRatio = preserveAspectRatio;
-        if (shapes.Any(s => s is DynamicArrayShape)) _affineStates = shapes.Select(ShapeStateCapture.Capture).ToArray();
+        // The native resize path writes child geometry in its own coordinates.
+        // A placed group may have a translated, rotated or scaled parent. In that
+        // case apply the document-space delta through those parent matrices.
+        if (shapes.Any(s => s is DynamicArrayShape) ||
+            (shapes.All(s => s is not LinkedCloneShape) && shapes.Any(s => !AffineGeometry.EffectiveTransform(s).IsIdentity)))
+            _affineStates = shapes.Select(ShapeStateCapture.Capture).ToArray();
         _snapshots = shapes.Select(shape => new Snapshot(
             shape, shape.PositionX, shape.PositionY, shape.Width, shape.Height, shape.RotationDegrees,
             shape.RotationPivotMode, shape.RotationPivotX, shape.RotationPivotY,

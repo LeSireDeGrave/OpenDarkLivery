@@ -16,7 +16,19 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal sealed record PersonalLibraryEntry(int Version, Guid Id, string Name, string Category, string Description,
     DateTimeOffset CreatedUtc, DateTimeOffset ModifiedUtc, string ContentSha256, string ThumbnailSha256,
-    int ObjectCount, double WidthMm, double HeightMm, string[] Fonts);
+    int ObjectCount, double WidthMm, double HeightMm, string[] Fonts,
+    string Tags = "", bool Favorite = false, string? Fingerprint = null)
+{
+    internal bool InCategory(string? category) => category == null ||
+        Category.Equals(category, StringComparison.OrdinalIgnoreCase) ||
+        Category.StartsWith(category + "/", StringComparison.OrdinalIgnoreCase);
+
+    internal bool Matches(string query) => query.Length == 0 ||
+        NormalizeApostrophes(Name + " " + Category + " " + Description + " " + Tags)
+            .Contains(NormalizeApostrophes(query), StringComparison.CurrentCultureIgnoreCase);
+
+    private static string NormalizeApostrophes(string value) => value.Replace('’', '\'').Replace('‘', '\'');
+}
 internal sealed record PersonalLibraryListing(PersonalLibraryEntry[] Entries, string[] Categories, string[] Errors);
 
 /// <summary>Independent atomic entries: listing never reads or reconstructs their native geometry.</summary>
@@ -42,12 +54,58 @@ internal sealed class PersonalLibraryStore
         UserDataPaths.Resolve(platform, home, local, xdg), "PersonalLibrary", "v1");
     private string FileFor(Guid id) => Path.Combine(Root, id.ToString("N") + Extension);
     private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+    // Capture regenerates IDs and can assign new default object names.
+    // Preserve reference structure and compare graphical content independently of labels.
+    private static string Fingerprint(byte[] bytes)
+    {
+        var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { MaxDepth = ProjectPersistenceLimits.MaxJsonDepth });
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var ids = new Dictionary<Guid, int>();
+        var start = 0;
+        var identity = false;
+        var label = false;
+        Span<byte> ordinal = stackalloc byte[sizeof(int)];
+        while (reader.Read())
+        {
+            if (reader.TokenType == JsonTokenType.String && (label || (identity && reader.TryGetGuid(out _))))
+            {
+                var at = checked((int)reader.TokenStartIndex);
+                hash.AppendData(bytes.AsSpan(start, at - start));
+                if (!label)
+                {
+                    var id = reader.GetGuid();
+                    if (!ids.TryGetValue(id, out var index)) ids.Add(id, index = ids.Count);
+                    System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(ordinal, index);
+                    hash.AppendData(ordinal);
+                }
+                start = checked((int)reader.BytesConsumed);
+            }
+            label = reader.TokenType == JsonTokenType.PropertyName && reader.ValueTextEquals("Name"u8);
+            identity = reader.TokenType == JsonTokenType.PropertyName &&
+                (reader.ValueTextEquals("Id"u8) || reader.ValueTextEquals("ActiveLayerId"u8) ||
+                 reader.ValueTextEquals("StartNodeId"u8) || reader.ValueTextEquals("EndNodeId"u8) ||
+                 reader.ValueTextEquals("ActiveRegionId"u8));
+        }
+        hash.AppendData(bytes.AsSpan(start));
+        return Convert.ToHexStringLower(hash.GetHashAndReset());
+    }
+
+    internal static string NormalizeCategory(string category) =>
+        string.Join("/", category.Split('/', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+
+    internal static IEnumerable<string> CategoryPaths(string category)
+    {
+        for (var index = category.IndexOf('/'); index >= 0; index = category.IndexOf('/', index + 1))
+            yield return category[..index];
+        yield return category;
+    }
     private static readonly JsonSerializerOptions Json = new() { MaxDepth = 16 };
     private static void Metadata(PersonalLibraryEntry entry)
     {
         if (entry.Version != 1) throw new InvalidDataException("Version de bibliothèque non prise en charge. Conservez cette entrée et utilisez une version compatible d’ODG.");
         if (entry.Id == Guid.Empty || string.IsNullOrWhiteSpace(entry.Name) || entry.Name.Length > 120 ||
             entry.Category == null || entry.Category.Length > 80 || entry.Description == null || entry.Description.Length > 4096 ||
+            entry.Tags == null || entry.Tags.Length > 512 || (entry.Fingerprint != null && !Digest(entry.Fingerprint)) ||
             entry.Fonts == null || entry.Fonts.Length > 1000 || entry.Fonts.Any(f => f == null || f.Length > 512) ||
             entry.ObjectCount < 1 || entry.ObjectCount > ProjectPersistenceLimits.MaxTotalNodes ||
             !double.IsFinite(entry.WidthMm) || !double.IsFinite(entry.HeightMm) || entry.WidthMm < 0 || entry.HeightMm < 0 ||
@@ -171,10 +229,11 @@ internal sealed class PersonalLibraryStore
             catch (Exception e) when (Recoverable(e)) { errors.Add(Path.GetFileName(path) + " : " + e.Message); }
         }
         return new PersonalLibraryListing(entries.OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase).ToArray(),
-            categories.Concat(entries.Select(e => e.Category)).Where(c => c.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Order().ToArray(), errors.ToArray());
+            categories.Concat(entries.Select(e => e.Category)).SelectMany(CategoryPaths).Where(c => c.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Order().ToArray(), errors.ToArray());
     }, token);
     internal static bool Recoverable(Exception e) => e is InvalidDataException or IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException;
-    internal Task<PersonalLibraryEntry> AddAsync(IShape[] shapes, string name, string category, string description, CancellationToken token = default) => Work(() =>
+    internal Task<PersonalLibraryEntry> AddAsync(IShape[] shapes, string name, string category, string description, CancellationToken token = default, string tags = "", bool favorite = false) => Work(() =>
     {
         using var diagnostics = PersonalLibraryDiagnostics.Begin("add-worker", shapes.Length);
         using var timing = InteractionPerformance.Measure("Library.Add");
@@ -182,16 +241,42 @@ internal sealed class PersonalLibraryStore
         byte[] bytes; ShapeBounds bounds;
         using (InteractionPerformance.Measure("Library.Serialize")) bytes = ClipboardContent.Encode(shapes);
         token.ThrowIfCancellationRequested();
+        var fingerprint = Fingerprint(bytes);
+        using (Lock()) if (FindDuplicate(fingerprint, token) is { } duplicate) return duplicate;
         using (InteractionPerformance.Measure("Library.Bounds")) bounds = AffineShear.Bounds(shapes);
         var now = DateTimeOffset.UtcNow;
         var thumbnail = Thumbnail(shapes, token);
         PersonalLibraryEntry entry;
-        using (InteractionPerformance.Measure("Library.Dependencies")) entry = new PersonalLibraryEntry(1, Guid.NewGuid(), name.Trim(), category.Trim(), description.Trim(), now, now, Hash(bytes), Hash(thumbnail),
+        using (InteractionPerformance.Measure("Library.Dependencies")) entry = new PersonalLibraryEntry(1, Guid.NewGuid(), name.Trim(), NormalizeCategory(category), description.Trim(), now, now, Hash(bytes), Hash(thumbnail),
             shapes.SelectMany(ObjectClipboard.Nodes).Count(), bounds.Width, bounds.Height,
-            shapes.SelectMany(ObjectClipboard.Nodes).OfType<ITextShape>().Select(t => t.FontFamilyName).Distinct().ToArray());
+            shapes.SelectMany(ObjectClipboard.Nodes).OfType<ITextShape>().Select(t => t.FontFamilyName).Distinct().ToArray(), tags.Trim(), favorite, fingerprint);
         token.ThrowIfCancellationRequested();
-        using var lease = Lock(); Write(entry, bytes, thumbnail, false, token); return entry;
+        using var lease = Lock();
+        if (FindDuplicate(fingerprint, token) is { } existing) return existing;
+        Write(entry, bytes, thumbnail, false, token);
+        return entry;
     }, token);
+    private IEnumerable<(PersonalLibraryEntry Entry, string Fingerprint)> ExistingFingerprints(CancellationToken token)
+    {
+        foreach (var path in Directory.EnumerateFiles(Root, "*" + Extension))
+        {
+            token.ThrowIfCancellationRequested();
+            string fingerprint;
+            PersonalLibraryEntry entry;
+            try
+            {
+                Regular(path);
+                using var zip = ZipFile.OpenRead(path);
+                entry = ReadMetadata(zip);
+                if (Path.GetFileName(path) != entry.Id.ToString("N") + Extension) continue;
+                fingerprint = entry.Fingerprint ?? Fingerprint(Read(zip, "content.odg", ProjectPersistenceLimits.MaxFileSizeBytes));
+            }
+            catch (Exception e) when (Recoverable(e)) { continue; }
+            yield return (entry, fingerprint);
+        }
+    }
+    private PersonalLibraryEntry? FindDuplicate(string fingerprint, CancellationToken token) =>
+        ExistingFingerprints(token).FirstOrDefault(candidate => candidate.Fingerprint == fingerprint).Entry;
     internal Task<IShape[]> LoadAsync(Guid id, CancellationToken token = default) => Work(() =>
     {
         using var diagnostics = PersonalLibraryDiagnostics.Begin("load-worker");
@@ -222,11 +307,13 @@ internal sealed class PersonalLibraryStore
         if (codec == null || codec.Info.Width != 192 || codec.Info.Height != 160 || codec.EncodedFormat != SKEncodedImageFormat.Png)
             throw new InvalidDataException("Miniature PNG invalide. Actualisez la miniature depuis les propriétés.");
     }
-    internal Task<PersonalLibraryEntry> UpdateAsync(Guid id, string name, string category, string description, bool regenerate = false, CancellationToken token = default) => Work(() =>
+    internal Task<PersonalLibraryEntry> UpdateAsync(Guid id, string name, string category, string description, bool regenerate = false, CancellationToken token = default, string? tags = null, bool? favorite = null) => Work(() =>
     {
         using var lease = Lock(); var item = Load(id);
         var png = regenerate ? Thumbnail(PersonalLibraryContent.Decode(item.Content), token) : item.Thumbnail;
-        var entry = item.Entry with { Name = name.Trim(), Category = category.Trim(), Description = description.Trim(), ModifiedUtc = DateTimeOffset.UtcNow, ThumbnailSha256 = Hash(png) };
+        var entry = item.Entry with { Name = name.Trim(), Category = NormalizeCategory(category), Description = description.Trim(),
+            Tags = tags?.Trim() ?? item.Entry.Tags, Favorite = favorite ?? item.Entry.Favorite,
+            ModifiedUtc = DateTimeOffset.UtcNow, ThumbnailSha256 = Hash(png) };
         token.ThrowIfCancellationRequested(); Write(entry, item.Content, png, true, token); return entry;
     }, token);
     internal Task AddCategoryAsync(string name, CancellationToken token = default) => Work(() =>
@@ -243,17 +330,30 @@ internal sealed class PersonalLibraryStore
         using var lease = Lock(); var path = FileFor(id); if (File.Exists(path)) { Regular(path); File.Delete(path); }
         lock (_cacheGate) _thumbnails.Remove(id); return true;
     }, token);
-    internal Task BackupAsync(string path, CancellationToken token = default) => Work(() =>
+    internal Task BackupAsync(string path, CancellationToken token = default, string? category = null) => Work(() =>
     {
         using var lease = Lock();
         if (Path.GetFullPath(path).StartsWith(Root + Path.DirectorySeparatorChar, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) throw new IOException("Enregistrez la sauvegarde hors du dossier de bibliothèque.");
         Atomic(path, stream =>
         {
             using var zip = new ZipArchive(stream, ZipArchiveMode.Create, true);
-            foreach (var file in Directory.EnumerateFiles(Root, "*" + Extension).Append(Path.Combine(Root, "categories.json")).Where(File.Exists))
+            foreach (var file in Directory.EnumerateFiles(Root, "*" + Extension))
             {
-                token.ThrowIfCancellationRequested(); Regular(file); ZipWrite(zip, Path.GetFileName(file), File.ReadAllBytes(file));
+                token.ThrowIfCancellationRequested();
+                Regular(file);
+                if (category != null)
+                {
+                    using var entry = ZipFile.OpenRead(file);
+                    if (!ReadMetadata(entry).InCategory(category)) continue;
+                }
+                using var input = File.OpenRead(file);
+                using var output = zip.CreateEntry(Path.GetFileName(file), CompressionLevel.NoCompression).Open();
+                input.CopyTo(output);
             }
+            var categories = Categories().Where(value => category == null ||
+                value.Equals(category, StringComparison.OrdinalIgnoreCase) ||
+                value.StartsWith(category + "/", StringComparison.OrdinalIgnoreCase)).ToArray();
+            ZipWrite(zip, "categories.json", JsonSerializer.SerializeToUtf8Bytes(categories, Json), token);
         }, true); return true;
     }, token);
     internal Task<int> RestoreAsync(string path, CancellationToken token = default) => Work(() =>
@@ -264,6 +364,7 @@ internal sealed class PersonalLibraryStore
             throw new InvalidDataException("Sauvegarde invalide ou excessive.");
         using var reservation = RasterMemoryBudget.Reserve(checked(zip.Entries.Sum(e => e.Length) * 2 + RasterMemoryBudget.WorkspaceBytes));
         using var lease = Lock(); var pending = new List<(Guid Id, byte[] Bytes)>(); var categories = Categories();
+        var fingerprints = ExistingFingerprints(token).Select(item => item.Fingerprint).ToHashSet(StringComparer.Ordinal);
         foreach (var archived in zip.Entries)
         {
             token.ThrowIfCancellationRequested();
@@ -277,15 +378,19 @@ internal sealed class PersonalLibraryStore
                 throw new InvalidDataException("Chemin inattendu dans la sauvegarde. Aucun fichier restauré.");
             var bytes = Read(zip, archived.FullName, EntryLimit);
             using var nested = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read); var metadata = ReadMetadata(nested);
-            if (metadata.Id != id || Hash(Read(nested, "content.odg", ProjectPersistenceLimits.MaxFileSizeBytes)) != metadata.ContentSha256 ||
-                Hash(Read(nested, "thumbnail.png", ThumbnailLimit)) != metadata.ThumbnailSha256) throw new InvalidDataException("Entrée corrompue dans la sauvegarde.");
-            ValidateThumbnail(Read(nested, "thumbnail.png", ThumbnailLimit));
-            _ = PersonalLibraryContent.Decode(Read(nested, "content.odg", ProjectPersistenceLimits.MaxFileSizeBytes));
+            var content = Read(nested, "content.odg", ProjectPersistenceLimits.MaxFileSizeBytes);
+            var thumbnail = Read(nested, "thumbnail.png", ThumbnailLimit);
+            var fingerprint = Fingerprint(content);
+            if (metadata.Id != id || Hash(content) != metadata.ContentSha256 || Hash(thumbnail) != metadata.ThumbnailSha256 ||
+                (metadata.Fingerprint != null && metadata.Fingerprint != fingerprint))
+                throw new InvalidDataException("Entrée corrompue dans la sauvegarde.");
+            ValidateThumbnail(thumbnail);
+            _ = PersonalLibraryContent.Decode(content);
             if (File.Exists(FileFor(id)))
             {
                 Regular(FileFor(id)); if (Hash(File.ReadAllBytes(FileFor(id))) != Hash(bytes)) throw new IOException("Une entrée existante diffère de la sauvegarde. Rien n’a été remplacé ; conservez une sauvegarde des deux versions.");
             }
-            else pending.Add((id, bytes));
+            else if (fingerprints.Add(fingerprint)) pending.Add((id, bytes));
         }
         if (categories.Length > 1000) throw new InvalidDataException("Limite de catégories atteinte.");
         var categoryBytes = JsonSerializer.SerializeToUtf8Bytes(categories, Json);

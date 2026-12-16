@@ -5,7 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using Avalonia.Input;
+using Avalonia.Platform.Storage;
 using OpenDarkLivery.Candidate.Core;
 using OpenDarkLivery.Candidate.Services;
 using OpenDarkLivery.Candidate.ViewModels;
@@ -54,35 +54,23 @@ public partial class MainWindow
     private void InitializePersonalLibrary()
     {
         LibraryPanel.Configure(() => PersonalLibrary, CanInsertPersonalLibrary);
+        LibraryPanel.ImportGraphic = () => AddPersonalLibraryAsync(importGraphic: true);
         var add = new UiCommand(() => PersonalLibraryCompletion = AddPersonalLibraryAsync(),
             () => CanInsertPersonalLibrary() && _selectionService.HasSelection);
         UiCommands.Register("library.add", add, WindowUx.Text("Library.Add"), WindowUx.Text("Dock.Library"));
         this.FindControl<MenuItem>("AddPersonalLibraryMenu")!.Command = add;
         CanvasViewport.FindControl<MenuItem>("AddPersonalLibraryContextMenu")!.Command = add;
         LibraryPanel.SetAddCommand(add);
-        LibraryPanel.InsertRequested += id => PersonalLibraryCompletion = InsertPersonalLibraryAsync(id, null);
+        LibraryPanel.InsertRequested += id => PersonalLibraryCompletion = InsertPersonalLibraryAsync(id);
         void SelectionChanged(OpenDarkLivery.Candidate.Core.Services.SelectionChangedEventArgs _) { add.RaiseCanExecuteChanged(); LibraryPanel.RefreshAvailability(); }
         _selectionService.SelectionChanged += SelectionChanged;
         DockShell.PanelActivated += id => { if (id == "library") LibraryPanel.Start(LibraryPanel.ReloadAsync); };
-        var surface = CanvasViewport.InteractionSurface; DragDrop.SetAllowDrop(surface, true);
-        DragDrop.AddDragOverHandler(surface, (_, e) =>
-        {
-            if (!e.DataTransfer.Formats.Contains(PersonalLibraryPanelControl.DragFormat)) return;
-            e.DragEffects = CanInsertPersonalLibrary() ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true;
-        });
-        DragDrop.AddDropHandler(surface, (_, e) =>
-        {
-            if (!e.DataTransfer.Formats.Contains(PersonalLibraryPanelControl.DragFormat)) return;
-            e.Handled = true; e.DragEffects = DragDropEffects.None;
-            if (!CanInsertPersonalLibrary() || e.DataTransfer.TryGetValue(PersonalLibraryPanelControl.DragFormat) is not { } entry) return;
-            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-            if (!string.Equals(Path.GetFullPath(entry.Root), PersonalLibrary.Root, comparison)) return;
-            var at = e.GetPosition(surface);
-            if (at.X < 0 || at.Y < 0 || at.X > surface.Bounds.Width || at.Y > surface.Bounds.Height) return;
-            var world = CanvasViewport.ViewportState.ScreenToWorld(at);
-            e.DragEffects = DragDropEffects.Copy;
-            PersonalLibraryCompletion = InsertPersonalLibraryAsync(entry.Id, new Core.Point(world.X, world.Y));
-        });
+        LibraryPanel.DragStarted += (id, e) => PersonalLibraryCompletion = BeginLibraryPlacementDragAsync(id, e);
+        LibraryPanel.DragMoved += MoveLibraryPlacementDrag;
+        LibraryPanel.DragReleased += FinishLibraryPlacementDrag;
+        LibraryPanel.DragCancelled += CancelLibraryPlacementDrag;
+        Deactivated += (_, _) => CancelLibraryPlacementDrag();
+        Closed += (_, _) => CancelLibraryPlacementDrag();
         Closed += (_, _) => { _personalLibraryLifetime.Cancel(); _selectionService.SelectionChanged -= SelectionChanged; };
     }
     private static void PreparePersonalLibraryText(IShape[] shapes)
@@ -96,7 +84,40 @@ public partial class MainWindow
         (UiCommands.FindCommand("library.add") as UiCommand)?.RaiseCanExecuteChanged();
         LibraryPanel.RefreshAvailability();
     }
-    private async Task AddPersonalLibraryAsync()
+    private async Task<(IShape[] Shapes, string Name)?> PickLibraryGraphicAsync()
+    {
+        var service = ImportExportService.CreateDefault();
+        var title = WindowUx.Text("Library.ImportGraphic");
+        var files = await StorageProvider.OpenFilePickerAsync(new()
+        {
+            Title = title,
+            FileTypeFilter = [new FilePickerFileType(title)
+            {
+                Patterns = service.GetSupportedImportFormats().Concat([".psd", ".xcf"])
+                    .Distinct(StringComparer.OrdinalIgnoreCase).Select(extension => "*" + extension).ToArray()
+            }]
+        });
+        if (files.Count == 0) return null;
+        var path = files[0].TryGetLocalPath() ?? throw new IOException("Choisissez un fichier local.");
+        var document = LayeredArtwork.Supports(path)
+            ? await Task.Run(() => LayeredArtwork.Read(path).ToDocument(path), _personalLibraryLifetime.Token)
+            : await DecodeGraphicImportAsync(path, DocumentFormatDetector.Detect(path).Format, service);
+        if (document == null) return null;
+        if (service.ImportWarnings.Count > 0) await ShowMessage(title, string.Join("\n", service.ImportWarnings));
+        var name = Path.GetFileNameWithoutExtension(path);
+        var parts = document.Layers.SelectMany(layer =>
+            ObjectClipboard.Capture(document, layer.Shapes).Select(shape =>
+            {
+                shape.IsVisible &= layer.IsVisible;
+                shape.IsLocked |= layer.IsLocked;
+                return shape;
+            })).ToArray();
+        IShape[] shapes = parts.Length > 1 ? [new GroupShape(parts, name: name)] : parts;
+        PersonalLibraryContent.Validate(shapes);
+        return (shapes, name);
+    }
+
+    private async Task AddPersonalLibraryAsync(bool importGraphic = false)
     {
         if (_personalLibraryBusy || _viewModel == null) return;
         using var diagnostics = PersonalLibraryDiagnostics.Begin("add-ui", _selectionService.GetSelectedShapes().Count);
@@ -105,7 +126,18 @@ public partial class MainWindow
         LibraryPanel.SetSaving(true);
         try
         {
-            var shapes = PersonalLibraryContent.Capture(_viewModel.Document, _selectionService.GetSelectedShapes());
+            IShape[] shapes;
+            string name;
+            if (importGraphic)
+            {
+                if (await PickLibraryGraphicAsync() is not { } graphic) return;
+                (shapes, name) = graphic;
+            }
+            else
+            {
+                shapes = PersonalLibraryContent.Capture(_viewModel.Document, _selectionService.GetSelectedShapes());
+                name = shapes.Length == 1 ? shapes[0].Name : "Création";
+            }
             PreparePersonalLibraryText(shapes);
             var listingRevision = LibraryPanel.ListingRevision;
             PersonalLibraryListing listing;
@@ -113,17 +145,21 @@ public partial class MainWindow
             if (_personalLibraryLifetime.IsCancellationRequested) return;
             PersonalLibraryEdit? edit;
             using (InteractionPerformance.Measure("Library.MetadataDialog"))
-                edit = await PersonalLibraryEntryDialog.Edit(this, shapes.Length == 1 ? shapes[0].Name : "Création", "", "", listing.Categories);
+                edit = await PersonalLibraryEntryDialog.Edit(this, name, "", "", listing.Categories);
             if (edit == null) return;
             PersonalLibraryEntry entry;
             using (InteractionPerformance.Measure("Library.SaveAwait"))
-                entry = await PersonalLibrary.AddAsync(shapes, edit.Name, edit.Category, edit.Description, _personalLibraryLifetime.Token);
+                entry = await PersonalLibrary.AddAsync(shapes, edit.Name, edit.Category, edit.Description, _personalLibraryLifetime.Token, edit.Tags, edit.Favorite);
             if (_personalLibraryLifetime.IsCancellationRequested) return;
             using (InteractionPerformance.Measure("Library.ShowPanel"))
                 if (!DockShell.IsPanelPresented("library")) DockShell.ShowPanel("library");
             using (InteractionPerformance.Measure("Library.Publish")) LibraryPanel.PublishAdded(entry, listing, listingRevision);
+            if (listing.Entries.Any(existing => existing.Id == entry.Id))
+                await ShowMessage(WindowUx.Text("Dock.Library"), WindowUx.Text("Library.Duplicate") + " " + entry.Name);
         }
         catch (OperationCanceledException) { }
+        catch (Exception e) when (importGraphic && e is not OutOfMemoryException)
+        { if (!_personalLibraryLifetime.IsCancellationRequested) await ShowMessage(WindowUx.Text("Library.ImportGraphic"), ImportDiagnostics.Read(e).Message ?? e.Message); }
         catch (Exception e) when (PersonalLibraryStore.Recoverable(e))
         { if (!_personalLibraryLifetime.IsCancellationRequested) await ShowMessage(WindowUx.Text("Dock.Library"), e.Message); }
         finally
@@ -132,7 +168,7 @@ public partial class MainWindow
             PersonalLibraryDiagnostics.ObserveUiCompletion(this);
         }
     }
-    internal async Task InsertPersonalLibraryAsync(Guid id, Core.Point? dropCenter)
+    private async Task InsertPersonalLibraryAsync(Guid id)
     {
         using var diagnostics = PersonalLibraryDiagnostics.Begin("library-insert-ui");
         InteractionPerformance.Mark("T1.LibraryInsert");
@@ -147,16 +183,21 @@ public partial class MainWindow
             if (!ReferenceEquals(_viewModel.Document, document) || !ReferenceEquals(layer, document.ActiveLayer) || !ActiveLayerNavigation.IsValidCreationDestination(layer))
                 throw new IOException("Le document ou le calque actif a changé. Relancez l’insertion dans la destination souhaitée.");
             var page = document.PageBounds;
-            var at = dropCenter ?? new Core.Point(page.CenterX, page.CenterY);
-            PersonalLibraryContent.Insert(document, content, at, _selectionService.GetSelectedShapes(), SelectHistoryShapes, PreparePersonalLibraryText);
-            InteractionPerformance.Mark("Library.InsertAndHistory.End");
-            RefreshAfterHistory();
-            InteractionPerformance.Mark("T10.LibraryInsertRefresh.End");
-            PersonalLibraryDiagnostics.ObserveUiCompletion(this);
+            var placement = PersonalLibraryContent.PreparePlacement(content, PreparePersonalLibraryText);
+            CommitLibraryPlacement(document, placement, placement.TranslationTo(new Core.Point(page.CenterX, page.CenterY)));
         }
         catch (OperationCanceledException) { }
         catch (Exception e) when (PersonalLibraryStore.Recoverable(e))
         { if (!_personalLibraryLifetime.IsCancellationRequested) LibraryPanel.ShowError(e.Message); }
         finally { _personalLibraryBusy = false; RefreshPersonalLibraryCommands(); }
+    }
+
+    private void CommitLibraryPlacement(IDocument document, PersonalLibraryContent.Placement placement, DocumentAffine translation)
+    {
+        placement.Insert(document, translation, _selectionService.GetSelectedShapes(), SelectHistoryShapes);
+        InteractionPerformance.Mark("Library.InsertAndHistory.End");
+        RefreshAfterHistory();
+        InteractionPerformance.Mark("T10.LibraryInsertRefresh.End");
+        PersonalLibraryDiagnostics.ObserveUiCompletion(this);
     }
 }

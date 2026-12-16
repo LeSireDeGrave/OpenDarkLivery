@@ -622,6 +622,15 @@
     <x:String x:Key="Vectorize.DetailUnavailable">詳細ズームを利用できません：プレビューを保持</x:String>
     <x:String x:Key="Library.Add">Add to my library…</x:String>
     <x:String x:Key="Library.Search">Search creations…</x:String>
+    <x:String x:Key="Library.ClearSearch">検索をクリア</x:String>
+    <x:String x:Key="Library.ImportGraphic">グラフィックファイルをインポート…</x:String>
+    <x:String x:Key="Library.ExportCategory">カテゴリとサブカテゴリをエクスポート…</x:String>
+    <x:String x:Key="Library.ChooseCategory">エクスポートするカテゴリを選択してください。</x:String>
+    <x:String x:Key="Library.CategoryPath">カテゴリ / サブカテゴリ</x:String>
+    <x:String x:Key="Library.Tags">タグ</x:String>
+    <x:String x:Key="Library.Favorite">お気に入りに追加</x:String>
+    <x:String x:Key="Library.Favorites">お気に入り</x:String>
+    <x:String x:Key="Library.Duplicate">この素材は次の名前で登録されています</x:String>
     <x:String x:Key="Library.AllCategories">All categories</x:String>
     <x:String x:Key="Library.NewCategory">New category…</x:String>
     <x:String x:Key="Library.Insert">Insert</x:String>

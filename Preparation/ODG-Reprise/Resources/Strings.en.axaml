@@ -633,6 +633,15 @@ Useful work: {4} × {5} px · occupied area: {6:0.##} mm².</x:String>
     <x:String x:Key="Vectorize.DetailUnavailable">Detail zoom unavailable: preview retained</x:String>
     <x:String x:Key="Library.Add">Add to my library…</x:String>
     <x:String x:Key="Library.Search">Search creations…</x:String>
+    <x:String x:Key="Library.ClearSearch">Clear search</x:String>
+    <x:String x:Key="Library.ImportGraphic">Import a graphic file…</x:String>
+    <x:String x:Key="Library.ExportCategory">Export category and subcategories…</x:String>
+    <x:String x:Key="Library.ChooseCategory">Select a category to export.</x:String>
+    <x:String x:Key="Library.CategoryPath">Category / Subcategory</x:String>
+    <x:String x:Key="Library.Tags">Tags</x:String>
+    <x:String x:Key="Library.Favorite">Add to favorites</x:String>
+    <x:String x:Key="Library.Favorites">Favorites</x:String>
+    <x:String x:Key="Library.Duplicate">This asset is already in the library under the name</x:String>
     <x:String x:Key="Library.AllCategories">All categories</x:String>
     <x:String x:Key="Library.NewCategory">New category…</x:String>
     <x:String x:Key="Library.Insert">Insert</x:String>

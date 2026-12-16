@@ -622,6 +622,15 @@
     <x:String x:Key="Vectorize.DetailUnavailable">详细缩放不可用：保留预览</x:String>
     <x:String x:Key="Library.Add">Add to my library…</x:String>
     <x:String x:Key="Library.Search">Search creations…</x:String>
+    <x:String x:Key="Library.ClearSearch">清除搜索</x:String>
+    <x:String x:Key="Library.ImportGraphic">导入图形文件…</x:String>
+    <x:String x:Key="Library.ExportCategory">导出分类及其子分类…</x:String>
+    <x:String x:Key="Library.ChooseCategory">请选择要导出的分类。</x:String>
+    <x:String x:Key="Library.CategoryPath">分类 / 子分类</x:String>
+    <x:String x:Key="Library.Tags">标签</x:String>
+    <x:String x:Key="Library.Favorite">添加到收藏</x:String>
+    <x:String x:Key="Library.Favorites">收藏</x:String>
+    <x:String x:Key="Library.Duplicate">此资源已存在于资源库，名称为</x:String>
     <x:String x:Key="Library.AllCategories">All categories</x:String>
     <x:String x:Key="Library.NewCategory">New category…</x:String>
     <x:String x:Key="Library.Insert">Insert</x:String>
