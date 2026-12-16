@@ -21,7 +21,8 @@ public sealed class AutoMesh005Tests
         var target = WorkshopCatalog.Resolve(atlas.Game, "Kit Car", atlas.Vehicle);
         var profile = AutoMeshFormProfile.Default(atlas, target);
         Assert.Equal(AutoMeshBodyFamily.RallyHatchback, profile.Family);
-        Assert.Equal(1.835f, profile.Measure(AutoMeshFormDimension.FrontFenderWidth)!.Value);
+        Assert.Equal(1.835f, profile.Measure(AutoMeshFormDimension.Width)!.Value);
+        Assert.Null(profile.Measure(AutoMeshFormDimension.FrontFenderWidth));
         Assert.Throws<InvalidDataException>(() => profile.Validate(atlas with { Width = 1024, Height = 1024 }));
         foreach (var family in Enum.GetValues<AutoMeshBodyFamily>())
         {

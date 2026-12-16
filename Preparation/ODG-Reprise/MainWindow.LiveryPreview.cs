@@ -130,6 +130,9 @@ public partial class MainWindow
         if (!Studio3dEnabled || _liveryMeshDocument != document.OdlId || _liveryMesh?.Sha256 != project.Model?.Sha256)
             _liveryMesh = null;
         ShowWorkshopToolbar(project);
+#if ODL_INTEGRATION_007A
+        AttachStudio007(document, project);
+#endif
 #if ODL_STUDIO_3D
         RestoreStudioPreview(document, project, preferBody);
 #endif
@@ -428,6 +431,9 @@ public partial class MainWindow
 
     private void UpdateWorkshopLayout()
     {
+#if ODL_INTEGRATION_007A
+        if (_studio007 != null) { ArrangeStudio007(); return; }
+#endif
         var mode = _workshopLayout;
 #if ODL_STUDIO_3D
         var presented = mode == 2 && _workshopMaximizedPane is { } view ? view : mode;
@@ -508,6 +514,9 @@ public partial class MainWindow
 
     private void DetachWorkshopPreview()
     {
+#if ODL_INTEGRATION_007A
+        DetachStudio007();
+#endif
 #if ODL_STUDIO_3D
         var cleanup = _detachWorkshopPreview;
         _detachWorkshopPreview = null;

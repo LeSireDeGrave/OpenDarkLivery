@@ -37,6 +37,9 @@ public sealed partial class Document
         _modified = prepared.Modified;
         OdlId = prepared.OdlId;
         Livery = prepared.Livery;
+#if ODL_INTEGRATION_007B
+        Links007B = prepared.Links007B;
+#endif
         PortableModel = prepared.PortableModel;
         EmbeddedUvProfile = prepared.EmbeddedUvProfile;
         StudioAtlases = prepared.StudioAtlases;

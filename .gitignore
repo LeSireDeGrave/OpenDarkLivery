@@ -61,6 +61,7 @@ AGENTS.md
 !/Preparation/ODG-Reprise/Tests/Ams2Gen1Tests.cs
 !/Preparation/ODG-Reprise/Tests/Ams2ReceivedTests.cs
 !/Preparation/ODG-Reprise/Tests/LibreCorsa2dTests.cs
+!/Preparation/ODG-Reprise/Tests/Studio3dExtensionTests.cs
 !/Preparation/ODG-Reprise/Tests/WorkshopHomeTests.cs
 !/Preparation/ODG-Reprise/Tests/WorkshopLayersTests.cs
 /Preparation/ODG-Reprise/TestVisibility.cs

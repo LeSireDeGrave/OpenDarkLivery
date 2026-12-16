@@ -1,0 +1,59 @@
+{
+  "zhonghua": {
+    "profile": {
+      "mesh": "zhonghua.glb",
+      "material": "EXT_BODY",
+      "channel": "TEXCOORD_0",
+      "nodes": null,
+      "tile": 1,
+      "mask": "unique-coverage",
+      "size": 1024,
+      "texture": "base.dds",
+      "export": "BGRA8",
+      "sim": "Assetto Corsa",
+      "filename": "BODY_D.dds",
+      "sha": "43cefa7cde34537ddc394fba62ae08bda4ca87ca3a54741ca4816a9f01b5b635",
+      "atlas": "10c9466c4bcf05d672a8dd2b4afdb7bc74dad4a00afca8c5e562dca3b35c575f"
+    },
+    "triangles": 32138,
+    "protected": 612240,
+    "mask": "ce2752c6c87d85318ecc289e83e363668664bf4560b99fae28ca296edc1c2d5d",
+    "pixels": "c5eacdeb9df9ba4f25e375a2891494acb12bde769c04e62b5ab06d405c39cad8",
+    "files": {
+      "guide": "a88f077464873e22e1e193e50e9e4303b5a9dddc61d0a5ecbbb2fe1663917e1f",
+      "base": "9957142b72854d825375f166832a4324471f9cbcd780c197aa4fc864d7187452",
+      "guard": "f870c350d8e99851ef15b4c0a292bfa662e54ee36ee13ba6b7d36c53e7084776"
+    }
+  },
+  "formula": {
+    "profile": {
+      "mesh": "formula.glb",
+      "material": "RT_Skin",
+      "channel": "TEXCOORD_0",
+      "nodes": [
+        "Geometry33_SUB2",
+        "Geometry35_SUB2",
+        "polymsh_extracted_SUB2",
+        "Geometry34_SUB3"
+      ],
+      "tile": 1,
+      "mask": "unique-coverage",
+      "size": 2048,
+      "texture": "SkinBase.dds",
+      "export": "BC3",
+      "sim": "Assetto Corsa SDK",
+      "filename": "SkinBase.dds",
+      "sha": "1f2c14105006f58349717bbef475c78a8f0654a2610c4c237a170d0a3036dc10",
+      "atlas": "604ea5293926da91a25e70e5aeed34fde30c54880616f54b2b1f8b112945d21f"
+    },
+    "triangles": 10161,
+    "protected": 1568799,
+    "mask": "08983691a68a09f5b976b094e22ce81b269f71438ec23b028325be0db3376b7f",
+    "pixels": "19685374d607282abfe1badb93a8e8f20db2f834671d2f36b6288ab45181c784",
+    "files": {
+      "guide": "6a8ec29b9dcb12ebd88f23e0510250ada2b9c6cded2cf19bec8802d4fa7fe611",
+      "base": "8d02a2f746d7825117c1692e6a242c79db32ef7bd37bfed13c99b43ada9d64c4",
+      "guard": "5caf680590a21c8cbb9ed31f6d26da49da30a460cb67f469e7907cc7b54dbb1e"
+    }
+  }
+}

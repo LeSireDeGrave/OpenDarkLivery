@@ -51,7 +51,7 @@ internal static class ClipboardContent
         };
     }
 
-    internal static IShape[] Decode(byte[] bytes, bool rejectLinkedImages = false)
+    internal static IShape[] Decode(byte[] bytes, bool rejectLinkedImages = false, bool shareVerifiedPixels = false)
     {
         if (bytes.Length > ProjectPersistenceLimits.MaxFileSizeBytes)
             throw new InvalidDataException("Presse-papiers trop volumineux.");
@@ -59,7 +59,7 @@ internal static class ClipboardContent
             ?? throw new InvalidDataException("Contenu ODG vide.");
         if (data.FormatVersion is not (DocumentData.ComposedVectorMasterFormatVersion or DocumentData.SharedRasterFormatVersion or DocumentData.ImageAdjustmentsFormatVersion or DocumentData.LinkedImageFormatVersion) || data.Layers is not { Count: 1 })
             throw new InvalidDataException("Version du presse-papiers ODG non prise en charge.");
-        var assets=RasterAssetData.ReadTable(data);
+        var assets=RasterAssetData.ReadTable(data, shareVerifiedPixels);
         PersistenceValidation.Validate(data, data.FormatVersion,assets);
         // External references must never be accepted, even in a syntactically valid payload.
         var nodes = data.Layers.Single().Nodes!;
@@ -87,6 +87,14 @@ internal static class ClipboardContent
         var delta = center is { } at
             ? DocumentAffine.Translation(at.X - bounds.CenterX, at.Y - bounds.CenterY)
             : DocumentAffine.Translation(PasteStepMm * occurrence, PasteStepMm * occurrence);
+        return InsertPrepared(document, copies, delta, previousSelection, select, actionName);
+    }
+
+    internal static IShape[] InsertPrepared(IDocument document, IShape[] copies, DocumentAffine delta,
+        IReadOnlyList<IShape> previousSelection, Action<IReadOnlyList<IShape>> select, string actionName)
+    {
+        var layer = document.ActiveLayer;
+        if (copies.Length == 0 || !ActiveLayerNavigation.IsValidCreationDestination(layer)) return Array.Empty<IShape>();
         foreach (var copy in copies) copy.DocumentTransform = delta * copy.DocumentTransform;
         // Validate the result before publishing any object or history entry.
         _ = Encode(copies);

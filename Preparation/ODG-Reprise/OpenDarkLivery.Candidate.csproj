@@ -35,4 +35,8 @@
     <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(OdlMeshoptBinary)'))" />
     <Exec Command="set &quot;PATH=$([System.IO.Path]::GetDirectoryName('$(OdlXatlasCompiler)'));%PATH%&quot;&#xA;&quot;$(OdlXatlasCompiler)&quot; -O2 -std=c++17 -shared -static -Wl,--no-insert-timestamp,--image-base,0x180000000 -o &quot;$(OdlMeshoptBinary)&quot; @(OdlMeshoptSource->'&quot;%(FullPath)&quot;', ' ')" />
   </Target>
+  <Import Project="../../Integration/Studio007A/Studio007A.targets" Condition="'$(OdlIntegration007A)' == 'true' and '$(Configuration)' == 'Integration007A'" />
+  <Import Project="../../Integration/Studio007B/Studio007B.targets" Condition="'$(OdlIntegration007B)' == 'true' and '$(Configuration)' == 'Integration007B'" />
+  <Import Project="../../Integration/Studio007C/Studio007C.targets" Condition="'$(OdlIntegration007C)' == 'true' and '$(Configuration)' == 'Integration007C'" />
+  <Import Project="StudioProduct/StudioProduct.targets" Condition="'$(OdlIntegration007A)$(OdlIntegration007B)$(OdlIntegration007C)' == ''" />
 </Project>

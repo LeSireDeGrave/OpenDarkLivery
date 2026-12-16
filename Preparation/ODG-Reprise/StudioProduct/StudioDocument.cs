@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Avalonia;
+using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Core.Persistence;
+using OpenDarkLivery.Candidate.Services;
+
+namespace OpenDarkLivery.Candidate;
+
+internal sealed class StudioProfile
+{
+    internal readonly string Key, Label, Mesh, Sha, Atlas, Mask, Material, Codec, FileName, BaseHash;
+    private readonly string entryGame;
+    internal readonly int Size,Triangles;
+    internal readonly ImagePixels Base, Guide, Guard;
+    internal readonly byte[] Protection;
+    internal static string Hash(byte[] bytes)=>OdlArchive.Hash(bytes);
+    internal StudioProfile(string key)
+    {
+        Key=key;
+        var entry=StudioRegistry.Find(key) ?? throw new InvalidDataException("Profil Studio indisponible");
+        Label=entry.Label;
+        entryGame=entry.Simulator;
+        var catalog=StudioRegistry.ReadCatalog(entry);
+        var p=catalog.GetProperty("profile");
+        var browser=StudioRegistry.ReadProfile(entry);
+        if(!JsonElement.DeepEquals(p,browser))throw new InvalidDataException("Profils de calcul et de rendu différents");
+        string Field(string name)=>p.GetProperty(name).GetString()!;
+        Size=p.GetProperty("size").GetInt32();
+        Mesh=entry.Asset(Field("mesh"));Sha=Field("sha");Atlas=Field("atlas");Material=Field("material");Codec=Field("export");FileName=Field("filename");
+        Triangles=catalog.GetProperty("triangles").GetInt32();
+        Mask=catalog.GetProperty("mask").GetString()!;
+        BaseHash=catalog.GetProperty("pixels").GetString()!;
+        if(Hash(File.ReadAllBytes(Path.Combine(Studio007Start.Pack,Mesh)))!=Sha ||
+           Hash(File.ReadAllBytes(Path.Combine(Studio007Start.Pack,entry.Asset(Field("texture")))))!=Atlas ||
+           Field("channel")!="TEXCOORD_0" || Field("mask")!="unique-coverage" || p.GetProperty("tile").GetInt32()!=1)
+            throw new InvalidDataException("Le couple maillage et atlas a changé");
+        ImagePixels Load(string name){
+            var bytes=File.ReadAllBytes(StudioRegistry.ImagePath(entry,name));
+            if(Hash(bytes)!=catalog.GetProperty("files").GetProperty(name).GetString()) throw new InvalidDataException("Ressource modifiée "+name);
+            return LiveryTextures.ReadPng(bytes);
+        }
+        Base=Load("base");Guide=Load("guide");Guard=Load("guard");Protection=Guard.CopyRgba();
+    }
+    internal Document Create()
+    {
+        var doc=new Document{Title=Label+" · Studio 3D"};
+        doc.PageBounds=new ShapeBounds(0,0,Base.WidthMm,Base.HeightMm);
+        doc.ActiveLayer.Name="Décoration";
+        Layer ImageLayer(string name,ImagePixels pixels,bool show){
+            var layer=new Layer(name){IsLocked=true,IsVisible=show};
+            layer.AddShape(new ImageShape(pixels,new Core.Point(doc.PageBounds.CenterX,doc.PageBounds.CenterY),name:name){IsLocked=true});
+            doc.AddLayer(layer);
+            return layer;
+        }
+        var paint=ImageLayer("Livrée d’origine",Base,true);
+        doc.Layers.Move(doc.Layers.IndexOf(paint),0);
+        var guide=ImageLayer("Guide UV",Guide,false);
+        var guard=ImageLayer("Zones protégées",Guard,false);
+        doc.Livery=new("studio3d",Key,entryGame,Label,Size,Size,guide.Id,null,guard.Id,false,[],
+            new LiveryModel(Mesh,Sha,true,0),[],Guide.ContentKey,null,Guard.ContentKey);
+        doc.Livery.Validate();
+        return doc;
+    }
+    internal void Validate(Document doc)
+    {
+        var p=doc.Livery!;
+        if(p.Model is not { UvConfirmed:true,UvSet:0 } m || m.Sha256!=Sha || m.Path!=Mesh ||
+           p.Width!=Size || p.Height!=Size || p.GuideHash!=Guide.ContentKey || p.ProtectedHash!=Guard.ContentKey ||
+           LiveryTextures.TechnicalImage(doc,p.ProtectedLayer,p.ProtectedHash)==null ||
+           LiveryTextures.TechnicalImage(doc,p.GuideLayer,p.GuideHash)==null)
+            throw new InvalidDataException("Atlas ou protection du projet incompatible");
+    }
+    internal bool Allowed(double u,double v) => u>=0 && v>=0 && u<1 && v<1 &&
+        Protection[4*((int)(v*Size)*Size+(int)(u*Size))+3]==0;
+    internal void Protect(byte[] rgba)
+    {
+        for(int i=0;i<rgba.Length;i+=4)
+            if(Protection[i+3]!=0)Buffer.BlockCopy(Protection,i,rgba,i,4);
+    }
+}
+
+internal sealed record StudioHit(double[] Point,double[] Direction,double[] Uv,int Face,string Node);
+internal sealed record ProjectionRecipe(int Version,Guid Document,Guid Source,Guid Cache,string Vehicle,string Mesh,
+    string Atlas,string Mask,StudioHit Hit,double Width,double Angle,double Distance,bool Perspective,string SourceHash,Guid Id,string Material,string Channel,Guid Guard,double Height,string? CacheHash=null,ProjectionLimits? Limits=null,string? LimitHash=null);
+internal sealed record ProjectionLimits(Guid[] Include,Guid[] Exclude,double[][] Panels)
+{
+    internal ProjectionLimits Prune(System.Collections.Generic.HashSet<Guid> ids)=>this with {
+        Include=Include.Where(ids.Contains).ToArray(),Exclude=Exclude.Where(ids.Contains).ToArray()};
+    internal bool Invalid(ProjectionRecipe[] links)=>Panels.Length>128 || Panels.Any(p=>p.Length!=2||p.Any(v=>v<0||v>=1)) ||
+        Include.Concat(Exclude).Any(id=>links.Any(r=>r.Cache==id));
+}
+
+public partial class MainWindow
+{
+    private byte[] StudioPixels(Document doc, StudioProfile car,bool export=false)
+    {
+        var p=doc.Livery!;
+        if(!IsLiveryPageAligned(doc,p))throw new InvalidDataException("Rétablissez le cadre UV d’origine");
+        var n=car.Size;
+        var links=doc.CaptureLinks()??[];
+        var sources=links.SelectMany(x=>new[]{x.Source}.Concat(x.Limits?.Include??[]).Concat(x.Limits?.Exclude??[])).ToHashSet();
+        var pixels=CaptureLiveryPaint(doc,p,null,n,n,rootShapes:l=>l.Shapes.Where(s=>!sources.Contains(s.Id)),applyUvPadding:false,matchWorkingVisibility:!export,
+            previewArea:new PixelRect(0,0,n,n));
+        car.Protect(pixels);
+        return pixels;
+    }
+
+    private (string? inc,string? exc,string? hash) RenderLimits(Document doc,StudioProfile car,ProjectionLimits? limits)
+    {
+        if(limits==null)return (null,null,null);
+        var n=car.Size;
+        string? Plane(Guid[] ids){
+            if(ids.Length==0)return null;
+            var scene=RasterExportScene.Capture(doc,RasterExportScope.Selection,doc.Layers.SelectMany(l=>l.Shapes).Where(s=>ids.Contains(s.Id)).ToList(),null,
+                copy=>CreateShapeControl(copy,text=>text),frameBounds:doc.PageBounds,respectLayerVisibility:false);
+            return Convert.ToBase64String(scene.EncodeTexture(n,n));
+        }
+        var a=Plane(limits.Include);var b=Plane(limits.Exclude);
+        return (a,b,StudioProfile.Hash(JsonSerializer.SerializeToUtf8Bytes(new{a,b,limits})));
+    }
+    private byte[] SourcePng(Document doc, IShape source)
+    {
+        var scene=RasterExportScene.Capture(doc,RasterExportScope.Selection,[source],null,
+             copy=>CreateShapeControl(copy,text=>text),respectLayerVisibility:false);
+        double factor=1024/Math.Max(scene.Bounds.Width,scene.Bounds.Height);
+        return scene.EncodeTexture(Math.Max(1,(int)Math.Round(factor*scene.Bounds.Width)),Math.Max(1,(int)Math.Round(factor*scene.Bounds.Height)));
+    }
+
+    private async Task<(ProjectionRecipe recipe,JsonElement result)> Project007(StudioPane pane,IShape source,StudioHit hit,
+        double width,double angle,bool perspective, ImageShape? previous=null,bool derived=false,ProjectionLimits? limits=null)
+    {
+        var doc=pane.Doc;var car=pane.Car;
+        if(!car.Allowed(hit.Uv[0],hit.Uv[1]))throw new InvalidDataException("Emplacement protégé");
+        if(!doc.Layers.Any(l=>l.Shapes.Contains(source)&&ArtworkLayerRoles.ForLayer(doc,l)==ArtworkLayerRole.Decoration)
+            || (!derived && IsEffectivelyLocked(source)))throw new InvalidDataException("Sélectionnez un graphisme éditable du document");
+        var before=doc.Links007B;
+        var prior=previous==null?null:before.Single(r=>r.Cache==previous.Id);
+        if(before.Any(r=>r.Cache==source.Id))throw new InvalidDataException("Choisissez la source de cette projection.");
+        limits??=prior?.Limits;
+        var masks=RenderLimits(doc,car,limits);
+        var src=SourcePng(doc,source);
+        var digest=StudioProfile.Hash(src);
+        var result=await pane.Worker.Request(new{op="project",key=car.Key,point=hit.Point,direction=hit.Direction,
+            include=masks.inc,exclude=masks.exc,panels=limits?.Panels,width,angle,distance=8.0,perspective,source=Convert.ToBase64String(src),useGpu=pane.UseGpu.IsChecked==true,compare=Studio007Start.Proof!=null});
+        if(before!=doc.Links007B || _studio007!=pane || doc!=_viewModel!.Document || !doc.Layers.Any(l=>l.Shapes.Contains(source)) ||
+           StudioProfile.Hash(SourcePng(doc,source))!=digest)
+            throw new InvalidOperationException("La source a changé, relancez la projection");
+
+        var pixels=LiveryTextures.ReadPng(result.GetProperty("data").GetBytesFromBase64());
+        var image=previous??new ImageShape(pixels,new Core.Point(doc.PageBounds.CenterX,doc.PageBounds.CenterY),name:"Projection · "+source.Name);
+        var layer=previous==null?new Layer("Projection 3D · "+source.Name):doc.Layers.Single(l=>l.Shapes.Contains(image));
+        var old=image.Pixels;
+        var recipe=new ProjectionRecipe(1,doc.OdlId,source.Id,image.Id,car.Key,car.Sha,car.Atlas,car.Mask,
+            hit,width,angle,8,perspective,digest,prior?.Id??Guid.NewGuid(),car.Material,"TEXCOORD_0",doc.Livery!.ProtectedLayer!.Value,result.GetProperty(result.GetProperty("used").GetString()!).GetProperty("pose")[3].GetDouble(),pixels.ContentKey,limits,masks.hash);
+        if(previous==null)layer.AddShape(image);
+        void Change(bool apply){
+            var links=doc.Links007B.Where(r=>r.Id!=recipe.Id);
+            var active=apply?recipe:prior;
+            doc.Links007B=active==null?links.ToArray():doc.Links007B.Any(r=>r.Id==recipe.Id)?doc.Links007B.Select(r=>r.Id==recipe.Id?active:r).ToArray():links.Append(active).ToArray();
+            if(previous==null){if(apply)doc.AddLayer(layer);else doc.RemoveLayer(layer);}
+            else image.SetEmbedded(apply?pixels:old);
+            doc.NotifyModified();RedrawShapes();_objectBrowser?.RefreshTree();
+            pane.Handles(active);
+        }
+        if(derived)Change(true);
+        else doc.History.Push(new UndoableAction("Projection 3D",()=>Change(false),()=>Change(true)));
+        return (recipe,result);
+    }
+
+    private async Task Rebuild007(StudioPane pane,IShape shape)
+    {
+        var r=pane.Doc.CaptureLinks()?.LastOrDefault(r=>r.Source==shape.Id||r.Cache==shape.Id)
+            ??throw new InvalidOperationException("Sélectionnez une projection ou sa source.");
+        await UpdateLink(pane,r,r.Hit,r.Width,r.Angle,r.Perspective,false);
+    }
+
+    private async Task UpdateLink(StudioPane pane,ProjectionRecipe r,StudioHit hit,double width,double angle,bool perspective,bool derived)
+    {
+        var all=pane.Doc.Layers.SelectMany(l=>l.Shapes).ToArray();
+        var source=all.Single(s=>s.Id==r.Source);
+        var cache=(ImageShape)all.Single(s=>s.Id==r.Cache);
+        if(!derived && IsEffectivelyLocked(cache))throw new InvalidOperationException("Projection verrouillée.");
+        await Project007(pane,source,hit,width,angle,perspective,cache,derived,r.Limits);
+    }
+
+    private async Task SyncSources(StudioPane pane)
+    {
+        foreach(var r in pane.Doc.CaptureLinks()??[]){
+            if(r.Mask!=pane.Car.Mask || r.Atlas!=pane.Car.Atlas || r.Material!=pane.Car.Material)
+                throw new InvalidDataException("Profil de projection incompatible");
+            var source=pane.Doc.Layers.SelectMany(l=>l.Shapes).Single(s=>s.Id==r.Source);
+            var cache=(ImageShape)pane.Doc.Layers.SelectMany(l=>l.Shapes).Single(s=>s.Id==r.Cache);
+            if(RenderLimits(pane.Doc,pane.Car,r.Limits).hash!=r.LimitHash || StudioProfile.Hash(SourcePng(pane.Doc,source))!=r.SourceHash || (r.CacheHash!=null && cache.Pixels.ContentKey!=r.CacheHash))
+                await UpdateLink(pane,r,r.Hit,r.Width,r.Angle,r.Perspective,true);
+        }
+    }
+}

@@ -33,6 +33,13 @@ static class Program
         var coreOnly = args is ["--no-desktop-extension", ..];
         if (coreOnly) args = args[1..];
         var launchArguments = args;
+#if ODL_STUDIO_PRODUCT
+        if (Studio007Start.Proof is { } proof)
+        {
+            coreOnly = true;
+            args = ["--candidate-state", System.IO.Path.Combine(proof,"Profil"), ..args];
+        }
+#endif
         if (args is ["--candidate-state", var state, ..])
         {
             CandidatePaths.UseDataDirectory(state);

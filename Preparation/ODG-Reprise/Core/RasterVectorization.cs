@@ -100,6 +100,7 @@ internal static class RasterVectorization
         internal VectorColor Color => new((byte)(R/Count),(byte)(G/Count),(byte)(B/Count),(byte)(A/Count));
         internal void Add(VectorColor c) { Count++; R+=c.R; G+=c.G; B+=c.B; A+=c.A;Squares+=c.R*c.R+c.G*c.G+c.B*c.B+c.A*c.A; }
     }
+    internal const int MaximumDominantColors = 1 << 16; // Four bits per RGBA channel in Key.
     private static int Key(VectorColor c) => (c.R>>4)<<12 | (c.G>>4)<<8 | (c.B>>4)<<4 | c.A>>4;
     private static VectorColor Pixel(ReadOnlySpan<byte> rgba, int pixel, bool premultiplied)
     {
@@ -110,7 +111,7 @@ internal static class RasterVectorization
             : new(rgba[p],rgba[p+1],rgba[p+2],a);
     }
     private static (VectorColor[] Colors, Dictionary<int,int> Map) Quantize(ReadOnlySpan<byte> rgba, int count, int colors,
-        bool premultiplied, CancellationToken token,VectorizationMetrics metrics,bool nearest)
+        bool premultiplied, CancellationToken token,VectorizationMetrics metrics,bool nearest, long[]? populations = null)
     {
         var bins = new SortedDictionary<int,Bin>();var minimumAlpha=255;var maximumAlpha=0;
         for (var i=0;i<count;i++)
@@ -122,7 +123,18 @@ internal static class RasterVectorization
         }
         metrics.QuantizationBins=bins.Count;
         if(bins.Count==0)return (Array.Empty<VectorColor>(),new());
-        var varyingAlpha=minimumAlpha!=maximumAlpha;metrics.AlphaAwareQuantization=varyingAlpha;nearest|=varyingAlpha;
+        if (populations != null && colors >= bins.Count)
+        {
+            // Every occupied bucket can contribute directly. No splitting or
+            // nearest-palette search is needed when none have to be combined.
+            var representatives = bins.Values.OrderByDescending(bin => bin.Count).ToArray();
+            for (var index = 0; index < representatives.Length; index++) populations[index] = representatives[index].Count;
+            return (representatives.Select(bin => bin.Color).ToArray(), new());
+        }
+        var varyingAlpha=minimumAlpha!=maximumAlpha;metrics.AlphaAwareQuantization=varyingAlpha;
+        // Extraction uses the populations of the partition. Vectorization still
+        // remaps histogram buckets when its rendering options require it.
+        nearest = populations == null && (nearest || varyingAlpha);
         var boxes=new List<int[]> { bins.Keys.ToArray() };
         int Value(int key,int channel) { var c=bins[key].Color; return channel switch {0=>c.R,1=>c.G,2=>c.B,_=>c.A}; }
         (double Score,int Channel) SplitPriority(int[] box)
@@ -150,25 +162,38 @@ internal static class RasterVectorization
             }
             return best;
         }
-        while(boxes.Count<colors)
+        var splits = new PriorityQueue<(int Index, int Channel), (double Priority, int Index)>();
+        void Enqueue(int index)
+        {
+            var box = boxes[index];
+            if (box.Length < 2) return;
+            var (score, channel) = SplitPriority(box);
+            if (score > 0) splits.Enqueue((index, channel), (-score, index));
+        }
+        Enqueue(0);
+        while(boxes.Count<colors && splits.TryDequeue(out var candidate, out _))
         {
             token.ThrowIfCancellationRequested();
-            var candidate=boxes.Select((box,index)=>(Box:box,Index:index,Range:SplitPriority(box)))
-                .Where(b=>b.Box.Length>1 && b.Range.Score>0)
-                .OrderByDescending(b=>b.Range.Score).ThenBy(b=>b.Index).FirstOrDefault();
-            if(candidate.Box==null)break;
-            var sorted=candidate.Box.OrderBy(k=>Value(k,candidate.Range.Channel)).ThenBy(k=>k).ToArray();
+            var sorted=boxes[candidate.Index].OrderBy(k=>Value(k,candidate.Channel)).ThenBy(k=>k).ToArray();
             var half=sorted.Sum(k=>bins[k].Count)/2;long cumulative=0;var split=1;
             for(var i=0;i<sorted.Length-1;i++){cumulative+=bins[sorted[i]].Count;split=i+1;if(cumulative>=half)break;}
             boxes[candidate.Index]=sorted[..split];boxes.Add(sorted[split..]);
+            Enqueue(candidate.Index);
+            Enqueue(boxes.Count - 1);
         }
         var palette=new List<VectorColor>();var map=new Dictionary<int,int>();
+        var colorIndices = new Dictionary<VectorColor, int>();
         foreach(var box in boxes)
         {
             var weight=box.Sum(k=>bins[k].Count);
             var c=new VectorColor((byte)(box.Sum(k=>bins[k].R)/weight),(byte)(box.Sum(k=>bins[k].G)/weight),
                 (byte)(box.Sum(k=>bins[k].B)/weight),(byte)(box.Sum(k=>bins[k].A)/weight));
-            var index=palette.IndexOf(c);if(index<0){index=palette.Count;palette.Add(c);}
+            if (!colorIndices.TryGetValue(c, out var index))
+            {
+                index = palette.Count;
+                colorIndices.Add(c, index);
+                palette.Add(c);
+            }
             foreach(var key in box)map[key]=index;
         }
         // Exact accumulated pixel error for each bin/representative, including its
@@ -183,9 +208,23 @@ internal static class RasterVectorization
                 for(var i=0;i<palette.Count;i++)
                 {var distance=Squared(bin,palette[i]);if(distance<error){selected=i;error=distance;}}
             if(selected!=map[key])metrics.ReassignedColorBins++;map[key]=selected;after+=error;
+            if (populations != null) populations[selected] += bin.Count;
         }
         metrics.QuantizationMeanSquaredBefore=pixels>0?before/pixels:0;metrics.QuantizationMeanSquaredAfter=pixels>0?after/pixels:0;
         return (palette.ToArray(),map);
+    }
+
+    internal static string[] DominantColors(ImagePixels image, int count, CancellationToken token)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+        var pixelCount = checked(image.Width * image.Height);
+        var effectiveCount = Math.Min(count, Math.Min(pixelCount, MaximumDominantColors));
+        var populations = new long[effectiveCount];
+        var (colors, _) = Quantize(image.Rgba, pixelCount, effectiveCount,
+            false, token, new VectorizationMetrics(), false, populations);
+        return colors.Select((color, index) => (Color: color, Population: populations[index]))
+            .Where(item => item.Population > 0).OrderByDescending(item => item.Population)
+            .Select(item => item.Color.ToHex()).Distinct().ToArray();
     }
 
     internal static VectorizationResult Calculate(int width, int height, ReadOnlySpan<byte> rgba,

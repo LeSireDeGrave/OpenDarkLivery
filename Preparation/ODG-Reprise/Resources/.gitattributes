@@ -1,0 +1,4 @@
+VehicleCatalog/*.json text eol=lf
+VehicleCatalog/iracing.json text eol=crlf
+Ams2BodyProfiles.json text eol=crlf
+AceEvoTemplateFolders.json text eol=crlf

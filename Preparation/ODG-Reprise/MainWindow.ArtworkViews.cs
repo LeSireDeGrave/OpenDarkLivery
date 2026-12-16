@@ -231,6 +231,15 @@ public partial class MainWindow
             byte[] png;
             string label;
             string? blockingReason = null;
+#if ODL_INTEGRATION_007A
+            if (_studio007 is { } studio)
+            {
+                var n = studio.Car.Size;
+                png = LiveryTextures.EncodePng(n, n, StudioPixels(document, studio.Car, true));
+                label = $"{studio.Car.Label} · {n} × {n} px · atlas protégé avant encodage · bouton DDS pour {studio.Car.Codec}";
+            }
+            else
+#endif
             if (document.Livery is { } project)
             {
                 if (project.AceEvo is { CarGuid: not null } target && AceEvoGarage.Find(EvoGarageRoot(), target) == null)

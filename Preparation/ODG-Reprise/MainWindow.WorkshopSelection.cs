@@ -72,7 +72,12 @@ public partial class MainWindow
         Control? vehicleFocus = null;
         if (draft.Game is { } selectedGame)
         {
+#if ODL_INTEGRATION_007C
+            var snapshot = StudioCatalog(VehicleCatalog.For(selectedGame.Id));
+            if(selectedGame.Id=="ac" && draft.Category==null)draft.SearchAllCategories=true;
+#else
             var snapshot = VehicleCatalog.For(selectedGame.Id);
+#endif
             var allGroups = snapshot.Classes;
             var families = allGroups.Select(group => group.Family).OfType<string>().Distinct().ToArray();
             if (families.Length > 1)
@@ -167,7 +172,12 @@ public partial class MainWindow
             if (!Studio3dEnabled && draft.ResourceFilter == "Modèle 3D associé") draft.ResourceFilter = "Toutes";
             var presence = allCars.ToDictionary(car => car.Key, car =>
             {
+#if ODL_INTEGRATION_007C
+                if(StudioKey(car)!=null)return (HasUv:true,HasModel:true,HasUvQualification:true,HasSurfaceMatch:true);
                 var assets = known.GetValueOrDefault(car.Key);
+#else
+                var assets = known.GetValueOrDefault(car.Key);
+#endif
                 var hasGuide = assets != null && File.Exists(assets.Guide.Path);
                 var foundTemplate = hasGuide || car.Template != null
                     && WorkshopCatalog.Discover(car, roots, searchFolder).Length > 0;
@@ -185,7 +195,11 @@ public partial class MainWindow
                 availability.Children.Clear();
                 foreach (var filter in new[] { "Toutes", "UV détecté", "Modèle 3D associé", "Ressources à importer" })
                 {
+#if ODL_INTEGRATION_007C
+                    if (!Studio3dEnabled && filter == "Modèle 3D associé" && selectedGame.Id!="ac") continue;
+#else
                     if (!Studio3dEnabled && filter == "Modèle 3D associé") continue;
+#endif
                     var button = WorkshopButton(filter, () =>
                     {
                         draft.ResourceFilter = filter;
@@ -230,7 +244,27 @@ public partial class MainWindow
                         var thumb = draft.Entries.GetValueOrDefault(car.Key)?.Thumbnail ?? known.GetValueOrDefault(car.Key)?.Thumbnail;
                         card = WorkshopChoice(car.Label, "vehicle", car.Key == draft.Vehicle?.Key, () => ChooseCar(car),
                             detail + "\n" + (selectedGame.Id == "acevo" ? AceEvoGarage.CatalogStatus(car.Id, evoCars) : car.ExportStatus), thumb);
+#if ODL_INTEGRATION_007C
+                        if(!draft.Derive && StudioKey(car) is { } studioKey){
+                            var file=
+#if ODL_STUDIO_PRODUCT
+                                StudioRegistry.Thumbnail(studioKey);
+#else
+                                System.IO.Path.Combine(Studio007Start.Pack,studioKey+"-thumb.png");
+#endif
+                            var picture=System.IO.File.Exists(file)?WorkshopAsset.Read(file,"Studio 007C"):thumb;
+                            card=WorkshopChoice(car.Label,"vehicle",false,()=>{_workshopDraft=null;_ = CreateStudio007(studioKey);},
+                                #if ODL_STUDIO_PRODUCT
+                                StudioRegistry.Caption(studioKey),picture);
+#else
+                                car.Reference?.Car.Manufacturer+" · Assetto Corsa · Édition 3D",picture);
+#endif
+                            card.Name="Studio007"+studioKey;
+                        }else if(card.Content is StackPanel items)items.Children.Add(WorkshopSecondary(selectedGame.Name+" · "+(files.HasModel?"Aperçu 3D associé":"2D")));
+                        galleryCards.Add(car.Key,card);
+#else
                         galleryCards.Add(car.Key, card);
+#endif
                     }
                     visibleCards.Add(card);
                 }

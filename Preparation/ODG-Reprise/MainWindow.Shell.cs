@@ -77,7 +77,10 @@ public partial class MainWindow
         var document=new ToolbarDockHost();
         foreach(var control in ShellControlStorage.Children.ToArray())ShellControlStorage.Children.Remove(control);
         document.SetContent(CreateWorkshopWorkspace());OuterToolbarHost.SetContent(DockShell);
-        _colorsPanel=new ColorsPanelControl(_shapeProperties!,()=>_viewModel!.Document);
+        _colorsPanel=new ColorsPanelControl(_shapeProperties!,()=>_viewModel!.Document)
+        {
+            SelectedPaletteImage = () => _selectionService.GetSelectedShapes() is [ImageShape image] ? image.AvailablePixels : null
+        };
         _stainedGlassPanel=new StainedGlassPanelControl();
         InitializeStainedGlass();
         CanvasViewport.PaintOverlayRequested+=DrawGradientHandles;

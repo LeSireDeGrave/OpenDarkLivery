@@ -10,6 +10,10 @@ namespace OpenDarkLivery.Candidate.Core.Persistence;
 // ODL's graph is deliberately independent of the historical recursive native envelope.
 internal sealed class OdlScene
 {
+#if ODL_INTEGRATION_007B
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProjectionRecipe[]? Studio007B { get; init; }
+#endif
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LiveryProject? Livery { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

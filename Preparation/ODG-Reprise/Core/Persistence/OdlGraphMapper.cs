@@ -23,7 +23,7 @@ internal static class OdlGraphMapper
     private static readonly Dictionary<string, WeakReference<ImagePixels>> SharedPixels = new(StringComparer.Ordinal);
     private static int _imagesSincePruning;
 
-    private static ImagePixels ShareVerifiedPixels(ImagePixels pixels)
+    internal static ImagePixels ShareVerifiedPixels(ImagePixels pixels)
     {
         lock (SharedPixels)
         {
@@ -182,6 +182,9 @@ internal static class OdlGraphMapper
         return new(new OdlScene
         {
             Livery = doc.Livery,
+#if ODL_INTEGRATION_007B
+            Studio007B = standaloneAtlas ? null : doc.CaptureLinks(),
+#endif
             PortableModel = standaloneAtlas ? null : doc.PortableModel?.Capture(captureBlobs ? blobs : null),
             BlenderLink = standaloneAtlas ? null : doc.BlenderLink,
             UvProfile = (standaloneAtlas ? atlasProfile : doc.EmbeddedUvProfile)?.Capture(captureBlobs ? blobs : null),
@@ -465,6 +468,9 @@ internal static class OdlGraphMapper
         doc.SetOdlMetadata(s.Id, s.Created, s.Modified);
         s.Livery?.Validate();
         doc.Livery = s.Livery;
+#if ODL_INTEGRATION_007B
+        doc.Links007B = s.Studio007B ?? [];
+#endif
         doc.PortableModel = portableModel;
         doc.BlenderLink = s.BlenderLink;
         doc.EmbeddedUvProfile = uvProfile;

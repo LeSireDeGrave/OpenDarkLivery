@@ -26,7 +26,7 @@ internal static class PersonalLibraryContent
     }
     internal static IShape[] Decode(byte[] bytes)
     {
-        var shapes = ClipboardContent.Decode(bytes, rejectLinkedImages: true); Validate(shapes); return shapes;
+        var shapes = ClipboardContent.Decode(bytes, rejectLinkedImages: true, shareVerifiedPixels: true); Validate(shapes); return shapes;
     }
     internal static byte[] Thumbnail(IShape[] shapes, CancellationToken token)
     {
@@ -40,5 +40,29 @@ internal static class PersonalLibraryContent
     }
     internal static IReadOnlyList<IShape> Insert(IDocument target, IShape[] content, Point center,
         IReadOnlyList<IShape> previous, Action<IReadOnlyList<IShape>> select, Action<IShape[]>? prepare = null)
-        => ClipboardContent.Paste(target, content, 0, previous.ToArray(), select, center, "Insérer depuis la bibliothèque", prepare);
+    {
+        var placement = PreparePlacement(content, prepare);
+        return placement.Insert(target, placement.TranslationTo(center), previous, select);
+    }
+
+    internal static Placement PreparePlacement(IShape[] content, Action<IShape[]>? prepare)
+    {
+        var shapes = content.Select(ObjectClipboard.DetachedCopy).ToArray();
+        Validate(shapes);
+        prepare?.Invoke(shapes);
+        // Use the visible composition as the anchor. Hidden children remain editable.
+        var visible = shapes.SelectMany(shape => GroupHierarchy.VisibleLeaves(shape)).ToArray();
+        var bounds = AffineShear.Bounds(visible.Length == 0 ? shapes : visible);
+        return new Placement(shapes, new Point(bounds.CenterX, bounds.CenterY));
+    }
+
+    internal sealed record Placement(IShape[] Shapes, Point Anchor)
+    {
+        internal DocumentAffine TranslationTo(Point center) =>
+            DocumentAffine.Translation(center.X - Anchor.X, center.Y - Anchor.Y);
+
+        internal IShape[] Insert(IDocument target, DocumentAffine translation, IReadOnlyList<IShape> previous,
+            Action<IReadOnlyList<IShape>> select) =>
+            ClipboardContent.InsertPrepared(target, Shapes, translation, previous, select, "Insérer depuis la bibliothèque");
+    }
 }

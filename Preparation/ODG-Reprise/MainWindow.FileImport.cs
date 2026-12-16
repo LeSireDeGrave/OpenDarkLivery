@@ -26,8 +26,16 @@ public partial class MainWindow
         public void Dispose() { _update.Dispose(); _browser?.Dispose(); }
     }
 
-    // Both the browser command and file drops enter here. All format policy stays
-    // in the existing import workflow, never in the drag handlers.
+    // Both the workshop and library use the same format-specific preparation.
+    private async Task<IDocument?> DecodeGraphicImportAsync(string path, DocumentFormat format, ImportExportService service)
+    {
+        if (PdfImporter.Supports(format)) return await PreparePdfImportAsync(path, format == DocumentFormat.AiPdf);
+        if (format == DocumentFormat.Cdr) return await PrepareCdrImportAsync(path, service);
+        if (format == DocumentFormat.Dxf) return await PrepareDxfImportAsync(path, service);
+        return service.Import(path);
+    }
+
+    // Both the browser command and file drops enter here.
     private async Task ImportFilesAsync(IReadOnlyList<string> paths, bool atomicBatch = false, Point? dropCenter = null)
     {
         using var diagnostics = Services.PersonalLibraryDiagnostics.Begin("raster-import-ui");
@@ -47,9 +55,7 @@ public partial class MainWindow
             foreach (var (filePath, format) in files)
             {
                 var isPdf = PdfImporter.Supports(format);
-                var doc = isPdf ? await PreparePdfImportAsync(filePath, format == DocumentFormat.AiPdf) : format == DocumentFormat.Cdr
-                    ? await PrepareCdrImportAsync(filePath, service) : format == DocumentFormat.Dxf
-                    ? await PrepareDxfImportAsync(filePath, service) : service.Import(filePath);
+                var doc = await DecodeGraphicImportAsync(filePath, format, service);
                 if (doc == null) return;
                 InteractionPerformance.Mark("Import.DecodedDocumentReady");
                 var insertedWithSettings=false;

@@ -1,0 +1,24 @@
+<Project>
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);ODL_INTEGRATION_007A;ODL_INTEGRATION_007B;ODL_INTEGRATION_007C;ODL_STUDIO_PRODUCT</DefineConstants>
+    <Version>1.0.0-rc.1</Version>
+    <StudioSdk Condition="'$(StudioSdk)' == ''">$(MSBuildProjectDirectory)/../../LocalData/StudioSdk/WebView2</StudioSdk>
+    <OdlStudioRuntime Condition="'$(OdlStudioRuntime)' == ''">$(MSBuildProjectDirectory)/../../LocalData/StudioRuntime</OdlStudioRuntime>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)*.cs" />
+    <Reference Include="Microsoft.Web.WebView2.Core">
+      <HintPath>$(StudioSdk)/lib_manual/netcoreapp3.0/Microsoft.Web.WebView2.Core.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <None Include="$(StudioSdk)/runtimes/win-x64/native/WebView2Loader.dll" Link="WebView2Loader.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(StudioSdk)/LICENSE.txt" Link="Notices/WebView2-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(OdlStudioRuntime)/Parc-local/**/*" Link="Parc-local/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(OdlStudioRuntime)/Engine/**/*" Link="Engine/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(OdlStudioRuntime)/Notices/**/*" Link="Notices/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(OdlStudioRuntime)/qualification/capture.py" Link="qualification/capture.py" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="VerifyStudioProductResources" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(StudioSdk)/LICENSE.txt') Or !Exists('$(OdlStudioRuntime)/Engine/resources/app/catalogue.json')" Text="Préparez le SDK WebView2 et le runtime Studio local via Scripts/Construire-StudioRC.ps1." />
+  </Target>
+</Project>

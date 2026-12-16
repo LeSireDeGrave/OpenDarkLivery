@@ -18,7 +18,7 @@ public sealed class RasterAssetData
     internal static RasterAssetData Write(ImagePixels p) => new(){PixelWidth=p.Width,PixelHeight=p.Height,Rgba=p.CopyRgba(),
         DpiX=p.DpiX,DpiY=p.DpiY,DpiOriginX=p.DpiOriginX,DpiOriginY=p.DpiOriginY,SourceOrientation=p.SourceOrientation};
     internal ImagePixels Read() => ImagePixels.Restore(PixelWidth,PixelHeight,Rgba,DpiX,DpiY,DpiOriginX,DpiOriginY,SourceOrientation,true);
-    internal static Dictionary<string,ImagePixels> ReadTable(DocumentData document)
+    internal static Dictionary<string,ImagePixels> ReadTable(DocumentData document, bool shareVerifiedPixels = false)
     {
         var result=new Dictionary<string,ImagePixels>(StringComparer.Ordinal);
         if(document.RasterAssets is null)return result;
@@ -34,7 +34,7 @@ public sealed class RasterAssetData
             ImagePixels pixels;
             try{pixels=value.Read();}catch(ArgumentException e){throw new InvalidDataException("Invalid raster pixels.",e);}
             if(pixels.ContentKey!=key)throw new InvalidDataException("Raster resource fingerprint mismatch.");
-            result.Add(key,pixels);
+            result.Add(key,shareVerifiedPixels ? OdlGraphMapper.ShareVerifiedPixels(pixels) : pixels);
         }
         return result;
     }

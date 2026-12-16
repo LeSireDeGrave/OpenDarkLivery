@@ -39,6 +39,19 @@ internal static class OdlArchive
         ValidateBlobs(snapshot.Blobs, version);
         var document = JsonSerializer.SerializeToUtf8Bytes(snapshot.Scene, Json);
         var manifest = new OdlManifest("OpenDarkLivery", version, snapshot.Scene.Id, Hash(document));
+#if ODL_INTEGRATION_007B
+#if ODL_INTEGRATION_007C
+        if(snapshot.Scene.Studio007B != null || snapshot.Scene.Livery?.Game=="studio3d") manifest=manifest with {Format=
+#if ODL_STUDIO_PRODUCT
+            "OpenDarkLivery.Projections.v1"
+#else
+            "OpenDarkLivery.007C-preview"
+#endif
+        };
+#else
+        if(snapshot.Scene.Studio007B != null) manifest=manifest with {Format="OpenDarkLivery.007B-preview"};
+#endif
+#endif
         using var zip = new ZipArchive(output, ZipArchiveMode.Create, true);
         WriteEntry(zip, "manifest.json", JsonSerializer.SerializeToUtf8Bytes(manifest, Json));
         WriteEntry(zip, "document.json", document);
@@ -69,6 +82,14 @@ internal static class OdlArchive
             }
             Require(entries.ContainsKey("manifest.json") && entries.ContainsKey("document.json"), "Manifeste/document absent.");
             var manifest = Parse<OdlManifest>(ReadEntry(entries["manifest.json"]));
+#if ODL_INTEGRATION_007B
+#if ODL_INTEGRATION_007C
+            var preview007B = manifest.Format is "OpenDarkLivery.007B-preview" or "OpenDarkLivery.007C-preview" or "OpenDarkLivery.Projections.v1";
+#else
+            var preview007B = manifest.Format == "OpenDarkLivery.007B-preview";
+#endif
+            if(preview007B) manifest=manifest with {Format="OpenDarkLivery"};
+#endif
             Require(manifest.Format == "OpenDarkLivery" && manifest.SchemaVersion is >= 1 and <= 6 && manifest.DocumentId != Guid.Empty, "Format ou version ODL non pris en charge.");
             Require(manifest.SchemaVersion != 1 || input.Length <= LegacyArchiveBytes, "Archive incompatible avec le lecteur historique V1.");
             bool StreamRaw(ZipArchiveEntry e) => manifest.SchemaVersion > 1 && e.FullName.EndsWith(".rgba", StringComparison.Ordinal);
@@ -90,11 +111,23 @@ internal static class OdlArchive
                 Require(zip.Entries.Count <= 130, "Budget d'entrées V1 dépassé.");
                 return new(OdlV1Reader.Read(bytes, manifest.DocumentId, blobs), 1);
             }
+#if ODL_INTEGRATION_007C
             var scene = Parse<OdlScene>(bytes);
+            if(preview007B)scene=StudioArchive.Repair(scene,bytes,entries,blobs);
+#else
+            var scene = Parse<OdlScene>(bytes);
+#endif
             Require(allowAtlases || scene.Atlases == null && scene.PortableModel == null && scene.Presentation == null
                 && scene.BlenderLink == null, "Atlas imbriqué ou modèle dupliqué.");
             Require(SceneVersion(scene) == manifest.SchemaVersion, "Schéma des données de projet incohérent.");
             scene.Livery?.Validate();
+#if ODL_INTEGRATION_007B
+#if ODL_INTEGRATION_007C
+            Require(preview007B ? scene.Livery?.Game=="studio3d" : scene.Studio007B==null, "Marqueur de prototype incohérent.");
+#else
+            Require(preview007B == (scene.Studio007B != null), "Marqueur de prototype incohérent.");
+#endif
+#endif
             Require(scene.Id == manifest.DocumentId, "Identité documentaire incohérente.");
             var doc = OdlGraphMapper.Restore(new(scene, blobs) { Raw = raw });
             var roundTrip = OdlGraphMapper.Capture(doc, captureBlobs: false);

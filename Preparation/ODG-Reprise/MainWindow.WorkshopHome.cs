@@ -198,6 +198,9 @@ public partial class MainWindow
         main.Children.Add(cards);
         var advancedHeading = WorkshopHeading("Création avancée et importation", 14);
         advancedHeading.Margin = new Thickness(0, 0, 0, 3);
+#if ODL_INTEGRATION_007A
+        AddStudio007Cards(main);
+#endif
         main.Children.Add(advancedHeading);
         var advancedCards = new List<Button>();
 #if ODL_STUDIO_3D

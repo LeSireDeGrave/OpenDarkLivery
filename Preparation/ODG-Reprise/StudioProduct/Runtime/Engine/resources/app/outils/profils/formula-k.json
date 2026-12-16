@@ -1,0 +1,12 @@
+{
+  "kn5": "formula_K.kn5",
+  "kn5_sha256": "da77ac7f1ac23aaf0e29b71e04206f649864df763b27d876c78f88ff661a296f",
+  "skin": "skins/formula_K",
+  "materiau": "RT_Skin",
+  "diffuse": "SkinBase.dds",
+  "atlas_sha256": "604ea5293926da91a25e70e5aeed34fde30c54880616f54b2b1f8b112945d21f",
+  "auteur": "Kunos Simulazioni",
+  "licence": "Exemple de modding du SDK Assetto Corsa. Usage local de la carrosserie.",
+  "source_droits": "https://www.youtube.com/watch?v=c7vyzfO-05U",
+  "usage": "atelier-local"
+}

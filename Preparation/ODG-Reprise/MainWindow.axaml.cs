@@ -1074,7 +1074,7 @@ public partial class MainWindow : Window
                 {
                     _activeTransformationChanged = resize.HasChanged;
                     CanvasViewport.SetTransformationFeedback(TransformationFeedback.Resize(
-                        pointer, resize.Shape.Width, resize.Shape.Height));
+                        new(worldPosition.X, worldPosition.Y), resize.Shape.Width, resize.Shape.Height));
                     CanvasViewport.SetContextualInteraction(new ContextualInteraction(ContextualInteractionKind.Resize));
                 }
                 else if (_resizeInteraction is SpiralRadiusDragInteraction spiralRadius)
@@ -2483,7 +2483,12 @@ public partial class MainWindow : Window
     {
         if (_viewModel == null)
             return;
+#if ODL_INTEGRATION_007C
+        if (_studio007?.DuplicateSelection()==true)return;
         if (!PreflightArrayDuplication()) return;
+#else
+        if (!PreflightArrayDuplication()) return;
+#endif
         var duplicates = _viewModel.DuplicateShapes(_selectionService.GetSelectedShapes(), SelectHistoryShapes);
         if (duplicates.Count == 0)
             return;
@@ -2548,6 +2553,12 @@ public partial class MainWindow : Window
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && _libraryPlacementDrag != null)
+        {
+            CancelLibraryPlacementDrag();
+            e.Handled = true;
+            return;
+        }
         if (_artworkView == ArtworkView.Variant && e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.Key is Key.Z or Key.Y)
         {
             PilotHistory(e.Key == Key.Y || e.KeyModifiers.HasFlag(KeyModifiers.Shift));
