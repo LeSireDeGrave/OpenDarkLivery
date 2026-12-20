@@ -1,3 +1,4 @@
+using OpenDarkLivery.Candidate.Core.Persistence;
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using System.IO;
@@ -35,7 +36,7 @@ public partial class MainWindow
     }
 
     private System.Threading.CancellationTokenSource? _opening007;
-    private async Task CreateStudio007(string key)
+    private async Task CreateStudio007(string key,StudioPane? sibling=null)
     {
         if(_odlIoBusy)return;
         _opening007?.Cancel();
@@ -49,12 +50,24 @@ public partial class MainWindow
             if(_viewModel?.Document is not Document current || !await ConfirmDiscardChangesAsync())return;
             request.Token.ThrowIfCancellationRequested();
             var doc=car.Create();
+            if(sibling!=null && car.Personal?.Atlas is {} meta){
+                var state=sibling.Settings;
+                if(state.Materials?.TryGetValue(meta.Index,out var stored)==true){
+                    using var data=new MemoryStream(stored);
+                    doc=OdlArchive.Read(data).Document;
+                    car.Validate(doc);
+                    if(doc.Livery?.Vehicle!=key)throw new InvalidDataException("Matière étrangère à ce projet.");
+                }
+                var project=doc.Livery!;
+                doc.Livery=project with {Model=project.Model! with {Islands=(project.Model!.Islands??new IslandSettings(state.Session)) with {Session=state.Session,Materials=state.Materials}}};
+            }
             timing?.Mark("document");
             OdlSession.Reset();
             current.AdoptOdl(doc,null);
             current.History.InvalidateSavePoint();current.NotifyModified();
             _prepared007=car;
             RefreshOpenedDocument();
+            if(sibling!=null && _studio007 is {} target)target.CopyView(sibling);
             timing?.Mark("editor");
             CanvasViewport.CancelPendingImportedFit();
             RefreshDocumentBackground();
@@ -75,6 +88,7 @@ public partial class MainWindow
             car.Validate(document);
             var pane=new StudioPane(this,document,car);
             _studio007=pane;
+            if(car.Islands!=null)_uvReferenceOpacity=pane.Settings.Alpha;
             _workshopPreviewHost!.Content=pane.Frame;
             _workshopToolbar!.Children.Add(pane.Tools);
             ArrangeStudio007();
@@ -259,7 +273,7 @@ public partial class MainWindow
             }));
             var properties=new Expander{Header="Propriétés de projection",Content=LiveryRow(LiveryLabel("Largeur (m)"),WidthMetres,LiveryLabel("Angle (°)"),Angle,perspective,UseGpu,project,rebuild,apply)};
             Tools=car.Personal==null?LiveryRow(modes,Camera,light,WorkshopButton("Finitions",owner.OpenFinishes),drag,properties,Actions(),export,full)
-                :LiveryRow(modes,Camera,light,full,WorkshopButton("Matériau et UV",()=>owner.ChooseSurface(this)),
+                :LiveryRow(modes,Camera,light,full,WorkshopButton("Matériau et UV",()=>owner.ChooseSurface(this)),IslandButton(),
                     WorkshopButton("Ajouter à la bibliothèque de véhicules",()=>owner.BindPersonalModel(car.Personal!)),
                     WorkshopButton("Exporter…",()=>owner.ExportVehicle(this)));
             ToolTip.SetTip(UseGpu,"Accélérer la visibilité du projecteur. Retour au CPU si OpenCL est indisponible.");
@@ -410,11 +424,13 @@ public partial class MainWindow
         }
         private void OnUv(object? sender,PointerPressedEventArgs e)
         {
-            if(!Shown || !Ready || !e.KeyModifiers.HasFlag(KeyModifiers.Alt))return;
+            if(!Shown || !Ready || (!Picking&&!e.KeyModifiers.HasFlag(KeyModifiers.Alt)))return;
             var canvas=owner.CanvasViewport;
             var point=canvas.ViewportState.ScreenToWorld(e.GetPosition(canvas.InteractionSurface));
             var uv=Doc.Livery!.CanvasToUv(Doc.PageBounds,point.X,point.Y);
-            e.Handled=true;Target(uv.U,uv.V);
+            e.Handled=true;
+            if(Car.Islands!=null){BeginPick(e,uv.U,uv.V);return;}
+            Target(uv.U,uv.V);
         }
         private void MovePin(object? sender,EventArgs e)
         {
@@ -445,6 +461,9 @@ public partial class MainWindow
         {
             if(disposed)return;
             switch(q.GetProperty("type").GetString()){
+                case "orbit": Orbit=q.Clone();break;
+                case "marked": Marked=q.GetProperty("marked").GetInt32();break;
+                case "island": PickFromView(q);break;
                 case "thumbnail":
                     if(Car.Personal is { } own && q.GetProperty("png").GetString() is {Length:<1000000} png)
                     {
@@ -470,7 +489,7 @@ public partial class MainWindow
                     Car.Timing?.Mark("scene");
                     if(q.GetProperty("vehicle").GetString()!=Car.Key || (Car.Personal==null && q.GetProperty("triangles").GetInt32()!=Car.Triangles))
                         throw new InvalidDataException("Géométrie inattendue "+q);
-                    sentSource=null;Scene=q;Ready=true;Sent=Received=0;sentProtection=false;Handles(Doc.CaptureLinks()?.LastOrDefault());
+                    sentFaces=false;sentSource=null;Scene=q;Ready=true;RestoreOrbit();Sent=Received=0;sentProtection=false;Handles(Doc.CaptureLinks()?.LastOrDefault());
                     timer.Stop();Refresh();break;
                 case "finish":FinishMs=finishClock.Elapsed.TotalMilliseconds;FinishRevision++;break;
                 case "texture":
@@ -488,7 +507,8 @@ public partial class MainWindow
                                 timing.Complete(new { Car.Key,Car.Size,Triangles=Scene.GetProperty("triangles").GetInt32(),Hash,Scene,Last });
                         }, DispatcherPriority.Background);
                     }
-                    status.Text=$"STUDIO 3D    /    {Car.Material}     ·     UV 0 mesurées     ·     {Car.Size}²     ·     {Car.Codec}";
+                    status.Text=$"STUDIO 3D    /    {Car.Material}     ·     UV {Car.Islands?.Atlas.Current.Channel??0}     ·     {Car.Size} × {Car.Height}     ·     {Car.Codec}";
+                    if(Car.Islands!=null)SendSelection();
                     if(Car.Personal is { } personal)status.Text="ESSAI LIBRE    /    "+personal.Caption;
                     if(dirty)Queue();break;
                 case "hit":
@@ -527,7 +547,7 @@ public partial class MainWindow
                 var id=++Sent;
                 Hash=hash;
                 Car.Timing?.Mark("encoded");
-                Host.Post(new{op="texture",size=Car.Size,id,data,verify=Studio007Start.Proof!=null});
+                Host.Post(new{op="texture",height=Car.Height,size=Car.Size,id,data,verify=Studio007Start.Proof!=null});
                 Car.Timing?.Mark("posted");
             }catch(Exception e){Received=Sent;info.Text=e.Message;}finally{syncing=false;}
         }

@@ -28,6 +28,26 @@ internal abstract record LiveryGameProfile(string Id, string Name, string Status
         => throw new NotSupportedException(Status);
 }
 
+#if ODL_STUDIO_PRODUCT
+internal sealed record CatalogOutput(string NativeId,string Format="",int Width=0,int Height=0,string Template="",string Files="")
+{
+    internal static CatalogOutput Describe(string game,string id)
+    {
+        return LiveryGames.Get(game) switch
+        {
+            Automobilista2Profile when Ams2Vehicle.Find(id) is {} car =>
+                new(car.Id,"DDS",car.BodyWidth,car.BodyHeight,car.Template,"body.dds"),
+            LeMansUltimateProfile => new(id,"TGA",Files:string.Join(" + ",LeMansUltimateProfile.Pair)),
+            AssettoCorsaRallyProfile => new(id,"DDS",4096,4096,Files:"body_livery_albedo.dds"),
+            PmrProfile when PmrLivery.TemplateStem(id) is {} stem => new(id,"DDS",4096,4096,stem),
+            AssettoCorsaEvoProfile => new(id,"PNG",Files:"peinture-intermediaire.png (intermédiaire)"),
+            AssettoCorsaProfile => new(id,"DDS"),
+            _ => new(id)
+        };
+    }
+}
+#endif
+
 internal static class LiveryGames
 {
     internal static IReadOnlyList<LiveryGameProfile> Profiles { get; } =

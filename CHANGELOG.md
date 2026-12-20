@@ -1,5 +1,13 @@
 # Historique OpenDarkLivery
 
+## 1.0.0-rc.2.local012 — 20 décembre 2026
+
+Suggestions du catalogue par jeu, reprise des données techniques, contrôle des UV sur maillages, configuration par destination et DDS protégé via profil Studio. [Recette et limites](Docs/ODL-V1-VEHICLE-IMPORT-002A.md).
+
+## 1.0.0-rc.2.local011 — 20 décembre 2026
+
+Contours et sélection d’îlots, confinement et signalement des recouvrements, filtres, ateliers par matériau, dimensions rectangulaires, DDS et GLB combiné. Précontrôle des cibles de jeu. [Recette et réserves](Docs/ODL-V1-VEHICLE-IMPORT-002.md).
+
 ## 1.0.0-rc.2.local010 — 20 décembre 2026
 
 - Import GLB, glTF et OBJ depuis des fichiers ou un dossier, traitement séquentiel, détection des doublons et vignettes.

@@ -330,6 +330,14 @@ public partial class MainWindow
                     && ArtworkLayerRoles.ForLayer(document, layer) == ArtworkLayerRole.Material).SelectMany(layer => layer.Shapes);
         }
         var visibleLayers = document.Layers.Where(layer => layer.IsVisible);
+#if ODL_STUDIO_PRODUCT
+        if (_studio007 is {Car.Islands: not null} studio && studio.Doc==document)
+        {
+            if (studio.Settings.Mode==5) return [];
+            if (studio.Settings.Mode==3) visibleLayers=visibleLayers.Where(l=>l.Shapes.OfType<ImageShape>().Any(i=>i.IsLocked && i.Pixels.ContentKey==studio.Car.BaseHash));
+            if (studio.Settings.Mode==4) visibleLayers=visibleLayers.Where(l=>l.Id!=document.Livery!.ProtectedLayer && l.Id!=document.Livery.GuideLayer);
+        }
+#endif
         if (document.Livery?.Paint is { } paint)
             visibleLayers = visibleLayers.OrderBy(layer => layer.Id != paint.Layer);
         var layers = visibleLayers.SelectMany(layer => layer.Shapes);

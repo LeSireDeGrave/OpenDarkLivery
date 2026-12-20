@@ -18,6 +18,7 @@ using OpenDarkLivery.Candidate.Viewport;
 namespace OpenDarkLivery.Candidate;
 public partial class MainWindow
 {
+    private Func<Window,Task>? ExportShot;
     private async void RunStudio007Proof()
     {
         string proof=Studio007Start.Proof!;
@@ -29,8 +30,8 @@ public partial class MainWindow
             report[key]=result;
             File.WriteAllText(Path.Combine(proof,"mesures.json"),JsonSerializer.Serialize(report,new JsonSerializerOptions{WriteIndented=true}));
         }
-        async Task Shot(string name){
-            var win=_workshops.Active!.DesktopFrame;
+        Task Shot(string name)=>CaptureWindow(name,_workshops.Active!.DesktopFrame);
+        async Task CaptureWindow(string name,Window win){
             win.Topmost=true;
             try{
             win.Activate();await Task.Delay(550);
@@ -63,6 +64,65 @@ public partial class MainWindow
         try{
             DesktopFrame.WindowState=WindowState.Maximized;
             await Task.Delay(600);
+            if(Environment.GetEnvironmentVariable("ODL_BIND_PROBE") is string bindingKey){
+                await StudioRegistry.EnsureIndex();
+                var entry=StudioRegistry.Find(bindingKey)!;
+                if(entry.Game=="ac")await AcGarage.PrepareAsync();
+                var option=VehicleChoice.Options(entry.Game).Single(o=>o.Entry?.Key==bindingKey);
+                var mesh=Path.Combine(Studio007Start.Pack,entry.Asset(StudioRegistry.ReadProfile(entry).GetProperty("mesh").GetString()!));
+                var model=await Task.Run(()=>PersonalModel.Import(mesh));
+                var binding=option.Apply(new(entry.Game,"",model.Key,"","","","",proof,entry.Game));
+                model=(model with {Card=new(entry.Manufacturer,entry.Label,"","","","",[binding])}).Associate(entry.Game,entry.NativeId,null);
+                var read=PersonalModel.Read(model.Key).Links.Single();
+                Check(binding==read,"Configuration non persistée");
+                var current=await Task.Run(read.Workspace);
+                Note("Profil relu "+entry.Key);
+                await CreateStudio007(current.Key);
+                var pane=_studio007!;
+                await Synced(pane,0);
+                var map=pane.Car.Islands!;
+                var ids=map.Query(.1,.1,.9,.9);
+                Check(ids.Length>0,"Rectangle UV vide");
+                pane.SetIslands(pane.Settings with{Selection=ids});
+                var layer=pane.Doc.ActiveLayer;
+                var area=pane.Doc.PageBounds;
+                var mark=new RectangleShape(new Core.Point(area.Width*.5,area.Height*.5),area.Width*.8,area.Height*.2);
+                mark.VisualStyle.FillEnabled=true;mark.VisualStyle.FillColor=VectorColor.Parse("#23DDB7");
+                pane.Doc.History.Push(new LiveryEdit("Décorer",()=>layer.AddShape(mark),()=>layer.RemoveShape(mark)));
+                pane.Doc.History.Undo();
+                Check(!layer.Shapes.Contains(mark),"Undo");
+                pane.Doc.History.Redo();
+                Check(layer.Shapes.Contains(mark),"Redo");
+                Note("Rectangle "+ids.Length+" et Undo/Redo OK");
+                var second=map.Atlas.Slots.First(s=>s.Uv&&!s.Protected&&s.Index!=map.Atlas.Index);
+                var surface=await Task.Run(()=>model.Space(second.Index));
+                var page=NewWorkshopTab(skipHome:true);
+                await page.CreateStudio007(surface.Key,pane);
+                var sibling=page._studio007!;
+                await Synced(sibling,0);
+                Check(sibling.Settings.Session==pane.Settings.Session,"Ateliers séparés");
+                var decal=new RectangleShape(new Core.Point(2,2),2,2);
+                sibling.Doc.ActiveLayer.AddShape(decal);
+                SelectTab(this);
+                CaptureMaterials(pane);
+                using var buffer=new MemoryStream();
+                OdlArchive.Write(buffer,OdlGraphMapper.Capture(pane.Doc));
+                buffer.Position=0;
+                var restored=OdlArchive.Read(buffer).Document;
+                pane.Car.Validate(restored);
+                var state=restored.Livery!.Model!.Islands!;
+                Check(state.Selection!.SequenceEqual(ids),"Sélection perdue");
+                using var packed=new MemoryStream(state.Materials![second.Index]);
+                var doc2=OdlArchive.Read(packed).Document;
+                sibling.Car.Validate(doc2);
+                Check(doc2.ActiveLayer.Shapes.Any(s=>s.Id==decal.Id),"Décor secondaire perdu");
+                Note("Deux ateliers relus");
+                sibling.Doc.History.MarkSavePoint();
+                var pixels=StudioPixels(restored,pane.Car,true);
+                var output=await VehicleChoice.Export(read,current,pixels);
+                Note("Export "+Path.GetFileName(output)+" "+new FileInfo(output).Length);
+                code=0;return;
+            }
             if(Environment.GetEnvironmentVariable("ODL_VEHICLE_BATCH") is string batch){
                 var preview=new Border{Width=360,Height=204};
                 var window=new Window{Content=preview,Width=400,Height=250,WindowStartupLocation=WindowStartupLocation.CenterOwner};
@@ -109,6 +169,18 @@ public partial class MainWindow
                 await Synced(live,0);
                 Check(live.Doc.Layers.Any(l=>l.Id==live.Doc.Livery!.GuideLayer&&l.IsVisible),"Guide masqué");
                 live.View("avant");await Task.Delay(750);await Shot("atelier");
+                if(live.Car.Islands is {} map){
+                    var largest=map.Faces.Values.SelectMany(x=>x).GroupBy(x=>x).OrderByDescending(x=>x.Count()).First().Key;
+                    if(Environment.GetEnvironmentVariable("ODL_CLIP")=="1"){
+                        live.Host.Post(new{op="pickProof"});
+                        await Wait(live,()=>live.Settings.Selection?.Length==1&&live.Marked>0,"Sélection croisée");
+                        largest=live.Settings.Selection![0];
+                        File.AppendAllText(Path.Combine(Studio007Start.Proof!,"croisement.txt"),"UV "+largest+" / triangles 3D "+live.Marked);
+                    }
+                    live.SetIslands(live.Settings with {Selection=[largest],Clip=Environment.GetEnvironmentVariable("ODL_CLIP")=="1"});
+                    await Task.Delay(750);await Shot("contours");
+                    Check(map.Mask(live.Settings with{Clip=true})!.Any(x=>x!=0),"Masque vide");
+                }
                 var before=live.Hash;var prior=live.Received;
                 var area=live.Doc.PageBounds;
                 var box=new RectangleShape(new Core.Point(area.Width*.50,area.Height*.50),area.Width*.94,area.Height*.20);
@@ -118,10 +190,46 @@ public partial class MainWindow
                 var pixels=StudioPixels(live.Doc,live.Car,true);
                 WritePersonalTexture(own,Path.Combine(proof,"surface.png"),"png",pixels,live.Car.Size);
                 WritePersonalTexture(own,Path.Combine(proof,"surface.glb"),"glb",pixels,live.Car.Size);
+                WritePersonalTexture(own,Path.Combine(proof,"surface.dds"),"dds",pixels,live.Car.Size);
+                if(Environment.GetEnvironmentVariable("ODL_MULTI")=="1"){
+                    var otherSlot=own.Atlas!.Slots.First(x=>x.Index!=own.Atlas.Index&&x.Uv&&!x.Protected);
+                    var other=await Task.Run(()=>own.Space(otherSlot.Index));
+                    var secondary=await Task.Run(()=>new StudioProfile(other.Key));
+                    var secondDoc=secondary.Create();
+                    var bounds=secondDoc.PageBounds;
+                    var stripe=new RectangleShape(new Core.Point(bounds.Width*.5,bounds.Height*.5),bounds.Width*.3,bounds.Height*.85);
+                    stripe.VisualStyle.FillEnabled=true;stripe.VisualStyle.FillColor=VectorColor.Parse("#23DDB7");
+                    secondDoc.ActiveLayer.AddShape(stripe);
+                    using var packed=new MemoryStream();
+                    OdlArchive.Write(packed,OdlGraphMapper.Capture(secondDoc));
+                    live.SetIslands(live.Settings with {Materials=new(){[otherSlot.Index]=packed.ToArray()}});
+                    var all=CollectMaterials(live,[own.Atlas.Index,otherSlot.Index]);
+                    WriteVehicleGlb(own,Path.Combine(proof,"multi.glb"),all);
+                    Note("GLB combiné "+otherSlot.Index);
+                }
                 using var archive=new MemoryStream();
                 OdlArchive.Write(archive,OdlGraphMapper.Capture(live.Doc));archive.Position=0;
                 var restored=OdlArchive.Read(archive).Document;
                 var profile=await Task.Run(()=>new StudioProfile(own.Key));profile.Validate(restored);
+                if(Environment.GetEnvironmentVariable("ODL_MULTI")=="1"){
+                    var saved=restored.Livery!.Model!.Islands!.Materials!;
+                    Check(saved.Count==1,"Archive multimatériau");
+                    using var material=new MemoryStream(saved.Values.Single());
+                    Check(OdlArchive.Read(material).Document.ActiveLayer.Shapes.Any(),"Décor secondaire absent");
+                    var done=new TaskCompletionSource();
+                    ExportShot=async dialog=>{
+                        try{
+                            var page=(StackPanel)((ScrollViewer)dialog.Content!).Content!;
+                            var boxes=page.GetVisualDescendants().OfType<CheckBox>().ToArray();
+                            Check(boxes.Length>=2&&boxes.TakeLast(2).All(x=>!x.IsEnabled),"Profil incomplet autorisé");
+                            await CaptureWindow("export",dialog);done.SetResult();
+                        }
+                        catch(Exception ex){done.SetException(ex);}
+                    };
+                    ExportVehicle(live);
+                    await done.Task.WaitAsync(TimeSpan.FromSeconds(15));
+                    ExportShot=null;
+                }
                 Check(PersonalModel.Digest(vehicleSample)==original && PersonalModel.Digest(own.Mesh)==own.Hash,"Original");
                 Save("vehicle",new {own.Key,profile.Material,profile.Size,slots=own.Atlas!.Slots.Length,live.Received,live.Hash});
                 code=0;Note("Import et export OK");return;

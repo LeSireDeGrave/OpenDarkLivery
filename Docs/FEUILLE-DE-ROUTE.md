@@ -1,5 +1,13 @@
 ﻿# Feuille de route OpenDarkLivery
 
+## 20 décembre 2026 — local012
+
+Valider la commande Configurer en utilisation réelle. Démontrer la sortie vers deux jeux lorsque deux profils indépendants disposeront de références UV concordantes. Conserver une qualification séparée dans chaque simulateur. [Bilan](ODL-V1-VEHICLE-IMPORT-002A.md).
+
+## 20 décembre 2026 — local011 installée
+
+Reste à valider le parcours manuel des îlots, les grandes textures, les variantes complexes et les exports personnels mono puis multijeux sur profils réels. Qualification en simulateur distincte. [Bilan](ODL-V1-VEHICLE-IMPORT-002.md).
+
 ## 20 décembre 2026 — Checkpoint local010
 
 [Import de véhicules](ODL-V1-VEHICLE-IMPORT-001.md) installé pour recette. Avant validation V1, compléter la sélection par îlot et la détection des recouvrements, préserver les proportions rectangulaires et traiter les formats complexes. Qualifier les DDS personnels, le GLB combinant plusieurs matériaux modifiés et les exports simultanés. Vérifier ensuite les résultats dans les jeux accessibles par profil et couple véhicule–atlas. iRacing reste suspendu.

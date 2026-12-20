@@ -41,6 +41,23 @@ def obj(path):
                 if tag=='newmtl': current=props.setdefault(' '.join(values),{})
                 elif tag=='Kd': current['baseColorFactor']=[*map(float,values[:3]),1]
                 elif tag=='map_Kd':
+                    transform={}
+                    while values and values[0].startswith('-'):
+                        option=values.pop(0)
+                        if option in ('-o','-s'):
+                            args=[]
+                            while len(values)>1 and len(args)<3:
+                                try:args.append(float(values[0]))
+                                except ValueError:break
+                                values.pop(0)
+                            default=1 if option=='-s' else 0
+                            transform['scale' if default else 'offset']=(args+[default,default])[:2]
+                        elif option=='-clamp':current['clamp']=values.pop(0)=='on'
+                        else:raise ValueError('Option MTL non prise en charge : '+option)
+                    if transform:
+                        offset=transform.setdefault('offset',[0,0])
+                        offset[1]=1-transform.get('scale',[1,1])[1]-offset[1]
+                        current['transform']=transform
                     img=resource(mtl.parent,' '.join(values))
                     if not img.is_relative_to(path.parent.resolve()): raise ValueError('Texture externe')
                     current['image']=img
@@ -58,7 +75,13 @@ def obj(path):
             data=io.BytesIO()
             image.save(data,format='PNG')
             pbr['baseColorTexture']=dict(index=len(d['textures']))
+            if 'transform' in pbr:
+                d['extensionsUsed']=['KHR_texture_transform']
+                pbr['baseColorTexture']['extensions']={'KHR_texture_transform':pbr.pop('transform')}
             d['textures'].append(dict(source=len(d['images'])))
+            if pbr.pop('clamp',False):
+                d['samplers']=[dict(wrapS=33071,wrapT=33071)]
+                d['textures'][-1]['sampler']=0
             d['images'].append(dict(uri=uri(data.getvalue(),'image/png')))
         attrs={}
         prim.append(dict(attributes=attrs,material=len(d['materials'])))
@@ -92,7 +115,10 @@ def load(path):
                 f.seek(0)
                 d=json.load(f)
     if d['asset']['version']!='2.0': raise ValueError('glTF 2.0 attendu')
-    for item in d.get('buffers',[])+d.get('images',[]):
+    for name in d.get('extensionsUsed',[])+d.get('extensionsRequired',[]):
+        if name in ('KHR_draco_mesh_compression','EXT_meshopt_compression','KHR_meshopt_compression','KHR_texture_basisu'):
+            raise ValueError(name+' : décodeur indisponible. Exportez une copie glTF non compressée.')
+    for item in d.get('buffers' ,[])+d.get('images',[]):
         name=item.get('uri','')
         if name and not name.startswith('data:'):
             src=resource(path.parent,name)
@@ -106,7 +132,69 @@ def pack(d,binary):
     tail=struct.pack('<II',len(binary),0x004e4942)+binary if binary else b''
     return struct.pack('<4s4I',b'glTF',2,20+len(data)+len(tail),len(data),0x4e4f534a)+data+tail
 
-def analyse(d,binary,folder,choice):
+def topology(faces, vertices):
+    # A seam is a break in the joint position/UV edge, never a proximity test.
+    parent=list(range(len(faces)))
+    def find(i):
+        while parent[i]!=i:
+            parent[i]=parent[parent[i]]
+            i=parent[i]
+        return i
+    edges={}
+    for i,face in enumerate(vertices[faces].tolist()):
+        for a,b in zip(face,face[1:]+face[:1]):
+            edge=(min(a,b),max(a,b))
+            other=edges.setdefault(edge,i)
+            if other!=i:parent[find(i)]=find(other)
+    groups={}
+    labels=[groups.setdefault(find(i),len(groups)+1) for i in range(len(faces))]
+    return labels,len(groups)
+
+def raster(folder, polys, size):
+    width,height=size
+    mask=Image.new('L',size)
+    lines=Image.new('RGBA',size)
+    border=Image.new('RGBA',size)
+    fill,draw,outer=map(ImageDraw.Draw,(mask,lines,border))
+    counts={}
+    records=[]
+    # Screen-space bins at texel resolution. Strict interior pixel centres
+    # keep adjacency along an edge separate from overlapping interiors.
+    coverage=np.zeros((height,width),np.uint8)
+    for label,pts in polys:
+        coords=[tuple(x) for x in np.rint(pts*[width-1,height-1]).astype(int).tolist()]
+        fill.polygon(coords,255)
+        draw.line(coords+[coords[0]],(0,200,248,200),width=1)
+        for j in range(3):
+            a,b=coords[j],coords[(j+1)%3]
+            edge=(label,min(a,b),max(a,b))
+            counts[edge]=counts.get(edge,0)+1
+        records.append((label,*[v for pair in coords for v in pair]))
+        (x,y),(u,v),(s,t)=coords
+        l,r=max(0,min(x,u,s)),min(width-1,max(x,u,s))
+        top,end=max(0,min(y,v,t)),min(height-1,max(y,v,t))
+        if r<=l or end<=top:continue
+        for row in range(top,end,128):
+            yy,xx=np.ogrid[row:min(row+128,end),l:r]
+            xx=2*xx+1
+            yy=2*yy+1
+            a=(u-x)*(yy-2*y)-(v-y)*(xx-2*x)
+            b=(s-u)*(yy-2*v)-(t-v)*(xx-2*u)
+            c=(x-s)*(yy-2*t)-(y-t)*(xx-2*s)
+            inside=((a>0)&(b>0)&(c>0))|((a<0)&(b<0)&(c<0))
+            tile=coverage[row:min(row+128,end),l:r]
+            tile[:]=np.minimum(2,tile+inside)
+    if not mask.getbbox():return False,False
+    for (_,a,b),count in counts.items():
+        if count==1:outer.line((a,b),(0,200,248,255),width=max(2,round(max(size)/900)))
+    mask.save(folder/'mask.png')
+    lines.save(folder/'triangles.png')
+    border.save(folder/'uv.png')
+    Image.fromarray((coverage==2).astype('uint8')*255).save(folder/'overlap.png')
+    np.asarray(records,dtype='<i4').tofile(folder/'triangles.bin')
+    return True,bool((coverage==2).any())
+
+def analyse(d,binary,folder,choice,compare=False):
     buffers={}
     def view(i):
         v=d['bufferViews'][i]
@@ -118,11 +206,22 @@ def analyse(d,binary,folder,choice):
         return memoryview(buffers[k])[start:start+v['byteLength']]
     def read(i,width):
         a=d['accessors'][i]
-        if 'sparse' in a: raise ValueError('Accesseur UV sparse non pris en charge')
+
         dtype=np.dtype({5121:'u1',5123:'<u2',5125:'<u4',5126:'<f4'}[a['componentType']])
-        stride=d['bufferViews'][a['bufferView']].get('byteStride',width*dtype.itemsize)
-        if stride<width*dtype.itemsize: raise ValueError('Pas invalide')
-        arr=np.ndarray((a['count'],width),dtype,view(a['bufferView']),a.get('byteOffset',0),(stride,dtype.itemsize))
+        if 'bufferView' in a:
+            stride=d['bufferViews'][a['bufferView']].get('byteStride',width*dtype.itemsize)
+            if stride<width*dtype.itemsize:raise ValueError('Pas invalide')
+            arr=np.ndarray((a['count'],width),dtype,view(a['bufferView']),a.get('byteOffset',0),(stride,dtype.itemsize))
+        else:
+            if 'sparse' not in a:raise ValueError('Accesseur sans données')
+            arr=np.zeros((a['count'],width),dtype)
+        if 'sparse' in a:
+            sp=a['sparse']
+            ix,val=sp['indices'],sp['values']
+            kind={5121:'u1',5123:'<u2',5125:'<u4'}[ix['componentType']]
+            indices=np.frombuffer(view(ix['bufferView']),kind,sp['count'],ix.get('byteOffset',0))
+            arr=arr.copy()
+            arr[indices]=np.frombuffer(view(val['bufferView']),dtype,sp['count']*width,val.get('byteOffset',0)).reshape(-1,width)
         return arr/np.iinfo(dtype).max if a.get('normalized') else arr
     slots={}
     for mesh in d['meshes']:
@@ -155,7 +254,13 @@ def analyse(d,binary,folder,choice):
     pbr=mat.get('pbrMetallicRoughness',{})
     tex=pbr.get('baseColorTexture',{})
     tr=tex.get('extensions',{}).get('KHR_texture_transform',{})
-    result=dict(Slots=options,Index=i,Ready=False,Ambiguous=False)
+    result=dict(Revision=2,Slots=options,Index=i,Ready=False,Ambiguous=False)
+    if compare:
+        if not opt['Uv'] or opt['Missing'] or opt['Channel']!=0:
+            raise ValueError('Canal TEXCOORD_0 absent ou incomplet')
+        import hashlib
+        signature=hashlib.sha256()
+        signature.update(json.dumps([d.get('nodes'),d.get('scenes'),d.get('scene')],sort_keys=True).encode())
     if not opt['Uv']:return result
     n=2048
     original=None
@@ -164,24 +269,28 @@ def analyse(d,binary,folder,choice):
         t=d['textures'][tex['index']]
         if 'sampler' in t:
             wrap=[d['samplers'][t['sampler']].get(x,10497) for x in ('wrapS','wrapT')]
-        img=d['images'][t['source']]
-        data=view(img['bufferView']) if 'bufferView' in img else base64.b64decode(img['uri'].split(',',1)[1])
-        original=Image.open(io.BytesIO(data)).convert('RGBA')
-        n=max(original.size)
+    if not compare:
+        if tex:
+            img=d['images'][t['source']]
+            data=view(img['bufferView']) if 'bufferView' in img else base64.b64decode(img['uri'].split(',',1)[1])
+            original=Image.open(io.BytesIO(data)).convert('RGBA')
+            n=max(original.size)
+            result['Dimensions']=list(original.size)
+        factor=pbr.get('baseColorFactor',[1,1,1,1])
+        if original is None:
+            original=Image.new('RGBA',(n,n),tuple(round(255*max(0,min(1,x))**(1/2.2 if j<3 else 1)) for j,x in enumerate(factor)))
+        original.save(folder/'original.png')
         result['Dimensions']=list(original.size)
-    factor=pbr.get('baseColorFactor',[1,1,1,1])
-    if original is None:
-        original=Image.new('RGBA',(n,n),tuple(round(255*max(0,min(1,x))**(1/2.2 if j<3 else 1)) for j,x in enumerate(factor)))
-    original.save(folder/'original.png')
-    if original.size!=(n,n):original.resize((n,n),Image.Resampling.LANCZOS).save(folder/'square.png')
-    if not (folder/'thumbnail.png').exists():
-        preview=original.copy()
-        preview.thumbnail((384,256))
-        preview.save(folder/'thumbnail.png')
-    mask=Image.new('L',(n,n))
-    lines=Image.new('RGBA',(n,n))
-    fill,draw=ImageDraw.Draw(mask),ImageDraw.Draw(lines)
-    seen=set()
+        if not (folder/'thumbnail.png').exists():
+            preview=original.copy()
+            preview.thumbnail((384,256))
+            preview.save(folder/'thumbnail.png')
+    else:
+        signature.update(struct.pack('<II',*wrap))
+    polys=[]
+    total=0
+    links={}
+    prim_ids={id(p):str(m)+'/'+str(j) for m,mesh in enumerate(d['meshes']) for j,p in enumerate(mesh['primitives'])}
     c,s=math.cos(tr.get('rotation',0)),math.sin(tr.get('rotation',0))
     k='TEXCOORD_'+str(opt['Channel'])
     for p in slots[i]:
@@ -194,8 +303,27 @@ def analyse(d,binary,folder,choice):
         elif mode==5:faces=np.lib.stride_tricks.sliding_window_view(idx,3)
         else:faces=np.column_stack((np.full(len(idx)-2,idx[0]),idx[1:-1],idx[2:]))
         triangles=uv[faces]
+        if compare:
+            positions=read(p['attributes']['POSITION'],3)[faces]
+            if not len(faces) or not np.isfinite(triangles).all() or not np.isfinite(positions).all():
+                raise ValueError('Triangles UV invalides')
+            signature.update(prim_ids[id(p)].encode()+struct.pack('<I',len(faces)))
+            signature.update(np.asarray(positions,dtype='<f8').tobytes())
+            signature.update(np.asarray(triangles,dtype='<f8').tobytes())
+            continue
         a,b=(triangles[:,1]-triangles[:,0]),(triangles[:,2]-triangles[:,0])
-        for tri in triangles[(a[:,0]*b[:,1]-a[:,1]*b[:,0])!=0]:
+        vertices=np.arange(len(uv))
+        if 'indices' not in p:
+            _,vertices=np.unique(np.column_stack((read(p['attributes']['POSITION'],3),uv)),axis=0,return_inverse=True)
+        labels,count=topology(faces,vertices)
+        labels=[x+total for x in labels]
+        links[prim_ids[id(p)]]=labels
+        total+=count
+        if np.any((uv<0)|(uv>1)):result['Outside']=True
+        det=a[:,0]*b[:,1]-a[:,1]*b[:,0]
+        if np.any(det<0):result['Reversed']=True
+        for faceid in np.flatnonzero(det):
+            tri=triangles[faceid]
             if not np.isfinite(tri).all():raise ValueError('UV invalides')
             ranges=[range(math.floor(x.min()),max(math.ceil(x.max()),math.floor(x.min())+1)) if w!=33071 else [0] for x,w in zip(tri.T,wrap)]
             if math.prod(map(len,ranges))>n*n:raise ValueError('Répétition UV au-delà de la résolution')
@@ -204,46 +332,50 @@ def analyse(d,binary,folder,choice):
                     pts=tri-[u,v]
                     for axis,j in enumerate((u,v)):
                         if wrap[axis]==33648 and j%2:pts[:,axis]=1-pts[:,axis]
-                    pts=[tuple(pair) for pair in (pts*(n-1)).round().astype(int).tolist()]
-                    key=tuple(sorted(pts))
-                    if key in seen:result['Ambiguous']=True
-                    seen.add(key)
-                    fill.polygon(pts,255)
-                    draw.line(pts+[pts[0]],(0,200,248,225),width=max(1,n//1024))
-    if mask.getbbox():
-        mask.save(folder/'mask.png')
-        lines.save(folder/'outline.png')
-        islands=Image.new('RGBA',(n,n),(28,120,190,0))
-        islands.putalpha(mask.point(lambda x:x//4))
-        Image.alpha_composite(islands,lines).save(folder/'uv.png')
-        result['Ready']=True
+                    polys.append((labels[faceid],pts))
+    if compare:return signature.digest()
+    result['Ready'],result['Ambiguous']=raster(folder,polys,original.size)
+    result['Count']=total
+    (folder/'faces.json').write_text(json.dumps(links))
     return result
 
 if __name__=='__main__':
     source,out,*args=sys.argv[1:]
     path,folder=Path(source),Path(out)
     d,b=load(path)
+    if args and args[0]=='compare':
+        ref,blob=load(folder)
+        ids=[i for i,m in enumerate(ref['materials']) if m.get('name')==args[2]]
+        if len(ids)!=1:raise ValueError('Matériau de référence absent ou ambigu')
+        if analyse(d,b,None,int(args[1]),True)!=analyse(ref,blob,None,ids[0],True):
+            raise ValueError('UV, géométrie ou hiérarchie différentes du profil')
+        sys.exit(0)
     if args and args[0]=='export':
-        slot=int(args[1])
-        if slot<0:
-            slot=len(d.setdefault('materials',[]))
-            d['materials'].append({})
-            for m in d['meshes']:
-                for prim in m['primitives']:prim.setdefault('material',slot)
-        pbr=d['materials'][slot].setdefault('pbrMetallicRoughness',{})
-        mapping=pbr.setdefault('baseColorTexture',{})
-        if 'index' not in mapping:
-            available=sorted({int(a[9:]) for m in d['meshes'] for prim in m['primitives']
-                if prim.get('material')==slot for a in prim['attributes'] if a.startswith('TEXCOORD_')})
-            mapping['texCoord']=available[0]
-        old=d['textures'][mapping['index']] if 'index' in mapping else {}
-        texture=dict(source=len(d.setdefault('images',[])))
-        if 'sampler' in old:texture['sampler']=old['sampler']
-        d['images'].append(dict(uri=uri(sys.stdin.buffer.read(),'image/png')))
-        mapping['index']=len(d.setdefault('textures',[]))
-        d['textures'].append(texture)
-        pbr['baseColorFactor']=[1,1,1,1]
-        folder.write_bytes(pack(d,b))
+        for number in args[1:]:
+            header=sys.stdin.buffer.read(4)
+            count=struct.unpack('<I',header)[0]
+            png=sys.stdin.buffer.read(count)
+            if len(png)!=count:raise ValueError('Texture incomplète')
+            slot=int(number)
+            if slot<0:
+                slot=len(d.setdefault('materials',[]))
+                d['materials'].append({})
+                for m in d['meshes']:
+                    for prim in m['primitives']:prim.setdefault('material',slot)
+            pbr=d['materials'][slot].setdefault('pbrMetallicRoughness',{})
+            mapping=pbr.setdefault('baseColorTexture',{})
+            if 'index' not in mapping:
+                available=sorted({int(a[9:]) for m in d['meshes'] for prim in m['primitives']
+                    if prim.get('material')==slot for a in prim['attributes'] if a.startswith('TEXCOORD_')})
+                mapping['texCoord']=available[0]
+            old=d['textures'][mapping['index']] if 'index' in mapping else {}
+            texture=dict(source=len(d.setdefault('images',[])))
+            if 'sampler' in old:texture['sampler']=old['sampler']
+            d['images'].append(dict(uri=uri(png,'image/png')))
+            mapping['index']=len(d.setdefault('textures',[]))
+            d['textures'].append(texture)
+            pbr['baseColorFactor']=[1,1,1,1]
+        with folder.open('xb') as output:output.write(pack(d,b))
         sys.exit(0)
     if not args:
         (folder/'assets').mkdir(exist_ok=True)

@@ -10,12 +10,12 @@ using OpenDarkLivery.Candidate.Services;
 namespace OpenDarkLivery.Candidate;
 
 internal sealed record ModelSlot(int Index,string Name,int Channel,string[] Channels,int Missing,bool Uv,bool Protected,int Texture);
-internal sealed record ModelAtlas(ModelSlot[] Slots,int Index,bool Ready,bool Ambiguous,int[]? Dimensions=null)
+internal sealed record ModelAtlas(ModelSlot[] Slots,int Index,bool Ready,bool Ambiguous,int[]? Dimensions=null,int Revision=0,int Count=0,bool Outside=false,bool Reversed=false)
 {
     internal ModelSlot Current=>Slots.First(s=>s.Index==Index);
 }
 internal sealed record ModelTarget(string Game,string NativeId,string ModelKey,string Template,string Materials,
-    string Textures,string Format,string Destination,string Profile,bool Enabled=true,string? Evidence=null,string? Fingerprint=null)
+    string Textures,string Format,string Destination,string Profile,bool Enabled=true,string? Evidence=null,string? Fingerprint=null,VehicleBinding? Binding=null)
 {
     internal string? Signature(){
         try{
@@ -24,7 +24,7 @@ internal sealed record ModelTarget(string Game,string NativeId,string ModelKey,s
             var model=PersonalModel.Read(ModelKey);
             if(model.Atlas?.Slots.Any(s=>s.Name==Materials&&s.Uv)!=true)return null;
             var proof=new[]{Game,NativeId,ModelKey,model.Hash,PersonalModel.Digest(Template),Materials,
-                Textures.Length==0?"":PersonalModel.Digest(Textures),Format,Profile};
+                Textures.Length==0?"":PersonalModel.Digest(Textures),Format,Profile,JsonSerializer.Serialize(Binding)};
             return StudioProfile.Hash(JsonSerializer.SerializeToUtf8Bytes(proof));
         }catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException){return null;}
     }
@@ -43,14 +43,14 @@ internal sealed record ModelTarget(string Game,string NativeId,string ModelKey,s
         if(File.Exists(Path.Combine(folder,"model.json")))return PersonalModel.Read(key);
         var metadata=source.Atlas??throw new InvalidDataException("Ouvrez d’abord le modèle libre pour analyser ses UV.");
         if(!metadata.Ready)throw new InvalidDataException("Canal UV inexploitable.");
-        var side=LiveryTextures.ReadPng(File.ReadAllBytes(source.Data("uv.png")),8192).Width;
+        var dims=LiveryTextures.ReadPng(File.ReadAllBytes(source.Data("uv.png")),int.MaxValue);
         Directory.CreateDirectory(folder);
-        foreach(var file in new[]{"uv.json","uv.png","mask.png","outline.png","original.png","square.png","editable"})
+        foreach(var file in new[]{"uv.json","uv.png","mask.png","triangles.bin","triangles.png","faces.json","overlap.png","original.png","editable"})
             if(File.Exists(source.Data(file)))File.Copy(source.Data(file),Path.Combine(folder,file),true);
         var target=source with {Key=key,Owner=ModelKey,Guide=null,Game=Game,Vehicle=NativeId};
         foreach(var file in new[]{Template,Textures}.Where(x=>x.Length>0)){
             var img=LiveryTextures.ReadPng(File.ReadAllBytes(file),8192);
-            if(img.Width!=side || img.Height!=side)throw new InvalidDataException("Les dimensions de la variante ne correspondent pas à l’atlas.");
+            if(img.Width!=dims.Width || img.Height!=dims.Height)throw new InvalidDataException("Les dimensions de la variante ne correspondent pas à l’atlas.");
         }
         if(Textures.Length>0){
             File.Copy(Textures,target.Data("original.png"),true);
@@ -135,7 +135,7 @@ internal sealed record PersonalModel(string Key,string Name,string Hash,bool Has
         {
             var bytes=File.ReadAllBytes(png);
             var image=LiveryTextures.ReadPng(bytes,8192);
-            if(image.Width!=image.Height)throw new InvalidDataException("Choisissez un gabarit carré. Le fichier original reste intact.");
+            if(Atlas?.Dimensions is [var w,var h] && (image.Width!=w||image.Height!=h))throw new InvalidDataException("Dimensions différentes de la texture.");
             next=next with {Guide=StudioProfile.Hash(bytes)};
             if(!File.Exists(next.Template))File.WriteAllBytes(next.Template!,bytes);
         }

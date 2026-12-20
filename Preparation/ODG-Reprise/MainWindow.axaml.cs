@@ -3088,6 +3088,9 @@ public partial class MainWindow : Window
         EndInlineTextEditing();
         try
         {
+#if ODL_STUDIO_PRODUCT
+            if(_studio007 is {Car.Islands:not null} studio)CaptureMaterials(studio);
+#endif
             saveAs |= OdlSession.CurrentPath == null || OdlSession.SourceV1 != null;
             string? path;
             OpenDarkLivery.Candidate.Core.Persistence.OdlFingerprint? expected;

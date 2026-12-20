@@ -25,7 +25,13 @@ internal sealed record LiveryModel(string Path, string Sha256, bool UvConfirmed,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     bool FusedReconstruction = false,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    int ReconstructionVersion = 0);
+    int ReconstructionVersion = 0,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IslandSettings? Islands=null);
+internal sealed record IslandSettings(Guid Session,int Mode=0,string Color="#00BDEB",int Stroke=2,
+    double Alpha=.85,int[]? Selection=null,int[]? Hidden=null,bool Clip=false,bool Overlap=false,
+    System.Collections.Generic.Dictionary<int,string>? Names=null,
+    System.Collections.Generic.Dictionary<int,byte[]>? Materials=null);
 internal sealed record LiveryVariant(string Name, string Driver, string Number, string Country, string Sponsor, string Category,
     Guid? CustomLayer = null, Guid? VariantId = null, VariantChange[]? Changes = null, bool Detached = false,
     Guid[]? LocalLayers = null)

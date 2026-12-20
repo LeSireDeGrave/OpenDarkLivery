@@ -1,5 +1,23 @@
 # Véhicules personnels et associations multisimulateurs
 
+## Configurer les destinations avec local012
+
+Dans la fiche du modèle personnel, cochez un ou plusieurs simulateurs. Recherchez le véhicule par nom ou identifiant et sélectionnez sa ligne. La mention **UV** indique une référence à comparer. Vérifiez le modèle 3D retenu pour ce jeu, cliquez sur **Vérifier les UV**, choisissez le dossier de sortie et enregistrez. Répétez pour chaque variante.
+
+Dans **Exporter la livrée**, **Configurer** ouvre la fiche du jeu visé. **Configurer les simulateurs** donne accès à toutes les associations. Si nécessaire, ouvrez le matériau indiqué ou sa variante avant de réessayer. Une cible grisée ne peut pas être exportée. Pour exporter uniquement vers les destinations cochées, décochez **Texture générique**. Le résultat indique les fichiers créés ou les refus. Voir le [bilan local012](ODL-V1-VEHICLE-IMPORT-002A.md).
+
+## Guide local011 — 20 décembre 2026
+
+Après import, ouvrez le modèle puis **Îlots UV**. Les contours sont affichés par défaut. Choisissez la vue, la couleur, le trait et l’opacité. Utilisez les commandes de zoom de l’atelier. Les réglages du guide ne sont pas imprimés sur la texture.
+
+- Maintenez **Alt** et cliquez en 3D ou tracez un rectangle en 2D. Ajoutez **Ctrl** pour ajouter ou retirer des îlots. Le panneau permet de renommer, inverser, masquer, isoler ou restaurer. Le surlignage orange identifie la sélection.
+- Pour limiter la décoration, sélectionnez les îlots puis activez le confinement. Affichez les recouvrements avant de peindre. Deux surfaces qui utilisent les mêmes texels recevront le même dessin à cet endroit.
+- Dans **Matériau et UV**, recherchez une surface, vérifiez son canal, attribuez une catégorie et ouvrez son atelier. Chaque matériau conserve son décor. Gardez les onglets ouverts jusqu’à la sauvegarde ODL. Conservez le modèle dans la bibliothèque pour la réouverture.
+- Dessinez au-dessus du calque verrouillé d’origine. Masquez-le pour travailler sur un fond vierge. Pour revoir l’original, réaffichez ce calque et masquez les décorations. Les zones protégées conservent leur aspect initial.
+- Dans **Exporter la livrée**, cochez les matériaux, choisissez PNG, DDS ou GLB et un nouveau nom. Pour les jeux, complétez la fiche, le gabarit, le matériau, le format et la destination. Corrigez les indications sous les options grisées. Vérifiez le bilan par destination. Aucune installation automatique en jeu.
+
+Voir le [bilan local011](ODL-V1-VEHICLE-IMPORT-002.md) pour les limites de qualification. Les sections suivantes décrivent aussi le fonctionnement initial de local010.
+
 ## Importer et décorer
 
 Ouvrir **Modèles 3D → Importer des véhicules**. Sélectionner un ou plusieurs GLB, glTF ou OBJ. **Dossier…** parcourt également les sous-dossiers. Conserver les dépendances à côté du fichier ou sous son dossier. Une référence vers un emplacement extérieur doit être regroupée avec le modèle avant import.

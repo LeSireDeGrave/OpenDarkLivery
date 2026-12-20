@@ -144,6 +144,8 @@ const gltf=await new GLTFLoader().loadAsync(profileMap[key]?.mesh||key+'.glb'),b
         const query=new URLSearchParams(location.search);
         const slot=Number(query.get('slot')), channel=Number(query.get('uv'));
         const id=gltf.parser.associations.get(obj.material)?.materials??-1;
+        const source=gltf.parser.associations.get(obj);
+        obj.userData.odl={material:id,primitive:source?.meshes+'/'+(source?.primitives??0)};
         if(!query.has('slot')||id!==slot||!obj.geometry.attributes[channel?'uv'+channel:'uv'])continue;
         surfaces.push(obj);
         const mat=new T.MeshStandardMaterial({transparent:true,depthWrite:false,polygonOffset:true,
@@ -160,7 +162,7 @@ const gltf=await new GLTFLoader().loadAsync(profileMap[key]?.mesh||key+'.glb'),b
       if(!(span>0&&Number.isFinite(span)))throw Error('Dimensions du modèle invalides');
       root.scale.setScalar(4/span);
       root.position.copy(box.getCenter(new T.Vector3())).multiplyScalar(-4/span);
-      assets.set(key,{root,body,surfaces,decals});
+      assets.set(key,{root,body,surfaces,decals,meshes});
     }else{
     gltf.scene.traverse(obj=>{
       if(!obj.isMesh)return;obj.castShadow=true;obj.receiveShadow=true;
@@ -324,9 +326,9 @@ workshop.canvas=()=>documentCanvas;workshop.restoreTexture=()=>workshop.patches(
 
 workshop.checkPixels=()=>{
  const gl=renderer.getContext(),fb=gl.createFramebuffer(),prior=gl.getParameter(gl.FRAMEBUFFER_BINDING);
- gl.bindFramebuffer(gl.FRAMEBUFFER,fb);const n=documentCanvas.width,out=new Uint8Array(n*n*4);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,fb);const n=documentCanvas.width,h=documentCanvas.height,out=new Uint8Array(n*h*4);
  try{gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,renderer.properties.get(liveTexture).__webglTexture,0);
- if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Framebuffer incomplet');gl.readPixels(0,0,n,n,gl.RGBA,gl.UNSIGNED_BYTE,out)
+ if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Framebuffer incomplet');gl.readPixels(0,0,n,h,gl.RGBA,gl.UNSIGNED_BYTE,out)
  }finally{gl.bindFramebuffer(gl.FRAMEBUFFER,prior);gl.deleteFramebuffer(fb)}
  const expected=active.decals?liveTexture.image.data:documentCanvas.getContext('2d').getImageData(0,0,n,n).data;let different=0;for(let i=0;i<out.length;i++)if(out[i]!==expected[i])different++;return {octets:out.length,different}
 };
@@ -448,7 +450,68 @@ async function setFinish(q){
   for(const entry of active.body)bindFinish(entry.mat);
   draw();prior.forEach(t=>t?.dispose());await new Promise(r=>requestAnimationFrame(r));send('finish');
 }
+controls.addEventListener('end',()=>{if(active?.decals)send('orbit',{eye:camera.position.toArray(),aim:controls.target.toArray()})});
+let islandPicker=false,islandMethod=0;
+function markIslands(q){
+  if(!active?.decals)return;
+  islandPicker=q.pick;islandMethod=q.mode;
+  const ids=new Set(q.ids);let marked=0;
+  for(const mesh of active.surfaces){
+    const data=mesh.userData.odl;
+    if(data.light){mesh.remove(data.light);data.light.geometry.dispose();data.light.material.dispose();data.light=null}
+    if(!ids.size||!data.labels)continue;
+    const geometry=new T.BufferGeometry(),indices=[];
+    geometry.setAttribute('position',mesh.geometry.attributes.position);
+    const index=mesh.geometry.index;
+    data.labels.forEach((id,j)=>{
+      if(ids.has(id))for(let k=3*j;k<3*j+3;k++)indices.push(index?index.getX(k):k);
+    });
+    marked+=indices.length/3;if(!indices.length)continue;
+    geometry.setIndex(indices);
+    const mat=new T.MeshBasicMaterial({color:0xffab22,transparent:true,opacity:.5,depthWrite:false,
+      side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
+    data.light=new T.Mesh(geometry,mat);data.light.renderOrder=10;
+    data.light.raycast=()=>{};mesh.add(data.light);
+  }
+  draw();send("marked",{marked});
+}
+let startPick=null;
+renderer.domElement.addEventListener('pointerdown',e=>{startPick=[e.clientX,e.clientY]},true);
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(!active?.decals||(!islandPicker&&!e.altKey)||!startPick||Math.hypot(startPick[0]-e.clientX,startPick[1]-e.clientY)>5)return;
+  const r=renderer.domElement.getBoundingClientRect();
+  pickIsland((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height,e.ctrlKey);
+},true);
+function pickIsland(x,y,toggle,proof=false){
+  const caster=new T.Raycaster();
+  caster.setFromCamera(new T.Vector2(x,y),camera);
+  const hit=caster.intersectObjects(active.meshes,false).find(h=>h.object.visible);
+  if(!hit)return false;
+  const data=hit.object.userData.odl;
+  if(proof&&!data.labels?.[hit.faceIndex])return false;
+  const ids=islandMethod===1?active.surfaces.flatMap(o=>o.userData.odl.labels||[]):
+    islandMethod===2?data.labels||[]:[data.labels?.[hit.faceIndex]].filter(Boolean);
+  send('island',{material:data.material,ids:[...new Set(ids)],toggle});
+  return true;
+}
+
 async function processMessage(q){
+  if(q.op==='orbit'){
+    camera.position.fromArray(q.eye);controls.target.fromArray(q.aim);controls.update();draw();return;
+  }
+  if(q.op==='pickProof'){
+    for(let y=0;y<.8;y+=.08)for(let x=0;x<.9;x+=.08)
+      for(const sign of [-1,1])if(pickIsland(sign*x,-y,false,true))return;
+    return;
+  }
+  if(q.op==='islands'){
+    if(q.faces)for(const obj of active.surfaces)obj.userData.odl.labels=q.faces[obj.userData.odl.primitive];
+    markIslands(q);return;
+  }
+  if(q.op==='materialView'){
+    for(const obj of active.meshes)obj.visible=q.slot==null||(obj.userData.odl.material===q.slot)!==!!q.hide;
+    draw();return;
+  }
   if(q.op==='finish')await setFinish(q);
   if(q.op==='compare'){compareOriginal=q.original;for(const entry of active.body)bindFinish(entry.mat);draw();send('finish')}
   if(q.op==='showroom'){box.style.display=q.value?'none':'';if(q.value)el('pin').hidden=true}
@@ -485,10 +548,10 @@ async function processMessage(q){
       const packed=Uint8Array.fromBase64?Uint8Array.fromBase64(q.data):Uint8Array.from(atob(q.data),c=>c.charCodeAt(0));
       const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
       const rgba=new Uint8Array(await new Response(stream).arrayBuffer());
-      if(rgba.length!==4*q.size*q.size)throw Error('Texture incomplète');
-      documentCanvas={width:q.size,height:q.size};
+      if(rgba.length!==4*q.size*q.height)throw Error('Texture incomplète');
+      documentCanvas={width:q.size,height:q.height};
       const old=liveTexture;
-      liveTexture=new T.DataTexture(rgba,q.size,q.size);
+      liveTexture=new T.DataTexture(rgba,q.size,q.height);
       liveTexture.colorSpace=T.SRGBColorSpace;
       liveTexture.wrapS=liveTexture.wrapT=T.RepeatWrapping;
       liveTexture.magFilter=liveTexture.minFilter=T.LinearFilter;

@@ -59,6 +59,20 @@ public partial class MainWindow
         string Category(StudioVehicle m)=>categories?.GetValueOrDefault(m.Key)??(imports.TryGetValue(m.Key,out var user)?(user.Links.Any(x=>x.Enabled)?"Véhicules référencés":"Modèles libres / Hors simulateur"):
             m.Folder!=null?"Aperçus":"Modèles intégrés");
         var category=Filter("Toutes les catégories",models.Select(Category));
+        var verification=Filter("Toutes les compatibilités",new[]{"Non associé","Non vérifié","Partiel","Vérifié par l’utilisateur"});
+        var statuses=new Dictionary<ModelTarget,string>();
+        string Status(ModelTarget link){
+            if(!statuses.TryGetValue(link,out var value))statuses[link]=value=link.Status();
+            return value;
+        }
+        bool Matches(StudioVehicle vehicle){
+            if(verification.SelectedIndex<=0)return true;
+            if(!imports.TryGetValue(vehicle.Key,out var user))return verification.SelectedIndex==2;
+            var links=user.Links.Where(l=>l.Enabled&&(simulator.SelectedIndex<=0||games[simulator.SelectedIndex-1].Id==l.Game)).ToArray();
+            if(links.Length==0)return verification.SelectedIndex==1;
+            return links.Any(l=>Status(l).StartsWith(verification.SelectedIndex switch{
+                2=>"Associé",3=>"Partiellement",4=>"Compatibilité",_=>"!"},StringComparison.Ordinal));
+        }
         var favorites=new CheckBox { Content="Favoris" };
         var file=Path.Combine(Studio007Start.State,"studio-favorites-v1.json");
         HashSet<string> saved=[];
@@ -66,7 +80,7 @@ public partial class MainWindow
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException)
         { status.Text=ex.Message; }
         page.Children.Add(LiveryRow(WorkshopButton("Importer des véhicules",ImportPersonalModel,true),WorkshopButton("Dossier…",async ()=>await ImportVehicles(true)),
-            search,make,game,simulator,category,uv,favorites,WorkshopButton("Actualiser",()=>ShowStudioLibrary(true))));
+            search,make,game,simulator,category,uv,verification,favorites,WorkshopButton("Actualiser",()=>ShowStudioLibrary(true))));
         var list=new ListBox { ItemsPanel=new FuncTemplate<Panel?>(()=>new VirtualizingStackPanel()) };
         page.Children.Add(list);
         var columns=1;
@@ -79,8 +93,8 @@ public partial class MainWindow
                 (categories==null || categories.ContainsKey(e.Key)) &&
                 (category.SelectedIndex<=0 || Equals(category.SelectedItem,Category(e))) &&
                 (uv.SelectedIndex<=0 || Equals(uv.SelectedItem,State(e))) &&
-                (favorites.IsChecked!=true || saved.Contains(e.Key)) &&
-                terms.All(t=>e.Label.Contains(t,StringComparison.CurrentCultureIgnoreCase) ||
+                Matches(e) && (favorites.IsChecked!=true || saved.Contains(e.Key)) &&
+                terms.All(t=>e.Label.Contains(t,StringComparison.CurrentCultureIgnoreCase) || Category(e).Contains(t,StringComparison.CurrentCultureIgnoreCase) || (imports.TryGetValue(e.Key,out var hit)&&hit.Card?.Category.Contains(t,StringComparison.CurrentCultureIgnoreCase)==true) ||
                     e.Manufacturer.Contains(t,StringComparison.CurrentCultureIgnoreCase))).ToArray();
             list.ItemsSource=shown.Chunk(columns).ToArray();
             status.Text=$"{shown.Length} modèle{(shown.Length>1?"s":"")} · Une association personnelle ne certifie pas la compatibilité avec le jeu.";
@@ -178,6 +192,7 @@ public partial class MainWindow
             catch(Exception e){if(request==revision)status.Text=e.Message;}
         };
         category.SelectionChanged+=(_,_)=>FilterModels();
+        verification.SelectionChanged+=(_,_)=>FilterModels();
         uv.SelectionChanged+=(_,_)=>FilterModels();
         favorites.IsCheckedChanged+=(_,_)=>FilterModels();
         Resize();
@@ -286,7 +301,7 @@ public partial class MainWindow
         try{await EditVehicle(PersonalModel.Read(model.Owner??model.Key),true);}
         catch(Exception ex){await ShowMessage("Fiche véhicule",ex.Message);}
     }
-    private async System.Threading.Tasks.Task EditVehicle(PersonalModel model,bool refresh)
+    private async System.Threading.Tasks.Task EditVehicle(PersonalModel model,bool refresh,string? focusGame=null)
     {
         var dialog=new Window{Title="Fiche véhicule · "+model.Name,Width=700,Height=730,WindowStartupLocation=WindowStartupLocation.CenterOwner};
         var page=new StackPanel{Spacing=8,Margin=new Thickness(18)};
@@ -327,13 +342,18 @@ public partial class MainWindow
         page.Children.Add(template);
         page.Children.Add(WorkshopHeading("Simulateurs · choix multiples",20));
         page.Children.Add(WorkshopSecondary("Aucune case cochée = Modèles libres / Hors simulateur. Une association ne certifie pas la compatibilité."));
+        if(focusGame!=null){
+            page.Children.Clear();
+            page.Children.Add(WorkshopHeading("Configuration de la destination",20));
+        }
         var readers=new List<Func<ModelTarget>>();
         var models=PersonalModel.List();
         foreach(var game in LiveryGames.Profiles.Where(g=>g.Id!="iracing")){
             var target=model.Links.FirstOrDefault(l=>l.Game==game.Id)??new ModelTarget(game.Id,"",model.Key,"","","","PNG","",game.Id,false);
-            var active=new CheckBox{Content=game.Name,IsChecked=target.Enabled};
+            if(focusGame!=null&&focusGame!=game.Id){readers.Add(()=>target);continue;}
+            var active=new CheckBox{Content=game.Name,IsChecked=target.Enabled||focusGame==game.Id};
             page.Children.Add(active);
-            var details=new StackPanel{Spacing=4,Margin=new Thickness(18,0,0,4),IsVisible=target.Enabled};
+            var details=new StackPanel{Spacing=4,Margin=new Thickness(18,0,0,4),IsVisible=active.IsChecked==true};
             active.IsCheckedChanged+=(_,_)=>details.IsVisible=active.IsChecked==true;
             page.Children.Add(details);
             details.Children.Add(WorkshopSecondary(target.Enabled?target.Status():"Associé, non vérifié · réglages indépendants"));
@@ -368,20 +388,86 @@ public partial class MainWindow
                 var file=(await dialog.StorageProvider.OpenFilePickerAsync(new(){FileTypeFilter=[new("PNG"){Patterns=["*.png"]}]})).FirstOrDefault()?.TryGetLocalPath();
                 if(file!=null)textures.Text=file;
             }));
-            var format=Field("Format de texture · PNG ou DDS",target.Format,details);
+            var format=Field("Format de texture",target.Format,details);
             var destination=Field("Dossier d’export",target.Destination,details);
             var profile=Field("Profil d’export",target.Profile,details);
             var evidence=Field("Référence du test en jeu (facultatif)",target.Evidence??"",details);
             var attest=new CheckBox{Content="J’ai vérifié cette configuration dans ce jeu"};
             details.Children.Add(attest);
-            readers.Add(()=>{
+            var binding=target.Binding;
+            var searchVehicle=new TextBox{PlaceholderText="Rechercher dans le catalogue par nom ou identifiant"};
+            var candidates=new ComboBox{PlaceholderText="Choisir le véhicule du catalogue",MaxWidth=550};
+            var status=WorkshopSecondary("");
+            string Describe(VehicleBinding? b)=>b==null?"Choisissez un véhicule pour récupérer ses données techniques.":
+                $"{b.Label} · {b.Category} · "+(b.Width>0?$"{b.Width} × {b.Height}":"Résolution inconnue")+$" · {b.Codec} · {b.Output} · {b.Channel}"+
+                (b.Key==null?" · Référence UV indisponible":" · Contrôle UV requis");
+            status.Text=Describe(binding);
+            VehicleChoice[]? options=null;
+            VehicleChoice[] shown=[];
+            void Suggest(){
+                var words=(searchVehicle.Text??"").Trim().Split(' ',StringSplitOptions.RemoveEmptyEntries);
+                var hints=System.Text.RegularExpressions.Regex.Split(model.Name+" "+card.Make+" "+card.Model,@"[^\p{L}\p{N}]+")
+                    .Where(x=>x.Length>=2).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                shown=(options??[]).Where(x=>words.All(t=>(x.Label+" "+x.Id+" "+x.Category).Contains(t,StringComparison.OrdinalIgnoreCase)))
+                    .OrderByDescending(x=>x.Id==id.Text).ThenByDescending(x=>hints.Count(h=>x.Label.Contains(h,StringComparison.OrdinalIgnoreCase)))
+                    .ThenByDescending(x=>x.Entry!=null).Take(100).ToArray();
+                candidates.ItemsSource=shown.Select(x=>x.Label+" · "+x.Id+(x.Entry!=null?" · UV":"")).ToArray();
+                candidates.SelectedIndex=-1;
+            }
+            void ResetStatus()=>status.Text=Describe(binding);
+            select.SelectionChanged+=(_,_)=>ResetStatus();
+            foreach(var input in new[]{id,uv,material,profile,format,textures})input.TextChanged+=(_,_)=>ResetStatus();
+            async void LoadChoices(){
+                if(options!=null||active.IsChecked!=true)return;
+                try{
+                    await StudioRegistry.EnsureIndex();
+                    if(game.Id=="ac")await AcGarage.PrepareAsync();
+                    options=await System.Threading.Tasks.Task.Run(()=>VehicleChoice.Options(game.Id));
+                    Suggest();
+                }catch(Exception e){status.Text=e.Message;}
+            }
+            searchVehicle.TextChanged+=(_,_)=>Suggest();
+            active.IsCheckedChanged+=(_,_)=>LoadChoices();
+            candidates.SelectionChanged+=(_,_)=>{
+                var index=candidates.SelectedIndex;
+                if(index<0||index>=shown.Length)return;
+                try{
+                    var choice=shown[index].Apply(target);
+                    binding=choice.Binding;
+                    id.Text=choice.NativeId;profile.Text=choice.Profile;material.Text=choice.Materials;
+                    uv.Text=choice.Template;format.Text=choice.Format;textures.Text="";
+                    evidence.Text="";attest.IsChecked=false;
+                    status.Text=Describe(binding);
+                }catch(Exception e){status.Text=e.Message;}
+            };
+            var verify=WorkshopButton("Vérifier les UV",async ()=>{
+                try{
+                    var proposed=ReadLink();
+                    status.Text="Comparaison du maillage et des UV…";
+                    await System.Threading.Tasks.Task.Run(()=>{
+                        var m=PersonalModel.Read(proposed.ModelKey);
+                        var slot=m.Atlas?.Slots.SingleOrDefault(x=>x.Name==proposed.Materials);
+                        if(slot==null)throw new InvalidDataException("Matériau absent du modèle sélectionné.");
+                        VehicleChoice.Verify(proposed,m.Space(slot.Index));
+                    });
+                    status.Text=Describe(binding).Replace("Contrôle UV requis","UV concordantes · jeu non vérifié");
+                }catch(Exception e){status.Text=e.Message;}
+            });
+            var browse=WorkshopButton("Choisir le dossier d’export",async ()=>{
+                var folder=(await dialog.StorageProvider.OpenFolderPickerAsync(new(){AllowMultiple=false})).FirstOrDefault();
+                if(folder?.TryGetLocalPath() is string dir)destination.Text=dir;
+            });
+            details.Children.Insert(1,new StackPanel{Spacing=5,Children={searchVehicle,candidates,status,LiveryRow(verify,browse)}});
+            LoadChoices();
+            ModelTarget ReadLink(){
                 var current=new ModelTarget(game.Id,id.Text?.Trim()??"",select.SelectedIndex<0?target.ModelKey:models[select.SelectedIndex].Key,
-                uv.Text??"",material.Text??"",textures.Text??"",format.Text?.ToUpperInvariant()??"PNG",destination.Text??"",profile.Text??"",active.IsChecked==true);
+                uv.Text??"",material.Text??"",textures.Text??"",format.Text?.ToUpperInvariant()??"PNG",destination.Text??"",profile.Text??"",active.IsChecked==true,Binding:binding);
                 var proof=evidence.Text?.Trim();
                 if(attest.IsChecked==true&&!string.IsNullOrEmpty(proof))
                     return current with {Evidence=proof,Fingerprint=current.Signature()};
                 return current with {Evidence=target.Evidence,Fingerprint=target.Fingerprint};
-            });
+            }
+            readers.Add(ReadLink);
         }
         var footer=LiveryRow(WorkshopButton("Enregistrer",()=>dialog.Close(true),true),WorkshopButton("Annuler",()=>dialog.Close(false)));
         var dock=new DockPanel();DockPanel.SetDock(footer,Dock.Bottom);dock.Children.Add(footer);dock.Children.Add(new ScrollViewer{Content=page});
@@ -392,6 +478,7 @@ public partial class MainWindow
         var title=string.Join(" ",new[]{make.Text,name.Text,variant.Text}.Where(x=>!string.IsNullOrWhiteSpace(x)));
         var updated=model with {Name=title.Length==0?model.Name:title,Card=new(make.Text??"",name.Text??"",variant.Text??"",year.Text??"",category.Text??"",description.Text??"",links)};
         if(path=="")updated=updated with {Guide=null};
+        if(focusGame!=null)updated=model with {Card=card with {Targets=links}};
         updated.Associate(primary?.Game,primary?.NativeId,string.IsNullOrEmpty(path)?null:path);
         if(refresh&&!_workshopEditorOpened)ShowStudioLibrary();
     }
@@ -410,20 +497,40 @@ public partial class MainWindow
         catch(Exception e){panel.Children.Add(WorkshopSecondary(e.Message));}
     }
 
-    private async void ChooseSurface(StudioPane pane)
+    private async void ChooseSurface(StudioPane pane,int? requested=null)
     {
         try{
             var own=pane.Car.Personal!;
             var atlas=own.Atlas!;
-            var dialog=new Window{Title="Matériau et UV",Width=680,Height=440,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+            var dialog=new Window{Title="Matériau et UV",Width=680,Height=610,WindowStartupLocation=WindowStartupLocation.CenterOwner};
             var choices=new ComboBox{HorizontalAlignment=HorizontalAlignment.Stretch,ItemsSource=atlas.Slots.Select(s=>
                 $"{s.Index} · {s.Name} · "+(s.Uv?"UV "+s.Channel:"Sans UV")+(s.Protected?" · protégé":"")).ToArray(),
-                SelectedIndex=Array.FindIndex(atlas.Slots,s=>s.Index==atlas.Index)};
+                SelectedIndex=Array.FindIndex(atlas.Slots,s=>s.Index==(requested??atlas.Index))};
+            var search=new TextBox{PlaceholderText="Recherche par nom"};
+            search.TextChanged+=(_,_)=>{
+                int match=Array.FindIndex(atlas.Slots,x=>x.Name.Contains(search.Text??"",StringComparison.CurrentCultureIgnoreCase));
+                if(match>=0)choices.SelectedIndex=match;
+            };
+            var isolate=new CheckBox{Content="Isoler ce matériau en 3D"};
+            var hide=new CheckBox{Content="Masquer en 3D"};
+            var groups=new[]{"Non classé","Carrosserie","Vitrages","Pneumatiques","Jantes","Optiques","Habitacle","Ailerons","Éléments divers"};
+            var group=new ComboBox{ItemsSource=groups};
+            var parent=own.Owner==null?own:PersonalModel.Read(own.Owner);
+            string ClassFile()=>parent.Data("category-"+atlas.Slots[choices.SelectedIndex].Index+".txt");
+            var assign=WorkshopButton("Enregistrer la catégorie",()=>{
+                try{File.WriteAllText(ClassFile(),groups[group.SelectedIndex]);}
+                catch(Exception e){_=ShowMessage("Catégorie",e.Message);}
+            });
+            void Isolate()=>pane.Host.Post(new{op="materialView",hide=hide.IsChecked==true,slot=isolate.IsChecked==true||hide.IsChecked==true?(int?)atlas.Slots[choices.SelectedIndex].Index:null});
+            hide.IsCheckedChanged+=(_,_)=>{if(hide.IsChecked==true)isolate.IsChecked=false;Isolate();};
+            isolate.IsCheckedChanged+=(_,_)=>{if(isolate.IsChecked==true)hide.IsChecked=false;Isolate();};
+            dialog.Closed+=(_,_)=>pane.Host.Post(new{op="materialView",slot=(int?)null});
             var allow=new CheckBox{Content="Autoriser ce matériau classé protégé"};
             var note=WorkshopSecondary("");
             var open=WorkshopButton("Ouvrir cet espace de travail",()=>dialog.Close(true),true);
             void Update(){
                 var slot=atlas.Slots[choices.SelectedIndex];
+                group.SelectedIndex=File.Exists(ClassFile())?Math.Max(0,Array.IndexOf(groups,File.ReadAllText(ClassFile()))):0;
                 allow.IsVisible=slot.Protected;
                 open.IsEnabled=slot.Uv&&(!slot.Protected||allow.IsChecked==true);
                 note.Text=string.Join(", ",slot.Channels)+" · "+slot.Missing+" surfaces sans ce canal · "+
@@ -431,10 +538,10 @@ public partial class MainWindow
                     (slot.Index==atlas.Index && atlas.Ambiguous?" · Superpositions UV possibles":"")+
                     (!slot.Uv?" · Préparer des UV séparément dans un éditeur 3D puis réimporter.":"");
             }
-            choices.SelectionChanged+=(_,_)=>{allow.IsChecked=false;Update();};
+            choices.SelectionChanged+=(_,_)=>{allow.IsChecked=false;Update();Isolate();};
             allow.IsCheckedChanged+=(_,_)=>Update();Update();
             dialog.Content=new StackPanel{Spacing=12,Margin=new Thickness(18),Children={
-                WorkshopHeading("Espaces de travail par matériau",20),choices,note,allow,
+                WorkshopHeading("Espaces de travail par matériau",20),search,choices,LiveryRow(group,assign),note,LiveryRow(isolate,hide),allow,
                 WorkshopSecondary("Seule la surface choisie reçoit la décoration. L’original reste intact. Utilisez UV et son curseur pour régler le guide."),
                 LiveryRow(open,WorkshopButton("Fermer",()=>dialog.Close(false)))}};
             if(!await dialog.ShowDialog<bool>(this))return;
@@ -442,7 +549,10 @@ public partial class MainWindow
             var surface=await RunLiveryIo(()=>own.Space(slot.Index));
             if(!surface.HasUv){await ShowMessage("UV absentes","Aucun triangle UV exploitable. Préparez un autre atlas séparément.");return;}
             if(slot.Protected)File.WriteAllText(surface.Data("editable"),"1");
-            await NewWorkshopTab(skipHome:true).CreateStudio007(surface.Key);
+            var previous=_workshops.Pages.FirstOrDefault(x=>x._studio007 is {} other&&other.Settings.Session==pane.Settings.Session&&other.Car.Key==surface.Key);
+            if(previous!=null){SelectTab(previous);previous._studio007?.CopyView(pane);return;}
+            CaptureMaterials(pane);
+            await NewWorkshopTab(skipHome:true).CreateStudio007(surface.Key,pane);
         }catch(Exception e){await ShowMessage("Matériau",e.Message);}
     }
     private async void ExportVehicle(StudioPane pane)
@@ -453,32 +563,68 @@ public partial class MainWindow
             var atlas=own.Atlas!;
             if(atlas.Current.Protected&&!File.Exists(own.Data("editable")))throw new InvalidDataException("Matériau protégé.");
             if(!atlas.Ready)throw new InvalidDataException("UV absentes ou inutilisables.");
-            var dialog=new Window{Title="Exporter la livrée",Width=630,Height=490,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+            var dialog=new Window{Title="Exporter la livrée",Width=860,Height=650,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+            CaptureMaterials(pane);
             var page=new StackPanel{Margin=new Thickness(18),Spacing=10};
             var generic=new CheckBox{Content="Texture générique",IsChecked=true};
             var formats=new ComboBox{ItemsSource=new[]{"PNG","DDS","GLB personnalisé"},SelectedIndex=0};
             page.Children.Add(LiveryRow(generic,formats));
+            var dds=new ComboBox{ItemsSource=DdsTexture.Outputs,SelectedIndex=0};
+            var mips=new CheckBox{Content="Mipmaps"};
+            var options=LiveryRow(dds,mips);options.IsVisible=false;
+            formats.SelectionChanged+=(_,_)=>options.IsVisible=formats.SelectedIndex==1;
+            page.Children.Add(options);
+            var slots=new Dictionary<int,CheckBox>();
+            foreach(var slot in atlas.Slots.Where(x=>x.Index==atlas.Index||pane.Settings.Materials?.ContainsKey(x.Index)==true)){
+                var choice=new CheckBox{Content=slot.Name,IsChecked=true};
+                slots.Add(slot.Index,choice);page.Children.Add(choice);
+            }
+            page.Children.Add(LiveryRow(WorkshopButton("Tous les matériaux",()=>{foreach(var x in slots.Values)x.IsChecked=true;}),
+                WorkshopButton("Courant",()=>{foreach(var x in slots)x.Value.IsChecked=x.Key==atlas.Index;})));
             page.Children.Add(WorkshopHeading("Exports par simulateur",20));
             var selected=new List<(CheckBox Box,ModelTarget Target,LiveryGameProfile Profile)>();
-            var participants=PersonalModel.List().SelectMany(m=>m.Links).Where(l=>l.Enabled&&l.ModelKey==parent.Key).ToArray();
-            foreach(var link in participants){
+            (PersonalModel model,string game)? configure=null;
+            var participants=PersonalModel.List().SelectMany(m=>m.Links.Where(l=>l.Enabled&&l.ModelKey==parent.Key).Select(l=>(model:m,link:l))).ToArray();
+            foreach(var (record,link) in participants){
                 var game=LiveryGames.Profiles.FirstOrDefault(g=>g.Id==link.Game&&g.Id!="iracing");
                 if(game==null)continue;
-                bool allowed=false;
-                try{allowed=game.CanExport && link.ModelKey==parent.Key && link.Profile==game.Id &&
-                    link.NativeId.Length>0 && link.Materials==pane.Car.Material && Directory.Exists(link.Destination)
-                    && File.Exists(link.Template) && LiveryTextures.ReadPng(File.ReadAllBytes(link.Template),8192).ContentKey==pane.Car.Guide.ContentKey
-                    && (link.Textures.Length==0 || File.Exists(link.Textures)&&PersonalModel.Digest(link.Textures)==PersonalModel.Digest(own.Data("original.png")));}
-                catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException){allowed=false;}
-                var box=new CheckBox{Content=game.Name+" · "+link.NativeId+" · "+(allowed?link.Status():"Profil, chemin ou ressources à vérifier"),IsEnabled=allowed};
-                page.Children.Add(box);selected.Add((box,link,game));
+                var errors=new List<string>();
+                if(!Directory.Exists(link.Destination))errors.Add("Choisir un dossier existant.");
+                try{
+                    if(link.Textures.Length>0&&PersonalModel.Digest(link.Textures)!=PersonalModel.Digest(own.Data("original.png")))
+                        errors.Add("Ouvrir la variante de texture correspondante.");
+                    if(link.Binding==null)errors.Add("Associer un véhicule du catalogue.");
+                    else{
+                        var checkedProfile=await RunLiveryIo(()=>VehicleChoice.Verify(link,own));
+                        if(checkedProfile.Size!=pane.Car.Size||checkedProfile.Height!=pane.Car.Height)errors.Add("Résolution de l’atelier incompatible.");
+                    }
+                }catch(Exception e){errors.Add(e.Message);}
+                var box=new CheckBox{Content=game.Name+" · "+link.NativeId+" · "+(errors.Count==0?"UV concordantes, jeu non vérifié":"Indisponible"),IsEnabled=errors.Count==0};
+                page.Children.Add(LiveryRow(box,WorkshopButton("Configurer",()=>{configure=(record,game.Id);dialog.Close(false);})));
+                var b=link.Binding;
+                page.Children.Add(WorkshopSecondary($"{b?.Label} · {link.Profile} · {link.Format} {b?.Codec} · {link.Materials} · {b?.Width} × {b?.Height} · {link.Destination}"));
+                if(errors.Count>0)page.Children.Add(WorkshopSecondary(string.Join(" ",errors)));
+                selected.Add((box,link,game));
             }
+            page.Children.Add(WorkshopButton("Configurer les simulateurs",()=>{configure=(parent,"");dialog.Close(false);}));
+            if(selected.Count!=0)page.Children.Add(LiveryRow(WorkshopButton("Tous les jeux compatibles",()=>{foreach(var x in selected)x.Box.IsChecked=x.Box.IsEnabled;}),
+                WorkshopButton("Aucun jeu",()=>{foreach(var x in selected)x.Box.IsChecked=false;})));
             page.Children.Add(WorkshopSecondary("Aucune installation automatique. Les exports de jeu exigent un atlas identique, un identifiant et un profil opérationnel. Compatibilité en jeu non vérifiée."));
             page.Children.Add(LiveryRow(WorkshopButton("Exporter",()=>dialog.Close(true),true),WorkshopButton("Annuler",()=>dialog.Close(false))));
             dialog.Content=new ScrollViewer{Content=page};
-            if(!await dialog.ShowDialog<bool>(this))return;
+            if(Studio007Start.Proof!=null&&ExportShot!=null){
+                var pending=dialog.ShowDialog<bool>(this);
+                try{await ExportShot(dialog);}finally{dialog.Close(false);}
+                await pending;return;
+            }
+            if(!await dialog.ShowDialog<bool>(this)){
+                if(configure is {} action){
+                    await EditVehicle(action.model,false,action.game==""?null:action.game);
+                    ExportVehicle(pane);
+                }
+                return;
+            }
             var pixels=StudioPixels(pane.Doc,pane.Car,true);
-            var size=pane.Car.Size;
             var results=new List<string>();
             if(generic.IsChecked==true){
                 var ext=new[]{"png","dds","glb"}[formats.SelectedIndex];
@@ -486,26 +632,26 @@ public partial class MainWindow
                     SuggestedFileName=string.Concat((parent.Name+"-"+atlas.Index+"-"+pane.Car.Material).Split(Path.GetInvalidFileNameChars()))+"."+ext});
                 if(file?.TryGetLocalPath() is string path){
                     if(Path.GetFullPath(path).StartsWith(Path.GetFullPath(PersonalModel.Root)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))throw new IOException("Choisissez une destination hors bibliothèque.");
-                    await RunLiveryIo(()=>{WritePersonalTexture(own,path,ext,pixels,size);return true;});
-                    results.Add(path);
+                    var picked=slots.Where(x=>x.Value.IsChecked==true).Select(x=>x.Key).ToArray();
+                    if(picked.Length==0)throw new InvalidDataException("Sélectionnez un matériau.");
+                    var maps=CollectMaterials(pane,picked);
+                    string codec=DdsTexture.Outputs[dds.SelectedIndex];bool levels=mips.IsChecked==true;
+                    await RunLiveryIo(()=>{
+                        if(ext=="glb"){WriteVehicleGlb(own,path,maps);results.Add(path);}
+                        else foreach(var (index,map) in maps){
+                            string dest=maps.Count==1?path:Path.Combine(Path.GetDirectoryName(path)!,Path.GetFileNameWithoutExtension(path)+"-"+index+"."+ext);
+                            if(File.Exists(dest))throw new IOException("Fichier existant · "+dest);
+                            if(ext=="dds")DdsTexture.Export(dest,map.W,map.H,map.Data,codec,levels,false);
+                            else WritePersonalTexture(own,dest,ext,map.Data,map.W);
+                            results.Add(dest);
+                        }
+                        return true;
+                    });
                 }
             }
             foreach(var (box,link,game) in selected.Where(x=>x.Box.IsChecked==true)){
                 try{
-                    var project=pane.Doc.Livery! with {Game=game.Id,Vehicle=link.NativeId,Model=null,Template=Path.GetFileName(link.Template)};
-                    var errors=new List<string>();
-                    game.Check(project,null,null,errors);
-                    if(errors.Count!=0)throw new InvalidDataException(string.Join(" · ",errors));
-                    var files=game.Encode(project,(byte[])pixels.Clone(),null);
-                    if(files.Count==0||!files.Keys.Any(k=>Path.GetExtension(k).Equals("."+link.Format,StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("Format incompatible avec le profil.");
-                    var root=Path.Combine(link.Destination,game.Id+"-"+Guid.NewGuid().ToString("N"));
-                    foreach(var (name,data) in files){
-                        var target=Path.GetFullPath(Path.Combine(root,name));
-                        if(!target.StartsWith(root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Chemin invalide");
-                        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                        using var stream=new FileStream(target,FileMode.CreateNew);stream.Write(data);
-                    }
-                    results.Add(root);
+                    results.Add(await VehicleChoice.Export(link,own,pixels));
                 }catch(Exception e){results.Add(game.Name+" · "+e.Message);}
             }
             await ShowMessage("Export",results.Count==0?"Aucune sortie sélectionnée":string.Join(Environment.NewLine,results));
@@ -513,15 +659,9 @@ public partial class MainWindow
     }
     private static void WritePersonalTexture(PersonalModel own,string path,string ext,byte[] pixels,int size)
     {
-        if(ext=="dds"){DdsTexture.Export(path,size,size,pixels,"R8G8B8A8_UNORM",false,true);return;}
-        var bytes=LiveryTextures.EncodePng(size,size,pixels);
-        if(ext=="png"){File.WriteAllBytes(path,bytes);return;}
-        var info=new System.Diagnostics.ProcessStartInfo(Path.Combine(Studio007Start.Engine,"python","python.exe")){
-            UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardError=true,
-            ArgumentList={"-I","-B",Path.Combine(Studio007Start.Root,"vehicle_uv.py"),own.Mesh,path,"export",own.Atlas!.Index.ToString()}};
-        using var proc=System.Diagnostics.Process.Start(info)!;
-        proc.StandardInput.BaseStream.Write(bytes);proc.StandardInput.Close();
-        string error=proc.StandardError.ReadToEnd();proc.WaitForExit();
-        if(proc.ExitCode!=0)throw new InvalidDataException(error);
+        int height=pixels.Length/4/size;
+        if(ext=="dds"){DdsTexture.Export(path,size,height,pixels,"R8G8B8A8_UNORM",false,false);return;}
+        if(ext=="png"){File.WriteAllBytes(path,LiveryTextures.EncodePng(size,height,pixels));return;}
+        WriteVehicleGlb(own,path,new(){[own.Atlas!.Index]=(size,height,pixels)});
     }
 }

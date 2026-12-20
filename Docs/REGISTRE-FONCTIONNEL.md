@@ -1,5 +1,13 @@
 ﻿# Registre fonctionnel OpenDarkLivery
 
+## local012 — 20 décembre 2026
+
+Associations indépendantes et persistantes avec récupération des profils du catalogue. Un DDS AC relu, une variante UV refusée. Export simultané non démontré. [Contrôles](ODL-V1-VEHICLE-IMPORT-002A.md).
+
+## local011 — 20 décembre 2026
+
+Import et export génériques en recette ciblée. Contours, surbrillance croisée, masques, textures rectangulaires, DDS et GLB à deux matériaux contrôlés. Sorties multijeux sous conditions, sans validation en jeu. [Détails](ODL-V1-VEHICLE-IMPORT-002.md).
+
 ## Candidate local010 du 20 décembre 2026
 
 | Fonction | Preuve disponible | Limite |

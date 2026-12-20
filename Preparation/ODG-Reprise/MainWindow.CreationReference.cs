@@ -82,6 +82,13 @@ public partial class MainWindow
             || document.Layers.FirstOrDefault(layer => layer.Id == project.GuideLayer)?.IsVisible != true) return;
         var pixels = LiveryTextures.ArtworkGuide(document, project);
         if (pixels == null) return;
+#if ODL_STUDIO_PRODUCT
+        if(_studio007 is {Car.Islands:{} map} studio && studio.Doc==document){
+            var settings=studio.Settings;
+            pixels=map.Guide(settings);
+
+        }
+#endif
         var lightInk = CanvasViewport.BoundsOverlay.DocumentBackgroundBrush is ISolidColorBrush background &&
             WorkspaceBoundsOverlay.IsDarkPaint(background.Color);
         if (_artworkView == ArtworkView.Creation && project.Paint is { Origin: "Free" } paint
@@ -98,6 +105,11 @@ public partial class MainWindow
             _referencePanelGuide = panelGuide;
         }
         var view = _uvOverlayVisual ??= new Image { Name = "UvContours", IsHitTestVisible = false, Stretch = Stretch.Fill };
+        #if ODL_STUDIO_PRODUCT
+        if(_studio007?.Car.Islands!=null)
+            view.Source=_uvReference??=new Bitmap(new System.IO.MemoryStream(LiveryTextures.EncodePng(pixels.Width,pixels.Height,pixels.CopyRgba())));
+        else
+#endif
         view.Source = _uvReference ??= BuildUvReference(pixels, lightInk, panelGuide);
         view.Opacity = _uvReferenceOpacity;
         var page = document.PageBounds;
