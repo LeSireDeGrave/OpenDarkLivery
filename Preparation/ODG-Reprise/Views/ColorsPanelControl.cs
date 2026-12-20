@@ -17,12 +17,12 @@ using OpenDarkLivery.Candidate.ViewModels;
 namespace OpenDarkLivery.Candidate.Views;
 
 public enum PaletteTarget { Fill, Stroke, Stop }
-public sealed class ColorsPanelControl : UserControl, IDisposable
+public sealed partial class ColorsPanelControl : UserControl, IDisposable
 {
     private ShapePropertiesViewModel _properties;
     private readonly Func<IDocument> _document;
-    private readonly WrapPanel _recent=new(), _documentColors=new();
-    private readonly WrapPanel _personalColors = new() { Name = "PersonalPaletteSwatches" };
+    private readonly StackPanel _recent=new(), _documentColors=new();
+    private readonly StackPanel _personalColors = new() { Name = "PersonalPaletteSwatches" };
     private readonly ComboBox _personalPalettes = new()
     {
         Name = "PersonalPalettesSelector", HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -33,6 +33,7 @@ public sealed class ColorsPanelControl : UserControl, IDisposable
     private readonly GradientEditorControl _gradientEditor=new();
     private string? _documentSignature, _recentSignature;
     private IDocument? _paletteDocument;
+    private long _colorRevision=-1;
     private bool _queued, _disposed, _attached;
     private readonly TextBlock _regionTarget=new(){TextWrapping=TextWrapping.Wrap,FontWeight=FontWeight.SemiBold};
     private readonly CompactColorPickerControl _regionColor=new(){Name="RegionColorPicker"};
@@ -98,21 +99,12 @@ public sealed class ColorsPanelControl : UserControl, IDisposable
         ToolTip.SetTip(_stopTarget,"Les palettes modifient la couleur du stop actif, sans remplacer le dégradé");
         _stopTarget.Click+=(_,_)=>SetTarget(PaletteTarget.Stop);targets.Children.Add(_stopTarget);
         _gradientEditor.StopEditingRequested+=()=>SetTarget(PaletteTarget.Stop);
-        var standardsTitle=Label("Standards");standardsTitle.Margin=new Thickness(0,6,0,0);
-        content.Children.Add(standardsTitle);var standard=new WrapPanel();FillPalette(standard,CompactColorPickerControl.QuickPalette,standard:true);content.Children.Add(standard);
-        content.Children.Add(Label("Récentes"));content.Children.Add(_recent);
-        var managePalettes = WindowUx.Action("PersonalPalettes.Manage", "ManagePersonalPalettes");
-        managePalettes.Click += async (_, _) => await ManagePersonalPalettesAsync();
-        content.Children.Add(managePalettes);
-        content.Children.Add(_personalPalettes);
-        content.Children.Add(_personalColors);
-        _personalPalettes.SelectionChanged += (_, _) => FillPalette(_personalColors,
-            (_personalPalettes.SelectedItem as ColorPalette)?.Colors ?? []);
-        _personalPalettes.DropDownOpened += (_, _) => ReloadPersonalPalettes();
-        content.Children.Add(Label("Document"));content.Children.Add(new ScrollViewer { Content=_documentColors,MaxHeight=140,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Auto });
+        var standard=_standards;
+        FillPalette(standard,CompactColorPickerControl.QuickPalette,standard:true);
         var error=new TextBlock { TextWrapping=TextWrapping.Wrap };error.Bind(TextBlock.TextProperty,new Binding(nameof(ShapePropertiesViewModel.ErrorMessage)));error.Bind(TextBlock.ForegroundProperty,new DynamicResourceExtension("ErrorBrush"));content.Children.Add(error);
         var header=new StackPanel { Spacing=4,Margin=new Thickness(0,0,0,10) };
-        header.Children.Add(WindowUx.Heading("Color.Title", "Help.Color"));
+        header.Children.Add(Label("Couleurs et palettes"));
+        header.Children.Add(DisplayModes());header.Children.Add(_binding);header.Children.Add(_message);
         content.Children.Insert(content.Children.IndexOf(note)+1,new TextBlock { Text="Cible des palettes",FontSize=11 });content.Children.Insert(content.Children.IndexOf(note)+2,targets);
         var tools=new StackPanel { Spacing=10,Margin=new Thickness(0,4,0,0) };
         Button Tool(string key,string title,string tooltip,Action action)
@@ -128,12 +120,12 @@ public sealed class ColorsPanelControl : UserControl, IDisposable
         ((StackPanel)_canvasEditor.Content!).Children.OfType<TextBlock>().Single().Bind(TextBlock.TextProperty,new DynamicResourceExtension("Colors.EditGradient"));
         _canvasEditor.Bind(Avalonia.Automation.AutomationProperties.NameProperty,new DynamicResourceExtension("Colors.EditGradient"));
         content.Children.Insert(content.Children.IndexOf(targets)+1,tools);
-        var scroll=new ScrollViewer { Classes={"od-panel-scroll"},Content=content,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        var scroll=new ScrollViewer { Classes={"od-panel-scroll"},Content=BuildSections(content,standard),HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         var root=new Grid { Margin=new Thickness(10),RowDefinitions=new RowDefinitions("Auto,*") };root.Children.Add(header);Grid.SetRow(scroll,1);root.Children.Add(scroll);Content=root;
         WindowUx.Localize(this);
         _properties.PropertyChanged+=OnPropertiesChanged;CompactColorPickerControl.RecentColors.Changed+=RefreshDocumentColors;
-        AttachedToVisualTree+=(_,_)=> { _attached=true;RefreshDocumentColors();ReloadPersonalPalettes(); };
-        DetachedFromVisualTree+=(_,_)=>_attached=false;
+        AttachedToVisualTree+=(_,_)=> { _attached=true;RefreshDocumentColors();if(_prefs.Open[3])ReloadPersonalPalettes(); };
+        DetachedFromVisualTree+=(_,_)=>{_attached=false;_job?.Cancel();};
         SetTarget(PaletteTarget.Fill);RefreshDocumentColors();
     }
     private static TextBlock Label(string text)=>new() { Text=text,TextWrapping=TextWrapping.Wrap,FontWeight=FontWeight.SemiBold };
@@ -192,14 +184,15 @@ public sealed class ColorsPanelControl : UserControl, IDisposable
     }
     public void ApplyPaletteColor(string color)
     {
-        if(VectorColor.TryParse(color,out var vector) && PaletteColorInterceptor?.Invoke(vector)==true) { CompactColorPickerControl.RecentColors.Add(color);return; }
+        if(!VectorColor.TryParse(color,out var vector))return;
+        SetInk(color);CompactColorPickerControl.RecentColors.Add(color);
+        if(PaletteColorInterceptor?.Invoke(vector)==true)return;
         if(Target==PaletteTarget.Stop) { if(!_properties.HasGradient)return;_properties.StopColor=color; }
         else if(Target==PaletteTarget.Fill) { if(!_properties.ShowsFill)return;_properties.FillColor=color; }
         else { if(!_properties.ShowsStroke)return;_properties.StrokeColor=color; }
-        CompactColorPickerControl.RecentColors.Add(color);
     }
 
-    private async System.Threading.Tasks.Task ManagePersonalPalettesAsync()
+    internal async System.Threading.Tasks.Task ManagePersonalPalettesAsync(string? sampled=null)
     {
         if (TopLevel.GetTopLevel(this) is not Window owner) return;
         var seed = Target switch
@@ -209,7 +202,7 @@ public sealed class ColorsPanelControl : UserControl, IDisposable
             _ => _properties.FillColor
         };
         var dialog = new PersonalPaletteDialog(PaletteStore,
-            (_personalPalettes.SelectedItem as ColorPalette)?.Id, seed, SelectedPaletteImage);
+            (_personalPalettes.SelectedItem as ColorPalette)?.Id, sampled??seed, SelectedPaletteImage);
         await dialog.ShowDialog(owner);
         ReloadPersonalPalettes(dialog.SelectedId);
     }
@@ -219,30 +212,50 @@ public sealed class ColorsPanelControl : UserControl, IDisposable
         try
         {
             var palettes = PaletteStore.List();
-            selectedId ??= (_personalPalettes.SelectedItem as ColorPalette)?.Id;
+            RenderCards(palettes,selectedId??_prefs.Selected);
             _personalPalettes.ItemsSource = palettes;
-            _personalPalettes.SelectedItem = palettes.FirstOrDefault(palette => palette.Id == selectedId) ?? palettes.FirstOrDefault();
+            _personalPalettes.SelectedItem = Current;
             _personalPalettes.IsVisible = palettes.Length > 0;
         }
         catch (Exception error) when (PersonalPaletteStore.IsFileError(error))
         {
-            // Opening the manager reports the read error without replacing the stored collection.
+            _message.Text=error.Message;
             _personalPalettes.ItemsSource = null;
             _personalPalettes.IsVisible = false;
         }
     }
-    public static IReadOnlyList<string> DocumentColors(IDocument document)=>document.Layers.SelectMany(l=>l.Shapes).SelectMany(GroupHierarchy.Leaves)
-        .SelectMany(shape=>new[]{shape.VisualStyle.FillEnabled && shape.VisualStyle.FillGradient==null && ShapePropertiesViewModel.CanFill(shape)?shape.VisualStyle.FillColor.ToHex():null,shape.VisualStyle.Stroke.IsEnabled?shape.VisualStyle.Stroke.Color.ToHex():null,shape is ITextShape { IsHighlightEnabled: true } text?text.HighlightColor.ToHex():null})
-        .OfType<string>().Concat(document.Layers.SelectMany(l=>l.Shapes).SelectMany(GroupHierarchy.Leaves).Where(s=>s.VisualStyle.FillEnabled && s.VisualStyle.FillGradient!=null).SelectMany(s=>s.VisualStyle.FillGradient!.Stops.Select(stop=>stop.Color.ToHex()))).Concat(document.Layers.SelectMany(l=>l.Shapes).SelectMany(GroupHierarchy.Leaves).Where(s=>s.VisualStyle.StainedGlass!=null).SelectMany(s=>s.VisualStyle.StainedGlass!.Regions.Select(r=>r.Color.ToHex()))).Distinct().OrderBy(c=>c,StringComparer.Ordinal).ToArray();
+    public static IReadOnlyList<string> DocumentColors(IDocument document)
+    {
+        var colors=new SortedSet<string>(StringComparer.Ordinal);
+        foreach(var shape in document.Layers.SelectMany(l=>l.Shapes).SelectMany(GroupHierarchy.Leaves))
+        {
+            if(shape is ImageShape)continue;
+            var style=shape.VisualStyle;
+            if(style.FillEnabled)
+            {
+                if(style.FillGradient is {} gradient)
+                    foreach(var stop in gradient.Stops)colors.Add(stop.Color.ToHex());
+                else if(ShapePropertiesViewModel.CanFill(shape))colors.Add(style.FillColor.ToHex());
+                if(style.StainedGlass is {} glass)
+                    foreach(var region in glass.Regions)colors.Add(region.Color.ToHex());
+            }
+            if(style.Stroke.IsEnabled)colors.Add(style.Stroke.Color.ToHex());
+            if(shape is ITextShape {IsHighlightEnabled:true} text)colors.Add(text.HighlightColor.ToHex());
+        }
+        return colors.ToArray();
+    }
     private void FillPalette(Panel panel,IEnumerable<string> colors,bool standard=false)
     {
-        panel.Children.Clear();foreach(var color in colors)
-        {
-            var button=new Button { Width=24,Height=24,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Margin=new Thickness(2),Background=Brush.Parse(color) };
-            var identity=standard || ReferenceEquals(panel,_personalColors)?null:ReferenceEquals(panel,_recent)?PaletteSectionLabels.Recent(CompactColorPickerControl.RecentColors).ForColor(color):PaletteSectionLabels.Document(_document()).ForColor(color);
-            StandardPaletteChip.Label(button,color,identity);
-            button.Bind(BorderBrushProperty,new DynamicResourceExtension("BorderBrush"));ToolTip.SetTip(button,CompactColorPickerControl.ColorTooltip(color,identity)+" → cible choisie ci-dessus");button.Click+=(_,_)=>ApplyPaletteColor(color);panel.Children.Add(button);
-        }
+        panel.Children.Clear();
+        var values=colors.ToArray();
+        if(values.Length==0)return;
+        panel.Children.Add(VirtualRows(values.Length,Columns,i=>{
+            var hex=values[i];
+            var id=standard?CompactColorPickerControl.ColorTooltip(hex):panel==_recent?PaletteSectionLabels.Recent(CompactColorPickerControl.RecentColors).ForColor(hex):PaletteSectionLabels.Document(_document()).ForColor(hex);
+            var chip=Chip(hex,id+" "+hex,()=>ApplyPaletteColor(hex));
+            AttachChip(chip,hex,panel);
+            return Description(chip,hex,id);
+        }));
     }
     private void OnPropertiesChanged(object? sender,PropertyChangedEventArgs args)
     {
@@ -255,12 +268,17 @@ public sealed class ColorsPanelControl : UserControl, IDisposable
         Dispatcher.UIThread.Post(()=>
         {
             _queued=false;if(_disposed || !_attached)return;
-            var recent=CompactColorPickerControl.RecentColors.Colors.ToArray();var recentKey=string.Join(";",recent);
+            var recent=_prefs.Pins.Concat(CompactColorPickerControl.RecentColors.Colors).Distinct().ToArray();var recentKey=string.Join(";",recent);
             if(recentKey!=_recentSignature){_recentSignature=recentKey;FillPalette(_recent,recent);}
             var document=_document();
             if(!ReferenceEquals(document,_paletteDocument)){_paletteDocument=document;_documentSignature=null;}
-            var colors=DocumentColors(document);var key=string.Join(";",colors);
-            if(key!=_documentSignature){_documentSignature=key;FillPalette(_documentColors,colors);}
+            if(_documentSignature==null||document is not Document d||d.InkRevision!=_colorRevision){
+                _colorRevision=(document as Document)?.InkRevision??-1;
+                var colors=DocumentColors(document);var key=string.Join(";",colors);
+                _chosen.IntersectWith(colors);
+                if(key!=_documentSignature){_documentSignature=key;FillPalette(_documentColors,colors);}
+            }
+            RefreshLinks();if(_bodies[7].IsVisible)PreviewReplacement();
             PaletteChanged?.Invoke();
         },DispatcherPriority.Background);
     }

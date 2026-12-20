@@ -325,6 +325,7 @@ public partial class MainWindow
         AddCommand("Éditer les nœuds", "path.nodes.edit", "node-angle");
         Add("Texte", () => UiCommands.CreateShape.Execute(ShapeType.Text), "text");
         Add("Image", () => _ = ChooseCreationImageAsync(), "image");
+        AddCommand("Découper", SmartCutSession.CommandId, "scissors");
         AddCommand("Pipette", "color.eyedropper", "eyedropper");
         AddCommand("Dégradé", "color.gradient.edit", "gradient");
         tools.Children.Add(new Separator());
@@ -359,7 +360,7 @@ public partial class MainWindow
     private static WorkspaceLayout CreateStudioLayout(WorkspaceLayout layout)
     {
         layout.Panels = layout.Panels.Select(panel => panel with { Visible = false }).ToList();
-        layout.Toolbars = [new("main", ToolbarDock.Top, 0, false), layout.StudioContext ?? new("context", ToolbarDock.Top, 0, true)];
+        layout.Toolbars = [new("main", ToolbarDock.Top, 0, false), layout.StudioContext ?? layout.Toolbars.Single(t=>t.Id=="context")];
         return layout;
     }
 
@@ -398,10 +399,10 @@ public partial class MainWindow
             _workshopFooterContext = null;
             if (_freeWorkshopLayout is { } free)
             {
-                _freeWorkshopLayout = null;
                 SetStudioPanels(false);
                 DockShell.Restore(free);
                 DockShell.SetHiddenSides(_freeWorkshopHiddenSides);
+                _freeWorkshopLayout = null;
             }
             return;
         }
@@ -424,6 +425,7 @@ public partial class MainWindow
             WorkshopButton("Exporter…", () => UiCommands.TryExecute("livery.export")),
             WorkshopButton("Préflight", () => UiCommands.TryExecute("livery.preflight")),
             WorkshopButton("Installer…", () => UiCommands.TryExecute("livery.install"), true));
+        actions.Children.Add(WorkshopButton("Identité de la livrée",()=>EditLiveryIdentity(document)));
         foreach (var button in actions.Children.OfType<Button>())
         {
             if (Equals(button.Content, "Exporter…")) button.IsEnabled = exportSupported;
@@ -499,7 +501,7 @@ public partial class MainWindow
 #else
         const string status = "Atelier UV";
 #endif
-        _workshopFooterContext.Text = $"{document.Title} · {status} · "
+        _workshopFooterContext.Text = $"{document.LiveryName} · {status} · "
             + $"{width} × {height} px";
     }
 

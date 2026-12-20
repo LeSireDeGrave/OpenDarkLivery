@@ -80,7 +80,6 @@ public partial class MainWindow
     private void RefreshImageTools()
     {
         (UiCommands.FindCommand("image.properties") as UiCommand)?.RaiseCanExecuteChanged();
-        if(this.FindControl<MenuItem>("ImageImportPreference") is {} preference)preference.IsChecked=DockShell.Layout.ShowImageImportDialog;
         RefreshVectorization();
         if(_imagePaletteViewModel==null||_imageChanging)return;
         _imagePaletteViewModel.Refresh(ImageSelection(),CanImageSettings(),_imageBeforeAfter);

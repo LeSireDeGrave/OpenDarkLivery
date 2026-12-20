@@ -50,7 +50,7 @@ public partial class MainWindow
         LibraryPanel.Start(LibraryPanel.ReloadAsync);
     }
     private bool CanInsertPersonalLibrary() => !_personalLibraryBusy && !_fileOperationActive && !OperationPaletteDecisionPending &&
-        _viewModel != null && ActiveLayerNavigation.IsValidCreationDestination(_viewModel.Document.ActiveLayer) && EditingCommandContext();
+        _viewModel != null && !IsFinalArtworkPreview && EditingCommandContext();
     private void InitializePersonalLibrary()
     {
         LibraryPanel.Configure(() => PersonalLibrary, CanInsertPersonalLibrary);
@@ -180,7 +180,7 @@ public partial class MainWindow
             var content = await PersonalLibrary.LoadAsync(id, _personalLibraryLifetime.Token);
             InteractionPerformance.Mark("Library.ContentReady", content.Length);
             if (_personalLibraryLifetime.IsCancellationRequested) return;
-            if (!ReferenceEquals(_viewModel.Document, document) || !ReferenceEquals(layer, document.ActiveLayer) || !ActiveLayerNavigation.IsValidCreationDestination(layer))
+            if (!ReferenceEquals(_viewModel.Document, document) || !ReferenceEquals(layer, document.ActiveLayer))
                 throw new IOException("Le document ou le calque actif a changé. Relancez l’insertion dans la destination souhaitée.");
             var page = document.PageBounds;
             var placement = PersonalLibraryContent.PreparePlacement(content, PreparePersonalLibraryText);
@@ -194,6 +194,7 @@ public partial class MainWindow
 
     private void CommitLibraryPlacement(IDocument document, PersonalLibraryContent.Placement placement, DocumentAffine translation)
     {
+        SelectCreationTool();
         placement.Insert(document, translation, _selectionService.GetSelectedShapes(), SelectHistoryShapes);
         InteractionPerformance.Mark("Library.InsertAndHistory.End");
         RefreshAfterHistory();

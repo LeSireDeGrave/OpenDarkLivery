@@ -73,7 +73,7 @@ public sealed class DocumentNodeMapper
         {
             Group = new GroupNodeData
             {
-                Array = (group as DynamicArrayShape)?.Parameters,
+                Array = (group as DynamicArrayShape)?.PortableParameters,
                 Id = group.Id,
                 Name = group.Name,
                 IsVisible = group.IsVisible,

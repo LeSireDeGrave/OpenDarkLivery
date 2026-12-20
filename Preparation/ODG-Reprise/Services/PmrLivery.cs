@@ -157,10 +157,8 @@ internal static class PmrLivery
     private static byte[] ConvertTexture(byte[] bytes, TextureRole role)
     {
         var decode = role == TextureRole.Preview;
-        var exe = Path.Combine(Resources,"texconv.exe");
-        using var trusted = File.OpenRead(exe);
-        if (!Convert.ToHexString(SHA256.HashData(trusted)).Equals("DCFDEC10244E02CF5037FBA089C55FB7E1326B1C8181742D77D15FA5CB5EEF06",StringComparison.Ordinal))
-            throw new IOException("Version de texconv non reconnue. Utilisez la version Microsoft de mai 2026.");
+        using var trusted = DdsTexture.OpenTool();
+        var exe = trusted.Name;
         var dir = Directory.CreateTempSubdirectory("odl-pmr-");
         try
         {

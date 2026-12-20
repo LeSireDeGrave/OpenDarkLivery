@@ -31,7 +31,7 @@ internal static class ContourGeometry
     public static void CopyStyle(IShape source, IShape target)
     {
         target.VisualStyle.FillEnabled = source.VisualStyle.FillEnabled;
-        target.VisualStyle.FillColor = source.VisualStyle.FillColor; target.VisualStyle.FillGradient = source.VisualStyle.FillGradient; target.VisualStyle.StainedGlass = source.VisualStyle.StainedGlass;
+        target.VisualStyle.FillColor = source.VisualStyle.FillColor; target.VisualStyle.FillKey=source.VisualStyle.FillKey; target.VisualStyle.FillGradient = source.VisualStyle.FillGradient; target.VisualStyle.StainedGlass = source.VisualStyle.StainedGlass;
         target.VisualStyle.Opacity = source.VisualStyle.Opacity;
         target.VisualStyle.Stroke = source.VisualStyle.Stroke.Clone();
         target.Name = source.Name;

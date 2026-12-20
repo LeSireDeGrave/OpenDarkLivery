@@ -13,10 +13,19 @@ public partial class CanvasViewportControl
 {
     private void DrawRepeatGuide(DynamicArrayShape repeat)
     {
-        if(repeat.Parameters.Mode!=DynamicRepeatMode.Circular)return;
         var p=repeat.Parameters;var centre=repeat.CircleCentre;
         Avalonia.Point Project(Core.Point value) { var w=AffineGeometry.ToWorld(repeat,value);return ViewportState.WorldToScreen(new(w.X,w.Y)); }
         var c=Project(centre);var brush=GetSemanticBrush("AccentBrush");
+        if(p.Layout is {Mode:"Ligne"} layout){
+            var b=repeat.SourceBounds;
+            var direction=DocumentAffine.Rotation(layout.Angle).Apply(new Core.Point(layout.Step,0));
+            var from=Project(new(b.CenterX,b.CenterY));
+            var to=Project(new(b.CenterX+direction.X,b.CenterY+direction.Y));
+            InteractionOverlayCanvas.Children.Add(new Line{StartPoint=from,EndPoint=to,Stroke=brush,StrokeThickness=2,IsHitTestVisible=false});
+            var grip=new Ellipse{Width=14,Height=14,Fill=brush,Stroke=Brushes.White,StrokeThickness=2,IsHitTestVisible=false};
+            Canvas.SetLeft(grip,to.X-7);Canvas.SetTop(grip,to.Y-7);InteractionOverlayCanvas.Children.Add(grip);
+        }
+        if(repeat.Parameters.Mode!=DynamicRepeatMode.Circular)return;
         var guide=new StreamGeometry();
         using(var context=guide.Open())
         {

@@ -12,7 +12,7 @@ public static class LinkedCloneService
     public static IEnumerable<IShape> Leaves(IDocument document) => document.Layers.SelectMany(l => l.Shapes).SelectMany(GroupHierarchy.Leaves);
     internal static IEnumerable<IShape> Nodes(IDocument document) => document.Layers.SelectMany(l => l.Shapes).SelectMany(GroupHierarchy.Nodes);
     internal static bool SupportsSource(IShape source) => source is not LinkedCloneShape &&
-        (source is not IGroupShape || !GroupHierarchy.Nodes(source).Any(s => s is LinkedCloneShape or DynamicArrayShape));
+        (source is not IGroupShape || source is DynamicArrayShape a && !GroupHierarchy.Nodes(a.Source).Any(s=>s is LinkedCloneShape or DynamicArrayShape) || !GroupHierarchy.Nodes(source).Any(s => s is LinkedCloneShape or DynamicArrayShape));
     public static IReadOnlyList<LinkedCloneShape> ClonesOf(IDocument document, IShape source) => Leaves(document).OfType<LinkedCloneShape>()
         .Where(c => c.SourceId == (source is LinkedCloneShape clone ? clone.SourceId : source.Id)).ToArray();
     public static bool HasClones(IDocument document, IShape source)

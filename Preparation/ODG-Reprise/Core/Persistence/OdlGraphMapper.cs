@@ -130,7 +130,8 @@ internal static class OdlGraphMapper
                 OwnedPaths = shape is VectorMasterShape master ? new[] { master.Geometry }.Concat(master.Appearance).Select(CaptureOwned).ToList()
                     : shape is CompoundPathShape compound ? compound.Contours.Select(CaptureOwned).ToList() : new(),
                 VectorizationProfile = data.ExperimentalVectorizationProfile, ImportedColorIndex = data.LightBurnCutIndex,
-                V1TextBox = (shape as TextShape)?.OdlV1Box, OriginalImage = originalImage
+                V1TextBox = (shape as TextShape)?.OdlV1Box, OriginalImage = originalImage,
+                DdsSource = (shape as ImageShape)?.DdsOriginal?.Capture(captureBlobs ? originalBlobs : null)
             });
             if (shape is IGroupShape children) foreach (var child in children.Children) Visit(child, depth + 1);
         }
@@ -182,6 +183,8 @@ internal static class OdlGraphMapper
         return new(new OdlScene
         {
             Livery = doc.Livery,
+            GlobalColors=LinkedInks.ForSave(doc),
+            Finishes = doc.Finishes?.Active(doc),
 #if ODL_INTEGRATION_007B
             Studio007B = standaloneAtlas ? null : doc.CaptureLinks(),
 #endif
@@ -326,6 +329,17 @@ internal static class OdlGraphMapper
             var dimensions = output.Width > 4096 || output.Height > 4096 ? output : (s.Livery.Width, s.Livery.Height);
             _ = WorkshopUvProfile.Read(new MemoryStream(uvProfile.Bytes, false), UvProfileKey.For(s.Livery, dimensions), decode: false);
         }
+        var ddsSources = new Dictionary<string,OdlAttachment>(StringComparer.Ordinal);
+        foreach (var node in s.Objects)
+        {
+            if (node?.DdsSource is not { } blocks) continue;
+            OdlArchive.Require(node.Kind == "image" && blocks.Length > 0 && blocks.All(b=>b is {Length:75}), "Source DDS invalide.");
+            var key = string.Join("/",blocks);
+            if (ddsSources.ContainsKey(key)) continue;
+            var original = OdlAttachment.Restore(blocks,snapshot.Blobs,used)!;
+            _ = DdsTexture.Inspect(original.Bytes);
+            ddsSources.Add(key,original);
+        }
         OdlArchive.Require(used.Count == snapshot.Blobs.Count + (snapshot.Raw?.Count ?? 0), "Ressource non déclarée.");
         var table = new Dictionary<Guid, OdlNode>();
         foreach (var n in s.Objects)
@@ -346,6 +360,7 @@ internal static class OdlGraphMapper
                 case "text": d.Text = State<TextShapeData>(n); break;
                 case "image":
                     d.Image = State<ImageShapeData>(n);
+                    if (n.DdsSource != null) d.Image.DdsOriginal=ddsSources[string.Join("/",n.DdsSource)];
                     OdlArchive.Require(d.Image.Link == null && d.Image.RasterAssetId != null && d.Image.Rgba is not { Length: > 0 } && d.Image.PixelWidth == 0 && d.Image.PixelHeight == 0,
                         "Seules les ressources image incorporées V2 sont acceptées.");
                     break;
@@ -468,6 +483,8 @@ internal static class OdlGraphMapper
         doc.SetOdlMetadata(s.Id, s.Created, s.Modified);
         s.Livery?.Validate();
         doc.Livery = s.Livery;
+        doc.Finishes = s.Finishes?.Checked();
+        LinkedInks.Restore(doc,s.GlobalColors);
 #if ODL_INTEGRATION_007B
         doc.Links007B = s.Studio007B ?? [];
 #endif

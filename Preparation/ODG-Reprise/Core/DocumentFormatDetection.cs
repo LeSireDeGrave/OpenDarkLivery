@@ -9,7 +9,7 @@ using System.Xml;
 
 namespace OpenDarkLivery.Candidate.Core;
 
-public enum DocumentFormat { Unknown, Odg, Svg, Pdf, AiPdf, AiProbable, PostScript, Png, Jpeg, Bmp, Tiff, WebP, Heic, Heif, Dxf, Cdr, LightBurn }
+public enum DocumentFormat { Unknown, Odg, Svg, Pdf, AiPdf, AiProbable, PostScript, Png, Jpeg, Bmp, Tiff, WebP, Heic, Heif, Dxf, Cdr, LightBurn, Dds }
 
 public readonly record struct DocumentFormatDetection(DocumentFormat Format, bool IsInvalid = false, ImportDiagnostic? Diagnostic = null)
 {
@@ -18,7 +18,7 @@ public readonly record struct DocumentFormatDetection(DocumentFormat Format, boo
         DocumentFormat.LightBurn => "LightBurn", DocumentFormat.Cdr => "CDR", DocumentFormat.Odg => "ODG", DocumentFormat.Svg => "SVG", DocumentFormat.Pdf => "PDF", DocumentFormat.Dxf => "DXF",
         DocumentFormat.AiPdf => "AI (PDF compatible)", DocumentFormat.AiProbable => "AI probable",
         DocumentFormat.PostScript => "EPS/PostScript", DocumentFormat.Png => "PNG", DocumentFormat.Jpeg => "JPEG",
-        DocumentFormat.Bmp => "BMP", DocumentFormat.Tiff => "TIFF", DocumentFormat.WebP => "WebP",
+        DocumentFormat.Dds => "DDS", DocumentFormat.Bmp => "BMP", DocumentFormat.Tiff => "TIFF", DocumentFormat.WebP => "WebP",
         DocumentFormat.Heic => "HEIC", DocumentFormat.Heif => "HEIF", _ => "inconnu"
     };
     public string? ErrorMessage => Diagnostic?.Message ?? (IsInvalid ? Format switch
@@ -101,6 +101,7 @@ public static class DocumentFormatDetector
         if (bytes.StartsWith(new byte[] { 0xc5, 0xd0, 0xd3, 0xc6 })) return new(DocumentFormat.PostScript);
         if (bytes.StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })) return new(DocumentFormat.Png);
         if (bytes.StartsWith(new byte[] { 0xff, 0xd8, 0xff })) return new(DocumentFormat.Jpeg);
+        if (bytes.StartsWith("DDS "u8)) return new(DocumentFormat.Dds, length < 128);
         if (bytes.StartsWith("BM"u8)) return new(DocumentFormat.Bmp, length < 14);
         if (bytes.StartsWith(new byte[] { 73, 73, 42, 0 }) || bytes.StartsWith(new byte[] { 77, 77, 0, 42 }) ||
             bytes.StartsWith(new byte[] { 73, 73, 43, 0 }) || bytes.StartsWith(new byte[] { 77, 77, 0, 43 }))

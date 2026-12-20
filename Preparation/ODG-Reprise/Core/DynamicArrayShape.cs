@@ -11,6 +11,8 @@ public enum DynamicRepeatMode { Grid, Circular }
 
 public sealed record DynamicArrayParameters(int Columns = 3, int Rows = 2, double GapX = 2, double GapY = 2)
 {
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public Distribution? Layout {get;init;}
     public DynamicRepeatMode Mode { get; init; }
     public int InstanceCount { get; init; } = 8;
     public double Radius { get; init; } = 20;
@@ -24,6 +26,7 @@ public sealed record DynamicArrayParameters(int Columns = 3, int Rows = 2, doubl
     public long Occurrences => Mode == DynamicRepeatMode.Circular ? InstanceCount : (long)Columns * Rows;
     public void Validate()
     {
+        Layout?.Validate();
         if (Columns < 1 || Rows < 1 || !double.IsFinite(GapX) || !double.IsFinite(GapY) || GapX < 0 || GapY < 0)
             throw new ArgumentException("Invalid dynamic array parameters.");
         if (!Enum.IsDefined(Mode) || InstanceCount < 1 || !double.IsFinite(Radius + StartAngle + TotalAngle) ||
@@ -103,6 +106,23 @@ public sealed class DynamicArrayComplexityException : InvalidOperationException
 public sealed class DynamicArrayShape : GroupShape
 {
     private DynamicArrayParameters _parameters;
+    internal Document? Host;
+    private long _routeRevision=-1;
+    private Guid? _lastGuide;
+    private double[]? _route;
+    private Distribution ResolveRoute(Distribution layout){
+        if(layout.Guide is not Guid id||Host==null)return layout;
+        if(_routeRevision!=Host.InkRevision||_lastGuide!=id){
+            _lastGuide=id;_routeRevision=Host.InkRevision;_route=null;
+            var guide=Host.Layers.SelectMany(l=>l.Shapes).SelectMany(GroupHierarchy.Leaves).FirstOrDefault(s=>s.Id==id);
+            if(guide!=null&&guide is not LinkedCloneShape&&!GroupHierarchy.Contains(this,guide)&&(guide is ITypedPathShape or BezierShape or ILineShape or PolylineShape||ShapeToPathConverter.CanConvert(guide))){
+                var trace=Distribution.Trace(guide);
+                if(trace.Length>=4)_route=trace;
+            }
+        }
+        return _route==null?layout:layout with{Route=_route};
+    }
+    internal DynamicArrayParameters PortableParameters=>Parameters.Layout is {} layout?Parameters with{Layout=ResolveRoute(layout)}:Parameters;
     private IShapeStateSnapshot? _boundsState;
     private ShapeBounds _sourceBounds;
     public IShape Source => Children.Single();
@@ -154,7 +174,7 @@ public sealed class DynamicArrayShape : GroupShape
         DynamicArrayPolicy.Require(Source, candidate);
         candidate = ResolveCentre(SourceBounds, candidate);
         var shift = new Point();
-        if (candidate.Mode == DynamicRepeatMode.Circular)
+        if (candidate.Mode == DynamicRepeatMode.Circular && candidate.Layout==null)
         {
             var old = Parameters.Mode == DynamicRepeatMode.Circular ? CirclePoint(Parameters, 0) : new Point(SourceBounds.CenterX, SourceBounds.CenterY);
             var first = CirclePoint(candidate, 0); shift = new(first.X - old.X, first.Y - old.Y);
@@ -187,6 +207,7 @@ public sealed class DynamicArrayShape : GroupShape
     public Func<long,DocumentAffine> CreatePlacementProvider()
     {
         var p = Parameters;
+        if(p.Layout is {} layout)return ResolveRoute(layout).Provider(p,SourceBounds);
         if (p.Mode == DynamicRepeatMode.Grid)
         {
             var x = StepX; var y = StepY;
@@ -210,6 +231,16 @@ public sealed class DynamicArrayShape : GroupShape
     }
     private static void ValidateExtent(ShapeBounds b, DynamicArrayParameters candidate)
     {
+        if(candidate.Layout is {} recipe){
+            var placement=recipe.Provider(candidate,b);
+            for(long i=0;i<candidate.Occurrences;i++){
+                var box=AffineGeometry.TransformBounds(b,placement(i));
+                if(!double.IsFinite(box.MinX+box.MinY+box.MaxX+box.MaxY)||
+                    Math.Max(Math.Max(Math.Abs(box.MinX),Math.Abs(box.MaxX)),Math.Max(Math.Abs(box.MinY),Math.Abs(box.MaxY)))>ProjectPersistenceLimits.MaxCoordinateMagnitude)
+                    throw new DynamicArrayComplexityException();
+            }
+            return;
+        }
         if (candidate.Mode == DynamicRepeatMode.Circular)
         {
             var first = CirclePoint(candidate,0);
@@ -227,10 +258,10 @@ public sealed class DynamicArrayShape : GroupShape
     public override ShapeBounds GetWorldBounds()
     {
         if (Children.Count == 0) return default;
-        if (Parameters.Mode == DynamicRepeatMode.Circular)
+        if (Parameters.Layout!=null || Parameters.Mode == DynamicRepeatMode.Circular)
         {
             var source = SourceBounds; var outer = AffineGeometry.EffectiveTransform(this); var placement = CreatePlacementProvider();
-            var bounds = AffineGeometry.TransformBounds(source,outer);
+            var bounds = AffineGeometry.TransformBounds(source,outer*placement(0));
             for (long i = 1; i < Parameters.Occurrences; i++)
             {
                 var cell = AffineGeometry.TransformBounds(source,outer * placement(i));
@@ -248,11 +279,12 @@ public sealed class DynamicArrayShape : GroupShape
     public bool HitTest(Point world, double tolerance)
     {
         var matrix = AffineGeometry.EffectiveTransform(this); var p = matrix.Inverse().Apply(world); var b = SourceBounds;
-        if (Parameters.Mode == DynamicRepeatMode.Circular)
+        if (Parameters.Layout!=null || Parameters.Mode == DynamicRepeatMode.Circular)
         {
             var placement = CreatePlacementProvider();
             for (long i = Parameters.Occurrences - 1; i >= 0; i--)
             {
+                if(Parameters.Layout?.Opacity(i,Parameters)==0)continue;
                 var sourcePoint = placement(i).Inverse().Apply(p);
                 if (ShapeHitTester.HitTest(Source,matrix.Apply(sourcePoint),tolerance)) return true;
             }
@@ -282,7 +314,13 @@ public sealed class DynamicArrayShape : GroupShape
         var copies = new List<IShape>();
         for (long i = 0; i < Parameters.Occurrences; i++)
         {
+            if(Parameters.Layout?.Opacity(i,Parameters)==0)continue;
             var copy = Source.Clone();
+            if(Parameters.Layout is {} layout){
+                copy.VisualStyle.Opacity*=layout.Opacity(i,Parameters);
+                if(layout.Color(i) is int index && index>=0)
+                    foreach(var leaf in GroupHierarchy.Leaves(copy).Where(s=>s is not ImageShape))leaf.VisualStyle.FillColor=VectorColor.Parse(layout.Palette[index]);
+            }
             copy.DocumentTransform = placement(i) * copy.DocumentTransform;
             copies.Add(copy);
         }
@@ -290,7 +328,7 @@ public sealed class DynamicArrayShape : GroupShape
         group.VisualStyle.Opacity = VisualStyle.Opacity;
         return group;
     }
-    public override IShape Clone() => new DynamicArrayShape(Source.Clone(), Parameters, name: Name, preserveSourcePlacement: true)
+    public override IShape Clone() => new DynamicArrayShape(Source.Clone(), PortableParameters, name: Name, preserveSourcePlacement: true)
         { DocumentTransform = DocumentTransform, AffinePivot = AffinePivot, IsVisible = IsVisible,
           IsLocked = IsLocked, EditingLocks = EditingLocks, IsFlattened = IsFlattened };
     public override void Translate(double x, double y)

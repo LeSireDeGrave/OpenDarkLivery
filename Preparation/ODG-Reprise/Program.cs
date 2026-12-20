@@ -30,6 +30,7 @@ static class Program
     [System.STAThread]
     public static void Main(string[] args)
     {
+        WorkshopTiming.Startup?.Mark("main");
         var coreOnly = args is ["--no-desktop-extension", ..];
         if (coreOnly) args = args[1..];
         var launchArguments = args;
@@ -45,6 +46,22 @@ static class Program
             CandidatePaths.UseDataDirectory(state);
             args = args[2..];
         }
+#if ODL_STUDIO_PRODUCT
+        // Replay only the runtime's local compilation profile. No documents or vehicle data.
+        if (System.Environment.ProcessorCount>1)
+        {
+            try
+            {
+                var folder=System.IO.Directory.CreateDirectory(System.IO.Path.Combine(CandidatePaths.DataDirectory,"Jit"));
+                System.Runtime.ProfileOptimization.SetProfileRoot(folder.FullName);
+                System.Runtime.ProfileOptimization.StartProfile("startup-v1.profile");
+            }
+            catch(System.Exception error) when(error is System.IO.IOException or System.UnauthorizedAccessException or System.NotSupportedException)
+            {
+                System.Diagnostics.Trace.TraceWarning("Cache de démarrage indisponible. {0}",error.Message);
+            }
+        }
+#endif
 #if !ODL_STUDIO_3D
         if (!coreOnly && DesktopExtensionStartup.TryRun(launchArguments, PluginLocations.Default)) return;
 #endif

@@ -230,7 +230,7 @@ public partial class MainWindow
             const string create = "Créer une nouvelle livrée";
             var picker = AcPicker("AcSkin","Destination", new object[] {create}.Concat(matching).ToArray(),(object?)skin ?? create);
             content.Children.Add(picker);
-            title ??= source?.Name ?? Variant()?.Name ?? document!.Title;
+            title ??= source?.Name ?? Variant()?.Name ?? document!.LiveryName;
             var field = new TextBox { Name = "AcTitle", Text = title, MaxLength = 80, PlaceholderText = "Nom de la livrée" };
             AutomationProperties.SetName(field,"Nom de la nouvelle livrée");
             content.Children.Add(field);
@@ -253,12 +253,14 @@ public partial class MainWindow
                         && LiveryDelivery.CompatibleBackups(skin.Folder,[[body]]).Length != 0)
                         preview.Children.Add(ActionButton("Restaurer la livrée précédente", Restore));
                 }
-                var details = $"{selected.Id}\n{skin?.Folder ?? selected.Skins}\n{body}";
+                var destination=skin?.Folder??Path.Combine(selected.Skins,AcTexture.Slug(title??""));
+                var details = $"{selected.Id}\n{destination}\n{body}";
+                preview.Children.Add(LiveryLabel(skin==null?"Installer une nouvelle livrée":"Mettre à jour la livrée sélectionnée"));
+                preview.Children.Add(DeliveryDestination(destination));
                 page.Details(LiveryLabel(details));
-                if (manual) preview.Children.Add(LiveryLabel(details));
                 page.Fit();
             }
-            field.TextChanged += (_,_) => { title = field.Text; next.IsEnabled = skin != null || !string.IsNullOrWhiteSpace(title); };
+            field.TextChanged += (_,_) => { title = field.Text; if(skin==null)ShowDestination(); };
             picker.SelectionChanged += (_,_) => ShowDestination();
             ShowDestination();
         }
@@ -279,6 +281,8 @@ public partial class MainWindow
                 var errors = PrepareLiveryPaint(document,project,provider,Variant(),out var paint,out var regions);
                 if (errors.Count != 0 || paint == null) throw new IOException(string.Join("\n",errors));
                 files = await RunLiveryIo(() => provider.Encode(project,paint,regions));
+                if(skin==null && project.Identity is { } identity)
+                    AcTexture.Complete(files,label,identity);
             }
             else files = source!.Files;
             var transfer = await RunLiveryIo(() => AcDelivery.Prepare(car,skin,label,texture,files,package));
@@ -288,12 +292,13 @@ public partial class MainWindow
             var replace = transfer.Before != null;
             var preview = transfer.Files.GetValueOrDefault("preview.jpg") ?? source?.Preview ?? AcTexture.Preview(skin);
             content.Children.Add(WorkshopHeading(replace ? "Mettre à jour cette livrée ?" : "Installer ma livrée ?",18));
+            if(document?.Finishes!=null)content.Children.Add(LiveryLabel(FinishNotice("ac")));
             content.Children.Add(Ams2Page.Line("car",LiveryLabel($"{label}\n{car}\n{texture}"),Image(preview)));
             var description = transfer.Folder + "\n" + LiveryGuideTransfer.Describe(transfer.Files.Keys,transfer.Before);
             var photo = !replace && !transfer.Files.ContainsKey("preview.jpg");
             if (photo) content.Children.Add(Ams2Page.Caption("Le showroom Kunos créera une vignette de la voiture si le jeu et Content Manager sont fermés."));
             page.Details(LiveryLabel(description));
-            if (manual) content.Children.Add(LiveryLabel(description));
+            content.Children.Add(DeliveryDestination(transfer.Folder));
             content.Children.Add(Ams2Page.Line("shield",LiveryLabel(replace
                 ? "La carrosserie actuelle sera sauvegardée avant son remplacement. Les autres fichiers restent inchangés."
                 : "ODL créera une livrée locale distincte. Les livrées existantes seront conservées.")));

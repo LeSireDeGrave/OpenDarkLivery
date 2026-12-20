@@ -125,10 +125,11 @@ internal static class AcTexture
         return "ODL_" + (key.Length == 0 ? "Livree" : key[..Math.Min(key.Length,48)]);
     }
 
-    internal static void Complete(Dictionary<string,byte[]> files, string title)
+    internal static void Complete(Dictionary<string,byte[]> files, string title,LiveryIdentity? identity=null)
     {
         if (title.Length is 0 or > 80 || title.Any(char.IsControl)) throw new IOException("Donnez un nom de 1 à 80 caractères à la livrée.");
         files.TryAdd("ui_skin.json", JsonSerializer.SerializeToUtf8Bytes(new
-            { skinname = title, drivername = "", country = "", team = "", number = "0", priority = 0 }));
+            { skinname = title, drivername = "", country = "", team = identity?.Team??"",
+                number = string.IsNullOrWhiteSpace(identity?.Number)?"0":identity.Number, priority = 0 }));
     }
 }

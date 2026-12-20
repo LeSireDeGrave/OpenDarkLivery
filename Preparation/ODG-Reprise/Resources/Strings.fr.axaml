@@ -97,7 +97,7 @@
     <x:String x:Key="History.Ungroup">Dégroupement</x:String>
     <x:String x:Key="History.Pivot">Déplacement du pivot</x:String>
     <x:String x:Key="History.Mirror">Miroir</x:String>
-    <x:String x:Key="History.Symmetry">Symétrie assistée</x:String>
+    <x:String x:Key="History.Symmetry">Dessin symétrique</x:String>
     <x:String x:Key="History.Offset">Décalage de contour</x:String>
     <x:String x:Key="History.Repair">Réparation du chemin</x:String>
     <x:String x:Key="History.Parameters">Modification des paramètres de forme</x:String>
@@ -192,7 +192,7 @@
     <x:String x:Key="Window.DxfUnits">DXF — unités manquantes</x:String>
     <x:String x:Key="Window.Svg">Exporter SVG</x:String>
     <x:String x:Key="Window.Image">Exporter une image</x:String>
-    <x:String x:Key="Window.Symmetry">Symétrie assistée</x:String>
+    <x:String x:Key="Window.Symmetry">Dessin symétrique</x:String>
     <x:String x:Key="Window.Contours">Contours et réparation</x:String>
     <x:String x:Key="Window.Boolean">Combiner les formes</x:String>
     <x:String x:Key="Window.Unsaved">Modifications non sauvegardées</x:String>

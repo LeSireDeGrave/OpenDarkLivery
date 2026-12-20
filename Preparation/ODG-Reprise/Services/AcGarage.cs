@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 
 namespace OpenDarkLivery.Candidate.Services;
 
@@ -46,7 +47,23 @@ internal sealed class AcGarage
         tatuusfa1
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), Names);
 
-    private static AcGarage? current;
+    private static volatile AcGarage? current;
+    private static readonly object InventoryLock=new();
+    private static Task? inventory;
+    internal static Task PrepareAsync()
+    {
+        lock(InventoryLock)
+        {
+            if(current!=null)return Task.CompletedTask;
+            if(inventory==null || inventory.IsCompleted)
+                inventory=Task.Run(()=>
+                {
+                    var scanned=Scan();
+                    System.Threading.Interlocked.CompareExchange(ref current,scanned,null);
+                });
+            return inventory;
+        }
+    }
     internal static AcGarage Current => current ??= Scan();
     internal static void Refresh(string? root = null) => current = Scan(root);
     internal string? Root { get; }

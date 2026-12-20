@@ -18,7 +18,7 @@ public partial class MainWindow
         var page = new Ams2Page(this, "", "Project Motor Racing", "Pmr");
         var panel = page.Content;
         var folder = PmrLivery.Mods;
-        var title = new TextBox { Text = document?.Title ?? "Livrée ODL" };
+        var title = new TextBox { Text = document?.LiveryName ?? "Livrée ODL" };
         var variant = project == null ? null : LiveryVariantChoice(project);
         var package = received;
         var name = received?.FileName ?? $"PMR1_odl_{document!.OdlId:N}.zip";
@@ -81,6 +81,7 @@ public partial class MainWindow
             if (WorkshopCatalog.SteamInstallation("pmr") == null)
                 panel.Children.Add(LiveryLabel("Installation Steam de PMR non détectée. Le ZIP peut être préparé hors jeu."));
             panel.Children.Add(LiveryLabel(export ? "Exporter le ZIP natif" : folder));
+            if(document?.Finishes!=null)panel.Children.Add(LiveryLabel(FinishNotice("pmr")));
             if (manual || export || !Directory.Exists(folder))
             {
                 panel.Children.Add(LiveryButton("Choisir le dossier du profil PMR…",async () => await Run(async () =>
@@ -146,7 +147,7 @@ public partial class MainWindow
                 SetStep(1);
                 var updating=expected[name]!=null;
                 page.Next.Content=export ? "Exporter le ZIP" : updating ? "Mettre à jour et sauvegarder" : "Installer la livrée";
-                panel.Children.Add(LiveryLabel(Path.Combine(folder,name)));
+                panel.Children.Add(DeliveryDestination(Path.Combine(folder,name)));
                 panel.Children.Add(LiveryLabel(updating ? "La version actuelle sera sauvegardée avant remplacement." : "Nouveau paquet local."));
                 foreach (var skin in package!.Skins)
                     panel.Children.Add(LiveryLabel(skin.Name+" · "+skin.Vehicle));

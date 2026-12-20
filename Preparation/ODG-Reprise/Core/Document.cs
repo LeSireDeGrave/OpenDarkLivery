@@ -431,6 +431,7 @@ public sealed partial class Document : IDocument
         var activeId = preparedLayers.Any(layer => layer.Id == imported.ActiveLayerId)
             ? imported.ActiveLayerId : preparedLayers[0].Id;
         Livery = null;
+        Finishes = null; GlobalColors=[]; InkWarning=null;
         Presentation = null;
         BlenderLink = null;
         PortableModel = null;
@@ -481,6 +482,7 @@ public sealed partial class Document : IDocument
             _filePath = null;
             OdlId = Guid.NewGuid();
             Livery = null;
+            Finishes = null; GlobalColors=[]; InkWarning=null;
             Presentation = null;
             BlenderLink = null;
             PortableModel = null;
@@ -543,6 +545,7 @@ public sealed partial class Document : IDocument
     {
         if (_stateChangeSuppressionDepth > 0) { _stateChangePending = true; return; }
         _stateChangePending = false;
+        InkRevision++;
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -575,7 +578,7 @@ public sealed partial class Document : IDocument
             if (IsModified) _modified = DateTime.Now;
         }
         try { PublishStateChanged(); }
-        finally { RasterChangeBounds = null; PresentationOnlyChange = false; }
+        finally { RasterChangeBounds = null; PresentationOnlyChange = false; InkRgbOnly=false; InkMetadataOnly=false; InkMaskChanges=null; }
     }
 
     private void SubscribeLayer(ILayer layer)
@@ -609,7 +612,10 @@ public sealed partial class Document : IDocument
     private void AttachGroupCloneGuards(IEnumerable<IShape> roots)
     {
         foreach (var group in roots.SelectMany(GroupHierarchy.Nodes).OfType<GroupShape>())
-            group.AttachCloneSourceGuard(() => LinkedCloneService.ClonesOf(this,group).Count != 0);
+            {
+                group.AttachCloneSourceGuard(() => LinkedCloneService.ClonesOf(this,group).Count != 0);
+                if(group is DynamicArrayShape repeat)repeat.Host=this;
+            }
     }
 
     private static void ValidateDocumentDimension(double value, string parameterName)

@@ -92,7 +92,6 @@ internal sealed class PersonalPaletteDialog : Window
         extractRow.Children.Add(countLabel);
         extractRow.Children.Add(_count);
         ButtonAt(extractRow, "Extract", ExtractAsync);
-        ButtonAt(fileRow, "Import", ImportAsync);
         ButtonAt(fileRow, "Export", ExportAsync);
         _palettes.SelectionChanged += (_, _) => { if (!_refreshing) Select(_palettes.SelectedItem as ColorPalette); };
         var close = WindowUx.Action("PersonalPalettes.Close", isCancel: true);
@@ -208,16 +207,6 @@ internal sealed class PersonalPaletteDialog : Window
         token.ThrowIfCancellationRequested();
         AddColors(colors);
         _status.Text = colors.Length == 0 ? WindowUx.Text("PersonalPalettes.NoColors") : "";
-    }
-
-    private async Task ImportAsync()
-    {
-        var files = await StorageProvider.OpenFilePickerAsync(new()
-        { Title = WindowUx.Text("PersonalPalettes.Import"), FileTypeFilter = [PaletteFile] });
-        if (files.Count == 0) return;
-        var count = _store.Import(files[0].TryGetLocalPath() ?? throw new IOException("Choisissez un fichier local."));
-        Reload(_selectedId);
-        _status.Text = WindowUx.Format("PersonalPalettes.Imported", count);
     }
 
     private async Task ExportAsync()

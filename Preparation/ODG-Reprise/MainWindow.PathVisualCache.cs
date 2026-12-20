@@ -197,7 +197,7 @@ public partial class MainWindow
         if (_pathVisuals.TryGetValue(path,out var retained) && retained.Matrix==matrix && retained.Closed==path.IsClosed &&
             ReferenceEquals(_pathNodeEditing?.Path,path) && (_pathNodeEditing.IsDragging || _pathSegmentEditing?.IsDragging==true) &&
             (retained.Version!=version || shape is CompoundPathShape changed && retained.FillRule!=changed.FillRule) &&
-            !shape.VisualStyle.Shadow.Enabled && shape.VisualStyle.FillGradient==null &&
+            !shape.VisualStyle.Shadow.Enabled && shape.VisualStyle.Pattern==null && shape.VisualStyle.FillGradient==null &&
             retained.Control is Avalonia.Controls.Shapes.Path painted && ShapeStateCapture.StyleEquals(retained.Style,shape.VisualStyle))
         {
             var geometry=path is CompoundPathShape compoundGeometry?GetCompoundRenderGeometry(compoundGeometry):GetPathRenderGeometry(path);

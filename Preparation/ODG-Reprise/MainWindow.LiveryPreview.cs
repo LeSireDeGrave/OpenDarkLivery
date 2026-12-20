@@ -46,6 +46,18 @@ public partial class MainWindow
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch };
 #if ODL_STUDIO_3D
         _workshopSplitter.DragCompleted += (_, _) => Dispatcher.UIThread.Post(SaveWorkshopSplit, DispatcherPriority.Loaded);
+#elif ODL_STUDIO_PRODUCT
+        _workshopSplitter.DragCompleted += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            if(_studio007==null || !_workshopSplitter.IsVisible)return;
+            var left=_workshopViews.ColumnDefinitions[0].ActualWidth;
+            var right=_workshopViews.ColumnDefinitions[2].ActualWidth;
+            if(left<=0 || right<=0)return;
+            var layout=_freeWorkshopLayout??DockShell.Layout;
+            layout.WorkshopSideBySideShare=Math.Clamp(left/(left+right),.08,.92);
+            layout.WorkshopSplitManual=true;
+            _layoutSaveTimer.Stop();_layoutSaveTimer.Start();
+        },DispatcherPriority.Loaded);
 #endif
         ToolTip.SetTip(_workshopSplitter, "Glisser pour répartir l’espace entre les deux vues");
         Grid.SetRow(_workshopSplitter, 1);
@@ -293,7 +305,7 @@ public partial class MainWindow
             var subtitle = project.Game == "studio3d" ? profile.Name : $"{vehicle.DisplayCategory} · {profile.Name}";
             toolbar.Children.Add(LiveryRow(context, WorkshopSecondary(subtitle),
                 WorkshopButton("Cadrer l'UV", () => FitWorkshopPage((Document)_viewModel!.Document)),
-                WorkshopButton("Ressources UV", () => DockShell.ShowPanel("workshop-resources"))));
+                WorkshopButton("Gabarits UV", () => DockShell.ShowPanel("workshop-resources"))));
             UpdateWorkshopResourcesPanel(project, hasModel: false);
             if (_viewModel?.Document is Document uvDocument) RefreshWorkshopFooter(uvDocument);
             SetWorkshopLayout(0);
@@ -324,7 +336,7 @@ public partial class MainWindow
         toolbar.Children.Add(resources);
         resources.Children.Add(LiveryRow(
             WorkshopButton("Cadrer l'UV", () => { if (_workshopLayout == 1) SetWorkshopLayout(2); FitWorkshopPage((Document)_viewModel!.Document); }),
-            WorkshopButton("Ressources UV", () => DockShell.ShowPanel("workshop-resources"))));
+            WorkshopButton("Gabarits UV", () => DockShell.ShowPanel("workshop-resources"))));
         if (!model && project.Model == null && AutoMesh.Supports(project) && _viewModel?.Document is Document autoDocument)
             resources.Children.Add(WorkshopButton("Générer la Porsche 3D", async () => await RunAutoMeshAsync(autoDocument, project, AutoMesh.Porsche)));
         if (project.Game != "studio3d" && !string.IsNullOrWhiteSpace(project.GuideHash))

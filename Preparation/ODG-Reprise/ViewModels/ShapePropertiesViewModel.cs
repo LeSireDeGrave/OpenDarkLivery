@@ -116,7 +116,9 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
         ApplySelection(shape =>
         {
             var style = shape.VisualStyle;
+            var keys=(style.FillKey,style.Stroke.Key);
             (style.FillColor, style.Stroke.Color) = (style.Stroke.Color, style.FillColor);
+            (style.Stroke.Key,style.FillKey)=keys;
             (style.FillEnabled, style.Stroke.IsEnabled) = (style.Stroke.IsEnabled, style.FillEnabled);
         }, "Permuter Contour ↔ Remplissage", _canEditPaint);
     }
@@ -539,7 +541,7 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
         get => Format(GetSelectedShape() is { } shape ? PathPropertyDimensions.Width(shape) : null);
         set => ApplyPositiveDimension(value, (shape, number) =>
         {
-            if (shape is ITextShape && IsAspectRatioLocked)
+            if (shape is (ITextShape or ImageShape) && IsAspectRatioLocked)
             {
                 var factor = number / shape.Width;
                 shape.Resize(number, shape.Height * factor);
@@ -555,7 +557,7 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
         get => Format(GetSelectedShape() is { } shape ? PathPropertyDimensions.Height(shape) : null);
         set => ApplyPositiveDimension(value, (shape, number) =>
         {
-            if (shape is ITextShape && IsAspectRatioLocked)
+            if (shape is (ITextShape or ImageShape) && IsAspectRatioLocked)
             {
                 var factor = number / shape.Height;
                 shape.Resize(shape.Width * factor, number);
@@ -885,12 +887,22 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
         }
     }
 
+    internal bool SolidRgbChange {get;private set;}
     private void ApplyColor(string text, Action<IShape, VectorColor> edit, string propertyName)
     {
         if (text == "Multiple") return;
-        try { var color = VectorColor.Parse(text); if(ApplySelection(shape => edit(shape, color),
+        try {
+            var color = VectorColor.Parse(text);
+            SolidRgbChange=propertyName is nameof(StrokeColor) or nameof(FillColor) &&
+                _selectionService.GetSelectedShapes().All(shape=>{
+                    var style=shape.VisualStyle;
+                    return style.StainedGlass==null && style.FillGradient==null &&
+                        (propertyName==nameof(StrokeColor)?style.Stroke.Color:style.FillColor).A==color.A;
+                });
+            if(ApplySelection(shape => edit(shape, color),
             updateKind: propertyName is nameof(StrokeColor) or nameof(FillColor) ? PropertyUpdateKind.Paint : PropertyUpdateKind.Geometry))ColorApplied?.Invoke(color.ToHex()); }
         catch (FormatException exception) { ErrorMessage = exception.Message; RaisePropertyChanged(propertyName); }
+        finally { SolidRgbChange=false; }
     }
 
     private void ApplyCommonNumber(string text, Action<IShape, double> edit, string propertyName)

@@ -70,7 +70,7 @@ public partial class MainWindow
         _artworkViewButtons =
         [
             WorkshopButton("Création", ShowStudioCreation),
-            WorkshopButton(document?.Livery != null ? "UV seuls" : "Template UV", () => SetArtworkView(ArtworkView.TemplateUv)),
+            WorkshopButton(document?.Livery != null ? "UV seuls" : "Gabarit UV", () => SetArtworkView(ArtworkView.TemplateUv)),
             WorkshopButton("Texture finale", () => SetArtworkView(ArtworkView.FinalExport))
         ];
         _artworkViewButtons[0].Classes.Add("accent");
@@ -91,6 +91,14 @@ public partial class MainWindow
             _referenceOptions = CreateReferenceOptions(document, livery);
             row.Children.Add(_referenceOptions);
             var maps = new MenuFlyout();
+            var generated=new MenuItem{Header="Finitions · cartes générées"};
+            generated.Click+=(_,_)=>{
+                OpenFinishes();
+                Avalonia.Threading.Dispatcher.UIThread.Post(()=>{
+                    if(_mapShelf!=null){_mapShelf.IsExpanded=true;_mapShelf.BringIntoView();}
+                },Avalonia.Threading.DispatcherPriority.Loaded);
+            };
+            maps.Items.Add(generated);
             AddMap("Carte de régions", WorkshopDisplay.Regions, livery.RegionLayer != null);
             AddMap("Carte de matériaux", WorkshopDisplay.Materials, document.Layers.Any(layer =>
                 layer.Id != livery.RegionLayer && ArtworkLayerRoles.ForLayer(document, layer) == ArtworkLayerRole.Material));

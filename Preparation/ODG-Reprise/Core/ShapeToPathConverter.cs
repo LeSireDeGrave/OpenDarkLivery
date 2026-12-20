@@ -169,7 +169,7 @@ public static class ShapeToPathConverter
         if (source.RotationPivotMode == RotationPivotMode.Custom)
             target.SetRotationPivot(new Point(source.RotationPivotX, source.RotationPivotY));
         target.VisualStyle.FillEnabled = source.VisualStyle.FillEnabled;
-        target.VisualStyle.FillColor = source.VisualStyle.FillColor; target.VisualStyle.FillGradient = source.VisualStyle.FillGradient; target.VisualStyle.StainedGlass = source.VisualStyle.StainedGlass;
+        target.VisualStyle.FillColor = source.VisualStyle.FillColor; target.VisualStyle.FillKey=source.VisualStyle.FillKey; target.VisualStyle.FillGradient = source.VisualStyle.FillGradient; target.VisualStyle.StainedGlass = source.VisualStyle.StainedGlass;
         target.VisualStyle.Opacity = source.VisualStyle.Opacity;
         target.VisualStyle.Stroke.IsEnabled = source.VisualStyle.Stroke.IsEnabled;
         target.VisualStyle.Stroke.Color = source.VisualStyle.Stroke.Color;

@@ -747,6 +747,7 @@ public partial class MainWindow
             if (confirmation != null)
             {
                 content.Children.Add(WorkshopHeading(confirmation.Title, 18));
+                if(document?.Finishes!=null)content.Children.Add(LiveryLabel(FinishNotice("ams2")));
                 Action("Vérifier sur une capture du jeu", ImportSelectorCapture);
             }
             Text("Relevez le nombre après « ID » dans AMS2. Le numéro de course peut être différent.");
@@ -834,6 +835,8 @@ public partial class MainWindow
             pending = new(target, transfer, bc3);
             content.Children.Clear();
             content.Children.Add(WorkshopHeading("Destination", 18));
+            content.Children.Add(DeliveryDestination(target.Destination));
+            if (received == null && document != null) Text(document.LiveryName);
             if (received != null)
             {
                 Text("Livrée reçue · " + received.Item.Name);

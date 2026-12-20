@@ -92,8 +92,8 @@ public sealed class WorkshopHomeTests
                     var canvas = window.GetVisualDescendants().OfType<ScrollViewer>()
                         .Single(v => v.Content is StackPanel page && page.Children.OfType<Border>().Any(b => b.Classes.Contains("workshop-hero")));
                     Assert.InRange(canvas.Extent.Width, 1, canvas.Viewport.Width + 1);
-                    var main = Cards("workshop-home-main", "Créer pour une voiture", "Créer un design libre", "Ouvrir un projet .odl");
-                    var descriptions = new[] { "Partez du gabarit d’un véhicule et des ressources disponibles.",
+                    var main = Cards("workshop-home-main", "Créer une livrée", "Créer un design libre", "Ouvrir un projet .odl");
+                    var descriptions = new[] { "Sélectionnez un véhicule et son gabarit pour commencer votre création.",
                         "Dessinez un motif vectoriel que vous pourrez appliquer à une voiture.", "Reprenez une livrée ou un design existant." };
                     foreach (var (card, description) in main.Zip(descriptions))
                     {

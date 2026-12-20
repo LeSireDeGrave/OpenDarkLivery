@@ -47,7 +47,10 @@ public partial class MainWindow
         Add("Bibliothèque", "library", ShowWorkshopLibrary);
         Add("Récents", "list", ShowWorkshopRecent);
         Add("Véhicules", "vehicle", () => BeginWorkshopCreation(false));
-        Add("Ressources", "image", ShowWorkshopResourceLibrary);
+        Add("Gabarits UV", "image", ShowWorkshopResourceLibrary);
+#if ODL_STUDIO_PRODUCT
+        Add("Modèles 3D", "vehicle", ()=>ShowStudioLibrary());
+#endif
         if (_workshopEditorOpened) Add("Atelier", "palette", ResumeWorkshopEditor);
         var border = new Border { Classes = { "workshop-rail" }, Child = new ScrollViewer { Content = menu } };
         return border;
@@ -189,11 +192,11 @@ public partial class MainWindow
         var body = new Grid { ColumnDefinitions = new("*,16,326"), RowDefinitions = new("Auto,Auto") };
         var main = new StackPanel { Spacing = 13 };
         var cards = new UniformGrid { Columns = 3, Classes = { "workshop-home-main" } };
-        cards.Children.Add(ActionCard("Créer pour une voiture", "Partez du gabarit d’un véhicule et des ressources disponibles.",
+        cards.Children.Add(ActionCard("Créer une livrée", "Sélectionnez un véhicule et son gabarit pour commencer votre création.",
             "shapes", () => BeginWorkshopCreation(false), true));
         cards.Children.Add(ActionCard("Créer un design libre", "Dessinez un motif vectoriel que vous pourrez appliquer à une voiture.",
             "path", async () => await (_workshopEditorOpened ? NewWorkshopTab() : this).NewProjectAsync()));
-        cards.Children.Add(ActionCard("Ouvrir un projet .odl", "Reprenez une livrée ou un design existant.",
+        cards.Children.Add(ActionCard("Ouvrir un projet ou une texture", "Reprenez un projet ODL, une texture DDS ou un dessin PSD ou XCF.",
             "import", async () => await OpenWorkshopPicker()));
         main.Children.Add(cards);
         var advancedHeading = WorkshopHeading("Création avancée et importation", 14);
@@ -237,11 +240,14 @@ public partial class MainWindow
         var collections = new UniformGrid { Columns = 2 };
         var recent = new StackPanel { Spacing = 7 };
         recent.Children.Add(WorkshopHeading("Projets récents", 20));
+        WorkshopTiming.Startup?.Mark("recentsStart");
         AddWorkshopRecents(recent, 3);
+        WorkshopTiming.Startup?.Mark("recentsEnd");
         recent.Children.Add(WorkshopButton("Voir tous les récents", ShowWorkshopRecent));
         var games = new StackPanel { Spacing = 7 };
         games.Children.Add(WorkshopHeading("Bibliothèque des jeux", 20));
         var gameCards = new UniformGrid { Columns = 2 };
+        WorkshopTiming.Startup?.Mark("gamesStart");
         foreach (var game in LiveryGames.Profiles)
         {
             var entry = WorkshopButton(game.Name, () => BeginWorkshopCreation(false, game));
@@ -251,6 +257,7 @@ public partial class MainWindow
             gameCards.Children.Add(entry);
         }
         games.Children.Add(gameCards);
+        WorkshopTiming.Startup?.Mark("gamesEnd");
         collections.Children.Add(WorkshopPanel(recent, 13));
         var gamesCard = WorkshopPanel(games, 13);
         gamesCard.Margin = new Thickness(7, 0, 0, 0);
@@ -259,7 +266,7 @@ public partial class MainWindow
         body.Children.Add(main);
 
         var help = new StackPanel { Spacing = 12 };
-        help.Children.Add(WorkshopHeading("Créer pour une voiture", 20));
+        help.Children.Add(WorkshopHeading("Créer une livrée", 20));
         help.Children.Add(WorkshopSecondary("Choisissez un véhicule. ODL recherche les gabarits et associations déjà connus."));
         help.Children.Add(new Separator());
         help.Children.Add(WorkshopHeading("Disponibilité des ressources", 15));
@@ -365,7 +372,7 @@ public partial class MainWindow
 
     private async Task OpenWorkshopPicker()
     {
-        if (await PickOdlPathAsync(false, null) is { } path) await OpenOdlProjectAsync(path);
+        await OpenProjectAsync();
     }
 
     private void AddWorkshopRecents(Panel panel, int limit)
@@ -433,9 +440,10 @@ public partial class MainWindow
         SetWorkshopScreen(WorkshopScreen("Bibliothèque", page));
     }
 
-    private void ShowWorkshopResourceLibrary()
+    private void ShowWorkshopResourceLibrary()=>_ = LoadUvLibrary([]);
+    private void ShowSimulatorTemplates()
     {
-        const string name = "Ressources";
+        const string name = "Gabarits UV";
         var page = WorkshopPage();
         page.Children.Add(WorkshopHeading(name, 36));
         page.Children.Add(WorkshopButton("Dossier des gabarits…", async () =>
@@ -444,7 +452,7 @@ public partial class MainWindow
             {
                 if (await PickLiveryDirectory("Dossier des gabarits de véhicules") is not { } path) return;
                 _workshopCatalog.SetSearchDirectory(path);
-                ShowWorkshopResourceLibrary();
+                await LoadUvLibrary([path]);
             }
             catch (Exception error) { await OdlMessage(name, error.Message); }
         }));
@@ -458,7 +466,7 @@ public partial class MainWindow
             group.Children.Add(WorkshopSecondary(profile.Status));
             foreach (var pair in _workshopCatalog.KnownVehicles.Where(item => item.Key.StartsWith(profile.Id + "/", StringComparison.Ordinal)))
                 group.Children.Add(WorkshopSecondary(pair.Key.Split('/', 3)[2] + " · " + Path.GetFileName(pair.Value.Guide.Path)));
-            group.Children.Add(WorkshopButton("Rechercher pour une voiture",
+            group.Children.Add(WorkshopButton("Rechercher un gabarit",
                 () => BeginWorkshopCreation(false, profile)));
             groups.Children.Add(WorkshopPanel(group, 14));
         }

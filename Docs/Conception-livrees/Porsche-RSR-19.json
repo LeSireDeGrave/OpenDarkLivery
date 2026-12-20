@@ -1,0 +1,166 @@
+{
+  "$schema": "./vehicule.schema.json",
+  "version": 1,
+  "vehicule": "Porsche 911 RSR-19",
+  "simulateur": "Le Mans Ultimate",
+  "famille": "GTE",
+  "atlas": {
+    "largeur": 4096,
+    "hauteur": 4096,
+    "unite": "px",
+    "origine": "haut-gauche",
+    "axes": "x-droite y-bas",
+    "reference": "../../Qualification/Porsche-LMU-Cartographie-001/Edition-02/Profil.json"
+  },
+  "observations": [
+    {
+      "id": "fond",
+      "theme": "surface-peinte",
+      "zone": "Carrosserie",
+      "etat": "mesure",
+      "constat": "La peinture Heritage Endurance change 177 485 pixels par rapport à l’Édition 02, tous hors protection.",
+      "preuves": [
+        "../../Qualification/Porsche-LMU-Cartographie-001/Audit-materiaux.md"
+      ]
+    },
+    {
+      "id": "capot",
+      "theme": "coordonnees-uv",
+      "zone": "Réserve du titre de capot",
+      "etat": "estime",
+      "constat": "Rectangle intérieur du relevé de mire. Limites de travail conservatrices.",
+      "preuves": [
+        "../../Qualification/Porsche-LMU-Cartographie-001/Edition-02/Profil.json#/surfaces/capot_titre",
+        "../../Qualification/Porsche-LMU-Cartographie-001/Showroom-mire/03-face.png"
+      ],
+      "polygone_px": [
+        [
+          812,
+          2180
+        ],
+        [
+          889,
+          2180
+        ],
+        [
+          889,
+          2660
+        ],
+        [
+          812,
+          2660
+        ]
+      ]
+    },
+    {
+      "id": "plaques",
+      "theme": "publicite",
+      "zone": "Portes",
+      "etat": "estime",
+      "constat": "La plaque de numéro et le cartouche de classe limitent l’espace publicitaire. Mesurer la réservation exacte sur le masque avant placement.",
+      "preuves": [
+        "../../Qualification/Porsche-LMU-Cartographie-001/Showroom-mire/01-gauche.png",
+        "../../Qualification/Porsche-LMU-Cartographie-001/Edition-02/Profil.json"
+      ]
+    },
+    {
+      "id": "prises",
+      "theme": "prise-air",
+      "zone": "Deux prises latérales et évents du capot",
+      "etat": "estime",
+      "constat": "Enveloppes de garde tracées sur le filaire à partir des vues numérotées du profil.",
+      "preuves": [
+        "../../Qualification/Porsche-LMU-Cartographie-001/Edition-02/Profil.json#/zones_de_garde"
+      ]
+    },
+    {
+      "id": "poignee-g",
+      "theme": "poignee",
+      "zone": "Porte gauche",
+      "etat": "estime",
+      "constat": "La garde couvre l’occultation visible de la poignée, distincte de l’îlot qui colore la pièce.",
+      "preuves": [
+        "../../Qualification/Porsche-LMU-Cartographie-001/Edition-02/Profil.json#/zones_de_garde/0",
+        "../../Qualification/Porsche-LMU-Cartographie-001/Releve.md"
+      ],
+      "reference_uv": "../../Qualification/Porsche-LMU-Cartographie-001/Edition-02/Profil.json#/zones_de_garde/0/polygone_px"
+    },
+    {
+      "id": "poignee-d",
+      "theme": "poignee",
+      "zone": "Porte droite",
+      "etat": "estime",
+      "constat": "La seconde garde doit être lue dans son propre repère.",
+      "preuves": [
+        "../../Qualification/Porsche-LMU-Cartographie-001/Edition-02/Profil.json#/zones_de_garde/1"
+      ],
+      "reference_uv": "../../Qualification/Porsche-LMU-Cartographie-001/Edition-02/Profil.json#/zones_de_garde/1/polygone_px"
+    },
+    {
+      "id": "custodes",
+      "theme": "raccord",
+      "zone": "Pavillon, montant, retour de prise et aile",
+      "etat": "estime",
+      "constat": "Repères gauches L12–L14 puis M13–M16. À droite H12–H14 puis G13–G16. Les vues de mire documentent le trajet.",
+      "preuves": [
+        "../../Qualification/Porsche-LMU-Cartographie-001/Edition-02/Profil.json#/surfaces/raccords"
+      ]
+    },
+    {
+      "id": "masque",
+      "theme": "protection",
+      "zone": "Masque officiel",
+      "etat": "mesure",
+      "constat": "3 897 748 pixels d’alpha strictement positif, bords semi-transparents compris.",
+      "preuves": [
+        "../../Qualification/Porsche-LMU-Cartographie-001/Audit-materiaux.md",
+        "../../Qualification/Porsche-LMU-Cartographie-001/Releve.md"
+      ]
+    },
+    {
+      "id": "etirement",
+      "theme": "deformation",
+      "zone": "Épaules d’aile et retours",
+      "etat": "non-qualifie",
+      "constat": "Aucun facteur local d’étirement établi sur une géométrie Porsche appariée."
+    },
+    {
+      "id": "lecture",
+      "theme": "orientation",
+      "zone": "Flancs",
+      "etat": "estime",
+      "constat": "Lire chaque millésime depuis l’extérieur. Examiner séparément le sens de lecture et la direction du motif.",
+      "preuves": [
+        "../../Qualification/Porsche-LMU-Cartographie-001/Heritage-Endurance/Porte-2018.png",
+        "../../Qualification/Porsche-LMU-Cartographie-001/Heritage-Endurance/Porte-2022.png"
+      ]
+    },
+    {
+      "id": "paire",
+      "theme": "symetrie",
+      "zone": "Portes gauche et droite",
+      "etat": "non-qualifie",
+      "constat": "La correspondance de tous les texels ou triangles par miroir reste à établir."
+    },
+    {
+      "id": "base",
+      "theme": "materiau",
+      "zone": "Région Base",
+      "etat": "mesure",
+      "constat": "Le code de région est noir dans les pixels libres contrôlés des gardes de poignées, des custodes et du rectangle de capot de l’Édition 02.",
+      "preuves": [
+        "../../Qualification/Porsche-LMU-Cartographie-001/Audit-materiaux.md"
+      ]
+    },
+    {
+      "id": "verre",
+      "theme": "exclusion",
+      "zone": "Vitrages",
+      "etat": "estime",
+      "constat": "Le profil exclut pare-brise et surfaces vitrées. Les découpes, gardes et masque officiel précisent la limite.",
+      "preuves": [
+        "../../Qualification/Porsche-LMU-Cartographie-001/Edition-02/Profil.json#/vitrages"
+      ]
+    }
+  ]
+}

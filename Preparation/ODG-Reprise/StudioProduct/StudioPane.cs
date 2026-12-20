@@ -25,6 +25,7 @@ public partial class MainWindow
     private StudioPane? _studio007;
     private static bool _run007;
     private StudioProfile? _prepared007;
+    private (string key,string message)? _unavailable007;
     private void AddStudio007Cards(StackPanel main)
     {
         if(Studio007Start.Proof!=null && !_run007){
@@ -33,43 +34,55 @@ public partial class MainWindow
         }
     }
 
-    private bool _opening007;
+    private System.Threading.CancellationTokenSource? _opening007;
     private async Task CreateStudio007(string key)
     {
-        if(_opening007||_odlIoBusy)return;
-        _opening007=true;
+        if(_odlIoBusy)return;
+        _opening007?.Cancel();
+        using var request=new System.Threading.CancellationTokenSource();
+        _opening007=request;
         try{
-            var car=await Task.Run(()=>new StudioProfile(key));
+            var timing=WorkshopTiming.Begin("vehicle");
+            var car=await Task.Run(()=>new StudioProfile(key,timing,request.Token),request.Token);
+            request.Token.ThrowIfCancellationRequested();
             if(_workshopEditorOpened || _workshops.Active!=this || _odlIoBusy || _workshopDraft!=null)return;
             if(_viewModel?.Document is not Document current || !await ConfirmDiscardChangesAsync())return;
+            request.Token.ThrowIfCancellationRequested();
             var doc=car.Create();
+            timing?.Mark("document");
             OdlSession.Reset();
             current.AdoptOdl(doc,null);
             current.History.InvalidateSavePoint();current.NotifyModified();
             _prepared007=car;
             RefreshOpenedDocument();
+            timing?.Mark("editor");
             CanvasViewport.CancelPendingImportedFit();
             RefreshDocumentBackground();
+        }catch(OperationCanceledException) when(request.IsCancellationRequested){
         }catch(Exception ex){
+            if(request.IsCancellationRequested)return;
             if(Studio007Start.Proof!=null)throw;
             await ShowMessage("Studio 3D",ex.Message);
-        }finally{_opening007=false;}
+        }finally{if(_opening007==request)_opening007=null;}
     }
     private void AttachStudio007(Document document,LiveryProject project)
     {
-        if(project.Game!="studio3d" || StudioRegistry.Find(project.Vehicle)==null || project.Model==null)return;
+        if(project.Game!="studio3d" || project.Model==null)return;
         try{
-            var car=_prepared007??new StudioProfile(project.Vehicle);
+            if(_prepared007==null && _unavailable007 is { } failure && failure.key==project.Vehicle)
+                throw new InvalidDataException(failure.message);
+            var car=_prepared007?.Key==project.Vehicle?_prepared007:new StudioProfile(project.Vehicle);
             car.Validate(document);
             var pane=new StudioPane(this,document,car);
             _studio007=pane;
             _workshopPreviewHost!.Content=pane.Frame;
             _workshopToolbar!.Children.Add(pane.Tools);
             ArrangeStudio007();
+            Dispatcher.UIThread.Post(pane.PrepareFirstTexture,DispatcherPriority.Background);
             Dispatcher.UIThread.Post(()=>FitWorkshopPage(document),DispatcherPriority.Loaded);
         }catch(Exception e){
             _workshopToolbar!.Children.Add(LiveryLabel("Studio 3D indisponible · "+e.Message));
-        }finally{_prepared007=null;}
+        }finally{_prepared007=null;_unavailable007=null;}
     }
     private void ArrangeStudio007()
     {
@@ -86,6 +99,12 @@ public partial class MainWindow
         _workshopSplitter.ResizeDirection=GridResizeDirection.Columns;
         Grid.SetColumn(CanvasViewport,2);Grid.SetColumn(_finalExportHost!,2);
         grid.ColumnDefinitions=new ColumnDefinitions(only?"*,0,0":split?"1.22*,6,*":"0,0,*");
+        var layout=_freeWorkshopLayout??DockShell.Layout;
+        if(split && !only && layout.WorkshopSplitManual)
+        {
+            grid.ColumnDefinitions[0].Width=new GridLength(layout.WorkshopSideBySideShare,GridUnitType.Star);
+            grid.ColumnDefinitions[2].Width=new GridLength(1-layout.WorkshopSideBySideShare,GridUnitType.Star);
+        }
         pane.Host.Resize();
     }
     private void DetachStudio007()
@@ -129,6 +148,58 @@ public partial class MainWindow
         internal double TextureMs;
         internal string Status()=>$"ready {Ready}, sent {Sent}, received {Received}, {info.Text}";
         private Stopwatch? textureClock;
+        private Task<(string hash,string data)>? firstTexture;
+        private System.Threading.CancellationTokenSource? preparation;
+
+        private void DiscardPreparation()
+        {
+            preparation?.Cancel();
+            preparation?.Dispose();
+            preparation=null;
+            firstTexture=null;
+        }
+
+        private byte[] EncodeTexture(int size,byte[] pixels)
+        {
+            if(Car.Personal==null)return LiveryTextures.EncodePng(size,size,pixels);
+            // Preserve straight RGBA through the browser, including translucent edges.
+            using var buffer=new MemoryStream();
+            using(var zip=new System.IO.Compression.GZipStream(buffer,System.IO.Compression.CompressionLevel.Fastest,true))
+                zip.Write(pixels);
+            return buffer.ToArray();
+        }
+        internal void PrepareFirstTexture()
+        {
+            if(disposed || Ready || !Shown || Error!=null || Doc.Links007B.Any())return;
+            // Capture the live document on its UI thread. Only immutable pixel data crosses threads.
+            try
+            {
+                textureClock=Stopwatch.StartNew();
+                Car.Timing?.Mark("compositeStart");
+                var pixels=owner.StudioPixels(Doc,Car);
+                Car.Timing?.Mark("composite");
+                var size=Car.Size;
+                var timing=Car.Timing;
+                preparation=new();
+                var token=preparation.Token;
+                firstTexture=Task.Run(()=>
+                {
+                    var hash=StudioProfile.Hash(pixels);
+                    token.ThrowIfCancellationRequested();
+                    var png=EncodeTexture(size,pixels);
+                    token.ThrowIfCancellationRequested();
+                    var data=Convert.ToBase64String(png);
+                    timing?.Mark("encoded");
+                    return (hash,data);
+                },token);
+                _=firstTexture.ContinueWith(task=>Trace.TraceWarning("Texture initiale. {0}",task.Exception),
+                    TaskContinuationOptions.OnlyOnFaulted);
+            }
+            catch(Exception e) when (e is InvalidOperationException or InvalidDataException or RasterImportException)
+            {
+                Trace.TraceWarning("Préparation différée de la texture. {0}",e.Message);
+            }
+        }
         internal StudioPane(MainWindow window,Document doc,StudioProfile car)
         {
             owner=window;Doc=doc;Car=car;
@@ -139,8 +210,8 @@ public partial class MainWindow
             Frame.Children.Add(bar);Frame.Children.Add(Host);Frame.Children.Add(footer);
             var views=new[]{"avant","flanc","gauche","dessus","dos","arriere","face"};
             Camera.SelectionChanged+=(_,_)=>{if(Camera.SelectedIndex>=0)View(views[Camera.SelectedIndex]);};
-            var light=new ComboBox{ItemsSource=new[]{"Studio","Extérieur"},SelectedIndex=0};
-            light.SelectionChanged+=(_,_)=>Host.Post(new{op="light",name=light.SelectedIndex==0?"studio":"courtyard"});
+            var light=new ComboBox{ItemsSource=new[]{"Studio neutre","Lumière naturelle","Directionnel","Contrasté"},SelectedIndex=0};
+            light.SelectionChanged+=(_,_)=>Host.Post(new{op="light",name=light.SelectedIndex switch{1=>"courtyard",2=>"direction",3=>"contrast",_=>"studio"}});
             var modes=new StackPanel{Orientation=Orientation.Horizontal,Spacing=3};
             foreach(var label in new[]{"2D","Partagé","3D"}){
                 var button=new Button{Content=label};button.Classes.Set("accent",label=="Partagé");
@@ -152,7 +223,7 @@ public partial class MainWindow
                 };
                 modes.Children.Add(button);
             }
-            var full=new Button{Content="Showroom ⛶"};
+            var full=new Button{Content="Plein écran ⛶"};
             full.Click+=(_,_)=>Showroom(true);
             project=LiveryButton("Projeter",async ()=>await Run(async ()=>{
                 var hit=Hit??throw new InvalidOperationException("Cliquez sur une surface peignable.");
@@ -187,12 +258,14 @@ public partial class MainWindow
                 await owner.UpdateLink(this,r,Hit??r.Hit,(double)WidthMetres.Value!.Value,(double)Angle.Value!.Value,perspective.IsChecked==true,false);
             }));
             var properties=new Expander{Header="Propriétés de projection",Content=LiveryRow(LiveryLabel("Largeur (m)"),WidthMetres,LiveryLabel("Angle (°)"),Angle,perspective,UseGpu,project,rebuild,apply)};
-            Tools=LiveryRow(modes,Camera,light,drag,properties,Actions(),export,full);
+            Tools=car.Personal==null?LiveryRow(modes,Camera,light,WorkshopButton("Finitions",owner.OpenFinishes),drag,properties,Actions(),export,full)
+                :LiveryRow(modes,Camera,light,full,LiveryLabel("Essai libre · compatibilité non vérifiée"));
             ToolTip.SetTip(UseGpu,"Accélérer la visibilité du projecteur. Retour au CPU si OpenCL est indisponible.");
             ToolTip.SetTip(project,"Sélectionnez un graphisme 2D et cliquez sur la carrosserie. La copie projetée utilise le moteur du laboratoire.");
             ToolTip.SetTip(rebuild,"Sélectionnez la source ou la copie projetée. La projection est enregistrée dans le document.");
             info.Text="Sélectionnez le graphisme puis cliquez sur la voiture · Glisser pour tourner · Alt + clic sur l’UV";
             status.Text="STUDIO 3D    /    Chargement…";
+            if(car.Personal is { } own)info.Text=own.HasUv?"Décorez en 2D pour voir le résultat sur les surfaces avec UV.":"Modèle sans UV · vue 3D libre";
             timer.Tick+=(_,_)=>{timer.Stop();if(!disposed)Refresh();};
             Doc.StateChanged+=Changed;
             owner.CanvasViewport.InteractionSurface.AddHandler(InputElement.PointerPressedEvent,OnUv,RoutingStrategies.Tunnel);
@@ -254,7 +327,70 @@ public partial class MainWindow
             var pixels=owner.StudioPixels(Doc,Car,true);
             return await Worker.Request(new{op="export",key=Car.Key,source=Convert.ToBase64String(LiveryTextures.EncodePng(Car.Size,Car.Size,pixels))});
         }
+        private FinishMask[]? masks;
+        private readonly System.Collections.Generic.HashSet<Guid> dirtyInks=new();
+        internal int ReusedInkMasks;
+        private Guid[]? maskKeys;
+        private System.Threading.CancellationTokenSource? finishWork;
+        private bool hasFinish;
+        internal int FinishRevision;
+        private bool sentProtection;
+        private readonly Stopwatch finishClock=new();
+        internal double FinishMs;
+        internal bool Original;
+        internal void Compare(bool original)
+        {
+            Original=original;
+            Host.Post(new{op="compare",original});
+        }
+        private async void RefreshFinish()
+        {
+            if(!Ready||disposed||Car.Personal!=null)return;
+            finishWork?.Cancel();finishWork?.Dispose();finishWork=null;
+            if(Doc.Finishes==null)
+            {
+                if(hasFinish)Host.Post(new{op="finish",size=0});
+                masks=null;hasFinish=false;return;
+            }
+            finishWork=new();
+            finishClock.Restart();
+            var token=finishWork.Token;
+            try
+            {
+                await Task.Delay(54,token);
+                var set=Doc.Finishes?.Active(Doc);
+                if(set==null){Host.Post(new{op="finish",size=0});return;}
+                var keys=set.Values.Keys.ToArray();
+                if(masks==null||maskKeys==null||!keys.SequenceEqual(maskKeys)||dirtyInks.Count>0)
+                {
+                    var previous=dirtyInks.Count>0?masks:null;
+                    masks=owner.CaptureFinishMasks(Doc,set,Car.Size,Car.Size,true,previous:previous,dirty:dirtyInks);
+                    dirtyInks.Clear();
+                    ReusedInkMasks=previous==null?0:masks.Zip(previous).Count(pair=>ReferenceEquals(pair.First,pair.Second));
+                    maskKeys=keys;
+                }
+                var cached=masks;
+                var side=cached.Length==0&&set.Values.GetValueOrDefault(Guid.Empty)?.Texture==null?1:Car.Size;
+                var protection=sentProtection?null:Car.Protection;
+                var message=await Task.Run(()=>{
+                    var maps=FinishMaps.Compose(set,cached,side,side,token);
+                    return maps.Message(token,protection,Car.Size);
+                },token);
+                if(!disposed&&!token.IsCancellationRequested){hasFinish=true;Host.Post(message);sentProtection=true;}
+            }
+            catch(OperationCanceledException){}
+            catch(Exception e){if(!disposed)info.Text=e.Message;}
+        }
         private void Changed(object? sender,EventArgs e){
+            if(Doc.InkMetadataOnly)return;
+            if(Doc.PresentationOnlyChange){RefreshFinish();return;}
+            if(!Doc.InkRgbOnly && (owner._shapeProperties?.SolidRgbChange!=true || owner._viewModel?.Document!=Doc))
+            {
+                if(Doc.InkMaskChanges is {Length:>0} dirty && masks!=null)dirtyInks.UnionWith(dirty);
+                else {masks=null;dirtyInks.Clear();}
+                if(Doc.Finishes!=null||hasFinish)RefreshFinish();
+            }
+            DiscardPreparation();
             var links=Doc.Links007B;
             Handles(links.LastOrDefault(r=>r.Id==active)??links.LastOrDefault());
             Queue();
@@ -307,6 +443,14 @@ public partial class MainWindow
         {
             if(disposed)return;
             switch(q.GetProperty("type").GetString()){
+                case "thumbnail":
+                    if(Car.Personal is { } own && q.GetProperty("png").GetString() is {Length:<1000000} png)
+                    {
+                        try{File.WriteAllBytes(Path.Combine(PersonalModel.Folder(own.Key),"thumbnail.png"),Convert.FromBase64String(png));}
+                        catch(Exception e) when(e is IOException or UnauthorizedAccessException or FormatException)
+                        {Trace.TraceWarning("Vignette indisponible. {0}",e.Message);}
+                    }
+                    break;
                 case "studies":
                     if(Studio007Start.Proof!=null){
                         int n=0;foreach(var pic in q.GetProperty("images").EnumerateArray())
@@ -321,13 +465,29 @@ public partial class MainWindow
                 case "place":q.TryGetProperty("pointer",out PointerStats);_ = Run(()=>Place(q));break;
                 case "error":Fail(q.GetProperty("message").GetString()!);break;
                 case "ready":
-                    if(q.GetProperty("vehicle").GetString()!=Car.Key || q.GetProperty("triangles").GetInt32()!=Car.Triangles)
+                    Car.Timing?.Mark("scene");
+                    if(q.GetProperty("vehicle").GetString()!=Car.Key || (Car.Personal==null && q.GetProperty("triangles").GetInt32()!=Car.Triangles))
                         throw new InvalidDataException("Géométrie inattendue "+q);
-                    sentSource=null;Scene=q;Ready=true;Sent=Received=0;Handles(Doc.CaptureLinks()?.LastOrDefault());Queue();break;
+                    sentSource=null;Scene=q;Ready=true;Sent=Received=0;sentProtection=false;Handles(Doc.CaptureLinks()?.LastOrDefault());
+                    timer.Stop();Refresh();break;
+                case "finish":FinishMs=finishClock.Elapsed.TotalMilliseconds;FinishRevision++;break;
                 case "texture":
                     Received=q.GetProperty("id").GetInt32();Last=q;
+                    if(Received==1&&Doc.Finishes!=null)RefreshFinish();
                     TextureMs=textureClock!.Elapsed.TotalMilliseconds;
+                    if(Car.Timing is { } timing && Received==Sent && !dirty)
+                    {
+                        timing.Mark("textureAck");
+                        Dispatcher.UIThread.Post(() =>
+                        {
+                            if(!disposed && !dirty && !Busy && !syncing && Received==Sent && Shown &&
+                               owner._workshops.Active==owner && owner.IsEnabled && Host.IsEffectivelyVisible &&
+                               Host.Bounds.Width>0 && Host.Bounds.Height>0 && !owner._odlIoBusy)
+                                timing.Complete(new { Car.Key,Car.Size,Triangles=Scene.GetProperty("triangles").GetInt32(),Hash,Scene,Last });
+                        }, DispatcherPriority.Background);
+                    }
                     status.Text=$"STUDIO 3D    /    {Car.Material}     ·     UV 0 mesurées     ·     {Car.Size}²     ·     {Car.Codec}";
+                    if(Car.Personal is { } personal)status.Text="ESSAI LIBRE    /    "+personal.Caption;
                     if(dirty)Queue();break;
                 case "hit":
                     SetHit(q.GetProperty("h").Deserialize<StudioHit>(new JsonSerializerOptions{PropertyNameCaseInsensitive=true}));break;
@@ -342,21 +502,38 @@ public partial class MainWindow
             dirty=false;
             try{
                 syncing=true;await owner.SyncSources(this);if(disposed)return;
-                textureClock=Stopwatch.StartNew();
-                byte[] pixels=owner.StudioPixels(Doc,Car);
-                string hash=StudioProfile.Hash(pixels);
-                if(hash==Hash && Sent>0)return;
-                var id=++Sent;
-                var data=await Task.Run(()=>Convert.ToBase64String(LiveryTextures.EncodePng(Car.Size,Car.Size,pixels)));
+                string hash,data;
+                if(firstTexture is { } prepared)
+                {
+                    firstTexture=null;
+                    try{(hash,data)=await prepared;}
+                    catch(OperationCanceledException) when(disposed||dirty){return;}
+                    finally{DiscardPreparation();}
+                }
+                else
+                {
+                    textureClock=Stopwatch.StartNew();
+                    Car.Timing?.Mark("compositeStart");
+                    byte[] pixels=owner.StudioPixels(Doc,Car);
+                    Car.Timing?.Mark("composite");
+                    hash=StudioProfile.Hash(pixels);
+                    if(hash==Hash && Sent>0)return;
+                    data=await Task.Run(()=>Convert.ToBase64String(EncodeTexture(Car.Size,pixels)));
+                }
                 if(disposed)return;
+                if(dirty){Queue();return;}
+                var id=++Sent;
                 Hash=hash;
+                Car.Timing?.Mark("encoded");
                 Host.Post(new{op="texture",size=Car.Size,id,data,verify=Studio007Start.Proof!=null});
+                Car.Timing?.Mark("posted");
             }catch(Exception e){Received=Sent;info.Text=e.Message;}finally{syncing=false;}
         }
         public void Dispose()
         {
             if(Host.FullScreen)Showroom(false);
-            disposed=true;timer.Stop();Doc.StateChanged-=Changed;
+            finishWork?.Cancel();finishWork?.Dispose();masks=null;
+            disposed=true;DiscardPreparation();timer.Stop();Doc.StateChanged-=Changed;
             owner.CanvasViewport.InteractionSurface.RemoveHandler(InputElement.PointerPressedEvent,OnUv);
             owner.CanvasViewport.ZoomChanged-=MovePin;
             owner.CanvasViewport.InteractionSurface.Children.Remove(pin);

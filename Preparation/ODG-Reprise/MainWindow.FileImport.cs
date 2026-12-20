@@ -32,11 +32,12 @@ public partial class MainWindow
         if (PdfImporter.Supports(format)) return await PreparePdfImportAsync(path, format == DocumentFormat.AiPdf);
         if (format == DocumentFormat.Cdr) return await PrepareCdrImportAsync(path, service);
         if (format == DocumentFormat.Dxf) return await PrepareDxfImportAsync(path, service);
+        if (format == DocumentFormat.Dds) return await Task.Run(() => service.Import(path));
         return service.Import(path);
     }
 
     // Both the browser command and file drops enter here.
-    private async Task ImportFilesAsync(IReadOnlyList<string> paths, bool atomicBatch = false, Point? dropCenter = null)
+    private async Task ImportFilesAsync(IReadOnlyList<string> paths, bool atomicBatch = false, Point? dropCenter = null, bool advanced=false)
     {
         using var diagnostics = Services.PersonalLibraryDiagnostics.Begin("raster-import-ui");
         InteractionPerformance.Mark("T1.ImportFiles");
@@ -49,17 +50,24 @@ public partial class MainWindow
         try
         {
             var files = paths.Select(path => (Path: path, Format: DocumentFormatDetector.Detect(path).Format)).ToArray();
-            using var batch = atomicBatch ? new PreparedImportBatch(source,
-                rasterOnly: files.All(file => RasterImporter.Supports(file.Format))) : null;
+            var rasterOnly=files.All(file=>RasterImporter.Supports(file.Format));
+            using var batch = atomicBatch || rasterOnly ? new PreparedImportBatch(source,rasterOnly) : null;
             var target = batch?.Model ?? _viewModel;
             foreach (var (filePath, format) in files)
             {
                 var isPdf = PdfImporter.Supports(format);
                 var doc = await DecodeGraphicImportAsync(filePath, format, service);
+                if (_workshops.Active!=this || _viewModel.Document!=source) return;
                 if (doc == null) return;
                 InteractionPerformance.Mark("Import.DecodedDocumentReady");
                 var insertedWithSettings=false;
-                if(RasterImporter.Supports(format)&&DockShell.Layout.ShowImageImportDialog&&doc.ActiveLayer.Shapes.SingleOrDefault() is ImageShape image)
+                if(RasterImporter.Supports(format) && !ActiveLayerNavigation.IsValidCreationDestination(target.Document,target.Document.ActiveLayer))
+                {
+                    var decoration=new Layer("Décoration");
+                    target.Document.AddLayer(decoration);
+                    target.Document.ActiveLayerId=decoration.Id;
+                }
+                if(RasterImporter.Supports(format)&&advanced&&doc.ActiveLayer.Shapes.SingleOrDefault() is ImageShape image)
                 {
                     if(!await PrepareImageImportAsync(image,()=>
                     {
@@ -71,8 +79,16 @@ public partial class MainWindow
                 {
                 // Importers return source coordinates. Place the detached file once,
                 // before page decisions or insertion; previews never enter this route.
-                if (RasterImporter.Supports(format)&&dropCenter is {} drop&&doc.ActiveLayer.Shapes.SingleOrDefault() is ImageShape droppedImage)
-                    new ImagePropertiesDraft(droppedImage,target.Document.PageBounds,true,drop).ApplyGeometry(droppedImage);
+                if (RasterImporter.Supports(format)&&doc.ActiveLayer.Shapes.SingleOrDefault() is ImageShape droppedImage)
+                {
+                    var project=(source as Document)?.Livery;
+                    var fit=format==DocumentFormat.Dds && project!=null && dropCenter==null &&
+                        (long)droppedImage.Pixels.Width*project.Height==(long)droppedImage.Pixels.Height*project.Width;
+                    var draft=new ImagePropertiesDraft(droppedImage,target.Document.PageBounds,true,dropCenter,
+                        fit?(project!.Width,project.Height):null);
+                    draft.ChooseSize(fit?ImageSizeMode.FitUvAtlas:ImageSizeMode.FitPage);
+                    draft.ApplyGeometry(droppedImage);
+                }
                 else if (doc.Layers.Any(layer => layer.Shapes.Count > 0))
                     ImportedDrawingPlacement.Apply(doc, target.Document.PageBounds);
                 ShapeBounds? page = null;
@@ -92,12 +108,14 @@ public partial class MainWindow
                     else target.ImportDocument(doc);
                 }
                 }
-                if (RasterImporter.Supports(format) && doc.ActiveLayer.Shapes.SingleOrDefault() is ImageShape raster
+                if (advanced && RasterImporter.Supports(format) && doc.ActiveLayer.Shapes.SingleOrDefault() is ImageShape raster
                     && KnownLiveryTexture.Warning(raster.AvailablePixels, (target.Document as Document)?.Livery) is { } mismatch)
                     warnings.Add($"{Path.GetFileName(filePath)} — {mismatch}");
                 if (!isPdf) warnings.AddRange(service.ImportWarnings.Select(w => $"{Path.GetFileName(filePath)} : {w}"));
             }
             // Page overflow is normal: retain the exact dimensions and use viewport feedback below.
+            if (_viewModel.Document!=source) return;
+            if (rasterOnly) SelectCreationTool();
             using (BeginFileImportUpdate())
             {
                 batch?.Commit(paths.Count == 1 ? "Importer un fichier" : $"Importer {paths.Count} fichiers", BeginFileImportUpdate);

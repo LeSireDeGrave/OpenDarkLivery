@@ -32,7 +32,7 @@ public partial class MainWindow
     {
         if (_viewModel?.Document is not Document { Livery: { } project } document)
         {
-            await ShowMessage("Préflight", "Ouvrez ou créez une livrée avec un template UV.");
+            await ShowMessage("Préflight", "Ouvrez ou créez une livrée avec un gabarit UV.");
             return;
         }
         EndInlineTextEditing();
@@ -109,7 +109,7 @@ public partial class MainWindow
         if (manualAms2 || manualRally || manualEvo || manualLmu)
             body.Children.Add(LiveryButton("Installation guidée", () => dialog.Close("guided")));
         body.Children.Add(LiveryLabel($"{profile.Name} · {vehicle.Label} ({vehicle.DisplayCategory}) · Sortie {width} × {height} px"));
-        body.Children.Add(LiveryLabel($"Template associé · {project.Template}"));
+        body.Children.Add(LiveryLabel($"{document.LiveryName} · Gabarit UV associé · {project.Template}"));
         body.Children.Add(LiveryLabel(profile.Status));
         if (profile.Id == "lmu")
         {
@@ -404,7 +404,7 @@ public partial class MainWindow
             evoTarget.Text = car != null ? $"Voiture sauvegardée · {car}"
                 : "Associez une sauvegarde compatible dans Options du jeu pour installer le paquet AC EVO.";
             if (evoRoot == null || car == null) return;
-            try { evoTarget.Text += $"\nDestination · {AceEvoDelivery.Inspect(evoRoot, document.OdlId, document.Title, car.Id).Destination}"; }
+            try { evoTarget.Text += $"\nDestination · {AceEvoDelivery.Inspect(evoRoot, document.OdlId, document.LiveryName, car.Id).Destination}"; }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 canInstall = false;
@@ -510,6 +510,7 @@ public partial class MainWindow
                     status.Text = warnings.Length == 0
                         ? "Prêt à exporter. Dimensions, ressources et règles du profil vérifiées. " + detail
                         : string.Join("\n", warnings) + "\nExport technique disponible.";
+                    if(document.Finishes!=null)status.Text+="\n"+FinishNotice(deliveryProject.Game);
                     export.IsEnabled = true;
                     batch.IsEnabled = batch.IsVisible;
                     zip.IsEnabled = evoNative || libreCorsaZip;
@@ -617,6 +618,7 @@ public partial class MainWindow
                 return;
             }
             if (action == null || paint == null) return;
+            (regions,materials)=await FinishOutput(document,deliveryProject,SelectedLiveryVariant(project,variant),regions,materials);
             if (action == "isolated")
             {
                 var destination = GuideDestination(document, deliveryProject, inlineAms2Root ?? installRoot);
@@ -626,7 +628,7 @@ public partial class MainWindow
                         ? libreCorsa.PackageFiles(project, paint, LibreCorsaDelivery.PackageId(document.OdlId))
                         : EncodeLivery(profile, deliveryProject, paint, regions, materials, bc3);
                     LiveryGuideTransfer.VerifyIsolated(deliveryProject, profile, destination.Root, destination.Destination,
-                        document.OdlId, document.Title, files);
+                        document.OdlId, document.LiveryName, files);
                     return true;
                 });
                 var detail = "Écriture et restauration vérifiées à partir des empreintes."
@@ -665,7 +667,7 @@ public partial class MainWindow
                         + UpdateGuideEvidence(document, key, log => log with { Export = new(DateTimeOffset.Now, zipPath) }));
                     return;
                 }
-                var name = AceEvoDelivery.Name(document.OdlId, document.Title);
+                var name = AceEvoDelivery.Name(document.OdlId, document.LiveryName);
                 var file = await StorageProvider.SaveFilePickerAsync(new()
                 {
                     Title = "Exporter un paquet AC EVO",
@@ -793,6 +795,7 @@ public partial class MainWindow
         if (errors.Count != 0) throw new InvalidDataException(string.Join("\n", errors));
         var label = "Variante-" + (position + 1).ToString("000");
         var identity = PackageIdentity(document, v);
+        (regions,materials)=await FinishOutput(document,project,v,regions,materials);
         return await Task.Run(() =>
         {
             Dictionary<string, byte[]> files;
@@ -1058,7 +1061,7 @@ public partial class MainWindow
             LeMansUltimateProfile => WorkshopCatalog.InstalledRoot(profile),
             _ => profile.DetectRoot()
         });
-        if (selectedRoot == null && root != null && !await ConfirmAsync("Installation détectée", root, "Utiliser ce dossier", 240)) root = null;
+        if (restoring && selectedRoot == null && root != null && !await ConfirmAsync("Installation détectée", root, "Utiliser ce dossier", 240)) root = null;
         root ??= await PickLiveryDirectory("Racine de " + profile.Name);
         if (root == null) return null;
         var destination = profile.Destination(root, project);
@@ -1103,7 +1106,7 @@ public partial class MainWindow
             errors.Add("La carte matériaux est absente, déverrouillée, altérée ou de dimensions incorrectes.");
         if (project.ProtectedLayer.HasValue && (overlay == null || !HasSize(overlay)))
             errors.Add("La protection est absente, déverrouillée, altérée ou de dimensions incorrectes.");
-        if (!IsLiveryPageAligned(document, project)) errors.Add("Le cadre 2D ne correspond plus aux dimensions du template UV.");
+        if (!IsLiveryPageAligned(document, project)) errors.Add("Le cadre 2D ne correspond plus aux dimensions du gabarit UV.");
         if (LiveryPaintLeaves(document, project, variant).OfType<ImageShape>().Any(image => image.AvailablePixels == null))
             errors.Add("Une ressource image liée est indisponible.");
         if (overlay != null && HasSize(overlay) && !ProtectedZonesCovered(project, overlay))
@@ -1267,7 +1270,7 @@ public partial class MainWindow
     internal byte[] CaptureLiveryPaint(Document document, LiveryProject project, ImagePixels? overlay, int width, int height,
         LiveryVariant? variant = null, bool preserveAlpha = false, Func<ILayer, IEnumerable<IShape>>? rootShapes = null,
         bool applyUvPadding = true, bool matchWorkingVisibility = false, Avalonia.PixelRect? previewArea = null,
-        Func<IShape, DocumentAffine?>? previewTransform = null, RasterDraft? rasterDraft = null)
+        Func<IShape, DocumentAffine?>? previewTransform = null, RasterDraft? rasterDraft = null, Guid? previewLayer = null)
     {
         // A hidden personal layer has not passed through the canvas since opening.
         // Resolve its text bounds before a clone computes its source group's pivot.
@@ -1295,7 +1298,7 @@ public partial class MainWindow
         var paintLayer = BasePaint.Pixels(document, project) != null ? project.Paint?.Layer : null;
         var scene = RasterExportScene.Capture(document, RasterExportScope.Document, [], null, copy => CreateShapeControl(copy, RenderText),
             includeLayer: layer => matchWorkingVisibility
-                ? layer.IsVisible && !project.IsStudioChannel(layer.Id)
+                ? (!previewLayer.HasValue || layer.Id==previewLayer) && layer.IsVisible && !project.IsStudioChannel(layer.Id)
                     && (layer.Id == paintLayer || ArtworkLayerRoles.ForLayer(document, layer) == ArtworkLayerRole.Decoration)
                 : (layer.Id == paintLayer && project.IsExportVisible(layer)) || ArtworkLayerRoles.IncludesPaintLayer(document, project, layer, variant),
             respectLayerVisibility: false, rootShapes: rootShapes,
@@ -1345,10 +1348,10 @@ public partial class MainWindow
     {
         if (_viewModel?.Document is not Document { Livery: { } project } document)
         {
-            await ShowMessage("Template et matériaux", "Ouvrez ou créez une livrée avec un template UV.");
+            await ShowMessage("Gabarit et matériaux", "Ouvrez ou créez une livrée avec un gabarit UV.");
             return;
         }
-        var dialog = LiveryDialog("Template et matériaux", out var body);
+        var dialog = LiveryDialog("Gabarit et matériaux", out var body);
         body.Children.Add(LiveryLabel($"{project.Template} · {project.Width} × {project.Height} px"));
         var ams2Vehicle = project.Game == "ams2" ? Ams2Vehicle.Find(project.Vehicle) : null;
         string? verifiedTemplate = null;
@@ -1365,7 +1368,7 @@ public partial class MainWindow
         region.IsVisible = lmu;
         overlay.IsVisible = lmu;
         var levels = project.Levels ?? LiveryLevels.Neutral;
-        var applyLevels = new CheckBox { Content = "Appliquer les niveaux RVB du template à la décoration", IsChecked = project.Levels != null,
+        var applyLevels = new CheckBox { Content = "Appliquer les niveaux RVB du gabarit à la décoration", IsChecked = project.Levels != null,
             IsVisible = lmu };
         body.Children.Add(applyLevels);
         static NumericUpDown Number(double value, decimal min, decimal max, decimal step = 1) =>
@@ -1386,11 +1389,11 @@ public partial class MainWindow
             IsChecked = project.LevelsPrepared, IsVisible = lmu || project.Game is "iracing" or "ams2" or "acr" or "ac",
             Content = LiveryLabel(project.Game switch
             {
-                "lmu" => "Niveaux et protections du template vérifiés. Le masque est exclu de la peinture.",
+                "lmu" => "Niveaux et protections du gabarit vérifiés. Le masque est exclu de la peinture.",
                 "ams2" => $"J’utilise l’atlas BODY de la {WorkshopCatalog.Resolve(project.Game, project.VehicleClass, project.Vehicle).Label}.",
                 "acr" => "J’utilise le guide Body de la voiture Rally sélectionnée.",
                 "ac" => "Le guide UV correspond à la voiture sélectionnée dans Assetto Corsa (2014).",
-                _ => "Le template iRacing utilise une peinture RGB sans canal alpha."
+                _ => "Le gabarit iRacing utilise une peinture RGB sans canal alpha."
             })
         };
         body.Children.Add(ready);
@@ -1398,17 +1401,17 @@ public partial class MainWindow
         if (ams2Vehicle != null && (Ams2Vehicle.TemplateOwner(project.Template) != ams2Vehicle.AtlasOwner
             || ams2Vehicle.Package != null && project.OfficialTemplateHash != ams2Vehicle.OfficialPsdHash))
         {
-            body.Children.Add(LiveryButton("Vérifier le template associé…", async () =>
+            body.Children.Add(LiveryButton("Vérifier le gabarit associé…", async () =>
             {
-                var files = new FilePickerFileType("Template BODY PSD ou PNG") { Patterns = ["*.psd", "*.png"] };
-                if (await PickWorkshopFile("Template BODY du véhicule", files) is not { } path) return;
+                var files = new FilePickerFileType("Gabarit BODY PSD ou PNG") { Patterns = ["*.psd", "*.png"] };
+                if (await PickWorkshopFile("Gabarit BODY du véhicule", files) is not { } path) return;
                 dialog.IsEnabled = false;
                 try
                 {
                     var vehicle = WorkshopCatalog.Resolve(project.Game, project.VehicleClass, project.Vehicle);
                     if (Ams2Vehicle.TemplateOwner(path) != ams2Vehicle.AtlasOwner)
                         throw new InvalidDataException(WorkshopCatalog.Ams2TemplateConflict(vehicle, path)
-                            ?? $"Choisissez le template BODY Reiza de la {vehicle.Label}.");
+                            ?? $"Choisissez le gabarit BODY Reiza de la {vehicle.Label}.");
                     var (guide, digest) = await Task.Run(() =>
                     {
                         using var source = File.OpenRead(path);
@@ -1478,7 +1481,7 @@ public partial class MainWindow
                         }
                         document.Livery = forward ? updated : project;
                     }
-                    document.History.Push(new LiveryEdit("Template et matériaux", () => Edit(true), () => Edit(false)));
+                    document.History.Push(new LiveryEdit("Gabarit et matériaux", () => Edit(true), () => Edit(false)));
                     RedrawShapes();
                 }
                 dialog.Close();

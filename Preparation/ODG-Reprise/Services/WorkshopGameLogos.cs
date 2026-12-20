@@ -10,6 +10,7 @@ internal static class WorkshopGameLogos
 {
     private const int MaxBytes = 8 * 1024 * 1024;
     private const int MaxEdge = 4096;
+    private static readonly System.Collections.Generic.Dictionary<(string,bool),(string Path,long Stamp,byte[] Png)> Cache = new();
 
     internal static string PathFor(string game, bool light)
     {
@@ -22,15 +23,23 @@ internal static class WorkshopGameLogos
     {
         try
         {
-            using var file = OpenBounded(PathFor(game, light));
+            var path=PathFor(game,light);
+            var stamp=File.GetLastWriteTimeUtc(path).Ticks;
+            lock(Cache)
+                if(Cache.TryGetValue((game,light),out var cached) && cached.Path==path && cached.Stamp==stamp)
+                    return new Bitmap(new MemoryStream(cached.Png,false));
+            using var file = OpenBounded(path);
             using var pixels = ReadPng(file);
             var bounds = VisibleBounds(pixels);
             using var cropped = new SKBitmap();
             if (!pixels.ExtractSubset(cropped, bounds)) return null;
-            using var png = cropped.Encode(SKEncodedImageFormat.Png, 100);
-            using var image = png.AsStream();
-            var width = Math.Max(1, 720 * bounds.Width / Math.Max(bounds.Width, bounds.Height));
-            return Bitmap.DecodeToWidth(image, Math.Min(bounds.Width, width));
+            var scale=Math.Min(1,Math.Min(612d/bounds.Width,168d/bounds.Height));
+            var info=new SKImageInfo(Math.Max(1,(int)Math.Round(bounds.Width*scale)),Math.Max(1,(int)Math.Round(bounds.Height*scale)));
+            using var small=cropped.Resize(info,new SKSamplingOptions(SKFilterMode.Linear));
+            using var png=small.Encode(SKEncodedImageFormat.Png,100);
+            var bytes=png.ToArray();
+            lock(Cache) Cache[(game,light)]=(path,stamp,bytes);
+            return new Bitmap(new MemoryStream(bytes,false));
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
             or ArgumentException or InvalidOperationException or NotSupportedException)

@@ -20,6 +20,7 @@ public partial class MainWindow
         var overview = new MenuItem { Name = "OpenCreationsMenu", Command = open, Classes = { "od-navigation" } };
         overview.Bind(MenuItem.HeaderProperty, new DynamicResourceExtension("Creations.Show"));
         CreationsMenu.Items.Add(overview);
+        CreationsMenu.Items.Add(new MenuItem{Header=PatternTitle,Command=new UiCommand(OpenPatterns)});
         foreach (var entry in _creationCatalog.Entries)
         {
             UiCommands.Register(entry.Id, entry.OpenCommand, WindowUx.Text(entry.NameResourceKey), WindowUx.Text("Creations.Title"));

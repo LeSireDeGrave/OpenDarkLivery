@@ -35,6 +35,7 @@ internal sealed class RepeatedSourceControl : Decorator
         Child = _owner;
     }
 
+    internal Core.DynamicArrayParameters? Recipe;
     internal int PreparedSourceCount => _sources.Count;
 
     internal void SetSources(IEnumerable<Control> controls)
@@ -74,6 +75,9 @@ internal sealed class RepeatedSourceControl : Decorator
         base.Render(context);
         for (long index = 0; index < _count; index++)
         {
+            var opacityFactor=Recipe?.Layout?.Opacity(index,Recipe)??1;
+            if(opacityFactor<=0)continue;
+            using var alpha=context.PushOpacity(opacityFactor);
             // Derive each position from its indices, never by cumulative translation.
             using (context.PushTransform(_placement(index) * Matrix.CreateTranslation(-_origin.X,-_origin.Y)))
             using (context.PushOpacity(_sourceEditing && index != 0 ? .4 : 1))
@@ -83,12 +87,12 @@ internal sealed class RepeatedSourceControl : Decorator
                 var left = double.IsFinite(Canvas.GetLeft(source)) ? Canvas.GetLeft(source) : 0;
                 var top = double.IsFinite(Canvas.GetTop(source)) ? Canvas.GetTop(source) : 0;
                 using (context.PushTransform(Matrix.CreateTranslation(left, top)))
-                    Paint(context, source, opacity);
+                    Paint(context, source, opacity,Recipe?.Layout is {} variation&&variation.Color(index) is int c&&c>=0?Brush.Parse(variation.Palette[c]):null);
             }
         }
     }
 
-    private static void Paint(DrawingContext context, Control control, double opacity)
+    private static void Paint(DrawingContext context, Control control, double opacity,IBrush? tint)
     {
         if (!control.IsVisible || opacity <= 0) return;
         var origin = control.RenderTransformOrigin.ToPixels(control.Bounds.Size);
@@ -98,10 +102,12 @@ internal sealed class RepeatedSourceControl : Decorator
         using (context.PushOpacity(opacity))
         using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = RenderOptions.GetBitmapInterpolationMode(control) }))
         {
-            control.Render(context);
+            if(tint!=null&&control is Avalonia.Controls.Shapes.Shape {Fill:not null,RenderedGeometry:{} path} shape)
+                context.DrawGeometry(tint,shape.Stroke==null?null:new Pen(shape.Stroke,shape.StrokeThickness),path);
+            else control.Render(context);
             foreach (var child in control.GetVisualChildren().OfType<Control>())
                 using (context.PushTransform(Matrix.CreateTranslation(child.Bounds.X, child.Bounds.Y)))
-                    Paint(context, child, child.Opacity);
+                    Paint(context, child, child.Opacity,tint);
         }
     }
 }

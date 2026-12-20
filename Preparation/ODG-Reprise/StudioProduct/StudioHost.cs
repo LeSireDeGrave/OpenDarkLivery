@@ -69,6 +69,14 @@ internal sealed class StudioHost(string key, Action<JsonElement> receive, Action
             view.Settings.AreHostObjectsAllowed = false;
             view.Settings.IsStatusBarEnabled = false;
             view.SetVirtualHostNameToFolderMapping("studio.odl.local", Studio007Start.Pack, CoreWebView2HostResourceAccessKind.DenyCors);
+            // WebView2 rejects junctions below a virtual host. Map only this vehicle's directory.
+            if (StudioRegistry.IsKey(key) && key is not ("formula" or "zhonghua"))
+            {
+                var root = new DirectoryInfo(Path.Combine(Studio007Start.Pack,"vehicles"));
+                var folder = Path.Combine(root.ResolveLinkTarget(true)?.FullName ?? root.FullName,key);
+                if(PersonalModel.IsPersonal(key))folder=Path.Combine(PersonalModel.Folder(key),"assets");
+                view.SetVirtualHostNameToFolderMapping("vehicle.odl.local",folder,CoreWebView2HostResourceAccessKind.Allow);
+            }
             string page = Origin+"index.html?car="+key;
             view.NavigationStarting += (_,e) => e.Cancel = e.Uri != page;
             view.NewWindowRequested += (_,e) => e.Handled = true;

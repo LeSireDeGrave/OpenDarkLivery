@@ -32,8 +32,9 @@ public partial class MainWindow
             var scope = Choice("RasterExportScope", new[] { "Document", "Sélection", "Calque" });
             var layer = Choice("RasterExportLayer", layers.Select(l => l.Name).ToArray(), Array.FindIndex(layers, l => l.Id == _viewModel.Document.ActiveLayer.Id));
             var format = Choice("RasterExportFormat", new[] { "PNG", "JPEG / JPG", "WebP" });
-            var preset = Choice("RasterExportDpiPreset", new[] { WindowUx.Text("Quality.Standard"), WindowUx.Text("Quality.Good"), WindowUx.Text("Quality.High"), WindowUx.Text("Quality.VeryHigh"), WindowUx.Text("Quality.Custom") }, 2);
-            var dpi = new NumericUpDown { Name = "RasterExportDpi", Minimum = 1, Maximum = 2400, Value = 300, Increment = 1, FormatString = "0.###" };
+            bool texture=layers.SelectMany(l=>l.Shapes).SelectMany(GroupHierarchy.Nodes).OfType<ImageShape>().Any(i=>i.SourceFormat==DocumentFormat.Dds);
+            var preset = Choice("RasterExportDpiPreset", new[] { WindowUx.Text("Quality.Standard"), WindowUx.Text("Quality.Good"), WindowUx.Text("Quality.High"), WindowUx.Text("Quality.VeryHigh"), WindowUx.Text("Quality.Custom") }, texture?0:2);
+            var dpi = new NumericUpDown { Name = "RasterExportDpi", Minimum = 1, Maximum = 2400, Value = texture?96:300, Increment = 1, FormatString = "0.###" };
             var background = Choice("RasterExportBackground", new[] { "Transparent", "Blanc", "Couleur" });
             var color = new CompactColorPickerControl { Name = "RasterExportColor", ColorHex = "#FFFFFF" }; color.SetCaption("Fond d'export");
             var quality = new NumericUpDown { Name = "RasterExportQuality", Minimum = 1, Maximum = 100, Value = RasterExportOptions.DefaultQuality };
@@ -66,7 +67,7 @@ public partial class MainWindow
                         notice.Text = WindowUx.Text("Export.JpegBackground");
                     }
                     else if (format.SelectedIndex != 1) notice.Text = "";
-                    options = new RasterExportOptions { Format = (RasterExportFormat)format.SelectedIndex,
+                    options = new RasterExportOptions { Format = (RasterExportFormat)format.SelectedIndex, TextureSurface=texture,
                         Dpi = (double)(dpi.Value ?? 0), Background = (RasterExportBackground)background.SelectedIndex,
                         BackgroundColor = VectorColor.Parse(color.ColorHex), Quality = (int)(quality.Value ?? 0) };
                     if (scene == null || capturedScope != scope.SelectedIndex || capturedLayer != layer.SelectedIndex)
@@ -105,7 +106,7 @@ public partial class MainWindow
             WindowUx.Prepare(dialog);
             if (!await dialog.ShowDialog<bool>(this) || scene == null) return;
             var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = "Exporter une image",
-                SuggestedFileName = "dessin" + options.Extension, DefaultExtension = options.Extension[1..], ShowOverwritePrompt = true,
+                SuggestedFileName = "dessin" + options.Extension, DefaultExtension = options.Extension[1..], ShowOverwritePrompt = false,
                 FileTypeChoices = new[] { new FilePickerFileType(options.Format.ToString()) { Patterns = options.Format == RasterExportFormat.Jpeg
                     ? new[] { "*.jpg", "*.jpeg" } : new[] { "*" + options.Extension } } } });
             if (file == null) return;
@@ -114,10 +115,10 @@ public partial class MainWindow
             if (!extension.Equals(options.Extension, StringComparison.OrdinalIgnoreCase) && !(options.Format == RasterExportFormat.Jpeg && extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase)))
             {
                 path += options.Extension;
-                // The native picker only confirmed its original path, not this completed filename.
-                if (File.Exists(path) && !await ConfirmAsync("Remplacer l'image ?", $"Le fichier existe déjà :\n{path}", "Remplacer", 240)) return;
             }
-            scene.Write(path, options);
+            var replace=File.Exists(path);
+            if (replace && !await ConfirmOdlOverwrite(path)) return;
+            scene.Write(path, options,replace);
         }
         catch (Exception ex) { await ShowMessage("Erreur d'export image", ex.Message); }
     }

@@ -53,7 +53,9 @@ public sealed class ShapeVisualStyle
     public bool FillEnabled { get; set; }
     private VectorColor _fillColor = VectorColor.Black;
     internal event Action<VectorColor>? FillColorAssigned;
-    public VectorColor FillColor { get => _fillColor; set { _fillColor = value; FillColorAssigned?.Invoke(value); } }
+    public PatternRecipe? Pattern {get;set;}
+    internal InkKey? FillKey { get; set; }
+    public VectorColor FillColor { get => _fillColor; set { FillKey=null; _fillColor = value; FillColorAssigned?.Invoke(value); } }
     public GradientFill? FillGradient { get; set; }
     public StainedGlassFill? StainedGlass { get; set; }
     public FillKind FillKind => !FillEnabled ? FillKind.None : StainedGlass != null ? FillKind.StainedGlass : FillGradient?.Kind ?? FillKind.Solid;
@@ -67,7 +69,7 @@ public sealed class ShapeVisualStyle
     public ShapeVisualStyle Clone() => new()
     {
         Stroke = Stroke.Clone(), FillEnabled = FillEnabled,
-        FillColor = FillColor, FillGradient = FillGradient, StainedGlass = StainedGlass, Opacity = Opacity, Shadow = Shadow
+        FillColor = FillColor, FillKey=FillKey, Pattern=Pattern, FillGradient = FillGradient, StainedGlass = StainedGlass, Opacity = Opacity, Shadow = Shadow
     };
 
     public void Validate()

@@ -54,7 +54,7 @@ public partial class MainWindow
         return switchToManual && project != null ? new(root, Variant()?.Name) : null;
 
         LiveryVariant? Variant() => project == null ? null : SelectedLiveryVariant(project, selector!);
-        string Title() => source?.Name ?? Variant()?.Name ?? document?.Title ?? "Showroom LMU";
+        string Title() => source?.Name ?? Variant()?.Name ?? document?.LiveryName ?? "Showroom LMU";
         string Destination() => Showroom(root ?? throw new IOException("LMU introuvable. Utilisez le mode manuel."));
         void Current()
         {
@@ -190,7 +190,8 @@ public partial class MainWindow
                     try { key = LiveryGuideJournal.Key(document); } catch (InvalidDataException) { }
                 var errors = PrepareLiveryPaint(document,project,profile,Variant(),out var paint,out var regions);
                 if (errors.Count != 0 || paint == null || regions == null) throw new IOException(string.Join("\n",errors));
-                files = await RunLiveryIo(() => profile.Encode(project with { LmuShowroomFormat = false },paint,regions));
+                var output=await FinishOutput(document,project,Variant(),regions,null);
+                files = await RunLiveryIo(() => profile.Encode(project with { LmuShowroomFormat = false },paint,output.Regions));
                 await CheckInstallationInSandbox(document,project,profile,root,destination,files,key);
             }
             else if (item != null && package != null)
@@ -210,10 +211,11 @@ public partial class MainWindow
             page.Vehicle.Text += "  ·  " + selected.Car.Label;
             var replace = before.Values.Any(hash => hash != null);
             content.Children.Add(WorkshopHeading(replace ? "Mettre à jour le showroom ?" : "Installer ma livrée ?",18));
+            if(document?.Finishes!=null)content.Children.Add(LiveryLabel(FinishNotice("lmu")));
             content.Children.Add(Ams2Page.Line("car",LiveryLabel($"{title}\n{selected}"),Image(preview)));
             var description = destination + "\n" + LiveryGuideTransfer.Describe(Pair,before);
             page.Details(LiveryLabel(description));
-            if (manual) content.Children.Add(LiveryLabel(description));
+            content.Children.Add(DeliveryDestination(destination));
             if (replace) content.Children.Add(Ams2Page.Line("shield",LiveryLabel("La paire actuelle sera sauvegardée avant son remplacement.")));
             content.Children.Add(LiveryLabel("Installation locale uniquement. La publication en ligne est une démarche distincte dans LMU."));
             Confirm(replace ? "Mettre à jour ma livrée" : "Installer ma livrée", async () =>

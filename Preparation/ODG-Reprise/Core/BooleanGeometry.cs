@@ -249,7 +249,7 @@ public static partial class BooleanGeometry
         IShape result = contours.Count == 1 ? (IShape)contours[0] : new CompoundPathShape(contours);
         result.Name = styleSource.Name + " — booléen";
         result.VisualStyle.FillEnabled = styleSource.VisualStyle.FillEnabled;
-        result.VisualStyle.FillColor = styleSource.VisualStyle.FillColor; result.VisualStyle.FillGradient = styleSource.VisualStyle.FillGradient;
+        result.VisualStyle.FillColor = styleSource.VisualStyle.FillColor;result.VisualStyle.FillKey=styleSource.VisualStyle.FillKey; result.VisualStyle.FillGradient = styleSource.VisualStyle.FillGradient;
         result.VisualStyle.Opacity = styleSource.VisualStyle.Opacity;
         result.VisualStyle.Stroke = styleSource.VisualStyle.Stroke.Clone();
         return result;

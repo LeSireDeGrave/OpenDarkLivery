@@ -160,8 +160,8 @@ public static class PersistenceValidation
 
         var documentNodes = formatVersion >= 7 ? data.Layers.SelectMany(l => l.Nodes ?? new()).SelectMany(DescendantNodes).ToArray() : Array.Empty<DocumentNodeData>();
         var sources = documentNodes.Where(n => n.Clone == null && (n.Group == null ||
-            formatVersion >= DocumentData.VectorGroupFormatVersion && n.Group.Array == null &&
-            !DescendantNodes(n).Any(c => c.Clone != null || c.Group?.Array != null)))
+            formatVersion >= DocumentData.VectorGroupFormatVersion &&
+            !DescendantNodes(n).Any(c => c.Clone != null || c!=n && c.Group?.Array != null)))
             .Select(n => n.Shape?.Id ?? n.Path?.Id ?? n.Text?.Id ?? n.Image?.Geometry?.Id ?? n.VectorMaster?.Geometry?.Id ?? n.Group?.Id ?? Guid.Empty).ToHashSet();
         foreach (var clone in documentNodes.Where(n => n.Clone != null).Select(n => n.Clone!))
             if (!sources.Contains(clone.SourceId) || clone.Id == clone.SourceId)

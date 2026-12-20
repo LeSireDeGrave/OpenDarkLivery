@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using SkiaSharp;
+
+namespace OpenDarkLivery.Candidate.Services;
+
+internal sealed record UvFile(string Path,long Stamp,long Length,string Hash,int Width,int Height);
+internal sealed record UvLibrary(string[] Sources,UvFile[] Items,string[] Favorites)
+{
+    private static readonly object Gate=new();
+    private static string Store=>Path.Combine(CandidatePaths.DataDirectory,"uv-library-v1.json");
+    private static UvLibrary Read()=>File.Exists(Store)
+        ?JsonSerializer.Deserialize<UvLibrary>(File.ReadAllBytes(Store))??throw new InvalidDataException("Index UV invalide.")
+        :new([],[],[]);
+    private void Save()
+    {
+        Directory.CreateDirectory(CandidatePaths.DataDirectory);
+        var temp=Store+"."+Guid.NewGuid().ToString("N");
+        try{File.WriteAllBytes(temp,JsonSerializer.SerializeToUtf8Bytes(this));File.Move(temp,Store,true);}
+        finally{if(File.Exists(temp))File.Delete(temp);}
+    }
+    internal static void Star(string hash,bool on)
+    {
+        lock(Gate)
+        {
+            var data=Read();
+            var favorites=data.Favorites.ToHashSet();
+            if(on)favorites.Add(hash);else favorites.Remove(hash);
+            (data with{Favorites=favorites.ToArray()}).Save();
+        }
+    }
+    internal static string[] AvailablePng()
+    {
+        lock(Gate)return Read().Items.Where(i=>i.Width==i.Height && i.Width>0 &&
+            i.Path.EndsWith(".png",StringComparison.OrdinalIgnoreCase) && File.Exists(i.Path))
+            .DistinctBy(i=>i.Hash).Select(i=>i.Path).ToArray();
+    }
+    internal static UvLibrary Scan(IEnumerable<string> paths,IEnumerable<string> known)
+    {
+        lock(Gate)
+        {
+            var data=Read();
+            var comparer=StringComparer.OrdinalIgnoreCase;
+            var sources=data.Sources.Concat(paths).Distinct(comparer).ToArray();
+            var items=data.Items.ToDictionary(i=>i.Path,comparer);
+            var seen=new HashSet<string>(comparer);
+            void Add(string path)
+            {
+                if(!seen.Add(path)||Path.GetExtension(path).ToLowerInvariant() is not (".png" or ".psd" or ".xcf"))return;
+                try
+                {
+                    var file=new FileInfo(path);
+                    if(!file.Exists)return;
+                    var stamp=file.LastWriteTimeUtc.Ticks;
+                    if(items.TryGetValue(path,out var old)&&old.Stamp==stamp&&old.Length==file.Length)return;
+                    var asset=WorkshopAsset.Read(path,"Personnel");
+                    using var codec=SKCodec.Create(path);
+                    items[path]=new(path,stamp,file.Length,asset.Sha256,codec?.Info.Width??0,codec?.Info.Height??0);
+                }
+                catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException)
+                {System.Diagnostics.Trace.TraceWarning("Gabarit inaccessible. {0}",e.Message);}
+            }
+            foreach(var path in known.Concat(sources))
+            {
+                if(!Directory.Exists(path)){Add(path);continue;}
+                foreach(var file in Directory.EnumerateFiles(path,"*",new EnumerationOptions{RecurseSubdirectories=true,
+                    IgnoreInaccessible=true,AttributesToSkip=FileAttributes.ReparsePoint}))Add(file);
+            }
+            var result=new UvLibrary(sources,items.Values.ToArray(),data.Favorites);
+            if(!data.Sources.SequenceEqual(sources)||!data.Items.SequenceEqual(result.Items))result.Save();
+            return result;
+        }
+    }
+}

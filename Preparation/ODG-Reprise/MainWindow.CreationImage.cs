@@ -22,17 +22,19 @@ public partial class MainWindow
         {
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "Choisir une image pour la livrée",
+                Title = "Choisir les images pour la livrée", AllowMultiple = true,
                 FileTypeFilter = [new FilePickerFileType("Images")
                     { Patterns = new RasterImporter().SupportedExtensions.Select(extension => "*" + extension).ToArray() }]
             });
             if (files.Count == 0) return;
-            if (files[0].TryGetLocalPath() is not { } path)
+            var paths=files.Select(file=>file.TryGetLocalPath()).OfType<string>().ToArray();
+            if (paths.Length!=files.Count)
             {
                 CreationHint("Choisissez une image enregistrée sur cet ordinateur.");
                 return;
             }
-            await PrepareCreationImageAsync(path, id);
+            if (_viewModel?.Document is Document current && current.OdlId==id && !IsFinalArtworkPreview)
+                await ImportFilesAsync(paths,atomicBatch:true);
         }
         catch (Exception error)
         {

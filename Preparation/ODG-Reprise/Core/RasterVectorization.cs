@@ -215,6 +215,9 @@ internal static class RasterVectorization
     }
 
     internal static string[] DominantColors(ImagePixels image, int count, CancellationToken token)
+        => DominantShares(image,count,token).Select(x=>x.Hex).ToArray();
+
+    internal static (string Hex,long Count)[] DominantShares(ImagePixels image,int count,CancellationToken token)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
         var pixelCount = checked(image.Width * image.Height);
@@ -224,7 +227,7 @@ internal static class RasterVectorization
             false, token, new VectorizationMetrics(), false, populations);
         return colors.Select((color, index) => (Color: color, Population: populations[index]))
             .Where(item => item.Population > 0).OrderByDescending(item => item.Population)
-            .Select(item => item.Color.ToHex()).Distinct().ToArray();
+            .GroupBy(item=>item.Color.ToHex()).Select(g=>(g.Key,g.Sum(x=>x.Population))).ToArray();
     }
 
     internal static VectorizationResult Calculate(int width, int height, ReadOnlySpan<byte> rgba,

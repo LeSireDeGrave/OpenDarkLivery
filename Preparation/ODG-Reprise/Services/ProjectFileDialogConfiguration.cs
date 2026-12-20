@@ -23,9 +23,9 @@ public static class ProjectFileDialogConfiguration
         Patterns = new[] { "*.svg", "*.SVG" },
         MimeTypes = new[] { "image/svg+xml" }
     };
-    public static FilePickerFileType RasterFiles { get; } = new("Images PNG, JPEG, BMP, WebP")
+    public static FilePickerFileType RasterFiles { get; } = new("Images PNG, JPEG, BMP, WebP, DDS")
     {
-        Patterns = new[] { "*.png", "*.PNG", "*.jpg", "*.JPG", "*.jpeg", "*.JPEG", "*.bmp", "*.BMP", "*.webp", "*.WEBP" },
+        Patterns = new[] { "*.png", "*.PNG", "*.jpg", "*.JPG", "*.jpeg", "*.JPEG", "*.bmp", "*.BMP", "*.webp", "*.WEBP", "*.dds", "*.DDS" },
         MimeTypes = new[] { "image/png", "image/jpeg", "image/bmp", "image/webp" }
     };
     public static FilePickerFileType PdfFiles { get; } = new("Documents PDF (*.pdf)")

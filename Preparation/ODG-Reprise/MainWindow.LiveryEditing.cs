@@ -67,7 +67,7 @@ public partial class MainWindow
     {
         if (_viewModel?.Document is not Document { Livery: { } project } document || project.Zones.Length < 2)
         {
-            await ShowMessage("Placement symétrique", "Définissez les deux zones de carrosserie dans le template UV.");
+            await ShowMessage("Placement symétrique", "Définissez les deux zones de carrosserie dans le gabarit UV.");
             return;
         }
         var dialog = LiveryDialog("Placement entre zones symétriques", out var body);
@@ -125,7 +125,7 @@ public partial class MainWindow
                 try
                 {
                     if (document.Livery != project || !IsLiveryPageAligned(document, project) || !CanEditSelection(ShapeEditingLocks.Position))
-                        throw new InvalidOperationException("Sélectionnez un objet déplaçable sur le template UV.");
+                        throw new InvalidOperationException("Sélectionnez un objet déplaçable sur le gabarit UV.");
                     var (pair, from, to) = ReadPair(requireConfirmed: false);
                     var shapes = _selectionService.GetSelectedShapes().ToArray();
                     var (dx, dy) = Displacement(shapes, pair, from, to);
@@ -186,7 +186,7 @@ public partial class MainWindow
                 if (move)
                 {
                     if (!IsLiveryPageAligned(document, project) || !CanEditSelection(ShapeEditingLocks.Position))
-                        throw new InvalidOperationException("Sélectionnez un objet déplaçable sur le template UV.");
+                        throw new InvalidOperationException("Sélectionnez un objet déplaçable sur le gabarit UV.");
                     var shapes = _selectionService.GetSelectedShapes().ToArray();
                     var (dx, dy) = Displacement(shapes, pair, from, to);
                     MoveLiverySelection(shapes, dx, dy, "Placement symétrique");
@@ -214,7 +214,7 @@ public partial class MainWindow
     {
         if (_viewModel?.Document is not Document { Livery: { } project } document)
         {
-            await ShowMessage("Zones UV", "Ouvrez ou créez une livrée avec un template UV.");
+            await ShowMessage("Zones UV", "Ouvrez ou créez une livrée avec un gabarit UV.");
             return;
         }
         var dialog = LiveryDialog("Zones de carrosserie", out var body);

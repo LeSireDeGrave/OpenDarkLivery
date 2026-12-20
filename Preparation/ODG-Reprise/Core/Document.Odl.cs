@@ -11,6 +11,8 @@ public sealed partial class Document
 {
     internal Guid OdlId { get; private set; } = Guid.NewGuid();
     internal LiveryProject? Livery { get; set; }
+    internal FinishSet? Finishes { get; set; }
+    internal string LiveryName => string.IsNullOrWhiteSpace(Livery?.Identity?.Name) ? Title : Livery.Identity.Name.Trim();
     internal OdlAttachment? PortableModel { get; set; }
     internal OdlAttachment? EmbeddedUvProfile { get; set; }
     internal StudioAtlases? StudioAtlases { get; set; }
@@ -37,6 +39,7 @@ public sealed partial class Document
         _modified = prepared.Modified;
         OdlId = prepared.OdlId;
         Livery = prepared.Livery;
+        Finishes = prepared.Finishes; GlobalColors=prepared.GlobalColors; InkWarning=prepared.InkWarning;
 #if ODL_INTEGRATION_007B
         Links007B = prepared.Links007B;
 #endif

@@ -129,6 +129,9 @@ internal sealed record LiveryLayerSettings(Guid Layer, double Opacity = 1, bool?
 
 internal sealed record LibreCorsaCredit(string Name, string Author, string License);
 
+internal sealed record LiveryIdentity(int Version,string Name,string Author,string Team,string Number,
+    string Description,string Release,string? Thumbnail);
+
 internal sealed record LiveryProject(string Game, string Vehicle, string VehicleClass, string Template, int Width, int Height,
     Guid GuideLayer, Guid? RegionLayer, Guid? ProtectedLayer, bool LevelsPrepared,
     LiveryZone[] Zones, LiveryModel? Model, LiveryVariant[] Variants, string GuideHash,
@@ -157,7 +160,9 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     Ams2SlotObservation? Ams2ObservedSlot = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    string? OfficialTemplateHash = null)
+    string? OfficialTemplateHash = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    LiveryIdentity? Identity = null)
 {
     internal bool IsTechnical(Guid id) => id == GuideLayer || id == RegionLayer || id == ProtectedLayer
         || UvCoverage?.Layer == id || TemplateLayers?.Contains(id) == true;

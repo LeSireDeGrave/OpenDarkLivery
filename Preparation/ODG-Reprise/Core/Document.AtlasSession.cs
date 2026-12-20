@@ -10,10 +10,10 @@ public sealed partial class Document
 {
     internal sealed record AtlasEditor(ILayer[] Layers, Guid ActiveLayer, ShapeBounds Bounds, WorkspaceGuide[] Guides,
         LiveryProject Livery, Dictionary<string, byte[]> Images, Dictionary<Guid, OdlOriginalImage> Objects,
-        History.AtlasState History);
+        History.AtlasState History, FinishSet? Finishes, GlobalInk[] Colors);
 
     internal AtlasEditor HoldAtlasEditor() => new(Layers.ToArray(), ActiveLayerId, PageBounds, Guides.ToArray(),
-        Livery!, OdlOriginalImages, OdlOriginalImageObjects, ((History)History).CaptureAtlasState());
+        Livery!, OdlOriginalImages, OdlOriginalImageObjects, ((History)History).CaptureAtlasState(),Finishes,GlobalColors);
 
     internal static Document StageAtlasEditor(AtlasEditor state)
     {
@@ -24,6 +24,7 @@ public sealed partial class Document
         stage.ActiveLayerId = state.ActiveLayer;
         stage.PageBounds = state.Bounds;
         stage.Livery = state.Livery;
+        stage.Finishes = state.Finishes;stage.GlobalColors=state.Colors;
         stage.OdlOriginalImages = state.Images;
         stage.OdlOriginalImageObjects = state.Objects;
         return stage;

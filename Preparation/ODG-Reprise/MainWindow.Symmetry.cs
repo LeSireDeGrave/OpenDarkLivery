@@ -68,7 +68,7 @@ public partial class MainWindow
         EndColorTool();
         if (_viewModel == null) return;
         var source = existing ? (_selectionService.GetSelectedShapes() is [var selected] ? selected as ITypedPathShape : null) : null;
-        if (existing && source == null) { _ = ShowMessage("Symétrie assistée", "Sélectionnez un seul chemin pour l’utiliser comme moitié."); return; }
+        if (existing && source == null) { _ = ShowMessage("Dessin symétrique", "Sélectionnez un seul chemin pour l’utiliser comme moitié."); return; }
         EndInlineTextEditing();
         if (_pathNodeEditing != null) ExitPathEditing();
         CancelPathCreation();
@@ -83,7 +83,7 @@ public partial class MainWindow
                 new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension(existing ? "Symmetry.Replace" : "Window.Symmetry"));
             CanvasViewport.InteractionSurface.Focus(); RefreshSymmetry();
         }
-        catch (ContourToolException e) { _ = ShowMessage("Symétrie assistée", e.Message); }
+        catch (ContourToolException e) { _ = ShowMessage("Dessin symétrique", e.Message); }
     }
     private void CancelSymmetry()
     {

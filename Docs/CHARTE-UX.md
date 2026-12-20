@@ -22,6 +22,15 @@ Un changement d’onglet conserve le cadrage, la sélection et l’historique. P
 
 Le lot ODL-UX-ATELIER-CLOSE-001 applique la même protection à la croix d’onglet, à **Ctrl+W**, au menu de fermeture du projet et à la barre d’état. Une annulation ou un échec d’enregistrement laisse le document ouvert. La fermeture du dernier atelier affiche l’accueil sans créer de projet à enregistrer. L’arrêt de l’application exige une action explicite.
 
+## Guides et symétrie dans l’atelier UV
+
+- Le clic droit sur un guide permet de le renommer, de le verrouiller ou le déverrouiller, de le supprimer et de le désigner comme axe. **Revenir au mode alignement** retire ce rôle. Le guide choisi porte un trait d’accent tiret-point et le libellé **Axe de symétrie** suivi de son nom. Les autres guides servent à l’alignement.
+- Sélectionner les objets puis ouvrir **Duplication symétrique…** depuis l’axe. Choisir le côté source. Le centre de chaque objet admissible est reporté à la même distance de l’autre côté du guide. **Conserver l’orientation**, **Retourner en miroir** et **Tourner de 180°** règlent le contenu séparément. Le canevas affiche l’aperçu jusqu’à l’application ou l’annulation.
+- La duplication ponctuelle crée des copies indépendantes. La **Symétrie active** crée des copies liées qui suivent le contenu et le placement de la source autour de l’axe choisi lors de la création. Utiliser les poignées ou **Propriétés** pour décaler, faire pivoter ou redimensionner la copie liée. Ses corrections restent en place après une modification de la source et à la réouverture.
+- Dans **Calques**, l’icône de chaîne et son infobulle identifient le clone et indiquent sa source. **Réinitialiser la symétrie** efface les corrections de la copie et conserve le lien. **Rompre le lien** fige le résultat en objet indépendant.
+- En peinture UV, la symétrie active reflète les pixels du côté source pour le pinceau, l’aérographe, la gomme, le doigt, le pot et le dégradé. Les limites de la sélection et les masques de peinture s’appliquent aux deux côtés. Le geste se lance du côté source.
+- Les noms, positions, verrous, réglages et axe appartiennent au projet de l’atelier. Les commandes de guide et l’application des copies passent par l’historique de cet atelier. Les réglages suivent le projet enregistré en ODL V6.
+
 ## Accueil
 
 - Trois grandes cartes d’origine avec leurs descriptions complètes, leurs

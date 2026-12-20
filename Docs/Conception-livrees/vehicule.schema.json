@@ -1,0 +1,297 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fiche véhicule ODL, version 1",
+  "type": "object",
+  "required": [
+    "version",
+    "vehicule",
+    "simulateur",
+    "famille",
+    "atlas",
+    "observations"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "vehicule": {
+      "type": "string",
+      "minLength": 1
+    },
+    "simulateur": {
+      "type": "string",
+      "minLength": 1
+    },
+    "famille": {
+      "type": "string",
+      "minLength": 1
+    },
+    "atlas": {
+      "type": "object",
+      "required": [
+        "largeur",
+        "hauteur",
+        "unite",
+        "origine",
+        "axes",
+        "reference"
+      ],
+      "properties": {
+        "largeur": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "hauteur": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "unite": {
+          "const": "px"
+        },
+        "origine": {
+          "const": "haut-gauche"
+        },
+        "axes": {
+          "const": "x-droite y-bas"
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "observations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/observation"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "properties": {
+              "theme": {
+                "const": "surface-peinte"
+              }
+            },
+            "required": [
+              "theme"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "properties": {
+              "theme": {
+                "const": "coordonnees-uv"
+              }
+            },
+            "required": [
+              "theme"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "properties": {
+              "theme": {
+                "const": "publicite"
+              }
+            },
+            "required": [
+              "theme"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "properties": {
+              "theme": {
+                "const": "prise-air"
+              }
+            },
+            "required": [
+              "theme"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "properties": {
+              "theme": {
+                "const": "poignee"
+              }
+            },
+            "required": [
+              "theme"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "properties": {
+              "theme": {
+                "const": "raccord"
+              }
+            },
+            "required": [
+              "theme"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "properties": {
+              "theme": {
+                "const": "protection"
+              }
+            },
+            "required": [
+              "theme"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "properties": {
+              "theme": {
+                "const": "deformation"
+              }
+            },
+            "required": [
+              "theme"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "properties": {
+              "theme": {
+                "const": "orientation"
+              }
+            },
+            "required": [
+              "theme"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "properties": {
+              "theme": {
+                "const": "symetrie"
+              }
+            },
+            "required": [
+              "theme"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "properties": {
+              "theme": {
+                "const": "materiau"
+              }
+            },
+            "required": [
+              "theme"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "properties": {
+              "theme": {
+                "const": "exclusion"
+              }
+            },
+            "required": [
+              "theme"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "point": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "observation": {
+      "type": "object",
+      "required": [
+        "id",
+        "theme",
+        "zone",
+        "etat",
+        "constat"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "theme": {
+          "type": "string",
+          "minLength": 1
+        },
+        "zone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "etat": {
+          "enum": [
+            "mesure",
+            "estime",
+            "non-qualifie"
+          ]
+        },
+        "constat": {
+          "type": "string",
+          "minLength": 1
+        },
+        "preuves": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "polygone_px": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "$ref": "#/$defs/point"
+          }
+        },
+        "reference_uv": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "if": {
+        "properties": {
+          "etat": {
+            "enum": [
+              "mesure",
+              "estime"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "preuves"
+        ]
+      }
+    }
+  }
+}

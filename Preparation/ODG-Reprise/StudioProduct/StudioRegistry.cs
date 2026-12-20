@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 namespace OpenDarkLivery.Candidate;
 
 internal sealed record StudioVehicle(string Key, string Game, string Simulator, string NativeId,
-    string Label, string Manufacturer, int? Year, string Provenance, string? Folder)
+    string Label, string Manufacturer, int? Year, string Provenance, string? Folder, bool Standalone=false)
 {
     internal string Asset(string name)
     {
@@ -30,51 +30,111 @@ internal static class StudioRegistry
             "Formula K","Kunos",null,"SDK local",null)
     ];
 
-    internal static IEnumerable<StudioVehicle> Entries
+    private static readonly string Root=Path.Combine(Studio007Start.Pack,"vehicles");
+    private static readonly string[] Metadata=["vehicle.json","profile.json","catalogue.json"];
+    private sealed record Cached(StudioVehicle Vehicle,long[] Stamps);
+    private static volatile StudioVehicle[]? snapshot;
+    private static readonly object Gate=new();
+    private static System.Threading.Tasks.Task? refresh;
+    internal static IEnumerable<StudioVehicle> Entries => snapshot ?? BuiltIn;
+
+    // The catalog is only a discovery aid. Never accept its paths or use it to authorize editing.
+    internal static System.Threading.Tasks.Task EnsureIndex(bool force=false)
     {
-        get
+        lock(Gate)
         {
-            if (!File.Exists(Path.Combine(Studio007Start.Pack,"profiles.json"))) yield break;
-            foreach (var known in BuiltIn) yield return known;
-            var root = Path.Combine(Studio007Start.Pack, "vehicles");
-            if (!Directory.Exists(root)) yield break;
-            var used = BuiltIn.Select(e => (e.Game,e.NativeId)).ToHashSet();
-            used.Add(("ac","formula_k"));
-            foreach (var folder in Directory.EnumerateDirectories(root).Order(StringComparer.Ordinal))
-            {
-                var key = Path.GetFileName(folder);
-                if (!IsKey(key) || BuiltIn.Any(e => e.Key == key)) continue;
-                StudioVehicle? entry = null;
-                try
-                {
-                    if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0) continue;
-                    var record = Read(Path.Combine(folder, "vehicle.json"));
-                    string Value(string option) => record.GetProperty(option).GetString() ?? "";
-                    if (record.GetProperty("version").GetInt32() != 1 || Value("compatibility") != "qualified") continue;
-                    var candidate = new StudioVehicle(key,Value("game"),Value("simulator"),Value("nativeId"),
-                        Value("label"),Value("manufacturer"),null,Value("provenance"),folder);
-                    if (new[] { candidate.Game,candidate.Simulator,candidate.NativeId,candidate.Label,
-                            candidate.Manufacturer,candidate.Provenance }.Any(string.IsNullOrWhiteSpace))
-                        continue;
-                    var profile = ReadProfile(candidate);
-                    if (!JsonElement.DeepEquals(profile, ReadCatalog(candidate).GetProperty("profile"))) continue;
-                    foreach (var option in new[] {"mesh","texture"})
-                        if (!File.Exists(Path.Combine(Studio007Start.Pack,candidate.Asset(profile.GetProperty(option).GetString()!))))
-                            throw new InvalidDataException("Ressource du profil absente");
-                    if (used.Add((candidate.Game.ToLowerInvariant(),candidate.NativeId.ToLowerInvariant()))) entry=candidate;
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or
-                    InvalidOperationException or KeyNotFoundException or ArgumentException)
-                {
-                    System.Diagnostics.Trace.TraceWarning("Profil Studio {0} ignoré · {1}",key,ex.Message);
-                }
-                if (entry is not null) yield return entry;
-            }
+            if(refresh==null || force && refresh.IsCompleted)
+                refresh=System.Threading.Tasks.Task.Run(BuildIndex);
+            return refresh;
         }
     }
 
+    private static bool Recoverable(Exception ex)=>ex is IOException or UnauthorizedAccessException or
+        JsonException or InvalidOperationException or KeyNotFoundException or ArgumentException or InvalidDataException;
+
+    private static void BuildIndex()
+    {
+        var timing=WorkshopTiming.Begin("studio-index");
+        var result=new List<StudioVehicle>(BuiltIn);
+        var path=Path.Combine(Studio007Start.State,"studio-index-v2.json");
+        var previous=new Dictionary<string,Cached>();
+        var next=new Dictionary<string,Cached>();
+        var hits=0;
+        try
+        {
+            if(File.Exists(path))previous=JsonSerializer.Deserialize<Dictionary<string,Cached>>(File.ReadAllBytes(path))??new();
+        }
+        catch(Exception ex) when(Recoverable(ex)){System.Diagnostics.Trace.TraceWarning("Index Studio illisible. {0}",ex.Message);}
+        timing?.Mark("cache");
+        var used=BuiltIn.Select(e=>(e.Game,e.NativeId)).ToHashSet();
+        used.Add(("ac","formula_k"));
+        try
+        {
+            if(Directory.Exists(Root))
+            foreach(var folder in Directory.EnumerateDirectories(Root).Order(StringComparer.Ordinal))
+            {
+                var key=Path.GetFileName(folder);
+                if(!IsKey(key)||BuiltIn.Any(e=>e.Key==key))continue;
+                try
+                {
+                    if((File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0)continue;
+                    var stamps=Metadata.Select(name=>File.GetLastWriteTimeUtc(Path.Combine(folder,name)).Ticks).ToArray();
+                    StudioVehicle? entry;
+                    if(previous.TryGetValue(key,out var item) && item is {Vehicle:{ } cached,Stamps:not null}
+                       && cached.Key==key && cached.Folder==folder && item.Stamps.SequenceEqual(stamps)
+                       && !string.IsNullOrEmpty(cached.NativeId) && !string.IsNullOrEmpty(cached.Game))
+                    {
+                        entry=cached;
+                        hits++;
+                    }
+                    else
+                    {
+                        entry=Find(key);
+                        if(entry==null)continue;
+                        var profile=ReadProfile(entry);
+                        if(!JsonElement.DeepEquals(profile,ReadCatalog(entry).GetProperty("profile")))continue;
+                        if(!new[]{"mesh","texture"}.All(option=>File.Exists(Path.Combine(Studio007Start.Pack,
+                            entry.Asset(profile.GetProperty(option).GetString()!)))))continue;
+                    }
+                    next[key]=new(entry,stamps);
+                    if(used.Add((entry.Game.ToLowerInvariant(),entry.NativeId.ToLowerInvariant())))result.Add(entry);
+                }
+                catch(Exception ex) when(Recoverable(ex)){System.Diagnostics.Trace.TraceWarning("Profil Studio {0} ignore. {1}",key,ex.Message);}
+            }
+            snapshot=result.ToArray();
+            timing?.Mark("indexed");
+            if(next.Count!=previous.Count || hits!=next.Count)
+            {
+                Directory.CreateDirectory(Studio007Start.State);
+                var temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+                try { File.WriteAllBytes(temp,JsonSerializer.SerializeToUtf8Bytes(next));File.Move(temp,path,true); }
+                finally{if(File.Exists(temp))File.Delete(temp);}
+            }
+        }
+        catch(Exception ex) when(Recoverable(ex)){System.Diagnostics.Trace.TraceWarning("Parc Studio inaccessible. {0}",ex.Message);}
+        timing?.Complete(new {hits,count=result.Count});
+    }
+
     private static JsonElement Read(string path) => JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(path));
-    internal static StudioVehicle? Find(string key) => Entries.FirstOrDefault(e => e.Key == key);
+    internal static StudioVehicle? Find(string key)
+    {
+        if(!IsKey(key) || !File.Exists(Path.Combine(Studio007Start.Pack,"profiles.json")))return null;
+        if(BuiltIn.FirstOrDefault(e=>e.Key==key) is { } known)return known;
+        var folder=Path.Combine(Root,key);
+        if(!Directory.Exists(folder)||(File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0)return null;
+        var record=Read(Path.Combine(folder,"vehicle.json"));
+        string Value(string option)=>record.GetProperty(option).GetString()??"";
+        if(record.GetProperty("version").GetInt32()!=1 || Value("compatibility")!="qualified")return null;
+        var local=Value("simulator")=="Bibliothèque 3D locale";
+        var native=!local && record.TryGetProperty("sourceNativeId",out var source) &&
+            source.GetString() is { Length:>0 } original ? original:Value("nativeId");
+        var candidate=new StudioVehicle(key,Value("game"),Value("simulator"),native,
+            Value("label"),Value("manufacturer"),null,Value("provenance"),folder,
+            local);
+        if(new[]{candidate.Game,candidate.Simulator,candidate.NativeId,candidate.Label,
+            candidate.Manufacturer,candidate.Provenance}.Any(string.IsNullOrWhiteSpace))return null;
+        return candidate;
+    }
     internal static JsonElement ReadCatalog(StudioVehicle entry) => entry.Folder is { } folder ?
         Read(Path.Combine(folder,"catalogue.json")) :
         Read(Path.Combine(Studio007Start.Engine,"catalogue.json")).GetProperty(entry.Key);
@@ -84,8 +144,8 @@ internal static class StudioRegistry
     internal static string ImagePath(StudioVehicle entry,string name) => entry.Folder is { } folder ?
         Path.Combine(folder,name+".png") :
         Path.Combine(Studio007Start.Engine,entry.Key+"-"+name+".png");
-    internal static string Thumbnail(string key) => Find(key)?.Folder is { } folder ?
+    internal static string Thumbnail(string key) => Entries.FirstOrDefault(e=>e.Key==key)?.Folder is { } folder ?
         Path.Combine(folder,"thumbnail.png") : Path.Combine(Studio007Start.Pack,key+"-thumb.png");
-    internal static string Caption(string key) => Find(key) is { } entry ?
-        $"{entry.Manufacturer} · {entry.Simulator} · Édition 3D · {entry.Provenance}" : "Studio 3D";
+    internal static string Caption(string key) => Entries.FirstOrDefault(e=>e.Key==key) is { } entry ?
+        $"{entry.Manufacturer} · {entry.Simulator} · {(entry.Label.Contains("non calibré",StringComparison.OrdinalIgnoreCase)?"Aperçu non calibré":"Modèle 3D disponible")} · {entry.Provenance}" : "Studio 3D";
 }

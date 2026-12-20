@@ -26,7 +26,7 @@ public partial class MainWindow
             if (descriptor.Command is ViewModels.UiCommand command) command.RaiseCanExecuteChanged();
         UpdateWindowTitle();
     }
-    private Task OdlMessage(string title, string text) => OdlMessageForTests?.Invoke(title, text) ?? ShowMessage(title, text);
+    private Task OdlMessage(string title, string text) => OdlMessageForTests?.Invoke(title, text) ?? (_workshops.Active??this).ShowMessage(title, text);
     private static readonly FilePickerFileType OdlFiles = new("Projet OpenDarkLivery (.odl)") { Patterns = new[] { "*.odl" } };
     private static readonly FilePickerFileType LayeredFiles = new("Photoshop PSD / GIMP XCF") { Patterns = ["*.psd", "*.xcf"] };
 
@@ -35,7 +35,7 @@ public partial class MainWindow
         if (OdlPathPickerForTests != null) return await OdlPathPickerForTests(save, current);
         if (save)
         {
-            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            var file = await (_workshops.Active ?? this).StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = OdlSession.SourceV1 != null ? "Conversion V1 → V2 : choisir un autre fichier (V2 illisible par l'application V1)"
                     : _viewModel?.Document is Document { LayeredSource: not null } ? "Enregistrer le projet ODL V4"
@@ -47,8 +47,8 @@ public partial class MainWindow
         }
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = includeArtwork ? "Ouvrir un projet ODL, PSD ou XCF" : "Ouvrir un projet ODL",
-            FileTypeFilter = includeArtwork ? [new FilePickerFileType("Projets ODL, PSD, XCF") { Patterns = ["*.odl", "*.psd", "*.xcf"] },
+            Title = includeArtwork ? "Ouvrir un projet ODL, DDS, PSD ou XCF" : "Ouvrir un projet ODL",
+            FileTypeFilter = includeArtwork ? [new FilePickerFileType("Projets ODL, DDS, PSD, XCF") { Patterns = ["*.odl", "*.dds", "*.psd", "*.xcf"] },
                 OdlFiles, LayeredFiles] : [OdlFiles],
             AllowMultiple = false
         });
@@ -56,23 +56,24 @@ public partial class MainWindow
     }
     private async Task<bool> ConfirmOdlOverwrite(string path)
     {
-        var message = "Remplacer explicitement ce fichier ?\n" + path;
+        var message = $"Ce fichier existe déjà.\nVoulez-vous le remplacer ?\n{Path.GetFileName(path)}";
         if (OdlConfirmForTests != null) return await OdlConfirmForTests("Remplacer le projet", message);
         var accepted = false;
-        var dialog = new Window { Title = "Remplacer le projet", Width = 520, Height = 220, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-        var yes = new Button { Content = "Remplacer", Name = "OdlOverwriteAccept" };
-        var no = new Button { Content = "Annuler", Name = "OdlOverwriteCancel" };
+        var dialog = new Window { Title = "Remplacer le fichier", Width = 520, Height = 240, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        var yes = new Button { Content = "Oui", Name = "OdlOverwriteAccept" };
+        var no = new Button { Content = "Non", Name = "OdlOverwriteCancel" };
         yes.Click += (_, _) => { accepted = true; dialog.Close(); };
         no.Click += (_, _) => dialog.Close();
         dialog.Content = new StackPanel { Margin = new Avalonia.Thickness(20), Spacing = 12,
             Children = { new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap }, yes, no } };
         dialog.Opened += (_, _) => no.Focus();
-        await dialog.ShowDialog(this);
+        await dialog.ShowDialog(_workshops.Active ?? this);
         return accepted;
     }
 
     private async Task OpenOdlProjectAsync(string path)
     {
+        var opening=WorkshopTiming.Begin("open-project");
         if (_workshopEditorOpened && IsVisible)
         {
             await NewWorkshopTab().OpenOdlProjectAsync(path);
@@ -86,6 +87,7 @@ public partial class MainWindow
             {
                 await _recoveryWrite;
                 prepared = await OdlSession.PrepareOpenAsync(path);
+                opening?.Mark("archive");
             }
             finally { SetOdlBusy(false); }
             if (!await ConfirmDiscardChangesAsync()) return;
@@ -98,6 +100,19 @@ public partial class MainWindow
                     prepared = null!;
                     prepared = await OdlSession.PrepareOpenAsync(path);
                 }
+#if ODL_STUDIO_PRODUCT
+                if(prepared.Project.Document.Livery is {Game:"studio3d",Vehicle:var key})
+                {
+                    _prepared007=null;
+                    _unavailable007=null;
+                    try { _prepared007=await Task.Run(()=>new StudioProfile(key,opening)); }
+                    catch(Exception e) when(e is not OutOfMemoryException)
+                    {
+                        _unavailable007=(key,e.Message);
+                        System.Diagnostics.Trace.TraceWarning("Profil Studio indisponible. {0}",e.Message);
+                    }
+                }
+#endif
             }
             finally { SetOdlBusy(false); }
             OdlSession.AcceptOpen(path, prepared);
@@ -105,8 +120,14 @@ public partial class MainWindow
             _preferBodyAtlasOnOpen = true;
 #endif
             RefreshOpenedDocument();
+            opening?.Mark("editor");
             CanvasViewport.CancelPendingImportedFit();
             RefreshDocumentBackground();
+#if ODL_STUDIO_PRODUCT
+            if(_studio007==null)
+#endif
+                Avalonia.Threading.Dispatcher.UIThread.Post(()=>opening?.Complete(new { view="2D" }),
+                    Avalonia.Threading.DispatcherPriority.Background);
             _recentFiles.RecordUsed(path);
             if (OdlSession.Warning is { } warning) await OdlMessage("Compatibilité ODL", warning);
         }

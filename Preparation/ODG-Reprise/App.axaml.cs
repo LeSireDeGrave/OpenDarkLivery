@@ -94,7 +94,9 @@ public partial class App : Application
 
     public override void Initialize()
     {
+        WorkshopTiming.Startup?.Mark("platform");
         AvaloniaXamlLoader.Load(this);
+        WorkshopTiming.Startup?.Mark("xaml");
         var preferencesPath = Path.Combine(
             CandidatePaths.DataDirectory,
             "OpenDarkLivery.Candidate",
@@ -114,9 +116,11 @@ public partial class App : Application
         _editingGuideVisibility = shell.EditingGuides ?? new();
         RecentFiles.Load(shell.RecentFiles);
         RecentFiles.Changed += SaveShellPreferences;
-        foreach(var color in shell.RecentColors.Reverse())CompactColorPickerControl.RecentColors.Add(color);
+        RememberRecent=ColorsPanelControl.Settings.Read().Remember;
+        if(RememberRecent)foreach(var color in shell.RecentColors.Reverse())CompactColorPickerControl.RecentColors.Add(color);
         CompactColorPickerControl.RecentColors.Changed+=SaveShellPreferences;
         SetLanguage(shell.Language);
+        WorkshopTiming.Startup?.Mark("preferences");
     }
 
     private void ApplyTheme(ThemeMode mode)
@@ -160,8 +164,11 @@ public partial class App : Application
                 OpenDarkLivery.Candidate.Views.FilePreviewControl.ShutdownSharedService();
                 UserFontRegistry.Dispose();
             };
+            WorkshopTiming.Startup?.Mark("fonts");
             var window = new MainWindow();
-            desktop.MainWindow = window;
+            WorkshopTiming.Startup?.Mark("window");
+            desktop.MainWindow = window.CreateDesktopFrame();
+            if (desktop.MainWindow != window) desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnMainWindowClose;
 #if ODL_STUDIO_3D
             window.SetConnectStartupArguments(desktop.Args);
 #endif
@@ -185,10 +192,11 @@ public partial class App : Application
         SaveShellPreferences();
         if (Current is App current) current._languageChanged?.Invoke();
     }
-    private static void SaveShellPreferences()
+    internal static bool RememberRecent=true;
+    internal static void SaveShellPreferences()
     {
         if (Current is App app)
-            app._shellPreferences?.Save(new(_currentLanguage, CompactColorPickerControl.RecentColors.Colors.ToArray(),
+            app._shellPreferences?.Save(new(_currentLanguage, RememberRecent?CompactColorPickerControl.RecentColors.Colors.ToArray():[],
                 app._editingGuideVisibility, app.RecentFiles.Files, app.DocumentBackground, app.FileBrowserSize,
                 app.HiddenDockSides, app._templateOrientations, app.Studio3dEnabled));
     }

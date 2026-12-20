@@ -75,6 +75,8 @@ public partial class MainWindow
 
     private void ClearTranslationVisuals()
     {
+        if(_axisDistance!=null)CanvasViewport.InteractionSurface.Children.Remove(_axisDistance);
+        _axisDistance=null;
         foreach(var item in _translationVisuals)item.Control.RenderTransform=item.Original;
         _translationVisuals=Array.Empty<TranslationVisual>();
     }

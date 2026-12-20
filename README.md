@@ -4,12 +4,15 @@ OpenDarkLivery est un éditeur de livrées de course sous .NET 10 et Avalonia. L
 [candidate produit](Preparation/ODG-Reprise/OpenDarkLivery.Candidate.csproj) utilise
 le canvas et les outils vectoriels issus d’OpenDarkGrave.
 
-**V1 — Création et installation des livrées 2D : PRIORITÉ ABSOLUE.**
+**1.0.0-rc.2.local009** est une candidate Windows x64 en recette. La Release
+canonique reste rc.1. La V1 définitive reste à qualifier.
 
-**Studio 3D et AutoMesh suspendus.**
-
-- Studio UV raster et vectoriel avec calques, profils UV et protections.
-- Ouverture de projets `.odl` V1 à V6. La version d’écriture dépend des données enregistrées. V6 conserve notamment les groupes de calques et les choix de participation à l’export indépendants de la visibilité de travail.
+- Atelier 2D et Studio 3D dans une fenêtre principale, disposition mémorisée et mesure du délai de chargement.
+- Bibliothèques UV et modèles personnels GLB/glTF. Un modèle importé peut servir aux essais avant association à un véhicule et à un atlas. Sa présence dans la bibliothèque ne garantit aucune compatibilité en jeu.
+- Lecture, édition et export DDS selon le format, matériaux et finitions, nommage, installation et restauration selon le profil.
+- Palettes, pipette, harmonies, extraction de couleurs, couleurs liées et remplacement global.
+- Répétitions paramétriques et 23 motifs éditables, dont les chevrons, le damier et les points. [Fonctions et limites de local009](Docs/ODL-PARAMETRIC-PATTERNS-001.md)
+- Projets `.odl` jusqu’au schéma V10. [Compatibilité V6 à V10 et contrôles](Docs/REGISTRE-FONCTIONNEL.md)
 - Accueil à trois grandes cartes. Dans l’atelier, **Mes calques** et **Calques du véhicule** partagent le panneau **Calques**, au-dessus de **Propriétés**. [Charte UX](Docs/CHARTE-UX.md)
 - [Import multicouche PSD et XCF](Docs/ODL-PSD-XCF-IMPORT-007.md) comme document libre ou template UV.
 - Préflight, export et transfert local pour LMU, AMS2, Assetto Corsa EVO,
@@ -38,7 +41,7 @@ La sélection seule ne modifie aucun fichier du jeu. Avant le remplacement,
 vérifiez la destination proposée et confirmez l’installation. **Restaurer une
 version** propose les sauvegardes compatibles avec les fichiers en place.
 
-## Historique des travaux 3D suspendus
+## Historique de la reconstruction 3D
 
 Les essais AutoMesh ont porté sur plusieurs méthodes, de l’enveloppe multivue
 aux panneaux UV sous contraintes et aux vitrages reconstruits par pièce.
@@ -64,6 +67,12 @@ L’ergonomie du lot 013 a été validée par l’utilisateur et s’applique au
 thèmes **Système**, **Clair** Rallye et **Sport** Racing.
 
 ## Compiler et lancer
+
+Fournir le SDK WebView2 et le runtime Studio via `StudioSdk` et `OdlStudioRuntime`
+selon les [cibles Studio](Preparation/ODG-Reprise/StudioProduct/StudioProduct.targets).
+Passer `-p:Version=1.0.0-rc.2.local009` à la compilation pour reproduire le numéro
+de recette. Les ressources privées et les preuves locales sous `artifacts/`
+citées dans les comptes rendus ne sont pas distribuées avec les sources.
 
 Installer le SDK .NET 10 et mettre à disposition les deux [paquets graphiques
 spécifiques](Preparation/ODG-Reprise/DEPENDANCES.md). Sous Windows, les sorties de

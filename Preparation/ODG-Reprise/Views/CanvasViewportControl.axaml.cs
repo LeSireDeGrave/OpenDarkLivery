@@ -115,6 +115,13 @@ public partial class CanvasViewportControl : UserControl
         TopRuler.PointerPressed += OnTopRulerPointerPressed;
         LeftRuler.PointerPressed += OnLeftRulerPointerPressed;
         InteractionSurface.PointerPressed += OnGuidePointerPressed;
+        this.FindControl<ContextMenu>("ViewportContextMenu")!.Opening += (_,args) =>
+        {
+            if (_contextGuide is not { } guide) return;
+            _contextGuide = null;
+            args.Cancel = true;
+            if (_guides?.Contains(guide)==true) ShowGuideContextMenu(guide);
+        };
         InteractionSurface.PointerMoved += OnGuidePointerMoved;
         InteractionSurface.PointerReleased += OnGuidePointerReleased;
         InteractionSurface.PointerCaptureLost += OnGuidePointerCaptureLost;
@@ -333,8 +340,11 @@ public partial class CanvasViewportControl : UserControl
         e.Handled = true;
     }
 
+    private WorkspaceGuide? _contextGuide;
+    internal ContextMenu? ActiveGuideMenu { get; private set; }
     private void OnGuidePointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        _contextGuide=null;
         if (IsAdvancedTransformMode && e.GetCurrentPoint(InteractionSurface).Properties.IsLeftButtonPressed &&
             HitTestTransformationHandle(e.GetPosition(InteractionSurface)) != TransformationHandleKind.None) return;
         if (IsMeasuring || _guides == null || !_areGuidesVisible) return;
@@ -342,7 +352,7 @@ public partial class CanvasViewportControl : UserControl
         var guide = WorkspaceGuideHitTester.HitTest(_guides, point.Position, ViewportState);
         if (point.Properties.IsRightButtonPressed && guide != null)
         {
-            ShowGuideContextMenu(guide);
+            _contextGuide=guide;
             e.Handled = true;
             return;
         }
@@ -457,6 +467,9 @@ public partial class CanvasViewportControl : UserControl
             ChangeGuide("Supprimer le guide", () => guides.Insert(index, guide), () => guides.Remove(guide));
         }));
         var menu = new ContextMenu { ItemsSource = items };
+        ActiveGuideMenu?.Close();
+        ActiveGuideMenu=menu;
+        menu.Closed+=(_,_)=>{ if(ActiveGuideMenu==menu)ActiveGuideMenu=null; };
         menu.Open(InteractionSurface);
         return menu;
     }

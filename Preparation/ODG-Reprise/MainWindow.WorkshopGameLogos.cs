@@ -31,7 +31,8 @@ public partial class MainWindow
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
         };
         var face = new Grid { RowDefinitions = new("*,Auto"), RowSpacing = 10 };
-        face.Children.Add(logo);
+        var backing = new Border { Child=logo,CornerRadius=new CornerRadius(5) };
+        face.Children.Add(backing);
         face.Children.Add(fallback);
         Grid.SetRow(name, 1);
         face.Children.Add(name);
@@ -50,6 +51,12 @@ public partial class MainWindow
             var bitmap = WorkshopGameLogos.Load(game.Id, card.ActualThemeVariant == ThemeVariant.Light);
             var previous = logo.Source as Bitmap;
             logo.Source = bitmap;
+            backing.Background=bitmap==null ? null : game.Id switch
+            {
+                "ac" => new SolidColorBrush(Color.Parse("#ECEEF1")),
+                "pmr" => new SolidColorBrush(Color.Parse("#242935")),
+                _ => null
+            };
             previous?.Dispose();
             logo.IsVisible = name.IsVisible = bitmap != null;
             fallback.IsVisible = bitmap == null;

@@ -82,5 +82,6 @@
     <Compile Include="Studio3dExtensionTests.cs" />
     <Compile Include="Baseline2d.cs" />
     <Compile Include="Transactions.cs" />
+    <Compile Include="Stabilisation002.cs" />
   </ItemGroup>
 </Project>

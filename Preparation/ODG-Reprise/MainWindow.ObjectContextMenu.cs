@@ -21,6 +21,7 @@ public partial class MainWindow
             Item(name).Bind(MenuItem.HeaderProperty,this.GetResourceObservable(key));
         Item("OffsetContextMenuItem").Command = UiCommands.FindCommand("path.offset");
         Item("RepairContextMenuItem").Command = UiCommands.FindCommand("path.repair");
+        Item("PatternsContext").Command=new ViewModels.UiCommand(OpenPatterns);
         Item("CreateSymmetryContextMenu").Command = UiCommands.CreateSymmetry;
         Item("EditSymmetryContextMenu").Command = UiCommands.EditSymmetry;
         foreach(var (name,group) in new[]{("Order","order"),("Align","align"),("Distribute","distribution")})

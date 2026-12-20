@@ -154,7 +154,7 @@ internal sealed class CompoundPathShape : ShapeBase, ITypedPathShape
         ExperimentalVectorizationMetadata.Copy(this, clone);
         clone.FillRule = FillRule;
         clone.VisualStyle.FillEnabled = VisualStyle.FillEnabled;
-        clone.VisualStyle.FillColor = VisualStyle.FillColor; clone.VisualStyle.FillGradient = VisualStyle.FillGradient; clone.VisualStyle.StainedGlass = VisualStyle.StainedGlass;
+        clone.VisualStyle.FillColor = VisualStyle.FillColor; clone.VisualStyle.FillKey=VisualStyle.FillKey; clone.VisualStyle.FillGradient = VisualStyle.FillGradient; clone.VisualStyle.StainedGlass = VisualStyle.StainedGlass;
         clone.VisualStyle.Opacity = VisualStyle.Opacity;
         clone.VisualStyle.Stroke = VisualStyle.Stroke.Clone();
         clone.IsVisible = IsVisible; clone.IsLocked = IsLocked; clone.EditingLocks = EditingLocks;

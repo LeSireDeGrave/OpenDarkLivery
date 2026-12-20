@@ -84,7 +84,7 @@ public partial class MainWindow
         string? Selected() => project?.Vehicle ?? (vehicles.SelectedItem as RallyCar)?.Id;
         string Vehicle() => Selected() ?? throw new IOException("Choisissez la voiture correspondant au paquet.");
         string Label() => WorkshopCatalog.Resolve("acr", project?.VehicleClass ?? "", Vehicle()).Label;
-        string Title() => Item()?.Name ?? Variant()?.Name ?? "Livrée maître";
+        string Title() => Item()?.Name ?? Variant()?.Name ?? document?.LiveryName ?? "Livrée maître";
         string DirectoryForCar() => AssettoCorsaRallyProfile.DestinationFor(root ??
             throw new IOException("Ouvrez Rally une première fois pour initialiser vos livrées."), Vehicle());
 
@@ -154,7 +154,7 @@ public partial class MainWindow
                 else content.Children.Add(Ams2Page.Line("image", LiveryLabel(Title())));
                 content.Children.Add(vehicles);
             }
-            else content.Children.Add(Ams2Page.Line("image", LiveryLabel(document!.Title)));
+            else content.Children.Add(Ams2Page.Line("image", LiveryLabel(document!.LiveryName)));
             var target = LiveryLabel("");
             var maps = Ams2Page.Caption("");
             var restore = Command("Restaurer une version…", PrepareRestore);
@@ -270,9 +270,10 @@ public partial class MainWindow
                     var chosen = Variant();
                     var errors = PrepareLiveryPaint(document, project, profile, chosen, out var paint, out _);
                     if (errors.Count != 0 || paint == null) throw new IOException(string.Join("\n", errors));
+                    var output=await FinishOutput(document,project,chosen,null,materials);
                     files = await RunLiveryIo(() =>
                     {
-                        var prepared = profile.EncodeWithMaterials(project, paint, materials);
+                        var prepared = profile.EncodeWithMaterials(project, paint, output.Materials);
                         RallyDelivery.PreserveWindow(target, prepared, materials?.ContainsKey(RallyMaterialFiles.WindowAlbedo) == true);
                         return prepared;
                     });
@@ -286,11 +287,12 @@ public partial class MainWindow
                 Page(1);
                 var update = target.Files != null;
                 content.Children.Add(WorkshopHeading(update ? "Mettre à jour ma livrée ?" : "Installer ma livrée ?", 18));
+            if(document?.Finishes!=null)content.Children.Add(LiveryLabel(FinishNotice("acr")));
                 content.Children.Add(Ams2Page.Line("car", LiveryLabel(Label() + "\n" + Title()), icon));
                 var before = target.Files?.Where(pair => pair.Value != null).ToDictionary();
                 var details = target.Path + "\n" + LiveryGuideTransfer.Describe(files.Keys, before);
                 page.Details(LiveryLabel(details));
-                if (manual) content.Children.Add(LiveryLabel(details));
+                content.Children.Add(DeliveryDestination(target.Path));
                 foreach (var warning in warnings) content.Children.Add(Ams2Page.Line("warning", LiveryLabel(warning)));
                 content.Children.Add(Ams2Page.Line("shield", LiveryLabel(update
                     ? "La version actuelle sera sauvegardée avant la mise à jour."

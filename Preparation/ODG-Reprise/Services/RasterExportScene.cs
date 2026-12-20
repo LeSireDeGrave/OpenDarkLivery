@@ -209,6 +209,10 @@ internal sealed class RasterExportScene
     }
 
     internal ImagePixels ReadTexturePixels(int width, int height, PixelRect area)
+        => ImagePixels.TakeRgba(area.Width,area.Height,ReadTextureBytes(width,height,area),96,96,
+            ImageDpiOrigin.Fallback,ImageDpiOrigin.Fallback,ImageOrientation.Normal);
+
+    internal byte[] ReadTextureBytes(int width, int height, PixelRect area)
     {
         Dispatcher.UIThread.VerifyAccess();
         if (area.Width <= 0 || area.Height <= 0 || area.X < 0 || area.Y < 0
@@ -237,8 +241,7 @@ internal sealed class RasterExportScene
             var rgba = new byte[area.Width * area.Height * 4];
             for (var y = 0; y < area.Height; y++)
                 Marshal.Copy(pixels.Address + y * pixels.RowBytes, rgba, y * area.Width * 4, area.Width * 4);
-            return ImagePixels.TakeRgba(area.Width, area.Height, rgba, 96, 96, ImageDpiOrigin.Fallback,
-                ImageDpiOrigin.Fallback, ImageOrientation.Normal);
+            return rgba;
         }
         finally { canvas.Children.Clear(); }
     }
@@ -293,7 +296,7 @@ internal sealed class RasterExportScene
         finally { canvas.Children.Clear(); }
     }
 
-    internal void Write(string path, RasterExportOptions options)
+    internal void Write(string path, RasterExportOptions options,bool replace=true)
     {
         var bytes = Encode(options);
         var destination = Path.GetFullPath(path);
@@ -302,7 +305,7 @@ internal sealed class RasterExportScene
         {
             using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             { output.Write(bytes); output.Flush(true); }
-            File.Move(temporary, destination, overwrite: true); // Same final rename as the existing DXF exporter.
+            File.Move(temporary, destination, overwrite: replace);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }

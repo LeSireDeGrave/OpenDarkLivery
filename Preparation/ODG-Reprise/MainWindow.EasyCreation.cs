@@ -34,6 +34,8 @@ public partial class MainWindow
     private void SelectCreationTool()
     {
         StopRasterTool();
+        if (_colorTool!=ColorTool.None) EndColorTool();
+        if (_paintDraft!=null || _paintMaskTool!=PaintMaskTool.None) ResetPaintMaskEdit();
         EndInlineTextEditing();
         CancelImagePlacement();
         CancelDragCreation();

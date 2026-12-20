@@ -42,7 +42,7 @@ internal sealed class VectorMasterShape : IShape
         var style = source.VisualStyle.Clone();
         copy.VisualStyle.Stroke = style.Stroke;
         copy.VisualStyle.FillEnabled = style.FillEnabled;
-        copy.VisualStyle.FillColor = style.FillColor;
+        copy.VisualStyle.FillColor = style.FillColor;copy.VisualStyle.FillKey=style.FillKey;
         copy.VisualStyle.FillGradient = style.FillGradient;
         copy.VisualStyle.Opacity = style.Opacity;
         copy.VisualStyle.Shadow = style.Shadow;

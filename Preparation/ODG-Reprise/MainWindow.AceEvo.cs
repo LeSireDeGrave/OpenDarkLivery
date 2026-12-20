@@ -67,7 +67,7 @@ public partial class MainWindow
     {
         if (project.AceEvo is not { CarGuid: { } id } target || EvoGarageRoot() is not { } root)
             throw new IOException("Sélectionnez une voiture sauvegardée dans Options du jeu.");
-        var title = document.Title;
+        var title = document.LiveryName;
         var source = document.Livery;
         var expected = await RunLiveryIo(() => AceEvoDelivery.Inspect(root, document.OdlId, title, id));
         if (restore)

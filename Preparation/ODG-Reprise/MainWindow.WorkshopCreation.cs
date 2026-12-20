@@ -26,6 +26,9 @@ public partial class MainWindow
     private sealed class WorkshopDraft(bool derive)
     {
         internal bool Derive { get; } = derive;
+        internal OdlSnapshot? SourceDesign { get; init; }
+        internal string? SourceTitle { get; init; }
+        internal string? SourcePath { get; init; }
         internal bool Quick { get; init; }
         internal string? PendingTemplate { get; set; }
         internal int Step { get; set; }
@@ -80,6 +83,9 @@ public partial class MainWindow
 
     private void SetWorkshopScreen(Control content, bool isHome = false)
     {
+#if ODL_STUDIO_PRODUCT
+        _opening007?.Cancel();
+#endif
         PlaceDocumentTabs(HomeTabHost);
         _refreshLibreCorsaStudioOptions = null;
 #if ODL_STUDIO_3D
@@ -133,11 +139,20 @@ public partial class MainWindow
         if (!_workshopEditorOpened || _viewModel?.Document is not Document { Livery: null } document
             || !document.Layers.Any(layer => layer.Shapes.Count > 0))
         {
-            await OdlMessage("Appliquer à une voiture", "Ouvrez un design libre contenant au moins un objet.");
+            await OdlMessage("Associer à un véhicule", "Ouvrez un design libre contenant au moins un objet.");
             return;
         }
-        if ((OdlSession.CurrentPath == null || document.IsModified) && !await SaveDocumentAsync(false)) return;
-        BeginWorkshopCreation(true);
+        if(_odlIoBusy)return;
+        try
+        {
+            EndInlineTextEditing();
+            var draft=new WorkshopDraft(true){SourceDesign=OdlGraphMapper.Capture(document),
+                SourceTitle=document.Title,SourcePath=OdlSession.CurrentPath};
+            var page=NewWorkshopTab(skipHome:true);
+            page._workshopDraft=draft;
+            page.RenderWorkshopCreation();
+        }
+        catch(Exception error){await OdlMessage("Associer à un véhicule",error.Message);}
     }
 
     private void BeginWorkshopCreation(bool derive, LiveryGameProfile? game = null, string? template = null)
@@ -148,7 +163,6 @@ public partial class MainWindow
             NewWorkshopTab().BeginWorkshopCreation(false, game, template);
             return;
         }
-        if (game?.Id == "ac") AcGarage.Refresh();
         if (game is LibreCorsaProfile)
         {
             _workshopDraft = new(derive);
@@ -175,7 +189,7 @@ public partial class MainWindow
         }
         var shell = WorkshopPage();
         var header = new StackPanel { Spacing = 12 };
-        var title = WorkshopHeading(draft.Derive ? "Appliquer à une voiture" : "Créer pour une voiture", 38);
+        var title = WorkshopHeading(draft.Derive ? "Associer à un véhicule" : "Créer une livrée", 38);
         title.Focusable = true;
         title.IsTabStop = false;
         header.Children.Add(title);
@@ -338,11 +352,14 @@ public partial class MainWindow
         var psdPreview = new StackPanel { Spacing = 8 };
         var discovered = Array.Empty<string>();
         var reizaTemplate = ReizaWorkshopTemplate.Supports(vehicle);
+#if ODL_STUDIO_PRODUCT
+        if(!draft.Derive)AddPersonalChoices(body,vehicle);
+#endif
         if (reizaTemplate)
             body.Children.Add(WorkshopButton("Utiliser le gabarit officiel Reiza", async () => await Run(() => UseReizaTemplate()), major: true));
-        body.Children.Add(WorkshopButton("Importer un template PSD ou XCF", async () => await Run(async () =>
+        body.Children.Add(WorkshopButton("Importer un gabarit PSD, XCF ou PNG", async () => await Run(async () =>
         {
-            if (await PickWorkshopFile("Template PSD, XCF ou guide PNG", WorkshopTemplateFiles) is not { } path) return;
+            if (await PickWorkshopFile("Gabarit PSD, XCF ou guide PNG", WorkshopTemplateFiles) is not { } path) return;
             if (LayeredArtwork.Supports(path)) await Preview(path);
             else
             {
@@ -558,7 +575,13 @@ public partial class MainWindow
                 draft.PendingTemplate = null;
                 if (WorkshopCatalog.KnownTemplateConflict(vehicle, pending) is { } conflict)
                     throw new InvalidDataException(conflict);
-                await Preview(pending);
+                if(LayeredArtwork.Supports(pending))await Preview(pending);
+                else
+                {
+                    SetGuide(pending,"Bibliothèque UV personnelle");
+                    inputs.Template=null;
+                    RenderWorkshopCreation();
+                }
                 return;
             }
             if (!inputs.ReuseLoaded)
@@ -711,7 +734,7 @@ public partial class MainWindow
         if (Studio3dEnabled && inputs.Model != null) recap.Children.Add(WorkshopSecondary($"Modèle OBJ · {Path.GetFileName(inputs.Model)}"));
         body.Children.Add(WorkshopPanel(recap, 14));
         var title = LiveryField(body, "Nom du projet", inputs.Title ?? (draft.Derive
-            ? ((Document)_viewModel!.Document).Title + " · " + draft.Vehicle!.Label : draft.Vehicle!.Label));
+            ? (draft.SourceTitle??((Document)_viewModel!.Document).Title) + " · " + draft.Vehicle!.Label : draft.Vehicle!.Label));
         void TitleChanged() { inputs.Title = title.Text; next.IsEnabled = !string.IsNullOrWhiteSpace(title.Text); }
         title.TextChanged += (_, _) => TitleChanged();
         TitleChanged();
@@ -726,6 +749,12 @@ public partial class MainWindow
                 if (await PickOdlPathAsync(false, null) is not { } path) return;
                 inputs.Design = path;
                 design.Text = Path.GetFileName(path);
+            }), WorkshopButton("Partir d’un DDS…", async () =>
+            {
+                if (await PickWorkshopFile("Texture DDS du véhicule sélectionné", DdsFiles) is not { } path) return;
+                inputs.Design=path;
+                inputs.Paint=null;
+                RenderWorkshopCreation();
             }), WorkshopButton("Partir d’une base unie", () =>
             {
                 inputs.Design = null;
@@ -802,17 +831,18 @@ public partial class MainWindow
                 return ReadWorkshopResources(vehicle, options, studio);
             });
             if (_workshopDraft != draft || draft.Step != step) return;
-            var designPath = draft.Derive ? OdlSession.CurrentPath : options.Design;
+            var designPath = draft.Derive ? draft.SourcePath : options.Design;
             Document? design = null;
             if (options.Design != null)
             {
-                design = (await OdlSession.PrepareOpenAsync(options.Design)).Project.Document;
+                design = DdsPath(options.Design) ? await Task.Run(()=>ReadDdsDocument(options.Design))
+                    : (await OdlSession.PrepareOpenAsync(options.Design)).Project.Document;
                 if (design.Livery != null)
                     throw new InvalidDataException("Choisissez un design libre. Une livrée de véhicule utilise son propre atlas UV.");
             }
             if (!await ConfirmDiscardChangesAsync()) { error.Text = ""; return; }
             if (_workshopDraft != draft || draft.Step != step) return;
-            if (draft.Derive) design = OdlGraphMapper.Restore(OdlGraphMapper.Capture(current));
+            if (draft.Derive) design = OdlGraphMapper.Restore(draft.SourceDesign??OdlGraphMapper.Capture(current));
             var derived = design ?? new Document();
             var designArtwork = derived.LayeredSource;
             var (guide, paint, regions, protection, mesh, entry) = resources;
@@ -827,6 +857,8 @@ public partial class MainWindow
                     [$"Guide UV et références techniques issus de {Path.GetFileName(layeredTemplate)}."]);
             }
             derived.Title = string.IsNullOrWhiteSpace(options.Title) ? vehicle.Label : options.Title.Trim();
+            var checkPlacement=design!=null && (Math.Abs(derived.PageBounds.Width-guide.WidthMm)>.000001 ||
+                Math.Abs(derived.PageBounds.Height-guide.HeightMm)>.000001);
             PlaceWorkshopDesign(derived, guide, design != null, designArtwork);
             if (design == null && vehicle.IsPorscheRsr && options.PsdParts?.Length > 0)
             {
@@ -901,6 +933,8 @@ public partial class MainWindow
             _workshopDesignSourcePath = designPath;
             CanvasViewport.CancelPendingImportedFit();
             RefreshDocumentBackground();
+            if(checkPlacement && _workshopFooterContext!=null)
+                _workshopFooterContext.Text="Le gabarit a changé. Vérifiez le placement des motifs.";
         }
         catch (Exception failure) { error.Text = failure.Message; }
         finally { body.IsEnabled = true; }
@@ -918,8 +952,10 @@ public partial class MainWindow
             .Where(shape => shape.IsVisible).Select(shape => shape.GetWorldBounds()).ToArray();
         var bounds = visible.Length == 0 ? oldPage : new ShapeBounds(visible.Min(b => b.MinX), visible.Min(b => b.MinY),
             visible.Max(b => b.MaxX), visible.Max(b => b.MaxY));
-        var scale = .80 * Math.Min(page.Width / Math.Max(1, bounds.Width), page.Height / Math.Max(1, bounds.Height));
-        var usesSameGrid = designArtwork is { } artwork && artwork.Width == guide.Width && artwork.Height == guide.Height
+        var fullTexture=visible.Length==1 && document.Layers.SelectMany(l=>l.Shapes).OfType<ImageShape>()
+            .Any(i=>i.IsVisible && i.SourceFormat==DocumentFormat.Dds && i.GetWorldBounds()==oldPage);
+        var scale = (fullTexture?1:.80) * Math.Min(page.Width / Math.Max(1, bounds.Width), page.Height / Math.Max(1, bounds.Height));
+        var usesSameGrid = (designArtwork==null || designArtwork.Width == guide.Width && designArtwork.Height == guide.Height)
             && Math.Abs(page.Width - oldPage.Width) < 1e-6 && Math.Abs(page.Height - oldPage.Height) < 1e-6;
         var transform = usesSameGrid
             ? DocumentAffine.Translation(page.MinX - oldPage.MinX, page.MinY - oldPage.MinY)
@@ -927,7 +963,10 @@ public partial class MainWindow
                 * DocumentAffine.Translation(-bounds.CenterX, -bounds.CenterY);
         foreach (var shape in document.Layers.SelectMany(layer => layer.Shapes))
             shape.DocumentTransform = transform * shape.DocumentTransform;
-        document.Guides.Clear();
+        foreach(var axis in document.Guides)
+            axis.PositionMm=axis.Orientation==GuideOrientation.Horizontal
+                ? (usesSameGrid?axis.PositionMm+page.MinY-oldPage.MinY:page.CenterY+(axis.PositionMm-bounds.CenterY)*scale)
+                : (usesSameGrid?axis.PositionMm+page.MinX-oldPage.MinX:page.CenterX+(axis.PositionMm-bounds.CenterX)*scale);
     }
 
     private static (ImagePixels Guide, ImagePixels? Paint, ImagePixels? Regions, ImagePixels? Protection,

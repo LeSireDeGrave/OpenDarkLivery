@@ -9,9 +9,11 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.VisualTree;
 using OpenDarkLivery.Candidate.Core;
 using OpenDarkLivery.Candidate.Core.Persistence;
 using OpenDarkLivery.Candidate.Services;
+using OpenDarkLivery.Candidate.Viewport;
 
 namespace OpenDarkLivery.Candidate;
 public partial class MainWindow
@@ -28,7 +30,7 @@ public partial class MainWindow
             File.WriteAllText(Path.Combine(proof,"mesures.json"),JsonSerializer.Serialize(report,new JsonSerializerOptions{WriteIndented=true}));
         }
         async Task Shot(string name){
-            var win=_workshops.Active!;
+            var win=_workshops.Active!.DesktopFrame;
             win.Topmost=true;
             try{
             win.Activate();await Task.Delay(550);
@@ -59,8 +61,346 @@ public partial class MainWindow
             return new{pixels=pane.Hash,totalMs=pane.TextureMs,view=q};
         }
         try{
-            WindowState=WindowState.Maximized;
+            DesktopFrame.WindowState=WindowState.Maximized;
             await Task.Delay(600);
+            if(Environment.GetEnvironmentVariable("ODL_DDS_PROBE") is string ddsMode)
+            {
+                if(ddsMode.StartsWith("mot-",StringComparison.Ordinal))await MotifProof(ddsMode,Shot,Note,Save);
+                else if(ddsMode.StartsWith("ink-",StringComparison.Ordinal))await InkProof(ddsMode,Shot,Note,Save);
+                else if(ddsMode.StartsWith("pal-",StringComparison.Ordinal))await PaletteProof(ddsMode,Shot,Note,Save);
+                else if(ddsMode.StartsWith("fin-",StringComparison.Ordinal))await FinishProof(ddsMode,Shot,Note,Save);
+                else await DdsProof(ddsMode,Shot,Note,Save);
+                code=0;Note("Recette DDS OK");return;
+            }
+            if(Environment.GetEnvironmentVariable("ODL_LAUNCH_PROBE")=="1")
+            {
+                for(int i=0;i<200 && _workshops.Pages.Count(p=>p.TabPath!=null)<2;i++)await Task.Delay(100);
+                var active=_workshops.Active!;
+                Check(_workshops.Pages.Count(p=>p.TabPath!=null)==2 && active!=this,"Deux fichiers attendus");
+                var handle=active.TryGetPlatformHandle()!.Handle;
+                var root=DesktopFrame.TryGetPlatformHandle()!.Handle;
+                Note($"Cadre {root} "+string.Join(",",_workshops.Pages.Select(p=>$"{p.TryGetPlatformHandle()!.Handle}/{GetAncestor(p.TryGetPlatformHandle()!.Handle,2)}")));
+                Check(handle!=root && _workshops.Pages.All(p=>GetAncestor(p.TryGetPlatformHandle()!.Handle,2)==root),"Fenêtre commune");
+                var existing=active._viewModel!.Document;
+                foreach(var choice in new[]{"DontSave","Save"})
+                {
+                    var scratch=active.NewWorkshopTab(skipHome:true);
+                    await scratch.NewProjectAsync();
+                    var model=(Document)scratch._viewModel!.Document;
+                    model.ActiveLayer.AddShape(new ImageShape(ImagePixels.FromRgba(1,1,[1,2,3,255]),new Core.Point(2,2)));
+                    model.History.InvalidateSavePoint();
+                    model.NotifyModified();
+                    var folder=Directory.CreateDirectory(Path.Combine(proof,"onglets"));
+                    string path=Path.Combine(folder.FullName,Guid.NewGuid().ToString("N")+".odl");
+                    scratch.OdlPathPickerForTests=(_,_)=>Task.FromResult<string?>(path);
+                    scratch.OdlMessageForTests=(_,message)=>throw new InvalidDataException(message);
+                    async Task Answer(string answer)
+                    {
+                        var closing=scratch.CloseCurrentDocumentAsync();
+                        await Task.Delay(150);
+                        var dialog=scratch.OwnedWindows.Single(w=>w.Name=="SaveChangesDialog");
+                        var button=dialog.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="SaveChanges"+answer);
+                        Check(button.IsEnabled,answer);
+                        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                        await closing;
+                    }
+                    await Answer("Cancel");
+                    Check(scratch.IsVisible && model.IsModified && !File.Exists(path),"Annulation");
+                    await Answer(choice);
+                    Check((choice=="Save")==File.Exists(path),"Enregistrement de l’onglet");
+                    Check(_workshops.Active==active && active.IsVisible && active.TryGetPlatformHandle()!.Handle==handle &&
+                        active._viewModel.Document==existing,"Retour au même éditeur");
+                    Note("Onglet modifié OK "+choice);
+                }
+                await CloseCurrentDocumentAsync();
+                Check(_workshops.Active==active && active.IsVisible && active.TryGetPlatformHandle()!.Handle==handle,"Fermeture inactive");
+                await active.CloseCurrentDocumentAsync();
+                Check(active.IsHomePage && active.TryGetPlatformHandle()!.Handle==handle && GetAncestor(handle,2)==root,"Retour accueil");
+                Save("lanceur",new {opened=2,inactiveClosed=true,home=true,cancel=true,discard=true,save=true});
+                code=0;Note("Lanceur OK");return;
+            }
+            if(Environment.GetEnvironmentVariable("ODL_LOAD_PROBE") is string keyToLoad)
+            {
+                if(keyToLoad=="uv-test")
+                {
+                    var source=Path.Combine(Studio007Start.Engine,"formula-guide.png");
+                    var dir=Directory.CreateDirectory(Path.Combine(proof,"uv-test")).FullName;
+                    var copy=Path.Combine(dir,"guide.png");
+                    File.Copy(source,copy,true);
+                    await LoadUvLibrary([dir,source]);
+                    var library=UvLibrary.Scan([],[]);
+                    var item=library.Items.Single(i=>i.Path==copy);
+                    Check(item.Width==2048 && library.Items.Count(i=>i.Hash==item.Hash)>=2,"Doublons UV");
+                    UvLibrary.Star(item.Hash,true);
+                    Check(UvLibrary.Scan([],[]).Favorites.Contains(item.Hash),"Favori UV");
+                    await Shot("gabarits");
+                    var horizontal=new WorkspaceGuide(GuideOrientation.Horizontal,400);
+                    var vertical=new WorkspaceGuide(GuideOrientation.Vertical,400);
+                    var logo=new ShapeBounds(70,70,90,90);
+                    Check(OppositeCenter(horizontal,new(70,710,90,730),[logo])==(0d,0d),"Équidistance horizontale");
+                    Check(OppositeCenter(vertical,new(708,70,728,90),[logo])==(2d,0d),"Écart vertical");
+                    var ivory=ImagePixels.FromRgba(100,100,Enumerable.Repeat(new byte[]{248,237,219,255},10000).SelectMany(p=>p).ToArray());
+                    var background=new ImageShape(ivory,new Core.Point(ivory.WidthMm/2,ivory.HeightMm/2));
+                    var sample=new Document{PageBounds=new ShapeBounds(0,0,ivory.WidthMm,ivory.HeightMm)};
+                    sample.ActiveLayer.AddShape(background);
+                    sample.Guides.Add(horizontal);
+                    var before=background.GetWorldBounds();
+                    PlaceWorkshopDesign(sample,background.Pixels,true,null);
+                    Check(before==background.GetWorldBounds() && sample.Guides.Count==1 && background.IsVisible &&
+                        background.Pixels.ContentKey==ivory.ContentKey,"Placement ivoire à dimensions identiques");
+                    await NewProjectAsync();
+                    var original=(Document)_viewModel!.Document;
+                    original.ActiveLayer.AddShape(new ImageShape(ivory,new Core.Point(50,50)));
+                    original.History.InvalidateSavePoint();
+                    original.NotifyModified();
+                    OnApplyDesignToVehicle(null,new Avalonia.Interactivity.RoutedEventArgs());
+                    var association=_workshops.Active!;
+                    Check(association!=this && original.IsModified && association._workshopDraft?.SourceDesign!=null,"Association indépendante");
+                    var snapshot=OdlGraphMapper.Restore(association._workshopDraft!.SourceDesign!);
+                    Check(snapshot.ActiveLayer.Shapes.Single() is ImageShape logoCopy && logoCopy.Pixels.ContentKey==ivory.ContentKey,"Copie ivoire");
+                    await association.CloseCurrentDocumentAsync();
+                    Check(_workshops.Active==this && original.IsModified,"Retour au design original");
+                    code=0;Note("UV et symétrie OK");return;
+                }
+                if(keyToLoad=="no-uv")
+                {
+                    var positions=new float[]{-1,-1,0,1,-1,0,0,1,0};
+                    var data=new byte[36];
+                    Buffer.BlockCopy(positions,0,data,0,data.Length);
+                    var path=Path.Combine(proof,"surface.gltf");
+                    File.WriteAllBytes(path,JsonSerializer.SerializeToUtf8Bytes(new{
+                        asset=new{version="2.0"},scene=0,scenes=new[]{new{nodes=new[]{0}}},nodes=new[]{new{mesh=0}},
+                        meshes=new[]{new{primitives=new[]{new{attributes=new{POSITION=0}}}}},
+                        buffers=new[]{new{uri="data:application/octet-stream;base64,"+Convert.ToBase64String(data),byteLength=36}},
+                        bufferViews=new[]{new{buffer=0,byteLength=36}},
+                        accessors=new[]{new{bufferView=0,componentType=5126,count=3,type="VEC3",min=new[]{-1,-1,0},max=new[]{1,1,0}}}
+                    }));
+                    var own=PersonalModel.Import(path);
+                    Check(!own.HasUv && PersonalModel.Import(path).Key==own.Key,"Modèle sans UV");
+                    await CreateStudio007(own.Key);
+                    var live=_studio007??throw new InvalidDataException("Vue libre absente");
+                    await Synced(live,0);
+                    live.View("face");
+                    await Wait(live,()=>live.Pose.ValueKind==JsonValueKind.Object,"Caméra sans UV");
+                    code=0;Note("Exploration sans UV OK");return;
+                }
+                if(keyToLoad=="personal")
+                {
+                    var own=await Task.Run(()=>PersonalModel.Import(Path.Combine(Studio007Start.Pack,"formula.glb")));
+                    Check(PersonalModel.List().Any(m=>m.Key==own.Key && m.HasUv),"Import GLB");
+                    await CreateStudio007(own.Key);
+                    var live=_studio007??throw new InvalidDataException("Aucun atelier libre");
+                    await Synced(live,0);
+                    Check(live.Doc.Livery!.Model!.UvConfirmed==false,"État expérimental");
+                    var first=live.Hash;
+                    var prior=live.Received;
+                    var png=Path.Combine(Studio007Start.Engine,"formula-guide.png");
+                    await ImportFilesAsync([png],true);
+                    await Synced(live,prior);
+                    Check(first!=live.Hash,"Décoration sans effet");
+                    var identity=new LiveryIdentity(1,"Essai","Studio","Équipe","27","Exemple","1.0",null);
+                    UpdateLiveryMetadata(live.Doc,live.Doc.Livery! with{Identity=identity},"Identité");
+                    using var archive=new MemoryStream();
+                    OdlArchive.Write(archive,OdlGraphMapper.Capture(live.Doc));
+                    archive.Position=0;
+                    var restored=OdlArchive.Read(archive).Document;
+                    Check(restored.Livery?.Identity==identity,"Identité après lecture");
+                    var files=new Dictionary<string,byte[]>();
+                    AcTexture.Complete(files,identity.Name,identity);
+                    var ui=JsonSerializer.Deserialize<JsonElement>(files["ui_skin.json"]);
+                    Check(ui.GetProperty("team").GetString()==identity.Team && ui.GetProperty("number").GetString()=="27","Identité AC");
+                    await Task.Run(()=>own.Associate("ac","formula_k",png));
+                    var profile=await Task.Run(()=>new StudioProfile(own.Key));
+                    profile.Validate(restored);
+                    Check(profile.Personal?.Vehicle=="formula_k" && profile.Guide.ContentKey!=profile.Base.ContentKey,"Association");
+                    await Shot("essai-libre");
+                    Save("import",new{saved=true,linked=true,unverified=true,live.Last});
+                    code=0;Note("Import personnel OK");return;
+                }
+                if(Environment.GetEnvironmentVariable("ODL_INDEX_PROBE")=="1")
+                {
+                    await StudioRegistry.EnsureIndex();
+                    var acr=StudioCatalog(VehicleCatalog.For("acr"));
+                    Save("index",new {count=StudioRegistry.Entries.Count(),standalone=StudioRegistry.Entries.Count(e=>e.Standalone),
+                        acrLocal=acr.Classes.Where(c=>c.Id=="odl-studio-local").Sum(c=>c.Cars.Length)});
+                }
+                if(Environment.GetEnvironmentVariable("ODL_GAMES_PROBE")=="1")
+                {
+                    await StudioRegistry.EnsureIndex();
+                    BeginWorkshopCreation(false);
+                    await Task.Delay(550);
+                    foreach(var id in new[]{"ac","acr","ac","acr"})
+                    {
+                        var toggle=this.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>()
+                            .Single(b=>b.Name=="WorkshopGame_"+id);
+                        toggle.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                        for(int i=0;i<300 && _simulatorTiming!=null;i++)await Task.Delay(50);
+                        await Task.Delay(1200);
+                        Check(_workshopDraft?.Game?.Id==id,"Changement "+id);
+                        if(id=="ac")
+                        {
+                            var gallery=this.GetVisualDescendants().OfType<VehicleRows>().Single();
+                            Check(gallery.ItemCount>0 && gallery.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Any(),"Galerie vide");
+                            var field=this.GetVisualDescendants().OfType<TextBox>().First(t=>t.PlaceholderText?.StartsWith("Rechercher un modèle")==true);
+                            field.Text="Audi quattro";
+                            await Task.Delay(500);
+                            Check(gallery.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Any(b=>b.Name=="Studio007"+keyToLoad),"Filtre Audi");
+                        }
+                    }
+                    code=0;Note("Simulateurs OK");return;
+                }
+                if(Environment.GetEnvironmentVariable("ODL_BROWSER_PROBE")=="1")
+                {
+                    ShowStudioLibrary();
+                    for(int i=0;i<200 && !this.GetVisualDescendants().OfType<TextBox>().Any(c=>c.Name=="StudioModelSearch");i++)
+                        await Task.Delay(50);
+                    await Task.Delay(500);
+                    var search=this.GetVisualDescendants().OfType<TextBox>().Single(c=>c.Name=="StudioModelSearch");
+                    if(Environment.GetEnvironmentVariable("ODL_PERSONAL_BROWSER")=="1")
+                    {
+                        search.Text="formula";
+                        await Task.Delay(600);
+                        await Shot("bibliotheque-personnelle");
+                        var choice=this.GetVisualDescendants().OfType<Button>().First(c=>c.Name?.StartsWith("Studio007perso-")==true);
+                        choice.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                        for(int i=0;i<200 && _studio007==null;i++)await Task.Delay(50);
+                        var imported=_studio007??throw new InvalidDataException("Modèle absent");
+                        await Synced(imported,0);
+                        Check(imported.Car.Personal!=null,"Réouverture personnelle");
+                        code=0;Note("Bibliothèque personnelle OK");return;
+                    }
+                    search.Text="Audi quattro";
+                    await Task.Delay(750);
+                    await Shot("modeles");
+                    var button=this.GetVisualDescendants().OfType<Button>().Single(c=>c.Name=="Studio007"+keyToLoad);
+                    button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    for(int i=0;i<200 && _studio007==null;i++)await Task.Delay(50);
+                }
+                else await CreateStudio007(keyToLoad);
+                var pane=_studio007??throw new InvalidDataException("Atelier absent");
+                await Synced(pane,0);
+                pane.View("avant");
+                await Wait(pane,()=>pane.Pose.ValueKind==JsonValueKind.Object,"caméra");
+                if(Environment.GetEnvironmentVariable("ODL_LAYOUT_PROBE") is string layoutMode)
+                {
+                    if(layoutMode=="write")
+                    {
+                        var home=NewWorkshopTab();
+                        home.SelectTab(this);
+                        _toolbarDock!.Update("context",ToolbarDock.Right,true,true);
+                        _freeWorkshopLayout!.WorkshopSplitManual=true;
+                        _freeWorkshopLayout.WorkshopSideBySideShare=.47;
+                        _freeWorkshopLayout.StudioInspectorStackWidth=428;
+                        SelectTab(home);
+                        home.SelectTab(this);
+                        await Task.Delay(1300);
+                    }
+                    var context=DockShell.Layout.Toolbars.Single(t=>t.Id=="context");
+                    Check(context is {Dock:ToolbarDock.Right,InsidePanels:true,Visible:true} &&
+                        _freeWorkshopLayout is {WorkshopSplitManual:true,WorkshopSideBySideShare:.47,StudioInspectorStackWidth:428} &&
+                        _contextFrame!.IsVertical,"Disposition "+layoutMode);
+                    Note("Disposition OK "+layoutMode);
+                    if(layoutMode=="read")ResetStartupLayout();
+                }
+                if(Environment.GetEnvironmentVariable("ODL_EDIT_PROBE")=="1")
+                {
+                    var path=Path.Combine(proof,"Témoin rotation 002.png");
+                    var rgba=new byte[480*240*4];
+                    for(int i=0;i<rgba.Length;i+=4)
+                    {
+                        rgba[i]=248;rgba[i+1]=237;rgba[i+2]=219;rgba[i+3]=255;
+                    }
+                    File.WriteAllBytes(path,LiveryTextures.EncodePng(480,240,rgba));
+                    SetRasterTool(RasterTool.Bucket);
+                    var initial=pane.Received;
+                    await ImportFilesAsync([path],true);
+                    var image=(ImageShape)_selectionService.GetSelectedShapes().Single();
+                    Check(_rasterTool==RasterTool.None && pane.Doc.ActiveLayer.Shapes.Contains(image),"Sélection après import");
+                    await Synced(pane,initial);
+                    var original=image.Pixels.ContentKey;
+                    if(Environment.GetEnvironmentVariable("ODL_ROTATE_PROBE")=="1")
+                    foreach(var split in new[]{true,false,true})
+                    {
+                        pane.Shown=split;
+                        ArrangeStudio007();
+                        await Task.Delay(350);
+                        FitWorkshopPage(pane.Doc);
+                        await Task.Delay(350);
+                        foreach(var operation in new[]{"Rotation","Taille","Déplacement"})
+                        {
+                        var overlay=TransformationOverlayLayoutCalculator.Calculate(image,CanvasViewport.ViewportState);
+                        var nw=overlay.Handles.Single(h=>h.Kind==TransformationHandleKind.NorthWest).Center;
+                        var se=overlay.Handles.Single(h=>h.Kind==TransformationHandleKind.SouthEast).Center;
+                        var point=operation switch {
+                            "Rotation"=>overlay.Handles.Single(h=>h.Kind==TransformationHandleKind.Rotation).Center,
+                            "Taille"=>se,
+                            _=>new Avalonia.Point(nw.X*.35+se.X*.65,nw.Y*.35+se.Y*.65)
+                        };
+                        var before=ShapeStateCapture.Capture(image);
+                        var prior=pane.Received;
+                        await DragWindowPoint(CanvasViewport.InteractionSurface.PointToScreen(point),38,14);
+                        var after=ShapeStateCapture.Capture(image);
+                        Check(!before.StateEquals(after) && original==image.Pixels.ContentKey,operation+" "+split);
+                        if(split)await Synced(pane,prior);
+                        var digest=pane.Hash;
+                        prior=pane.Received;
+                        pane.Doc.History.Undo();
+                        Check(before.StateEquals(ShapeStateCapture.Capture(image)),"Annulation "+operation);
+                        if(split)await Synced(pane,prior);
+                        prior=pane.Received;
+                        pane.Doc.History.Redo();
+                        Check(after.StateEquals(ShapeStateCapture.Capture(image)),"Rétablissement "+operation);
+                        if(split){await Synced(pane,prior);Check(pane.Hash==digest,"Rendu "+operation);}
+                        Note(operation+" "+(split?"partagée":"2D")+" OK");
+                        }
+                        var properties=_shapeProperties!;
+                        var ratio=image.Width/image.Height;
+                        properties.IsAspectRatioLocked=true;
+                        properties.Width="80";
+                        Check(Math.Abs(image.Width-80)<.001 && Math.Abs(image.Width/image.Height-ratio)<.001,"Proportions");
+                        properties.IsAspectRatioLocked=false;
+                        properties.Height="36";
+                        Check(Math.Abs(image.Height-36)<.001 && Math.Abs(image.Width-80)<.001,"Dimensions libres");
+                        properties.IsAspectRatioLocked=true;
+                        properties.SetRotationPivotAnchor(RotationPivotAnchor.TopLeft);
+                        Check(properties.IsPivotTopLeft,"Pivot");
+                        properties.ResetRotationPivot();
+                        foreach(var angle in new[]{90,180,270,23})
+                        {
+                            if(angle==23)properties.RotationDegrees="23";
+                            else properties.ApplyRotationPreset(angle);
+                            Check(Math.Abs(Math.IEEERemainder(image.RotationDegrees-angle,360))<.001,"Angle "+angle);
+                        }
+                        foreach(var direction in new[]{MirrorDirection.Horizontal,MirrorDirection.Vertical})
+                        {
+                            var state=ShapeStateCapture.Capture(image);
+                            ApplyMirror(direction);
+                            Check(!state.StateEquals(ShapeStateCapture.Capture(image)) && original==image.Pixels.ContentKey,"Miroir "+direction);
+                        }
+                        if(split)await Synced(pane,pane.Received);
+                        Note("Proportions, pivot, angles et miroirs OK");
+                    }
+                    var target=Path.Combine(proof,"Création témoin 002.odl");
+                    var other=Path.Combine(proof,"Autre projet 002.odl");
+                    using(var stream=File.Create(other))OdlArchive.Write(stream,OdlGraphMapper.Capture(new Document()));
+                    File.Copy(other,target,true);
+                    _workshopDesignSourcePath=target;
+                    int prompts=0,picks=0;
+                    OdlPathPickerForTests=(_,_)=>{picks++;return Task.FromResult<string?>(target);};
+                    OdlConfirmForTests=(_,_)=>Task.FromResult(++prompts==2);
+                    OdlMessageForTests=(_,message)=>throw new InvalidDataException(message);
+                    Check(await SaveDocumentAsync(true) && prompts==2 && picks==2,"Non puis Oui");
+                    Check(await SaveDocumentAsync(false) && prompts==2 && picks==2,"Enregistrement direct");
+                    using var saved=File.OpenRead(target);
+                    var reopened=OdlArchive.Read(saved).Document;
+                    var restored=reopened.Layers.SelectMany(layer=>layer.Shapes).OfType<ImageShape>().Single(item=>item.Id==image.Id);
+                    Check(restored.Pixels.ContentKey==original && restored.GetWorldBounds()==image.GetWorldBounds(),"Rotation enregistrée");
+                    Note("Enregistrement et relecture OK");
+                }
+                if(Environment.GetEnvironmentVariable("ODL_LOAD_SHOT")=="1")await Shot("atelier");
+                if(Environment.GetEnvironmentVariable("ODL_SCREEN_PROBE")=="1")await ScaleProof(Shot,Save);
+                code=0;Note("Fin OK");return;
+            }
             if(Environment.GetEnvironmentVariable("ODL_LAYOUT")=="1"){
                 await CreateStudio007("zhonghua");var p=_studio007!;await Synced(p,0);
                 await ScaleProof(Shot,Save);
@@ -420,9 +760,9 @@ if(Environment.GetEnvironmentVariable("ODL_DEMO") is string demoKey){
             await peugeot.CloseCurrentDocumentAsync();await Task.Delay(500);
             Check(_workshops.Active==this&&IsVisible&&this.TryGetPlatformHandle()!.Handle==mainHandle,"Retour à l’onglet initial");
             Save("onglet",new{sameWindow=true,RenderScaling});
-            WindowState=WindowState.Normal;await Task.Delay(450);
+            DesktopFrame.WindowState=WindowState.Normal;await Task.Delay(450);
             foreach(var size in new[]{(1920,1080),(2560,1440),(3440,1440)}){
-                Position=new PixelPoint(0,0); Width=size.Item1/RenderScaling;Height=size.Item2/RenderScaling;
+                DesktopFrame.Position=new PixelPoint(0,0); DesktopFrame.Width=size.Item1/RenderScaling;DesktopFrame.Height=size.Item2/RenderScaling;
                 await Task.Delay(600);
                 Save("fenetre"+size.Item1,new{Bounds.Width,Bounds.Height,RenderScaling});
                 await Shot("fenetre"+size.Item1);
@@ -435,7 +775,18 @@ if(Environment.GetEnvironmentVariable("ODL_DEMO") is string demoKey){
         }
         finally{
             _viewModel?.Document.History.MarkSavePoint();
-            if(Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)desktop.Shutdown(code);
+            if(code==0 && _workshops.Frame is { } frame)
+            {
+                frame.Closed+=(_,_)=>Note("Cadre fermé");
+                foreach(var editor in _workshops.Pages)
+                    editor.Closed+=(_,_)=>Note("Éditeur fermé");
+                frame.Close();
+            }
+            else if(Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            {
+                _workshops.ClosingAll=true;
+                desktop.Shutdown(code);
+            }
         }
     }
 }

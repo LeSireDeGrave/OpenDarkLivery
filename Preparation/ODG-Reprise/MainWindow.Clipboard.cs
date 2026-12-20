@@ -22,8 +22,7 @@ public partial class MainWindow
     private bool CanPasteClipboard()
     {
         RefreshClipboardAvailability();
-        return ObjectSystemClipboard != null && _clipboardHasSupportedFormat &&
-            ActiveLayerNavigation.IsValidCreationDestination(_viewModel!.Document.ActiveLayer);
+        return ObjectSystemClipboard != null && _clipboardHasSupportedFormat && _viewModel!=null && !IsFinalArtworkPreview;
     }
 
     internal void RefreshClipboardAvailability() => ClipboardAvailabilityCompletion = RefreshClipboardAvailabilityAsync();
@@ -121,7 +120,7 @@ public partial class MainWindow
                 if (!ReferenceEquals(_viewModel?.Document, document) || !ReferenceEquals(document.ActiveLayer, layer) ||
                     !_selectionService.GetSelectedShapes().SequenceEqual(selection)) return;
                 if (content.Shapes.Length == 0) return;
-                ExitPathEditing();
+                SelectCreationTool();
                 _systemObjectClipboard.Paste(document, content, selection, SelectHistoryShapes);
                 RefreshAfterHistory();
             }

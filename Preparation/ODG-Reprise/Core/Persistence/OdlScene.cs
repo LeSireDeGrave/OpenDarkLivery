@@ -17,6 +17,10 @@ internal sealed class OdlScene
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LiveryProject? Livery { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GlobalInk[]? GlobalColors {get;init;}
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FinishSet? Finishes { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string[]? PortableModel { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string[]? UvProfile { get; init; }
@@ -85,6 +89,8 @@ internal sealed class OdlNode
     public required string? VectorizationProfile { get; init; }
     public required int? ImportedColorIndex { get; init; }
     public required OdlTextBox? V1TextBox { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? DdsSource { get; init; }
     public required string? OriginalImage { get; init; }
 }
 internal sealed record OdlShapeReference(ReflectionState Reflection, double InitialWidth, double InitialHeight);

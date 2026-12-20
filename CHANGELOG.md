@@ -1,5 +1,13 @@
 # Historique OpenDarkLivery
 
+## 1.0.0-rc.2.local009 — Checkpoint de recette du 20 décembre 2026
+
+- [Stabilisation de l’atelier, bibliothèques et DDS](Docs/ODL-V1-STABILISATION-GLOBALE-003.md)
+- [Matériaux et finitions](Docs/ODL-MATERIALS-004.md) et [outils de couleur](Docs/ODL-COLOR-PALETTES-001C.md)
+- [Couleurs liées](Docs/ODL-LINKED-COLORS-001.md) et [répétitions et motifs](Docs/ODL-PARAMETRIC-PATTERNS-001.md)
+
+Les mentions d’absence de publication dans les rapports décrivent les essais d’origine. Ce checkpoint conserve les sources et laisse la Release rc.1 en place.
+
 ## Consolidation des lots 012 à 018
 
 - **AutoMesh FORM-012**. Ajustement des surfaces courbes avec protection des correspondances UV mesurées. [Architecture](Docs/ODL-ARCHITECTURE.md)

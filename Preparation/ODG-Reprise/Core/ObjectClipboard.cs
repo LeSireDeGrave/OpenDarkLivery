@@ -67,10 +67,13 @@ public sealed class ObjectClipboard
         var layer = document.ActiveLayer;
         if (!HasContent || !ActiveLayerNavigation.IsValidCreationDestination(layer)) return Array.Empty<IShape>();
         var copies = _content.Select(s => s.Clone()).ToArray();
+        var destination=document as Document;
+        var before=destination?.GlobalColors;
+        var after=destination==null?null:LinkedInks.Import(destination,copies);
         var index = layer.Shapes.Count;
         document.History.Push(new UndoableAction("Coller",
-            () => { foreach (var copy in copies) layer.Shapes.Remove(copy); select?.Invoke(Array.Empty<IShape>()); document.NotifyModified(); },
-            () => { for (var i = 0; i < copies.Length; i++) layer.Shapes.Insert(Math.Min(index + i, layer.Shapes.Count), copies[i]); select?.Invoke(copies); document.NotifyModified(); }));
+            () => { if(destination!=null)destination.GlobalColors=before!; foreach (var copy in copies) layer.Shapes.Remove(copy); select?.Invoke(Array.Empty<IShape>()); document.NotifyModified(); },
+            () => { if(destination!=null)destination.GlobalColors=after!; for (var i = 0; i < copies.Length; i++) layer.Shapes.Insert(Math.Min(index + i, layer.Shapes.Count), copies[i]); select?.Invoke(copies); document.NotifyModified(); }));
         return copies;
     }
 }

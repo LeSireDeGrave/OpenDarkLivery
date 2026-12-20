@@ -139,6 +139,7 @@ public partial class MainWindow : Window
             CanUngroupSelected,
             ApplyMirror, BeginSymmetry, ApplySymmetry, CancelSymmetry);
         InitializeComponent();
+        WorkshopTiming.Startup?.Mark("controls");
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
         App.LanguageChanged += OnHistoryLanguageChanged;
         App.LanguageChanged += RefreshThemeLabels;
@@ -235,15 +236,19 @@ public partial class MainWindow : Window
         CanvasViewport.EnterGroupRequested = EnterSelectedGroup;
         CanvasViewport.ExitGroupRequested = ExitGroup;
         _creationCatalog = CreatePersonalLibraryCatalog();
+        WorkshopTiming.Startup?.Mark("libraryCatalog");
         InitializeShell();
+        WorkshopTiming.Startup?.Mark("shell");
         InitializeCreations();
         InitializePersonalLibrary();
+        WorkshopTiming.Startup?.Mark("library");
         InitializeDynamicArray();
         InitializeOperationPalettes();
         InitializeVectorization();
         InitializeImageTools();
         InitializeAgent();
         InitializeCanvasNavigation();
+        WorkshopTiming.Startup?.Mark("tools");
         InitializeWorkshopTabs();
     }
 
@@ -291,6 +296,11 @@ public partial class MainWindow : Window
         _workshopShown = true;
         // Candidate isolation: do not occupy ODG's existing Stream Deck endpoint.
         if (!_skipWorkshopHome) ShowWorkshopHome();
+        WorkshopTiming.Startup?.Mark("home");
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (IsVisible && IsEnabled) WorkshopTiming.Startup?.Complete();
+        }, Avalonia.Threading.DispatcherPriority.Background);
     }
 
     private void ZoomIn() => CanvasViewport.ZoomIn();
@@ -881,6 +891,7 @@ public partial class MainWindow : Window
 
     private void OnPointerMovedHandler(object? sender, PointerEventArgs e)
     {
+        if(_drag9!=null){Move9(e,false);return;}
         using var pointerTiming=InteractionPerformance.Measure("Pointer.Moved");
         if (MoveRasterPointer(e)) return;
         if(_cropImage!=null){ImageCropMove(e);return;}
@@ -1179,6 +1190,12 @@ public partial class MainWindow : Window
                         correctionY += gridSnap.Position.Y - center.Y;
                 }
             }
+            if(_isSnapEnabled && PositioningAxis() is { } axis &&
+                OppositeCenter(axis,candidate,_smartGuideTargetBounds) is { } delta)
+            {
+                if(Math.Abs(delta.dx)<=toleranceMm)correctionX=delta.dx;
+                if(Math.Abs(delta.dy)<=toleranceMm)correctionY=delta.dy;
+            }
         }
         CanvasViewport.SetSnapFeedback(snap);
         if (_groupDrag.MoveTo(worldPosition.X, worldPosition.Y, correctionX, correctionY))
@@ -1203,6 +1220,7 @@ public partial class MainWindow : Window
     private void RefreshShapeMoveSmartGuideFeedback()
     {
         if (!_groupDrag.IsActive) return;
+        DrawAxisDistance(DenseDragActive?_groupDrag.CurrentBounds:SelectionBounds(_groupDrag.DragShapes));
         CanvasViewport.SetSmartGuideFeedback(ShapeMoveSmartGuides.Calculate(_smartGuideService,
             DenseDragActive?_groupDrag.CurrentBounds:SelectionBounds(_groupDrag.DragShapes), _dragDisplayGuideReferences!,
             CanvasViewport.ViewportState.EffectivePixelsPerMillimeter, _areSmartGuidesEnabled));
@@ -1719,6 +1737,7 @@ public partial class MainWindow : Window
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        if(_drag9!=null){Move9(e,true);return;}
         if (ReleaseRasterPointer(e)) return;
         if(_cropImage!=null){ImageCropRelease(e);return;}
         if (_smartCutActive) { SmartCutRelease(e); return; }
@@ -1972,6 +1991,7 @@ public partial class MainWindow : Window
 
     private void OnPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
+        if(_drag9!=null){_drag9.RestoreParameters(_prior9!);_drag9=null;RedrawShapes();}
         if (_rasterPointer == e.Pointer) { CancelRasterGesture(); CanvasViewport.RefreshPaintOverlay(); return; }
         if (_paintMaskPointer == e.Pointer)
         {
@@ -3069,22 +3089,23 @@ public partial class MainWindow : Window
         try
         {
             saveAs |= OdlSession.CurrentPath == null || OdlSession.SourceV1 != null;
-            var path = saveAs ? await PickOdlPathAsync(true, OdlSession.CurrentPath) : OdlSession.CurrentPath;
-            if (string.IsNullOrWhiteSpace(path)) return false;
+            string? path;
+            OpenDarkLivery.Candidate.Core.Persistence.OdlFingerprint? expected;
+            do
+            {
+                path = saveAs ? await PickOdlPathAsync(true, OdlSession.CurrentPath) : OdlSession.CurrentPath;
+                if (string.IsNullOrWhiteSpace(path)) return false;
+                if (!string.Equals(System.IO.Path.GetExtension(path), ".odl", StringComparison.OrdinalIgnoreCase))
+                    throw new System.IO.IOException("L'extension du projet doit être .odl.");
+                if (OdlSession.SourceV1 != null && OpenDarkLivery.Candidate.Core.Persistence.OdlProjectSession.SamePath(path, OdlSession.SourceV1))
+                    throw new System.IO.IOException("Choisissez un fichier V2 distinct pour conserver le V1 d'origine.");
+                expected = saveAs ? await OdlSession.FingerprintAsync(path) : null;
+            } while (expected != null && !await ConfirmOdlOverwrite(path));
             if (_workshops.Pages.Any(page => page != this &&
                 ((page._odlSession?.CurrentPath is string open && OpenDarkLivery.Candidate.Core.Persistence.OdlProjectSession.SamePath(path, open)) ||
                  (page._pendingSavePath is string pending && OpenDarkLivery.Candidate.Core.Persistence.OdlProjectSession.SamePath(path, pending)))))
                 throw new System.IO.IOException("Ce fichier est ouvert dans un autre atelier. Utilisez Enregistrer sous et choisissez un autre nom.");
             _pendingSavePath = path;
-            if (!string.Equals(System.IO.Path.GetExtension(path), ".odl", StringComparison.OrdinalIgnoreCase))
-                throw new System.IO.IOException("L'extension du projet doit être .odl.");
-            if (_workshopDesignSourcePath != null
-                && OpenDarkLivery.Candidate.Core.Persistence.OdlProjectSession.SamePath(path, _workshopDesignSourcePath))
-                throw new System.IO.IOException("Choisissez un autre fichier pour conserver le design source.");
-            if (OdlSession.SourceV1 != null && OpenDarkLivery.Candidate.Core.Persistence.OdlProjectSession.SamePath(path, OdlSession.SourceV1))
-                throw new System.IO.IOException("Choisissez un fichier V2 distinct pour conserver le V1 d'origine.");
-            var expected = saveAs ? await OdlSession.FingerprintAsync(path) : null;
-            if (saveAs && expected != null && !await ConfirmOdlOverwrite(path)) return false;
             SetOdlBusy(true);
             try
             {
@@ -3187,7 +3208,7 @@ public partial class MainWindow : Window
             return button;
         }
         var save = AddButton(WindowUx.Text("Action.Save"), SaveChangesChoice.Save);
-        save.IsEnabled = UiCommands.FindCommand("file.save")?.CanExecute(null) == true;
+        save.IsEnabled = !_odlIoBusy && _viewModel != null;
         if (!save.IsEnabled) ToolTip.SetTip(save, "Enregistrement indisponible dans cette candidate de préparation.");
         AddButton(WindowUx.Text("Action.DontSave"), SaveChangesChoice.DontSave);
         var cancel = AddButton(WindowUx.Text("Action.Cancel"), SaveChangesChoice.Cancel);
@@ -3199,7 +3220,7 @@ public partial class MainWindow : Window
             {
                 new TextBlock
                 {
-                    Text = WindowUx.Text("Window.UnsavedMessage"),
+                    Text = TabName + Environment.NewLine + WindowUx.Text("Window.UnsavedMessage"),
                     TextWrapping = TextWrapping.Wrap
                 },
                 buttons
@@ -3207,7 +3228,7 @@ public partial class MainWindow : Window
         };
         dialog.Opened += (_, _) => (save.IsEnabled ? save : cancel).Focus();
         WindowUx.Prepare(dialog);
-        await dialog.ShowDialog(this);
+        await dialog.ShowDialog(_workshops.Active ?? this);
         return result;
     }
 
@@ -3228,6 +3249,25 @@ public partial class MainWindow : Window
         { await OpenOdlProjectAsync(path); return; }
         if (OpenDarkLivery.Candidate.Services.LayeredArtwork.Supports(path))
         { await OpenLayeredArtworkAsync(path); return; }
+        if (DdsPath(path))
+        {
+            if (_workshopEditorOpened) { await NewWorkshopTab().OpenProjectAsync(suppliedPath:path); return; }
+            try
+            {
+                SetOdlBusy(true);
+                var texture = await Task.Run(() => ReadDdsDocument(path));
+                _viewModel.Document.NewFromImport(texture);
+                OdlSession.Reset();
+                RefreshOpenedDocument();
+                RefreshDocumentBackground();
+                FitWorkshopPage((Document)_viewModel.Document);
+                SelectHistoryShapes([_viewModel.Document.ActiveLayer.Shapes.Single()]);
+                _recentFiles.RecordUsed(path);
+            }
+            catch(Exception error) { await OdlMessage("Ouverture DDS", error.Message); }
+            finally { SetOdlBusy(false); }
+            return;
+        }
         if (!await ConfirmDiscardChangesAsync()) return;
         var openingFormat = DocumentFormat.Unknown;
         var openingService = ImportExportService.CreateDefault();
@@ -3259,11 +3299,8 @@ public partial class MainWindow : Window
             else if(RasterImporter.Supports(openingFormat))
             {
                 var raster=openingService.Import(path);
-                var image=(ImageShape)raster.ActiveLayer.Shapes.Single();
-                void CommitRasterOpen(){_viewModel.Document.NewFromImport(raster);}
-                if(DockShell.Layout.ShowImageImportDialog)
-                {if(!await PrepareImageImportAsync(image,CommitRasterOpen,page:raster.PageBounds))return;}
-                else {ImportedDrawingPlacement.Apply(raster,raster.PageBounds);CommitRasterOpen();}
+                ImportedDrawingPlacement.Apply(raster,raster.PageBounds);
+                _viewModel.Document.NewFromImport(raster);
             }
             else openingService.Open(path, _viewModel.Document, out openingFormat);
             _odlSession?.Reset();
@@ -3581,7 +3618,9 @@ public partial class MainWindow : Window
                     (pattern.Count % 2 == 0 ? pattern : pattern.Concat(pattern)).Select(length => length / stroke.Width));
                 strokeShape.StrokeDashOffset = stroke.DashOffset / stroke.Width;
             }
-            if (shape.VisualStyle.FillEnabled && shape.VisualStyle.FillGradient is { } paint && control is Avalonia.Controls.Shapes.Shape painted)
+            if(shape.VisualStyle is {FillEnabled:true,Pattern:{} motif} && control is Avalonia.Controls.Shapes.Shape surface)
+                surface.Fill=PatternBrush.Create(motif,shape.VisualStyle.FillColor);
+            else if (shape.VisualStyle.FillEnabled && shape.VisualStyle.FillGradient is { } paint && control is Avalonia.Controls.Shapes.Shape painted)
             {
                 if (painted is Ellipse)
                     painted.Fill = GradientBrushFactory.Create(paint, new Avalonia.Rect(0,0,painted.Width,painted.Height), p =>
@@ -4342,6 +4381,7 @@ public partial class MainWindow : Window
         RefreshRepeatWarnings();
         if (_pathNodeEditing != null && !CanEditShape(_pathNodeEditing.Path, ShapeEditingLocks.Geometry | ShapeEditingLocks.Dimensions | ShapeEditingLocks.Position)) ExitPathEditing();
         _colorsPanel?.RefreshDocumentColors();RefreshGlass();
+        if(_mode9==4&&_demo9.IsEffectivelyVisible)Preview9();
         if (_symmetryActive && _symmetrySession?.IsCurrent() != true) CancelSymmetry();
         RefreshBooleanPreviewSources();
         RefreshContourSources();

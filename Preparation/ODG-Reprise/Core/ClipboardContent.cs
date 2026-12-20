@@ -43,7 +43,7 @@ internal static class ClipboardContent
         var nodes=shapes.Select(mapper.ToData).ToList();
         return new DocumentData
         {
-            FormatVersion = shapes.SelectMany(GroupHierarchy.Leaves).OfType<ImageShape>().Any(i=>i.Link!=null||i.Sampling!=ImageSampling.Default)?DocumentData.LinkedImageFormatVersion:shapes.SelectMany(GroupHierarchy.Leaves).OfType<ImageShape>().Any(i=>i.Crop!=null||i.Adjustments!=ImageAdjustments.Neutral)
+            FormatVersion = shapes.SelectMany(GroupHierarchy.Nodes).Any(s=>s is DynamicArrayShape)?DocumentData.LinkedImageFormatVersion:shapes.SelectMany(GroupHierarchy.Leaves).OfType<ImageShape>().Any(i=>i.Link!=null||i.Sampling!=ImageSampling.Default)?DocumentData.LinkedImageFormatVersion:shapes.SelectMany(GroupHierarchy.Leaves).OfType<ImageShape>().Any(i=>i.Crop!=null||i.Adjustments!=ImageAdjustments.Neutral)
                 ?DocumentData.ImageAdjustmentsFormatVersion:mapper.RasterAssets!.Count>0?DocumentData.SharedRasterFormatVersion:DocumentData.ComposedVectorMasterFormatVersion,
             RasterAssets = mapper.RasterAssets!.Count>0?mapper.RasterAssets:null,
             ActiveLayerId = id,
@@ -79,8 +79,7 @@ internal static class ClipboardContent
     internal static IShape[] Paste(IDocument document, IShape[] content, int occurrence,
         IReadOnlyList<IShape> previousSelection, Action<IReadOnlyList<IShape>> select, Point? center = null, string actionName = "Coller", Action<IShape[]>? prepare = null)
     {
-        var layer = document.ActiveLayer;
-        if (content.Length == 0 || !ActiveLayerNavigation.IsValidCreationDestination(layer)) return Array.Empty<IShape>();
+        if (content.Length == 0) return Array.Empty<IShape>();
         var copies = content.Select(ObjectClipboard.DetachedCopy).ToArray();
         prepare?.Invoke(copies); // Optional UI metrics, on detached copies only, before placement.
         var bounds = center.HasValue ? AffineShear.Bounds(copies) : default;
@@ -93,8 +92,10 @@ internal static class ClipboardContent
     internal static IShape[] InsertPrepared(IDocument document, IShape[] copies, DocumentAffine delta,
         IReadOnlyList<IShape> previousSelection, Action<IReadOnlyList<IShape>> select, string actionName)
     {
-        var layer = document.ActiveLayer;
-        if (copies.Length == 0 || !ActiveLayerNavigation.IsValidCreationDestination(layer)) return Array.Empty<IShape>();
+        if (copies.Length == 0) return Array.Empty<IShape>();
+        var previousLayer=document.ActiveLayer;
+        var create=!ActiveLayerNavigation.IsValidCreationDestination(document,previousLayer);
+        var layer=create ? new Layer("Décoration") : previousLayer;
         foreach (var copy in copies) copy.DocumentTransform = delta * copy.DocumentTransform;
         // Validate the result before publishing any object or history entry.
         _ = Encode(copies);
@@ -102,10 +103,23 @@ internal static class ClipboardContent
             document.Layers.SelectMany(l => l.Shapes).SelectMany(ObjectClipboard.Nodes).Count() +
             copies.SelectMany(ObjectClipboard.Nodes).Count() > ProjectPersistenceLimits.MaxTotalNodes)
             throw new InvalidDataException("Le collage dépasse la capacité du document.");
+        var destination=document as Document;
+        var beforeInks=destination?.GlobalColors;
+        var afterInks=destination==null?null:LinkedInks.Import(destination,copies);
         var index = layer.Shapes.Count;
         document.History.Push(new UndoableAction(actionName,
-            () => { foreach (var copy in copies) layer.Shapes.Remove(copy); select(previousSelection); document.NotifyModified(); },
-            () => { for (var i = 0; i < copies.Length; i++) layer.Shapes.Insert(Math.Min(index + i, layer.Shapes.Count), copies[i]); select(copies); document.NotifyModified(); }));
+            () => {
+                if(destination!=null)destination.GlobalColors=beforeInks!;
+                foreach (var copy in copies) layer.Shapes.Remove(copy);
+                if(create){ document.RemoveLayer(layer); document.ActiveLayerId=previousLayer.Id; }
+                select(previousSelection); document.NotifyModified();
+            },
+            () => {
+                if(destination!=null)destination.GlobalColors=afterInks!;
+                if(create){ document.AddLayer(layer); document.ActiveLayerId=layer.Id; }
+                for (var i = 0; i < copies.Length; i++) layer.Shapes.Insert(Math.Min(index + i, layer.Shapes.Count), copies[i]);
+                select(copies); document.NotifyModified();
+            }));
         return copies;
     }
 }

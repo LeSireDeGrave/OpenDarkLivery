@@ -117,6 +117,7 @@ internal sealed class ImageShape : ShapeBase
 {
     private ImagePixels? _pixels;
     internal LinkedImageSource? Link { get; private set; }
+    internal Persistence.OdlAttachment? DdsOriginal { get; set; }
     internal string? ReferencePath { get; set; }
     internal string? SourceName { get; private set; }
     internal DocumentFormat? SourceFormat { get; private set; }
@@ -250,6 +251,7 @@ internal sealed class ImageShape : ShapeBase
     private ImageShape CopyImageState(ImageShape copy)
     {
         copy.RestoreParameters(CaptureParameters());
+        copy.DdsOriginal = DdsOriginal;
         copy.ArtworkBlend = ArtworkBlend;
         copy.ArtworkMaskBaked = ArtworkMaskBaked;
         return copy;

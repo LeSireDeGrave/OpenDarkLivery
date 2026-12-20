@@ -28,6 +28,7 @@ public partial class MainWindow
     {
         internal readonly List<MainWindow> Pages = new();
         internal MainWindow? Active;
+        internal WorkshopFrame? Frame;
         internal bool ClosingAll;
     }
 
@@ -209,7 +210,7 @@ public partial class MainWindow
                 {
                     Title = "Ouvrir une livrée",
                     FileTypeFilter = [new("Livrées et projets compatibles")
-                        { Patterns = [.. OdlFiles.Patterns!, .. LayeredFiles.Patterns!, .. ReceivedLiveryFileType.Patterns!] }]
+                        { Patterns = ["*.dds", .. OdlFiles.Patterns!, .. LayeredFiles.Patterns!, .. ReceivedLiveryFileType.Patterns!] }]
                 });
                 path = files.Count == 1 ? files[0].TryGetLocalPath() : null;
             }
@@ -218,7 +219,7 @@ public partial class MainWindow
             tab.SetWorkshopScreen(new Panel());
             try
             {
-                if (System.IO.Path.GetExtension(path).Equals(".odl", StringComparison.OrdinalIgnoreCase) || LayeredArtwork.Supports(path))
+                if (System.IO.Path.GetExtension(path).Equals(".odl", StringComparison.OrdinalIgnoreCase) || DdsPath(path) || LayeredArtwork.Supports(path))
                     await tab.OpenProjectAsync(suppliedPath: path);
                 else
                     await tab.OpenReceivedLivery(path);
@@ -257,40 +258,51 @@ public partial class MainWindow
         RefreshWorkshopTabs();
     }
 
-    private void SelectTab(MainWindow page)
+    private void SelectTab(MainWindow page,bool keepBehind=false)
     {
         var old = _workshops.Active;
         if (old == page) { page.RevealTab(); return; }
-        if (!_workshops.Pages.Contains(page)) return;
+        if (!_workshops.Pages.Contains(page) || page._closingDocument) return;
         _workshops.Active = page;
         if (old != null)
         {
             old.CanvasViewport.SuspendTabCamera();
             old._thumbnailTimer.Stop();
+            if (page._workshopShown) page.InheritWorkspace(old);
             foreach (var tool in old.OwnedWindows.Where(tool => tool.IsVisible).ToArray())
             {
                 old._hiddenWorkshopTools.Add(tool);
                 tool.Hide();
             }
-            page.WindowStartupLocation = WindowStartupLocation.Manual;
-            page.Position = old.Position;
-            if (old.WindowState == WindowState.Normal) { page.Width = old.Bounds.Width; page.Height = old.Bounds.Height; }
-            page.WindowState = old.WindowState;
+            if (_workshops.Frame == null)
+            {
+                page.WindowStartupLocation = WindowStartupLocation.Manual;
+                page.Position = old.Position;
+                if (old.WindowState == WindowState.Normal) { page.Width = old.Bounds.Width; page.Height = old.Bounds.Height; }
+                page.WindowState = old.WindowState;
+            }
         }
         page.RefreshWorkshopTabs();
-        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.MainWindow = page;
-        page.Show();
+        if (_workshops.Frame is { } frame) frame.Display(page);
+        else
+        {
+            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+                desktop.MainWindow = page;
+            page.Show();
+        }
         page.UpdateLayout();
         page.CanvasViewport.ResumeTabCamera();
         if (page._tabThumbnail == null) page.ScheduleTabThumbnail();
         foreach (var tool in page._hiddenWorkshopTools.Where(page.OwnedWindows.Contains)) tool.Show(page);
         page._hiddenWorkshopTools.Clear();
-        old?.Hide();
-        old?.ReleaseCanvasCaches();
-        old?.WorkshopTabs.Children.Clear();
-        if (old != null) old._activeTabFrame = null;
-        page.Activate();
+        if(!keepBehind)
+        {
+            old?.Hide();
+            old?.ReleaseCanvasCaches();
+            old?.WorkshopTabs.Children.Clear();
+            if (old != null) old._activeTabFrame = null;
+        }
+        page.DesktopFrame.Activate();
     }
 
     private void ReleaseCanvasCaches()
@@ -322,18 +334,24 @@ public partial class MainWindow
         if (_workshops.Active == this)
         {
             _workshops.Active = null;
-            if (pages.Count > 0 && !_workshops.ClosingAll)
+            if (pages.Count > 0 && !_workshops.ClosingAll &&
+                (_workshops.Frame == null || _workshops.Frame.TryGetPlatformHandle() != null))
             {
                 var next = !_workshopEditorOpened && _previousWorkshop is { } previous && pages.Contains(previous)
                     ? previous : pages.Skip(index).Concat(pages.Take(index).Reverse()).FirstOrDefault(p => !p.IsHomePage) ?? pages[0];
-                next.WindowStartupLocation = WindowStartupLocation.Manual;
-                next.Position = Position;
-                if (WindowState == WindowState.Normal) { next.Width = Bounds.Width; next.Height = Bounds.Height; }
-                next.WindowState = WindowState;
+                if (_workshops.Frame == null)
+                {
+                    next.WindowStartupLocation = WindowStartupLocation.Manual;
+                    next.Position = Position;
+                    if (WindowState == WindowState.Normal) { next.Width = Bounds.Width; next.Height = Bounds.Height; }
+                    next.WindowState = WindowState;
+                }
                 SelectTab(next);
             }
         }
         else _workshops.Active?.RefreshWorkshopTabs();
+        if (pages.Count == 0 && _workshops.Frame is { } frame && frame.TryGetPlatformHandle() != null)
+            Dispatcher.UIThread.Post(frame.Close);
         _previousWorkshop = null;
         _displayedThumbnail = null;
     }
@@ -373,7 +391,7 @@ public partial class MainWindow
             select.Click += (_, _) => SelectTab(page);
             var close = new Button { Content = "×", Padding = new Thickness(3, 0), MinWidth = 18, VerticalAlignment = VerticalAlignment.Center };
             AutomationProperties.SetName(close, "Fermer " + page.TabLabel);
-            close.Click += async (_, _) => { SelectTab(page); await page.CloseCurrentDocumentAsync(); };
+            close.Click += async (_, _) => await page.CloseCurrentDocumentAsync();
             var strip = new StackPanel { Orientation = Orientation.Horizontal, Children = { select, close } };
             var frame = new Border { Child = strip, BorderThickness = new Thickness(0, 0, 0, active ? 3 : 0) };
             frame.Bind(Border.BorderBrushProperty, new DynamicResourceExtension("AccentBrush"));

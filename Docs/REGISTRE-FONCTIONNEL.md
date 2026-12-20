@@ -1,8 +1,28 @@
 ﻿# Registre fonctionnel OpenDarkLivery
 
+## Candidate local009 du 20 décembre 2026
+
+L’écriture sélectionne le schéma selon les données du projet. Les essais de [local009](ODL-PARAMETRIC-PATTERNS-001.md) ont couvert les cas suivants.
+
+| Schéma | Fonction | Contrôle |
+| --- | --- | --- |
+| V6 | Groupes et participation à l’export | Ouverture d’un témoin |
+| V7 | DDS | Ouverture d’un témoin |
+| V8 | Finitions | Ouverture d’un témoin |
+| V9 | Couleurs liées | Ouverture d’un témoin |
+| V10 | Motifs et distributions étendues | Enregistrement et relecture d’un chemin avec clone et d’un remplissage |
+
+Conserver une copie avant édition pour revenir à une ancienne version du logiciel. Un ancien lecteur peut refuser un schéma plus récent.
+
+Les contrôles ciblés des motifs ont couvert quatre modes et 23 motifs. Le parcours Studio sur une Corvette C7 Stingray du profil Assetto Corsa 2014 a contrôlé la synchronisation et la relecture DDS. Aucun verdict en jeu pour ce lot, y compris pour ce véhicule. Les autres profils (LMU, AMS2, Rally, EVO et PMR) restent à qualifier pour ces nouveautés. L’aperçu échantillonné reste approximatif, le Studio se met à jour à la validation et la grille se recalcule sur demande.
+
+## Historique des candidates
+
 La candidate `1.0.0-consolidation2d001` réunit la sauvegarde V6, les matériaux de vitrage ACR et les trois évolutions d’atelier sur le checkpoint des clones `8f34347f`. La recette a observé le passage physique entre 120 et 96 DPI, puis la restauration des deux écrans à 96 DPI. [Bilan de consolidation](ODL-2D-CONSOLIDATION-001.md).
 
-**V1 — Création et installation des livrées 2D : PRIORITÉ ABSOLUE.**
+**LMU · Porsche 911 RSR-19.** L’Édition 02 associe un rendu de carrosserie V6 à une carte de matériaux installée séparément. Après Reload, le propriétaire confirme la disparition des empreintes et le raccord des custodes. La candidate Heritage Endurance retire les six portraits et place les millésimes sur des bandes bordeaux en flanc. Les sources et le profil UV qualifié sont conservés. [Mesures, fichiers et état du lanceur](../Qualification/Porsche-LMU-Cartographie-001/Audit-materiaux.md).
+
+**V1 - Création et installation des livrées 2D : PRIORITÉ ABSOLUE.**
 
 **Studio 3D et AutoMesh suspendus.** Les résultats 3D ci-dessous décrivent les travaux antérieurs.
 
@@ -25,6 +45,19 @@ La fenêtre propose la liste permanente des pilotes, le maître en tête, des fi
 Sur la candidate 2D locale, les variantes héritent du maître avec des écarts par objet et propriété, des calques personnels, une réinitialisation et une dissociation annulable. Trois pilotes ont été relus en V6. La sélection, l’interruption et la reprise ont été exercées dans le dialogue de série. Les six profils ont produit 18 sorties contrôlées. Les 568 tests généraux et les 42 contrôles graphiques Q1 passent.
 
 Les preuves d’installation et de restauration portent sur des destinations isolées. La sélection et le rendu réels dans les jeux restent soumis au verdict du propriétaire. La Release canonique conserve le comportement de Q1. Studio 3D et AutoMesh restent suspendus.
+
+## Q1 - Qualification graphique du 15 décembre 2026
+
+[Rapport interactif et 12 captures](ODL-V1-FUNCTIONAL-AUDIT-001.html) · [Matrice des 67 scénarios](ODL-V1-GRAPHIC-QUALIFICATION-001.csv) · [Corpus et méthode](../Qualification/V1-2D/GraphicQ1/README.md)
+
+Sur la Release optimisée du checkpoint `8f34347`, 52 entrées sont opérationnelles pour les témoins décrits, dont 21 nouvellement qualifiées. Six restent incomplètes, deux non qualifiées, cinq absentes et deux hors V1.
+
+- Les 567 scénarios de référence ont réussi, dont 41 avec données contrôlées séparément. Le contrôle supplémentaire de redessin des clones et les 42 contrôles graphiques Q1 ont réussi.
+- Les trois projets V6 conservent leurs objets et donnent zéro différence RGBA sur 50 331 648 positions après réouverture. TGA et PNG conformes. Après encodage DDS BC3, trois pixels alpha diffèrent de 1 sur 255. Les écarts RVB sont détaillés dans le rapport.
+- Q1-08 reste à vérifier avec un stylet physique. Q1-51 reste à exercer sur une série complète. Q1-56 identifie un import CDR déclaré mais indisponible faute de convertisseur installé.
+- Q1-16, 40, 45, 57 et 58 restent limités aux modes de fusion, ressources, transferts UV et formats décrits. Les opérations externes et propositions de correction figurent dans la matrice.
+
+## Périmètre du registre
 
 Périmètre actif du 15 décembre 2026. La V1 privilégie la création sans modèle 3D, l'export natif et le transfert réversible. [Feuille de route](FEUILLE-DE-ROUTE.md)
 

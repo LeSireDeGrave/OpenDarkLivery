@@ -56,7 +56,7 @@ public partial class MainWindow
         if (edit != null) await edit();
         return switchToManual && project != null ? new(selected?.Target(project.GuideHash) ?? preferred, Variant()?.Name, maps) : null;
 
-        string Title() => source?.ToString() ?? document!.Title;
+        string Title() => source?.ToString() ?? document!.LiveryName;
         LiveryVariant? Variant() => project == null ? null : SelectedLiveryVariant(project, variant!);
         string Root() => EvoGarageRoot() ?? throw new IOException(AceEvoGarage.SaveHelp);
         static string Label(EvoChoice choice) => AceEvoGarage.Vehicle(choice.Car.Model)?.Label ?? choice.Car.Model;
@@ -297,7 +297,8 @@ public partial class MainWindow
             {
                 var errors = PrepareLiveryPaint(document, transfer, profile, Variant(), out var paint, out _);
                 if (errors.Count != 0 || paint == null) throw new IOException(string.Join("\n", errors));
-                files = await RunLiveryIo(() => AceEvoTextures.Encode(transfer, paint, maps));
+                var output=await FinishOutput(document,transfer,Variant(),null,maps);
+                files = await RunLiveryIo(() => AceEvoTextures.Encode(transfer, paint, output.Materials));
                 await CheckInstallationInSandbox(document, transfer, profile, root, expected.Destination, files, key);
             }
             else if (item != null && package != null)
@@ -316,12 +317,13 @@ public partial class MainWindow
             page.Vehicle.Text += "  ·  " + Label(choice);
             var update = expected.Files != null;
             content.Children.Add(WorkshopHeading(update ? "Mettre à jour ma livrée ?" : "Installer ma livrée ?", 18));
+            if(document?.Finishes!=null)content.Children.Add(LiveryLabel(FinishNotice("acevo")));
             var thumbnail = files.GetValueOrDefault(AceEvoTextures.Thumbnail);
             content.Children.Add(Ams2Page.Line("car", LiveryLabel($"{label}\n{Label(choice)} · {Identifier(choice)}"), Preview(thumbnail)));
             var description = expected.Destination + "\n" + LiveryGuideTransfer.Describe(
                 files.Keys.Append(AceEvoDelivery.OwnerFile), expected.Files);
             page.Details(LiveryLabel(description));
-            if (manual) content.Children.Add(LiveryLabel(description));
+            content.Children.Add(DeliveryDestination(expected.Destination));
             content.Children.Add(Ams2Page.Line("shield", LiveryLabel(update ?
                 "La version actuelle sera sauvegardée avant la mise à jour." :
                 "Une nouvelle livrée sera ajoutée. La voiture sauvegardée sera conservée.")));

@@ -6,7 +6,7 @@ using System.Linq;
 namespace OpenDarkLivery.Candidate.Core;
 
 public enum FillKind { None, Solid, LinearGradient, RadialGradient, StainedGlass }
-public readonly record struct ColorStop(double Position, VectorColor Color);
+public readonly record struct ColorStop(double Position, VectorColor Color) { internal InkKey? Key {get;init;} }
 
 /// <summary>Immutable documentary paint. Three world-mm points define an affine
 /// paint frame attached to the geometry. Linear uses local X; radial uses local

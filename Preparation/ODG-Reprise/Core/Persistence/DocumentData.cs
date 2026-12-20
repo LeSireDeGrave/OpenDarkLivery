@@ -314,6 +314,12 @@ public sealed class ShapeData
 public sealed class ShapeVisualStyleData
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PatternRecipe? Pattern {get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public InkKey? FillKey {get;set;}
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public InkKey? StrokeKey {get;set;}
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ShadowStyleData? Shadow { get; set; }
     public bool StrokeEnabled { get; set; } = true;
     public string StrokeColor { get; set; } = "#000000";
@@ -371,6 +377,8 @@ public sealed class GradientFillData
 }
 public sealed class ColorStopData
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public InkKey? Key {get;set;}
     public double Position { get; set; }
     public string Color { get; set; } = "#000000";
 }
