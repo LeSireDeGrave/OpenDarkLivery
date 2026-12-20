@@ -1,0 +1,5 @@
+--- a/src/Skia/Avalonia.Skia/SkiaTypeface.cs
++++ b/src/Skia/Avalonia.Skia/SkiaTypeface.cs
+@@ -55,1 +55,1 @@
+-                var asset = SKTypeface.OpenStream();
++                using var asset = SKTypeface.OpenStream();
