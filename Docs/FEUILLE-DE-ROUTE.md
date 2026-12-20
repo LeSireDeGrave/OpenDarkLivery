@@ -1,5 +1,9 @@
 ﻿# Feuille de route OpenDarkLivery
 
+## 20 décembre 2026 — Checkpoint local010
+
+[Import de véhicules](ODL-V1-VEHICLE-IMPORT-001.md) installé pour recette. Avant validation V1, compléter la sélection par îlot et la détection des recouvrements, préserver les proportions rectangulaires et traiter les formats complexes. Qualifier les DDS personnels, le GLB combinant plusieurs matériaux modifiés et les exports simultanés. Vérifier ensuite les résultats dans les jeux accessibles par profil et couple véhicule–atlas. iRacing reste suspendu.
+
 ## 20 décembre 2026 — Checkpoint local009
 
 La [candidate local009](ODL-PARAMETRIC-PATTERNS-001.md) attend la recette utilisateur. Conserver rc.1 en production.

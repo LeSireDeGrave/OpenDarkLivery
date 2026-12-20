@@ -259,7 +259,9 @@ public partial class MainWindow
             }));
             var properties=new Expander{Header="Propriétés de projection",Content=LiveryRow(LiveryLabel("Largeur (m)"),WidthMetres,LiveryLabel("Angle (°)"),Angle,perspective,UseGpu,project,rebuild,apply)};
             Tools=car.Personal==null?LiveryRow(modes,Camera,light,WorkshopButton("Finitions",owner.OpenFinishes),drag,properties,Actions(),export,full)
-                :LiveryRow(modes,Camera,light,full,LiveryLabel("Essai libre · compatibilité non vérifiée"));
+                :LiveryRow(modes,Camera,light,full,WorkshopButton("Matériau et UV",()=>owner.ChooseSurface(this)),
+                    WorkshopButton("Ajouter à la bibliothèque de véhicules",()=>owner.BindPersonalModel(car.Personal!)),
+                    WorkshopButton("Exporter…",()=>owner.ExportVehicle(this)));
             ToolTip.SetTip(UseGpu,"Accélérer la visibilité du projecteur. Retour au CPU si OpenCL est indisponible.");
             ToolTip.SetTip(project,"Sélectionnez un graphisme 2D et cliquez sur la carrosserie. La copie projetée utilise le moteur du laboratoire.");
             ToolTip.SetTip(rebuild,"Sélectionnez la source ou la copie projetée. La projection est enregistrée dans le document.");

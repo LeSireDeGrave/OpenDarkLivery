@@ -1,5 +1,16 @@
 ﻿# Registre fonctionnel OpenDarkLivery
 
+## Candidate local010 du 20 décembre 2026
+
+| Fonction | Preuve disponible | Limite |
+| --- | --- | --- |
+| Import et bibliothèque | Trois GLB en lot, deux véhicules réouverts, observation sans UV | OBJ simple et glTF externe contrôlés sur données synthétiques |
+| Décoration | Guides et synchronisation sur deux matériaux de deux modèles différents | Pas de verdict général sur les îlots, superpositions ou proportions |
+| Associations | Deux profils enregistrés, variante distincte, retour libre | Une déclaration utilisateur reste distincte d’une preuve en jeu |
+| Export | PNG et GLB du matériau actif produits sur les deux véhicules | DDS personnel, cumul multimatériau, sorties multijeux et rendu en jeu à qualifier |
+
+Voir le [bilan détaillé](ODL-V1-VEHICLE-IMPORT-001.md). Le parc de 777 dossiers a été conservé. Un profil existant a fait l’objet d’un contrôle ciblé.
+
 ## Candidate local009 du 20 décembre 2026
 
 L’écriture sélectionne le schéma selon les données du projet. Les essais de [local009](ODL-PARAMETRIC-PATTERNS-001.md) ont couvert les cas suivants.

@@ -206,9 +206,15 @@ public partial class MainWindow
 #endif
         main.Children.Add(advancedHeading);
         var advancedCards = new List<Button>();
+#if ODL_STUDIO_PRODUCT
+        advancedCards.Add(HomeCard("Importer des véhicules", "cube",
+            async () => await (_workshopEditorOpened ? NewWorkshopTab() : this).ImportVehicles(false), "OBJ, GLB, glTF"));
+#endif
 #if ODL_STUDIO_3D
         if (Studio3dEnabled) advancedCards.AddRange([
+#if !ODL_STUDIO_PRODUCT
             HomeCard("Importer un modèle 3D", "cube", async () => await ChooseStudioModel(), "OBJ, GLB, glTF"),
+#endif
             HomeCard("AutoMesh", "scan", async () => await ReconstructFromStandaloneUv(), "Reconstruire en 3D"),
             HomeCard("Model Finder", "search", async () =>
             {

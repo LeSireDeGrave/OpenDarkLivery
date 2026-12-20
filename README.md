@@ -1,11 +1,13 @@
 # OpenDarkLivery
 
+**Candidate locale 1.0.0-rc.2.local010** · [Importer des véhicules, afficher les UV et associer plusieurs simulateurs](Docs/ODL-V1-VEHICLE-IMPORT-001.md). Cette version de recette Windows ne constitue pas une Release publique.
+
 OpenDarkLivery est un éditeur de livrées de course sous .NET 10 et Avalonia. La
 [candidate produit](Preparation/ODG-Reprise/OpenDarkLivery.Candidate.csproj) utilise
 le canvas et les outils vectoriels issus d’OpenDarkGrave.
 
-**1.0.0-rc.2.local009** est une candidate Windows x64 en recette. La Release
-canonique reste rc.1. La V1 définitive reste à qualifier.
+La candidate local010 reprend le checkpoint local009. La dernière Release
+publique reste rc.1. La V1 définitive reste à qualifier.
 
 - Atelier 2D et Studio 3D dans une fenêtre principale, disposition mémorisée et mesure du délai de chargement.
 - Bibliothèques UV et modèles personnels GLB/glTF. Un modèle importé peut servir aux essais avant association à un véhicule et à un atlas. Sa présence dans la bibliothèque ne garantit aucune compatibilité en jeu.
@@ -70,7 +72,7 @@ thèmes **Système**, **Clair** Rallye et **Sport** Racing.
 
 Fournir le SDK WebView2 et le runtime Studio via `StudioSdk` et `OdlStudioRuntime`
 selon les [cibles Studio](Preparation/ODG-Reprise/StudioProduct/StudioProduct.targets).
-Passer `-p:Version=1.0.0-rc.2.local009` à la compilation pour reproduire le numéro
+Passer `-p:Version=1.0.0-rc.2.local010` à la compilation pour reproduire le numéro
 de recette. Les ressources privées et les preuves locales sous `artifacts/`
 citées dans les comptes rendus ne sont pas distribuées avec les sources.
 

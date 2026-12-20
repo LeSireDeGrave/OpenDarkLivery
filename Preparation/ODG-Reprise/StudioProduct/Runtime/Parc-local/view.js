@@ -65,6 +65,16 @@ function repaint(){
   if(active.decals){
     for(const mat of active.decals){
       mat.visible=!!liveTexture;
+      if(liveTexture){
+        const src=mat.userData.base;
+        liveTexture.channel=mat.userData.channel;
+        if(src){
+          liveTexture.wrapS=src.wrapS;liveTexture.wrapT=src.wrapT;
+          liveTexture.offset.copy(src.offset);liveTexture.repeat.copy(src.repeat);
+          liveTexture.center.copy(src.center);liveTexture.rotation=src.rotation;
+          liveTexture.updateMatrix();
+        }
+      }
       mat.map=liveTexture;
       mat.needsUpdate=true;
     }
@@ -131,10 +141,15 @@ const gltf=await new GLTFLoader().loadAsync(profileMap[key]?.mesh||key+'.glb'),b
       gltf.scene.traverse(obj=>{if(obj.isMesh)meshes.push(obj)});
       if(!meshes.length)throw Error('Aucun maillage dans la scène active');
       for(const obj of meshes){
-        if(!obj.geometry.attributes.uv)continue;
+        const query=new URLSearchParams(location.search);
+        const slot=Number(query.get('slot')), channel=Number(query.get('uv'));
+        const id=gltf.parser.associations.get(obj.material)?.materials??-1;
+        if(!query.has('slot')||id!==slot||!obj.geometry.attributes[channel?'uv'+channel:'uv'])continue;
         surfaces.push(obj);
         const mat=new T.MeshStandardMaterial({transparent:true,depthWrite:false,polygonOffset:true,
           polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:T.DoubleSide});
+        mat.userData.channel=channel;
+        mat.userData.base=obj.material.map;
         mat.visible=false;decals.push(mat);
         const overlay=new T.Mesh(obj.geometry,mat);
         overlay.raycast=()=>{};obj.add(overlay);

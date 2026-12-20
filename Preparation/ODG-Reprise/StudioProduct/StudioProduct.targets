@@ -6,6 +6,7 @@
     <OdlStudioRuntime Condition="'$(OdlStudioRuntime)' == ''">$(MSBuildProjectDirectory)/../../LocalData/StudioRuntime</OdlStudioRuntime>
   </PropertyGroup>
   <ItemGroup>
+    <Content Include="$(MSBuildThisFileDirectory)vehicle_uv.py" Link="vehicle_uv.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Compile Include="$(MSBuildThisFileDirectory)*.cs" />
     <Reference Include="Microsoft.Web.WebView2.Core">
       <HintPath>$(StudioSdk)/lib_manual/netcoreapp3.0/Microsoft.Web.WebView2.Core.dll</HintPath>
@@ -13,7 +14,8 @@
     </Reference>
     <None Include="$(StudioSdk)/runtimes/win-x64/native/WebView2Loader.dll" Link="WebView2Loader.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(StudioSdk)/LICENSE.txt" Link="Notices/WebView2-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="$(OdlStudioRuntime)/Parc-local/**/*" Exclude="$(OdlStudioRuntime)/Parc-local/vehicles*/**/*" Link="Parc-local/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(MSBuildThisFileDirectory)Runtime/Parc-local/view.js" Link="Parc-local/view.js" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
+    <None Include="$(OdlStudioRuntime)/Parc-local/**/*" Exclude="$(OdlStudioRuntime)/Parc-local/vehicles*/**/*;$(OdlStudioRuntime)/Parc-local/view.js" Link="Parc-local/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(OdlStudioRuntime)/Engine/**/*" Link="Engine/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(OdlStudioRuntime)/Notices/**/*" Link="Notices/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(OdlStudioRuntime)/qualification/capture.py" Link="qualification/capture.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

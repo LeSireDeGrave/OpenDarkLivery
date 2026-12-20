@@ -1,5 +1,14 @@
 # Historique OpenDarkLivery
 
+## 1.0.0-rc.2.local010 — 20 décembre 2026
+
+- Import GLB, glTF et OBJ depuis des fichiers ou un dossier, traitement séquentiel, détection des doublons et vignettes.
+- Bibliothèque persistante avec identité commune, modèles libres et variantes techniques par simulateur.
+- Gabarit visible dès l’ouverture à partir des UV disponibles. Décoration par matériau, calque d’origine protégé et synchronisation 2D/3D.
+- Export générique PNG, DDS et GLB. Les essais du lot ont couvert le PNG et le GLB du matériau actif.
+
+[Recette et limites du checkpoint privé](Docs/ODL-V1-VEHICLE-IMPORT-001.md). La qualification V1 se poursuit.
+
 ## 1.0.0-rc.2.local009 — Checkpoint de recette du 20 décembre 2026
 
 - [Stabilisation de l’atelier, bibliothèques et DDS](Docs/ODL-V1-STABILISATION-GLOBALE-003.md)

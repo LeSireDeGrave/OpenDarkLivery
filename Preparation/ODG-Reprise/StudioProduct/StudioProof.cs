@@ -63,6 +63,69 @@ public partial class MainWindow
         try{
             DesktopFrame.WindowState=WindowState.Maximized;
             await Task.Delay(600);
+            if(Environment.GetEnvironmentVariable("ODL_VEHICLE_BATCH") is string batch){
+                var preview=new Border{Width=360,Height=204};
+                var window=new Window{Content=preview,Width=400,Height=250,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+                window.Show(this);
+                var count=0;
+                try{
+                    foreach(var samplePath in batch.Split('|')){
+                        var car=await Task.Run(()=>PersonalModel.Import(samplePath));
+                        await GenerateVehicleThumbnail(car,preview,default);
+                        Check(File.Exists(car.Data("thumbnail.png")),"Vignette");
+                        var stored=PersonalModel.Read(car.Key);
+                        Check(stored.Hash==car.Hash && stored.Atlas!=null,"Ressources");
+                        if(count==0){
+                            var secondary=stored.Atlas!.Slots.FirstOrDefault(x=>x.Uv&&x.Index!=stored.Atlas.Index);
+                            if(secondary!=null){
+                                var other=await Task.Run(()=>stored.Space(secondary.Index));
+                                Check(other.Mesh==stored.Mesh&&other.Key!=stored.Key&&other.Atlas?.Index==secondary.Index,"Surface indépendante");
+                            }
+                        }
+                        Note("Import, fiche et vignette "+(++count));
+                    }
+                }finally{window.Close();}
+                Check(PersonalModel.List().Length==count,"Lot");
+                code=0;Note("Lot OK");return;
+            }
+            if(Environment.GetEnvironmentVariable("ODL_VEHICLE_PROBE") is string vehicleSample){
+                var original=PersonalModel.Digest(vehicleSample);
+                var own=await Task.Run(()=>PersonalModel.Import(vehicleSample));
+                Check(own.Atlas is {Ready:true},"Gabarit absent");
+                var games=LiveryGames.Profiles.Take(2).Select(g=>new ModelTarget(g.Id,"",own.Key,"","","","PNG","",g.Id)).ToArray();
+                var linked=own with {Card=new("Test",own.Name,"","","","",games)};
+                linked.Save();
+                Check(PersonalModel.Read(own.Key).Links.Length==2,"Associations");
+                Check(games.All(g=>linked.InGame(g.Game)),"Bibliothèques");
+                var specific=games[0] with {Template=own.Data("uv.png"),Materials=own.Atlas!.Current.Name};
+                var scoped=await Task.Run(specific.Workspace);
+                Check(scoped.Key!=own.Key&&scoped.Guide!=null&&scoped.Mesh==own.Mesh,"Variante isolée");
+                Check(games[1].Workspace().Key==own.Key,"Ressource commune");
+                (linked with {Card=linked.Card! with {Targets=[]}}).Save();
+                Check(PersonalModel.Read(own.Key).Links.Length==0,"Retour libre");
+                linked.Save();
+                await CreateStudio007(own.Key);
+                var live=_studio007??throw new InvalidDataException("Atelier absent");
+                await Synced(live,0);
+                Check(live.Doc.Layers.Any(l=>l.Id==live.Doc.Livery!.GuideLayer&&l.IsVisible),"Guide masqué");
+                live.View("avant");await Task.Delay(750);await Shot("atelier");
+                var before=live.Hash;var prior=live.Received;
+                var area=live.Doc.PageBounds;
+                var box=new RectangleShape(new Core.Point(area.Width*.50,area.Height*.50),area.Width*.94,area.Height*.20);
+                box.VisualStyle.FillEnabled=true;box.VisualStyle.FillColor=VectorColor.Parse("#E82340");
+                live.Doc.ActiveLayer.AddShape(box);live.Doc.History.InvalidateSavePoint();live.Doc.NotifyModified();RedrawShapes();
+                await Synced(live,prior);Check(live.Hash!=before,"Décoration absente");await Shot("decoration");
+                var pixels=StudioPixels(live.Doc,live.Car,true);
+                WritePersonalTexture(own,Path.Combine(proof,"surface.png"),"png",pixels,live.Car.Size);
+                WritePersonalTexture(own,Path.Combine(proof,"surface.glb"),"glb",pixels,live.Car.Size);
+                using var archive=new MemoryStream();
+                OdlArchive.Write(archive,OdlGraphMapper.Capture(live.Doc));archive.Position=0;
+                var restored=OdlArchive.Read(archive).Document;
+                var profile=await Task.Run(()=>new StudioProfile(own.Key));profile.Validate(restored);
+                Check(PersonalModel.Digest(vehicleSample)==original && PersonalModel.Digest(own.Mesh)==own.Hash,"Original");
+                Save("vehicle",new {own.Key,profile.Material,profile.Size,slots=own.Atlas!.Slots.Length,live.Received,live.Hash});
+                code=0;Note("Import et export OK");return;
+            }
             if(Environment.GetEnvironmentVariable("ODL_DDS_PROBE") is string ddsMode)
             {
                 if(ddsMode.StartsWith("mot-",StringComparison.Ordinal))await MotifProof(ddsMode,Shot,Note,Save);

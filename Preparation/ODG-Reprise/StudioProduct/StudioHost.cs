@@ -73,11 +73,13 @@ internal sealed class StudioHost(string key, Action<JsonElement> receive, Action
             if (StudioRegistry.IsKey(key) && key is not ("formula" or "zhonghua"))
             {
                 var root = new DirectoryInfo(Path.Combine(Studio007Start.Pack,"vehicles"));
-                var folder = Path.Combine(root.ResolveLinkTarget(true)?.FullName ?? root.FullName,key);
-                if(PersonalModel.IsPersonal(key))folder=Path.Combine(PersonalModel.Folder(key),"assets");
+                var folder = PersonalModel.IsPersonal(key)?PersonalModel.Read(key).Assets:
+                    Path.Combine(root.ResolveLinkTarget(true)?.FullName ?? root.FullName,key);
                 view.SetVirtualHostNameToFolderMapping("vehicle.odl.local",folder,CoreWebView2HostResourceAccessKind.Allow);
             }
             string page = Origin+"index.html?car="+key;
+            if(PersonalModel.IsPersonal(key) && PersonalModel.Read(key).Atlas is {} atlas)
+                page+="&slot="+atlas.Index+"&uv="+atlas.Current.Channel;
             view.NavigationStarting += (_,e) => e.Cancel = e.Uri != page;
             view.NewWindowRequested += (_,e) => e.Handled = true;
             view.PermissionRequested += (_,e) => e.State = CoreWebView2PermissionState.Deny;
