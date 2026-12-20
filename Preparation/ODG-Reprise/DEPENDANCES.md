@@ -1,6 +1,32 @@
 ﻿# Dépendances OpenDarkLivery
 
-La candidate cible .NET 10 et Avalonia 12.1.1. Le projet et ses lockfiles fixent
+## Checkpoint Avalonia 12.2.2 du 20 décembre 2026
+
+Le projet de bureau cible .NET 10 et Avalonia 12.2.2 avec le paquet local
+`Avalonia.Skia.12.2.2.1-odg.1`. Le fournir au flux NuGet avant restauration.
+Le script historique ci-dessous prépare encore le paquet 12.1.1. Les verrous
+des tests Candidate et NativeDesktop et le projet tests/OpenDarkLivery.Tests
+contiennent encore des références 12.1.1. La restauration verrouillée de
+l’ensemble depuis un clone vierge reste à vérifier. Aucun correctif GPU ni
+changement du code de rendu dans ce lot.
+
+La compilation Release, le lancement et les six tests de disposition sont repris
+du bilan précédent. Le démarrage seul ne détecte pas les ressources manquantes.
+Dans l’installation active, le profil Studio demandé est indisponible et le
+Python de capture manque. La jonction vehicles de local009 vise cette installation.
+Avant validation, rétablir les ressources locales du Studio et du banc de capture,
+puis vérifier les parcours sur l’installation réelle.
+
+Dans une copie isolée des binaires installés, édition 2D et sauvegarde avec
+relecture V10 réussies avec les ressources de local009. Avec les ressources de
+la sauvegarde précédente, le Studio a reçu deux mises à jour et le DDS 2048²
+exporté puis réimporté est identique pixel par pixel. Synchronisation mesurée
+à 457 ms contre 410 ms précédemment sur un seul cas. Cet écart ne permet pas
+de conclure sur les performances générales. Installation non validée.
+
+## Référence local009 avant migration
+
+La candidate d’origine cible .NET 10 et Avalonia 12.1.1. Le projet et ses lockfiles fixent
 les versions de l’interface, du moteur graphique, de SkiaSharp, de Clipper2,
 des importeurs et du rendu PDF. Les contrats documentaires, le SDK de plugins
 et le rendu PdfPig Skia sont référencés comme projets sources.

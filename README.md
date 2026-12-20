@@ -1,4 +1,4 @@
-﻿# OpenDarkLivery
+# OpenDarkLivery
 
 OpenDarkLivery est un éditeur de livrées de course sous .NET 10 et Avalonia. La
 [candidate produit](Preparation/ODG-Reprise/OpenDarkLivery.Candidate.csproj) utilise
@@ -107,3 +107,9 @@ Les nouveaux paquets vont dans le cache E: commun aux projets ODL.
 [Licences et notices](Docs/THIRD_PARTY_NOTICES.md)
 
 OpenDarkLivery est distribué sous GPL-3.0-or-later. [Licence](LICENSE)
+
+## GLOBAL-AVALONIA-UPGRADE-002
+
+**Installation 12.2.2 non validée.** Le profil Studio de référence et le Python de capture manquent dans l’installation active. Les quatre contrôles ont réussi en copie isolée avec des ressources locales complémentaires. Voir [dépendances et réserves](Preparation/ODG-Reprise/DEPENDANCES.md).
+
+20 décembre 2026 — GLOBAL-AVALONIA-UPGRADE-002 (PC Gaming). Avalonia 12.2.2, compilation Release et lancement Windows depuis le raccourci canonique réussis. Installation précédente conservée pour retour arrière. Qualification rapide Windows uniquement. Skia local 12.2.2.1-odg.1. Six tests StartupLayoutTests réussis. Bootstrap Release compilé.
