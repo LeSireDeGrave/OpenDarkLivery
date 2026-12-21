@@ -64,6 +64,388 @@ public partial class MainWindow
         try{
             DesktopFrame.WindowState=WindowState.Maximized;
             await Task.Delay(600);
+            if (Environment.GetEnvironmentVariable("ODL_DELIVERY_MODEL") is string model22)
+            {
+                await CreateStudio007(model22);
+                var studio = _studio007!;
+                await Synced(studio,0);
+                var doc = studio.Doc;
+                var p = doc.Livery!;
+                var before = studio.Hash;
+                var scenario = Environment.GetEnvironmentVariable("ODL_DELIVERY_CASE");
+                if (scenario=="final")
+                {
+                    var current=DeliverySurface(studio,WorkshopCatalog.Mercedes);
+                    Check(current.Doc==doc && current.Profile.Material==studio.Car.Material,"matériau");
+                    var output=StudioPixels(doc,studio.Car,true);
+                    var file=Path.Combine(proof,"texture.png");
+                    WritePersonalTexture(studio.Car.Personal!,file,"png",output,p.Width);
+                    var dimensions=WorkshopCatalog.PngDimensions(file);
+                    Check(dimensions==(p.Width,p.Height),"dimensions export");
+                    Save("export",new {studio.Car.Material,dimensions.Width,dimensions.Height,rgba=output.Length});
+                    SetArtworkView(ArtworkView.TemplateUv);
+                    SetArtworkView(ArtworkView.Creation);
+                }
+                if (scenario?.StartsWith("route")==true || scenario?.StartsWith("real")==true)
+                {
+                    var history=doc.History.UndoCount;
+                    var layers=doc.Layers.ToArray();
+                    void Press(Button b)=>b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    async Task<Window> Opened(string name)
+                    {
+                        for(int i=0;i<180;i++)
+                        {
+                            if(OwnedWindows.FirstOrDefault(w=>w.IsVisible && w.GetVisualDescendants().OfType<Button>().Any(b=>b.Name==name)) is {} win)
+                                return win;
+                            await Task.Delay(60);
+                        }
+                        throw new IOException(name+" absent "+string.Join(",",OwnedWindows.Select(w=>w.Title)));
+                    }
+                    var mercedes=WorkshopCatalog.Resolve("lmu","LMGT3","mercedes-amg-lmgt3");
+                    if (scenario.StartsWith("real"))
+                    {
+                        var options=await RunLiveryIo(()=>ResolveDeliveryInputs(mercedes,p,null,null));
+                        var psd=options.Template!;
+                        Check(WorkshopCatalog.IsInstalledLmuTemplate(mercedes,psd),"PSD");
+                        var size=WorkshopCatalog.PngDimensions(options.Guide!);
+                        string issue="";
+                        _deliveryOwner=doc;
+                        try {await PrepareDestination(doc,p,mercedes,options,null);}
+                        catch (InvalidDataException ex){issue=ex.Message;}
+                        finally {_deliveryOwner=null;}
+                        Check(issue.Contains("UV") && issue.Contains("6144"),issue);
+                        var notice=DeliveryBlock(mercedes,options,issue,false,false);
+                        var blocked=await Opened("DestinationGuideNext");
+                        var button=blocked.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="DestinationGuideNext");
+                        Check(button.Content?.ToString()?.Contains("Exporter")==true,"action");
+                        blocked.Close(false);
+                        Check(await notice==DeliveryFix.Cancel,"sortie");
+                        SetArtworkView(ArtworkView.FinalExport);
+                        Check(_finalExportBitmap?.PixelSize.Width==p.Width && _finalExportBitmap.PixelSize.Height==p.Height,"finale");
+                        SetArtworkView(ArtworkView.Creation);
+                        Save("C",new {psd=Path.GetFileName(psd),size.Width,size.Height,issue,studio.Car.Material,options.Prepared});
+                    }
+                    else
+                    {
+                        var routes=new Dictionary<string,string>();
+                        foreach(var (id,prefix) in new[]{("acr","Rally"),("ams2","Ams2"),("lmu","Lmu"),("acevo","Evo"),("ac","Ac"),("pmr","Pmr")})
+                        {
+                            if (Environment.GetEnvironmentVariable("ODL_ROUTE_FILTER") is string filter && !filter.Split(',').Contains(id))continue;
+                            Note("Choix "+id);
+                            var pick=PickDelivery(null,false);
+                            await Task.Delay(220);
+                            var w=_workshopDraft!.Destination!;
+                            Press(w.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="WorkshopGame_"+id));
+                            await Task.Delay(320);
+                            Check(_workshopDraft.Game?.Id==id,"jeu");
+                            w.Close(false);
+                            await pick;
+                            if (id=="ac") await AcGarage.PrepareAsync();
+                            var vehicle=id switch
+                            {
+                                "lmu"=>mercedes,
+                                "ams2"=>WorkshopCatalog.Mercedes,
+                                "acr"=>WorkshopCatalog.Resolve(id,"Rallye","AlfaRomeoGTA1300"),
+                                "pmr"=>WorkshopCatalog.Resolve(id,"",PmrLivery.Porsche),
+                                _=>VehicleCatalog.For(id).Classes.SelectMany(c=>c.Cars.Select(x=>WorkshopCatalog.Describe(new(VehicleCatalog.For(id),c,x)))).First()
+                            };
+                            var fixture=new Document{Title="Contrôle du parcours"};
+                            var project=p with {Game=id,Vehicle=vehicle.Id,VehicleClass=vehicle.Category,Model=null,Template=vehicle.Template??vehicle.Label};
+                            if(id=="ams2")
+                            {
+                                var resource=_workshopCatalog.Find(vehicle)!;
+                                Check(resource.Template?.Matches()==true,"PSD Reiza");
+                                project=project with {Template=Path.GetFileName(resource.Template!.Path),OfficialTemplateHash=resource.Template.Sha256,LevelsPrepared=resource.Prepared};
+                            }
+                            if(id=="acr")
+                            {
+                                var resource=_workshopCatalog.Find(vehicle)!;
+                                var pixels=LiveryTextures.ReadPng(RestoreInputs(resource).Guide!);
+                                fixture.PageBounds=new ShapeBounds(0,0,pixels.WidthMm,pixels.HeightMm);
+                                var gl=AddTechnicalImage(fixture,pixels,"Guide UV",false);
+                                project=new(id,vehicle.Id,vehicle.Category,vehicle.Template!,pixels.Width,pixels.Height,gl.Id,null,null,resource.Prepared,[],null,[],pixels.ContentKey,null,null);
+                                var binding=new DeliveryBinding(id,vehicle.Category,vehicle.Id,"",resource,4096,4096,LiveryGames.Get(project).TextureNames(project),null);
+                                LiveryGuideJournal.SaveDestination(fixture.OdlId,project,binding);
+                                var saved=LiveryGuideJournal.Destinations(fixture.OdlId,project,"").Single();
+                                Check(ResolveDeliveryInputs(vehicle,project,saved,null).Guide==resource.Guide.Path,"association");
+                            }
+                            fixture.Livery=project;
+                            _deliveryOwner=doc;
+                            _deliveryCopy=fixture;
+                            Note("Assistant "+prefix);
+                            Task pending=id=="acr"?OpenLiveryDeliveryCore(LiveryDeliveryIntent.Install):
+                                OpenHistoricalDelivery(fixture,project,LiveryGames.Get(project),LiveryDeliveryIntent.Install);
+                            var dialog=await Opened(prefix+"GuideNext");
+                            routes[id]=dialog.Title+" · "+prefix+"GuideNext";
+                            dialog.Close(false);
+                            await pending;
+                            _deliveryOwner=_deliveryCopy=null;
+                            Save("B",routes);
+                        }
+                    }
+                    Check(doc==_viewModel!.Document && p==doc.Livery && doc.History.UndoCount==history && layers.SequenceEqual(doc.Layers) && before==studio.Hash,"création");
+                    Save("source",new {history,studio.Hash});
+                    code=0;Note("Fin OK");return;
+                }
+                if (scenario?.StartsWith("ux")==true)
+                {
+                    var history=doc.History.UndoCount;
+                    var layers=doc.Layers.ToArray();
+                    void Press(Button b)=>b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    Press(WorkshopDeliveryStrip.GetVisualDescendants().OfType<Button>().Single(x=>Equals(x.Content,"Installer…")));
+                    await Wait(studio,()=>_workshopDraft?.Destination?.IsVisible==true,"destination");
+                    await Task.Delay(420);
+                    var chooser=_workshopDraft!.Destination!;
+                    var buttons=chooser.GetVisualDescendants().OfType<Button>().Where(b=>b.Name?.StartsWith("WorkshopGame_")==true).ToArray();
+                    Check(buttons.Length==6 && buttons.Select(b=>b.Bounds.Size).Distinct().Count()==1,"cartes");
+                    var layout=buttons.Select(b=>b.Bounds.ToString()).ToArray();
+                    await CaptureWindow("destination",chooser);
+                    Press(buttons.Single(b=>b.Name=="WorkshopGame_lmu"));
+                    await Wait(studio,()=>_workshopDraft?.Game?.Id=="lmu" && _workshopDraft.Step==1,"choix LMU");
+                    await Task.Delay(500);
+                    Press(chooser.GetVisualDescendants().OfType<Button>().First(b=>Equals(b.Content,"← Simulateurs")));
+                    await Task.Delay(250);
+                    chooser.Close(false);
+                    await Wait(studio,()=>!_deliveryBusy,"retour");
+                    Check(layers.SequenceEqual(doc.Layers) && doc.History.UndoCount==history && studio.Hash==before,"source");
+                    Save("A",new {layout,history});
+                    code=0;Note("Fin A OK");return;
+                }
+                if (scenario?.StartsWith("ac")==true || scenario?.StartsWith("a-")==true)
+                {
+                    var history = doc.History.UndoCount;
+                    var layers=doc.Layers.ToArray();
+                    var routes=LiveryGames.Profiles.ToDictionary(g=>g.Id,g=>GuidedInstallationPolicy.Route(
+                        g.Id=="ams2"?new Automobilista2Profile(Ams2Vehicle.Mercedes):g).ToString());
+                    Check(routes.Values.Distinct().Count()==6 && !routes.ContainsValue("None"),"routes");
+                    Check(WorkshopDeliveryStrip.IsEffectivelyVisible,"pied de page");
+                    var buttons=WorkshopDeliveryStrip.GetVisualDescendants().OfType<Button>().ToArray();
+                    Check(buttons.Length>=4,"commandes");
+                    var install=buttons.Single(x=>Equals(x.Content,"Installer…"));
+                    install.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    await Wait(studio,()=>_workshopDraft?.Destination?.IsVisible==true,"destination");
+                    await Task.Delay(500);
+                    var chooser=_workshopDraft!.Destination!;
+                    var cards=chooser.GetVisualDescendants().OfType<Image>().Where(i=>i.Name=="WorkshopGameLogo").ToArray();
+                    Check(cards.Length==6,"cartes "+cards.Length);
+                    chooser.Close(false);
+                    await Wait(studio,()=>!_deliveryBusy,"annulation");
+                    var initialChoice=WorkshopCatalog.Mercedes;
+                    var pending=PickDelivery(initialChoice,true);
+                    await Task.Delay(700);
+                    chooser=_workshopDraft!.Destination!;
+                    Check(_workshopDraft.Game?.Id=="ams2" && _workshopDraft.Vehicle==initialChoice,"présélection");
+                    chooser.GetVisualDescendants().OfType<Button>().First(x=>Equals(x.Content,"← Retour"))
+                        .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    await Task.Delay(350);
+                    Check(_workshopDraft.Step==2,"retour");
+                    chooser.Close(false);
+                    Check(await pending==null && doc.Livery==p && doc==_viewModel!.Document && doc.History.UndoCount==history &&
+                        layers.SequenceEqual(doc.Layers) && studio.Hash==before,"source");
+                    Save("A",new {routes,cards=cards.Length,buttons=buttons.Length,history});
+                    if(scenario.StartsWith("a-")) {code=0;Note("Fin A OK");return;}
+                }
+                if(scenario?.StartsWith("ac")==true || scenario?.StartsWith("c-")==true)
+                {
+                    var sample=ImagePixels.FromRgba(2,2,Enumerable.Repeat((byte)255,16).ToArray());
+                    var path=Path.Combine(proof,"fixture.png");
+                    File.WriteAllBytes(path,LiveryTextures.EncodePng(2,2,sample.CopyRgba()));
+                    var test=new Document();
+                    var guide=AddTechnicalImage(test,sample,"Guide UV",false);
+                    var a=new LiveryProject("ams2",Ams2Vehicle.Mercedes.Id,WorkshopCatalog.Mercedes.Category,
+                        Ams2Vehicle.Mercedes.Template+".psd",4096,6144,guide.Id,null,null,true,[],null,[],sample.ContentKey,null,null,
+                        OfficialTemplateHash:Ams2Vehicle.Mercedes.OfficialPsdHash);
+                    var rally=a with {Game="acr",Vehicle="AlfaRomeoGTA1300",VehicleClass="Rallye",Width=2,Height=2,OfficialTemplateHash=null};
+                    test.Livery=rally;
+                    var entry=new WorkshopResources(WorkshopAsset.Read(path,"Test"),sample.ContentKey,2,2,null,null,null,null,true);
+                    CheckDeliveryAtlas(rally,entry,false);
+                    bool rejected=false;
+                    try{CheckDeliveryAtlas(rally,entry with {GuideContentKey="autre"},false);}
+                    catch(InvalidDataException){rejected=true;}
+                    Check(rejected,"UV");
+                    foreach(var x in new[]{a,rally})
+                        LiveryGuideJournal.SaveDestination(test.OdlId,rally,new(x.Game,x.VehicleClass,x.Vehicle,"BODY",entry,4096,4096,
+                            LiveryGames.Get(x).TextureNames(x),null));
+                    using var memory=new MemoryStream();
+                    OdlArchive.Write(memory,OdlGraphMapper.CaptureForSave(test));
+                    memory.Position=0;
+                    var reopened=OdlArchive.Read(memory).Document;
+                    var choices=LiveryGuideJournal.Destinations(reopened.OdlId,reopened.Livery!,"BODY");
+                    Check(choices.Length==2 && choices.All(x=>RestoreInputs(x.Resources).Guide==path),"relecture");
+                    var body=new byte[4096*4096*4];
+                    var ams=await Task.Run(()=>LiveryGames.Get(a).Encode(a,body,null)["body.dds"]);
+                    var acr=await Task.Run(()=>LiveryGames.Get(rally).Encode(rally,body,null)["body_livery_albedo.dds"]);
+                    foreach(var dds in new[]{ams,acr}) Check(dds.AsSpan(0,4).SequenceEqual("DDS "u8) &&
+                        BitConverter.ToInt32(dds,12)==4096 && BitConverter.ToInt32(dds,16)==4096,"DDS");
+                    var mips=BitConverter.ToInt32(ams,28);
+                    Check(mips>1,"mipmaps");
+                    var pair=LiveryGames.Get("lmu").Encode(rally with {Game="lmu"},sample.CopyRgba(),sample);
+                    Check(pair.Count==2 && pair.Values.All(x=>x[2]==2),"TGA");
+                    Save("C",new {destinations=choices.Select(x=>x.Game),rejected,mips,ams=ams.Length,acr=acr.Length,tga=pair.Keys});
+                    code=0;Note("Fin C OK");return;
+                }
+                SetArtworkView(ArtworkView.FinalExport);
+                var bitmap = _finalExportBitmap?.PixelSize;
+                Save("final",new {studio.Car.Label,p.Width,p.Height,studio.Car.Size,atlasHeight=studio.Car.Height,
+                    bitmap=bitmap?.ToString(),error=(_finalExportHost?.Child as TextBlock)?.Text});
+                Check(bitmap?.Width==p.Width && bitmap?.Height==p.Height,"Texture finale");
+                SetArtworkView(ArtworkView.Creation);
+                var layer=new Layer("Test") {Fill=new(ArtworkKind.Solid,[new(0,"#336699"),new(1,"#336699")])};
+                int prior=studio.Received;
+                doc.AddLayer(layer);
+                await Synced(studio,prior);
+                Check(before!=studio.Hash,"modification");
+                prior=studio.Received;
+                doc.RemoveLayer(layer);
+                await Synced(studio,prior);
+                Check(before==studio.Hash,"restauration");
+                Save("restored",new {before,studio.Hash});
+                code=0;Note("Fin OK");return;
+            }
+            if (Environment.GetEnvironmentVariable("ODL_COLOR_MODEL") is string colorKey)
+            {
+                [System.Runtime.InteropServices.DllImport("user32.dll")]
+                static extern nint SendMessageW(nint hwnd,uint message,nint w,nint l);
+                void Click(Control target,int count=1)
+                {
+                    var top = TopLevel.GetTopLevel(target)!;
+                    var a = target.PointToScreen(new Avalonia.Point(target.Bounds.Width/2,target.Bounds.Height/2));
+                    var b = top.PointToScreen(default);
+                    int pos = ((a.Y-b.Y)<<16) | ((a.X-b.X)&65535);
+                    var handle = top.TryGetPlatformHandle()!.Handle;
+                    Note($"{target.GetType().Name} {a} x{count}");
+                    SendMessageW(handle,512,0,pos);
+                    for(int i=0;i<count;i++) { SendMessageW(handle,513,1,pos);SendMessageW(handle,514,0,pos); }
+                }
+                await CreateStudio007(colorKey);
+                var studio = _studio007!;
+                await Synced(studio,0);
+                var doc = studio.Doc;
+                var layer = new Layer("Couleur unie") { Fill = new(ArtworkKind.Solid,[new(0,"#90227799"),new(1,"#90227799")]) };
+                int prior=studio.Received;
+                doc.AddLayer(layer);
+                DockShell.ShowPanel("objects");
+                await Synced(studio,prior);
+                var baseline = studio.Hash;
+                var original = layer.Fill;
+                int history=doc.History.UndoCount;
+                async Task<Views.CompactColorPickerControl.Editor> Dialog()
+                {
+                    await Wait(studio,()=>_colorEditor?.IsVisible==true,"sélecteur");
+                    await Task.Delay(280);
+                    return _colorEditor!;
+                }
+                await Task.Delay(400);
+                var thumb = ObjectBrowserView.GetVisualDescendants().OfType<Image>().First(i=>i.IsEffectivelyVisible && i.Width==22 &&
+                    i.DataContext is ViewModels.ObjectBrowserLayerRowViewModel r && r.Layer==layer);
+                Click(thumb,2);
+                var dlg = await Dialog();
+                dlg.Hex.Text="invalid";
+                Check(!dlg.Apply.IsEnabled,"HEX invalide");
+                dlg.Hex.Text="#80123456";
+                Check(dlg.Fields[0].Text=="18" && dlg.Current.A==128,"RVB");
+                dlg.Fields[3].Text="120";
+                Check(dlg.Current.G==86 && dlg.Current.A==128,"HSV");
+                dlg.Fields[6].Text="100";
+                Check(dlg.Current.A==255,"alpha");
+                Click(dlg.Chips.Children[4]);
+                Check(dlg.Current.ToHex()==VectorColor.Parse(Views.CompactColorPickerControl.QuickPalette[4]).ToHex(),"palette");
+                dlg.Hex.Text="#A0D45070";
+                await CaptureWindow("selecteur",dlg);
+                var scale=dlg.RenderScaling;
+                Click(dlg.Sample);
+                await Wait(studio,()=>_sampleFill!=null,"pipette");
+                await Task.Delay(200);
+                var hwnd = this.TryGetPlatformHandle()!.Handle;
+                SendMessageW(hwnd,256,27,1);
+                SendMessageW(hwnd,257,27,1);
+                dlg = await Dialog();
+                Check(dlg.Current.ToHex()=="#A0D45070","Échap pipette");
+                Click(dlg.Sample);
+                await Wait(studio,()=>_sampleFill!=null,"seconde pipette");
+                await Task.Delay(250);
+                Click(CanvasViewport.InteractionSurface);
+                dlg = await Dialog();
+                Save("A",new {scale, pipette=dlg.Current.ToHex(), palette=dlg.Chips.Children.Count});
+                if (Environment.GetEnvironmentVariable("ODL_COLOR_ONLY_A")=="1")
+                {
+                    dlg.Close();
+                    code=0;Note("Fin A OK");return;
+                }
+                await Task.Delay(1400);
+                prior=studio.Sent;
+                var prior2D = _compositionPreview?.Visual;
+                var watch=Stopwatch.StartNew();
+                for(int n=0;n<100;n++) dlg.Fields[0].Text=n.ToString();
+                dlg.Hex.Text="#EEDD3377";
+                var ms=watch.ElapsedMilliseconds;
+                await Synced(studio,prior);
+                Check(studio.Hash!=baseline && layer.Fill==original && _fillDraft?.Value?.Stops[0].Color=="#EEDD3377","aperçu");
+                Check(_compositionPreview is {} shown && shown.Visual!=prior2D && DrawingCanvas.Children.Contains(shown.Visual),"aperçu 2D");
+                var live=studio.Hash;
+                var sent=studio.Sent-prior;
+                prior=studio.Sent;
+                dlg.Close();
+                await Synced(studio,prior);
+                Check(studio.Hash==baseline && doc.History.UndoCount==history,"annuler");
+                EditLayerFill(doc,layer,original);
+                dlg=await Dialog();
+                dlg.Hex.Text="#EEDD3377";
+                prior=studio.Sent;
+                Click(dlg.Apply);
+                await Synced(studio,prior);
+                Check(studio.Hash==live && doc.History.UndoCount==history+1,"appliquer");
+                doc.History.Undo();
+                Check(layer.Fill==original,"undo");
+                doc.History.Redo();
+                Check(layer.Fill!.Stops[0].Color=="#EEDD3377","redo");
+                var grad=new Layer("Dégradé") {Fill=new(ArtworkKind.Radial,[new(0,"#113355"),new(1,"#772244")],35)};
+                doc.AddLayer(grad);
+                EditLayerFill(doc,grad,grad.Fill);
+                await Task.Delay(400);
+                Views.LayerFillProperties Gradient()=>OwnedWindows.OfType<Views.LayerFillProperties>().Single(w=>w.IsVisible);
+                Click(Gradient().GetVisualDescendants().OfType<Button>().First(b=>b.Width==160),2);
+                dlg=await Dialog();
+                dlg.Hex.Text="#70998811";
+                Click(dlg.Apply);
+                await Task.Delay(400);
+                Click(Gradient().GetVisualDescendants().OfType<Button>().First(b=>b.IsDefault));
+                await Task.Delay(350);
+                Check(grad.Fill!.Stops[0].Color=="#70998811" && grad.Fill.Angle==35 && grad.Fill.Kind==ArtworkKind.Radial,"point");
+                var copy=new Document();
+                copy.AddLayer(new Layer("Uni"){Fill=layer.Fill});
+                copy.AddLayer(new Layer("Dégradé"){Fill=grad.Fill});
+                using var buffer=new MemoryStream();
+                OdlArchive.Write(buffer,OdlGraphMapper.CaptureForSave(copy));
+                buffer.Position=0;
+                var loaded=OdlArchive.Read(buffer);
+                var colors=loaded.Document.Layers.OfType<Layer>().Where(l=>l.Fill!=null).Select(l=>l.Fill!.Stops[0].Color).ToArray();
+                Check(colors.Contains("#70998811") && colors.Contains("#EEDD3377"),"archive");
+                Save("B",new {studio.Car.Label,loaded.SchemaVersion,colors,ms,sent,baseline,live,history});
+                code=0;Note("Fin OK");return;
+            }
+            if (Environment.GetEnvironmentVariable("ODL_PERF_MODEL") is string personalKey)
+            {
+                Check(PersonalModel.IsPersonal(personalKey),"Modèle personnel requis");
+                await CreateStudio007(personalKey);
+                var studio = _studio007 ?? throw new InvalidDataException("Atelier absent");
+                var initial = await Synced(studio,0);
+                var baseline = studio.Hash;
+                studio.View("avant");
+                await Wait(studio,()=>studio.Pose.ValueKind==JsonValueKind.Object,"navigation");
+                var prior = studio.Received;
+                var layer = new Layer("Contrôle") { Fill = new(ArtworkKind.Solid,[new(0,"#FF227799"),new(1,"#FF227799")]) };
+                studio.Doc.AddLayer(layer);
+                var paint = await Synced(studio,prior);
+                Check(studio.Hash!=baseline,"Peinture absente");
+                prior = studio.Received;
+                studio.Doc.RemoveLayer(layer);
+                var cleared = await Synced(studio,prior);
+                Check(studio.Hash==baseline,"Résidu après suppression");
+                Check(studio.Scene.GetProperty("triangles").GetInt32()>0,"Surface absente");
+                Save("studio",new {studio.Car.Label, studio.Car.Material, studio.Scene, initial,paint,cleared,studio.Pose});
+                code=0;Note("Fin OK");return;
+            }
             if(Environment.GetEnvironmentVariable("ODL_BIND_PROBE") is string bindingKey){
                 await StudioRegistry.EnsureIndex();
                 var entry=StudioRegistry.Find(bindingKey)!;
@@ -187,6 +569,52 @@ public partial class MainWindow
                 box.VisualStyle.FillEnabled=true;box.VisualStyle.FillColor=VectorColor.Parse("#E82340");
                 live.Doc.ActiveLayer.AddShape(box);live.Doc.History.InvalidateSavePoint();live.Doc.NotifyModified();RedrawShapes();
                 await Synced(live,prior);Check(live.Hash!=before,"Décoration absente");await Shot("decoration");
+                if(Environment.GetEnvironmentVariable("ODL_DELETE_PROBE")=="1"){
+                    prior=live.Received;
+                    live.Doc.ActiveLayer.RemoveShape(box);
+                    await Synced(live,prior);
+                    Check(live.Hash==before,"Résidu de décoration après suppression");
+                    var decorationLayer = live.Doc.ActiveLayer;
+                    var temporary = new Layer("Calque de recette");
+                    temporary.AddShape(box);
+                    prior=live.Received;
+                    live.Doc.AddLayer(temporary);
+                    await Synced(live,prior);
+                    Check(live.Hash!=before,"Décor du calque absent");
+                    prior=live.Received;
+                    live.Doc.RemoveLayer(temporary);
+                    await Synced(live,prior);
+                    Check(live.Hash==before,"Résidu 3D après suppression du calque");
+                    var blendLayer = new Layer("Fusion et fondu de recette");
+                    var backdrop = new RectangleShape(new Core.Point(area.CenterX,area.CenterY),area.Width*.8,area.Height*.5);
+                    backdrop.VisualStyle.FillEnabled=true;backdrop.VisualStyle.FillColor=VectorColor.Parse("#6B9EDF");
+                    blendLayer.AddShape(backdrop);
+                    var sample = ImagePixels.FromRgba(2,2,Enumerable.Range(0,4)
+                        .SelectMany(_=>new byte[]{220,100,60,255}).ToArray());
+                    var artwork = new ImageShape(sample,new Core.Point(area.CenterX,area.CenterY)) {ArtworkBlend="mul "};
+                    artwork.Resize(area.Width*.6,area.Height*.4);
+                    artwork.SetAdjustments(new ImageAdjustments {FadeLeft=35,FadeStrength=100,FadeSoftness=50});
+                    blendLayer.AddShape(artwork);
+                    prior=live.Received;
+                    live.Doc.AddLayer(blendLayer);
+                    await Synced(live,prior);
+                    var multiplied=live.Hash;
+                    artwork.ArtworkBlend="norm";
+                    prior=live.Received;
+                    live.Doc.NotifyModified();
+                    await Synced(live,prior);
+                    Check(live.Hash!=multiplied,"Fusion et fondu sans effet en 3D");
+                    prior=live.Received;
+                    live.Doc.RemoveLayer(blendLayer);
+                    await Synced(live,prior);
+                    Check(live.Hash==before,"Résidu après retrait de la fusion");
+                    Note("Fusion, fondu et suppression 3D OK");
+                    prior=live.Received;
+                    decorationLayer.AddShape(box);
+                    await Synced(live,prior);
+                    Check(live.Hash!=before,"Décoration non restaurée");
+                    Note("Suppression 3D OK");
+                }
                 var pixels=StudioPixels(live.Doc,live.Car,true);
                 WritePersonalTexture(own,Path.Combine(proof,"surface.png"),"png",pixels,live.Car.Size);
                 WritePersonalTexture(own,Path.Combine(proof,"surface.glb"),"glb",pixels,live.Car.Size);

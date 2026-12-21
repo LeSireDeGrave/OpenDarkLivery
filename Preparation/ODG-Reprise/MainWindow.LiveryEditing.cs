@@ -55,6 +55,8 @@ public partial class MainWindow
 
     private void MoveLiverySelection(IShape[] selection, double dx, double dy, string name)
     {
+        if (!CanTransformLinked(selection, ShapeEditingLocks.Position, explain: true)) return;
+        selection = LinkedTransformRoots(selection);
         var before = ShapeStateCapture.CaptureMany(selection);
         AffineGeometry.ApplyWorld(selection, DocumentAffine.Translation(dx, dy));
         RecordShapeHistory(name, before, ShapeStateCapture.CaptureMany(selection), coalesce: false);

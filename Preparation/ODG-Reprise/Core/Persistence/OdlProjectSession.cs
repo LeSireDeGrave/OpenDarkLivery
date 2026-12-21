@@ -12,6 +12,8 @@ internal sealed class OdlProjectSession(Document document, OdlFileStore? store =
     private OdlFingerprint? _fingerprint;
     internal bool Busy { get; private set; }
     internal string? SourceV1 { get; private set; }
+    internal string? RecoverySource { get; private set; }
+    internal void PreserveRecoverySource() => RecoverySource = CurrentPath;
     internal string? CurrentPath { get; private set; }
     internal string? Warning { get; private set; }
     internal Task<OdlLoadedFile> PrepareOpenAsync(string path) => _store.LoadAsync(path);
@@ -20,17 +22,20 @@ internal sealed class OdlProjectSession(Document document, OdlFileStore? store =
         if (Busy) throw new InvalidOperationException("Opération projet en cours.");
         path = Path.GetFullPath(path);
         document.AdoptOdl(prepared.Project.Document, path);
+        RecoverySource = null;
         CurrentPath = path; _fingerprint = prepared.Fingerprint;
         SourceV1 = prepared.Project.SchemaVersion == 1 ? path : null;
         Warning = SourceV1 == null ? null : "Projet V1 ouvert sans réécriture. Enregistrer sous un autre nom au format V2 ; l'application V1 ne peut pas lire V2.";
     }
     internal void Reset()
-    { SourceV1 = CurrentPath = Warning = null; _fingerprint = null; }
+    { RecoverySource = SourceV1 = CurrentPath = Warning = null; _fingerprint = null; }
 
     internal async Task SaveAsync(string path, OdlFingerprint? expectedForSaveAs)
     {
         if (Busy) throw new InvalidOperationException("Opération projet en cours.");
         path = Path.GetFullPath(path);
+        if (RecoverySource != null && SamePath(path, RecoverySource))
+            throw new IOException("Enregistrez la livrée réparée sous un autre nom pour conserver son archive originale.");
         if (SourceV1 != null && SamePath(path, SourceV1))
             throw new IOException("Le projet V1 d'origine est protégé. Choisissez un autre nom pour enregistrer explicitement en V2.");
         Busy = true;
@@ -46,7 +51,7 @@ internal sealed class OdlProjectSession(Document document, OdlFileStore? store =
                 JsonSerializer.SerializeToElement(snapshot.Scene, OdlArchive.Json),
                 JsonSerializer.SerializeToElement(OdlGraphMapper.Capture(document, captureBlobs: false).Scene, OdlArchive.Json));
             document.CompleteOdlSave(path, state, snapshot.Scene.Modified, unrecordedChange);
-            CurrentPath = path; SourceV1 = null; _fingerprint = saved.Fingerprint; Warning = saved.Warning;
+            CurrentPath = path; RecoverySource = SourceV1 = null; _fingerprint = saved.Fingerprint; Warning = saved.Warning;
         }
         finally { history.OdlPendingSave = null; Busy = false; }
     }

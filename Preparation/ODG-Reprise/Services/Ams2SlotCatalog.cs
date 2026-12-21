@@ -54,7 +54,7 @@ internal static class Ams2SlotCatalog
         if (!car.AcceptObservedSlots && build != VerifiedBuild)
             throw new IOException($"Slots de la {car.Name} non vérifiés pour le build Steam {(build.Length == 0 ? "inconnu" : build)}. "
                 + "L’export du DDS reste disponible.");
-        if (car.AcceptObservedSlots)
+        if (car.AcceptObservedSlots && !(build == VerifiedBuild && Ids(car).Length != 0 && observation == null))
         {
             if (observation is not { } recorded || recorded.Build != build || !IsSelected(recorded.Slot, car, recorded)) return [];
             var observedNames = Ams2Overrides.ReadSlotNames(directory, car, recorded);
@@ -72,7 +72,7 @@ internal static class Ams2SlotCatalog
         var distribution = Path.Combine(directory, car.DistributionFile);
         if (!File.Exists(distribution))
             throw new IOException($"Le fichier de distribution AMS2 de la {car.Name} est absent.");
-        if (car.Package != null || car.AtlasOwner == Ams2Vehicle.Oreca) VerifyBodySpec(distribution, car);
+        if (car.Package != null || car.AtlasOwner == Ams2Vehicle.Oreca || car == Ams2Vehicle.Mercedes || car.AcceptObservedSlots && car.OfficialPsdHash == null) VerifyBodySpec(distribution, car);
         if (car == Ams2Vehicle.OrecaGen1)
         {
             var crd = Path.Combine(root, "Vehicles", car.AtlasOwner.Id, car.Id + ".crd");
@@ -99,14 +99,21 @@ internal static class Ams2SlotCatalog
         return BuildLine.Match(File.ReadAllText(manifest)).Groups[1].Value;
     }
 
-    internal static void VerifyBodySpec(string path, Ams2Vehicle car)
+    internal static (int Width, int Height) ReadBodySpec(string path)
     {
         var source = new FileInfo(path);
         if (!source.Exists || source.Length > 2 * 1024 * 1024 || (source.Attributes & FileAttributes.ReparsePoint) != 0)
             throw new IOException("Le fichier de spécifications Reiza ne peut pas être vérifié.");
         var match = BodySpec.Match(File.ReadAllText(path));
         if (!match.Success || !int.TryParse(match.Groups[1].Value, out var width)
-            || !int.TryParse(match.Groups[2].Value, out var height) || (width, height) != (car.BodyWidth, car.BodyHeight))
+            || !int.TryParse(match.Groups[2].Value, out var height) || width is not (2048 or 4096) || height is not (2048 or 4096 or 6144))
+            throw new IOException("Spécification BODY DDS absente ou non prise en charge.");
+        return (width, height);
+    }
+
+    internal static void VerifyBodySpec(string path, Ams2Vehicle car)
+    {
+        if (ReadBodySpec(path) != (car.BodyWidth, car.BodyHeight))
             throw new IOException($"Le format de carrosserie de la {car.Name} a changé dans cette installation.");
     }
 

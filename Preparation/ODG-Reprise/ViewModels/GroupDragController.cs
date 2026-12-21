@@ -15,6 +15,7 @@ public sealed class GroupDragController
     private double _appliedDeltaY;
     private ShapeBounds _initialBounds;
     private bool _deferTranslation;
+    private bool _linkedAffine;
 
     public bool IsActive => _dragShapes.Length > 0;
     public IReadOnlyList<IShape> DragShapes => _dragShapes;
@@ -51,7 +52,13 @@ public sealed class GroupDragController
         if (!selectionService.IsSelected(clickedShape))
             selectionService.Select(clickedShape);
 
-        _dragShapes = selectionService.GetSelectedShapes().ToArray();
+        Begin(selectionService.GetSelectedShapes(), pointerX, pointerY);
+    }
+
+    internal void Begin(IReadOnlyList<IShape> shapes, double pointerX, double pointerY, bool linkedAffine = false)
+    {
+        _dragShapes = shapes.ToArray();
+        _linkedAffine = linkedAffine;
         if (!ShapeEditPolicy.CanEdit(null, _dragShapes, ShapeEditingLocks.Position)) { Clear(); return; }
         _initialPointerX = pointerX;
         _initialPointerY = pointerY;
@@ -84,7 +91,7 @@ public sealed class GroupDragController
 
         if (!_deferTranslation)
         {
-            if (_dragShapes.Any(s=>!AffineGeometry.EffectiveTransform(s).IsIdentity || GroupHierarchy.Leaves(s).Any(leaf => leaf is ITypedPathShape)))
+            if (_linkedAffine || _dragShapes.Any(s=>!AffineGeometry.EffectiveTransform(s).IsIdentity || GroupHierarchy.Leaves(s).Any(leaf => leaf is ITypedPathShape)))
                 AffineGeometry.ApplyWorld(_dragShapes,DocumentAffine.Translation(deltaX,deltaY));
             else foreach (var shape in _dragShapes) shape.Translate(deltaX, deltaY);
         }
@@ -103,6 +110,7 @@ public sealed class GroupDragController
         _initialPointerX = _initialPointerY = _appliedDeltaX = _appliedDeltaY = 0;
         _initialBounds = default;
         _deferTranslation = false;
+        _linkedAffine = false;
     }
 
     private static ShapeBounds SelectionBounds(IEnumerable<IShape> shapes)

@@ -29,6 +29,8 @@ public partial class MainWindow
         var content = page.Content;
         var next = page.Next;
         var profile = new AssettoCorsaEvoProfile();
+        var remembered = document == null || project == null ? new GuidedDeliveryChoice() : LiveryGuideJournal.ReadDeliveryChoice(document.OdlId, project);
+        draft = draft with { Target = draft.Target ?? remembered.EvoTarget, Variant = draft.Variant ?? remembered.Variant };
         var variant = project == null ? null : LiveryVariantChoice(project);
         if (variant != null && project != null && draft.Variant != null)
             variant.SelectedIndex = 1 + Array.FindIndex(project.Variants, v => v.Name == draft.Variant);
@@ -38,6 +40,7 @@ public partial class MainWindow
         EvoChoice? selected = null;
         var busy = false;
         var manual = false;
+        var autoProceed = document != null;
         var previews = new List<Bitmap>();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         Func<Task>? edit = null;
@@ -97,7 +100,7 @@ public partial class MainWindow
 
         void Current()
         {
-            if (document != null && (!ReferenceEquals(document, _viewModel?.Document) || !ReferenceEquals(document.Livery, project)))
+            if (document != null && (!ReferenceEquals(document, DeliveryDocument) || !ReferenceEquals(document.Livery, project)))
                 throw new IOException("Le projet a changé. Rouvrez l’installation.");
         }
 
@@ -174,6 +177,8 @@ public partial class MainWindow
             options.Children.Add(ActionButton("Actualiser le garage", Choose));
             options.Children.Add(ActionButton("Ouvrir EVO", Launch));
             if (project != null)
+                options.Children.Add(LiveryButton("Configurer ou exporter manuellement", () => dialog.Close(true)));
+            if (project != null)
             {
                 options.Children.Add(ActionButton("Joindre les cartes PNG…", async () =>
                 {
@@ -199,9 +204,18 @@ public partial class MainWindow
             if (root == null) { page.Status.Text = ""; page.Notice.Text = AceEvoGarage.SaveHelp; return; }
             var garage = await RunLiveryIo(() => AceEvoGarage.Read(root));
             var model = project != null ? AceEvoGarage.NativeId(project.Vehicle) : source!.ResolveModel(garage);
-            if (project != null && (model == null || project.AceEvo != null &&
-                (project.AceEvo.NativeModel != model || !project.AceEvo.IsValid(project.GuideHash))))
-                throw new IOException("Le modèle ou le gabarit du projet ne correspond pas au catalogue EVO.");
+            if (project != null && model == null)
+            {
+                page.Notice.Text = "Le modèle du projet ne possède pas d’identifiant EVO vérifié. Utilisez l’export manuel ou associez le gabarit correspondant.";
+                return;
+            }
+            if (project != null && preferred != null &&
+                (preferred.NativeModel != model || !preferred.IsValid(project.GuideHash)))
+            {
+                previous = null;
+                preferred = null;
+                page.Notice.Text = "L’association précédente ne correspond plus au modèle ou au gabarit. Choisissez une sauvegarde compatible.";
+            }
             if (model != null) page.Vehicle.Text += "  ·  " + (AceEvoGarage.Vehicle(model)?.Label ?? model);
             else heading.Text = "À quel modèle cette livrée est-elle destinée ?";
             var matches = garage.Where(c => (model == null || c.Model == model) && c.CanAssociate).ToArray();
@@ -217,7 +231,7 @@ public partial class MainWindow
                     {
                         if (garage.Count(other => other.Id == car.Id) != 1)
                             throw new IOException("Cette voiture apparaît dans plusieurs profils EVO.");
-                        choices.Add(AceEvoDelivery.Select(root, car, documentId ?? source!.Project(car.Id), title));
+                        choices.Add(AceEvoDelivery.Select(root, car, documentId ?? source!.Project(car.Id), title, allowReplacement: true));
                     }
                     catch (Exception error) when (IsTargetError(error)) { blocked.Add(error.Message); }
                 }
@@ -226,13 +240,16 @@ public partial class MainWindow
             if (choices.Count == 0)
             {
                 page.Notice.Text = string.Join("\n", blocked.Distinct().Take(2).Append(AceEvoGarage.SaveHelp));
+                list.Children.Add(ActionButton("Créer une autre sauvegarde compatible dans EVO", Launch));
+                list.Children.Add(Ams2Page.Caption("Sauvegardez une finition standard, fermez le jeu puis utilisez Actualiser le garage. L'export manuel reste disponible."));
                 return;
             }
             var manualInfo = Ams2Page.Caption("");
             var cards = new Dictionary<EvoChoice,Button>();
             foreach (var choice in choices)
             {
-                var info = choice.Snapshot.Files != null ? "Mettre à jour" : "Nouvelle livrée";
+                var info = choice.Snapshot.ReplacesExternal ? "Remplacer la livrée externe avec sauvegarde" :
+                    choice.Snapshot.Files != null ? "Mettre à jour" : "Nouvelle livrée";
                 var subtitle = $"{info} · {choice.Car.SavedUtc.ToLocalTime():g} · {Identifier(choice)}";
                 var card = Ams2Page.Card(Label(choice), subtitle, choice.Car.ToString(), InstalledPreview(choice));
                 card.Name = "EvoCar_" + Identifier(choice);
@@ -240,20 +257,27 @@ public partial class MainWindow
                 card.Click += (_, _) => Select(choice);
                 list.Children.Add(card);
             }
-            var suggestion = choices.FirstOrDefault(c => c.Car.Id == previous)
-                ?? choices.FirstOrDefault(c => c.Car.Id == source?.SourceCar);
-            if (suggestion == null && model != null && choices.Count == 1) suggestion = choices[0];
+            var safeChoices = choices.Where(c => !c.Snapshot.ReplacesExternal).ToArray();
+            var suggestion = safeChoices.FirstOrDefault(c => c.Car.Id == previous)
+                ?? safeChoices.FirstOrDefault(c => c.Car.Id == source?.SourceCar);
+            if (suggestion == null && model != null && choices.Count == 1 && safeChoices.Length == 1) suggestion = safeChoices[0];
             if (suggestion != null) Select(suggestion);
             if (blocked.Count > 0) list.Children.Add(Ams2Page.Caption(
                 "Les autres sauvegardes sont déjà utilisées ou indisponibles. Seules les destinations compatibles sont proposées."));
             if (manual) content.Children.Add(manualInfo);
+            if (autoProceed && suggestion != null && project != null &&
+                GuidedInstallationPolicy.HasDefiniteVariant(project, draft.Variant) && !AceEvoDelivery.IsRunning())
+            {
+                autoProceed = false;
+                await Prepare();
+            }
 
             void Select(EvoChoice choice)
             {
                 selected = choice;
                 foreach (var (candidate, card) in cards) Ams2Page.Select(card, candidate == choice);
                 next.IsEnabled = true;
-                restore.IsVisible = choice.Snapshot.Files != null;
+                restore.IsVisible = choice.Snapshot.Files != null && !choice.Snapshot.ReplacesExternal;
                 Describe(choice);
                 page.Fit();
             }
@@ -316,7 +340,8 @@ public partial class MainWindow
             Page(1);
             page.Vehicle.Text += "  ·  " + Label(choice);
             var update = expected.Files != null;
-            content.Children.Add(WorkshopHeading(update ? "Mettre à jour ma livrée ?" : "Installer ma livrée ?", 18));
+            content.Children.Add(WorkshopHeading(expected.ReplacesExternal ? "Remplacer cette livrée externe ?" :
+                update ? "Mettre à jour ma livrée ?" : "Installer ma livrée ?", 18));
             if(document?.Finishes!=null)content.Children.Add(LiveryLabel(FinishNotice("acevo")));
             var thumbnail = files.GetValueOrDefault(AceEvoTextures.Thumbnail);
             content.Children.Add(Ams2Page.Line("car", LiveryLabel($"{label}\n{Label(choice)} · {Identifier(choice)}"), Preview(thumbnail)));
@@ -327,9 +352,11 @@ public partial class MainWindow
             content.Children.Add(Ams2Page.Line("shield", LiveryLabel(update ?
                 "La version actuelle sera sauvegardée avant la mise à jour." :
                 "Une nouvelle livrée sera ajoutée. La voiture sauvegardée sera conservée.")));
+            if (expected.ReplacesExternal)
+                content.Children.Add(LiveryLabel($"Livrée externe concernée · {Path.GetFileName(expected.Destination)}. Son dossier complet et son identifiant seront conservés dans la sauvegarde."));
             if (choice.Car.Status == AceEvoGarage.Compatibility.Conditional)
                 content.Children.Add(Ams2Page.Caption("Finition standard détectée. Vérifiez le rendu dans EVO."));
-            Confirm(update ? "Mettre à jour ma livrée" : "Installer ma livrée", async () =>
+            Confirm(expected.ReplacesExternal ? "Remplacer et sauvegarder" : update ? "Mettre à jour ma livrée" : "Installer ma livrée", async () =>
             {
                 if (Root() != root) throw new IOException("Le garage a changé. Actualisez les voitures.");
                 var backup = await RunLiveryIo(() =>
@@ -339,8 +366,15 @@ public partial class MainWindow
                     return AceEvoDelivery.Install(root, title, expected, target, files);
                 });
                 var result = expected.Destination + (backup == null ? "" : "\nSauvegarde · " + backup);
+                var savedChoice = document != null && project != null ? SaveGuidedChoice(document, project, new(root, Variant()?.Name ?? "", target)) : "";
+                if (document != null && project != null && Variant() == null && project.AceEvo != target)
+                {
+                    UpdateLiveryMetadata(document, project with { AceEvo = target }, "Voiture sauvegardée AC EVO");
+                    project = document.Livery;
+                    key = Key();
+                }
                 var warning = document != null && project != null ? RecordGuideInstall(document, project, key, result) : "";
-                Finish(choice, "Fichiers installés", result, warning, backup != null, thumbnail, source);
+                Finish(choice, "Fichiers installés", result, warning + savedChoice, backup != null, thumbnail, source);
             });
         }
 

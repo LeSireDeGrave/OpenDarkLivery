@@ -12,13 +12,13 @@ public partial class MainWindow
     // Foundation entry point for commands and the future shear gesture. No new UI handles.
     internal void ApplyDocumentAffine(DocumentAffine delta)
     {
-        if(_viewModel==null || !CanEditSelection(ShapeEditingLocks.Geometry|ShapeEditingLocks.Dimensions|ShapeEditingLocks.Position))return;
-        var selection=_selectionService.GetSelectedShapes().ToArray();if(selection.Length==0)return;
+        if(_viewModel==null || !CanTransformLinked(_selectionService.GetSelectedShapes(),ShapeEditingLocks.Geometry|ShapeEditingLocks.Dimensions|ShapeEditingLocks.Position, explain:true))return;
+        var selection=LinkedTransformRoots(_selectionService.GetSelectedShapes());if(selection.Length==0)return;
         var before=ShapeStateCapture.CaptureMany(selection);
         AffineGeometry.ApplyWorld(selection,delta);
         var after=ShapeStateCapture.CaptureMany(selection);
         if(ShapeStateCapture.Equivalent(before,after))return;
-        _viewModel.Document.History.Record(ShapeStateCapture.Command("Transformation affine",before,after,select:SelectHistoryShapes));
+        RecordShapeHistory("Transformation affine", before, after, coalesce: false);
         _viewModel.Document.NotifyModified();_shapeProperties?.Refresh();UpdateSelectionUI();RedrawShapes();
     }
 }

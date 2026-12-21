@@ -94,7 +94,7 @@ public sealed class RasterImporter : IImporter
                 : ImagePixels.FromRgba(width, height, rgba, dpi.X, dpi.Y, orientation);
             ImageLinkResolver.RecordDecoded(filePath,pixels,sourceLength,sourceWrite,format);
             var document = new Document { Title = Path.GetFileNameWithoutExtension(filePath), Author = "Import image" };
-            var image=new ImageShape(pixels,new(document.WidthMm/2,document.HeightMm/2));
+            var image=new ImageShape(pixels,new(document.WidthMm/2,document.HeightMm/2),name:Path.GetFileNameWithoutExtension(filePath));
             image.ReferencePath=Path.GetFullPath(filePath);image.SetEmbedded(pixels,Path.GetFileName(filePath),format);
             document.ActiveLayer.AddShape(image);
             InteractionPerformance.Mark("Raster.ImageShapeReady");

@@ -219,6 +219,18 @@ public partial class MainWindow
                     Render();
                     return;
                 }
+                if (!manual && received == null && project != null && state.Slot.HasValue &&
+                    GuidedInstallationPolicy.HasDefiniteVariant(project, state.Variant ?? (previous.Artwork != null ? "" : null)))
+                {
+                    bool verified;
+                    try { _ = Target(); verified = true; }
+                    catch (Exception error) when (IsTargetError(error)) { verified = false; notice.Text = error.Message; }
+                    if (verified)
+                    {
+                        await Go(Ams2InstallStep.Install);
+                        return;
+                    }
+                }
                 ReadCatalogue();
                 if (catalogue == null && Ams2LiveryCatalogue.Supports(car)
                     && WorkshopCatalog.SteamInstallation("ams2") is { Root: var steamRoot }
@@ -238,7 +250,6 @@ public partial class MainWindow
                     if (current)
                     {
                         await Go(Ams2InstallStep.Install);
-                        if (state.Step == Ams2InstallStep.View) await Go(Ams2InstallStep.Slot);
                         return;
                     }
                     state = state with { Step = Ams2InstallStep.Slot, Backup = null, ThumbnailBackup = null, ThumbnailSource = null };
@@ -563,7 +574,7 @@ public partial class MainWindow
             var root = Root();
             var directory = Automobilista2Profile.OverrideDirectory(root, car);
             var custom = Ams2Overrides.ReadCustomSlots(directory, car);
-            var rows = Ams2GameLiveries.Read(root, car);
+            var rows = Ams2GameLiveries.VerifiedRows(root, car, state.Observation, previous.Observation, project?.Ams2ObservedSlot);
             content.Children.Add(WorkshopHeading("Choisissez la livrée à remplacer", 18));
             if (received != null)
             {
@@ -622,7 +633,7 @@ public partial class MainWindow
                 var original = destination.Active != null && row is { SeenOverride: null, Thumbnail: not null }
                     && slot.HasValue && !previews.ContainsKey(slot.Value);
                 var subtitle = destination.Active != null ? "Personnalisée · " : "";
-                subtitle += row != null ? "ID vérifié" : "À confirmer";
+                subtitle += row != null ? "ID vérifié" : "ID en jeu à confirmer pour cette version";
                 if (row?.RaceNumber is { Length: > 0 } number && destination.Active != null) subtitle += $" · N° {number}";
                 if (slot != null) subtitle += $" · Slot {slot}";
                 if (original) subtitle += "\nVignette d’origine";
@@ -730,8 +741,8 @@ public partial class MainWindow
 
         Task SelectVerifiedSlot(string root, int id)
         {
-            Ams2GameLiveries.EnsureVerifiedForWrite(root, car, id);
-            var observation = car.AcceptObservedSlots ? Ams2SlotCatalog.Observe(root, car, id) : null;
+            var observation = Ams2GameLiveries.SelectVerified(root, car, id,
+                state.Observation, previous.Observation, project?.Ams2ObservedSlot);
             var useReceipt = previous.Slot == id && previous.Observation == observation
                 && previous.Variant == state.Variant && SameAms2Root(previous.Root, root) && previous.CatalogueChoice == null && !previous.CatalogueBatch;
             state = state with { Slot = id, Observation = observation, CatalogueChoice = null, Number = null,
@@ -750,9 +761,16 @@ public partial class MainWindow
                 if(document?.Finishes!=null)content.Children.Add(LiveryLabel(FinishNotice("ams2")));
                 Action("Vérifier sur une capture du jeu", ImportSelectorCapture);
             }
-            Text("Relevez le nombre après « ID » dans AMS2. Le numéro de course peut être différent.");
+            Text($"Ouvrez le sélecteur de livrées de la {car.Name} avec -showLiveryIDs. "
+                + "Relevez le nombre après « ID » sur la livrée choisie. Le numéro de course et l’ID serveur ne suffisent pas.");
             var field = LiveryField(content, "Identifiant affiché dans AMS2", "");
             field.MaxLength = 10;
+            next.IsEnabled = false;
+            field.TextChanged += (_, _) => next.IsEnabled =
+                int.TryParse(field.Text?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var value)
+                && (confirmation?.Slot == null || confirmation.Slot == value);
+            if (confirmation?.Slot is int expected)
+                Text($"Vérifiez que le sélecteur affiche bien ID {expected} pour cette livrée. Sinon, revenez à la liste.");
             AutomationProperties.SetName(field, "Identifiant affiché dans AMS2");
             Action("Comment afficher les identifiants ?", () => Go(Ams2InstallStep.Launch));
             next.Content = "Continuer";

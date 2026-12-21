@@ -26,6 +26,8 @@ public partial class MainWindow
     private sealed class WorkshopDraft(bool derive)
     {
         internal bool Derive { get; } = derive;
+        internal Window? Destination { get; init; }
+        internal string? DeliveryIssue { get; set; }
         internal OdlSnapshot? SourceDesign { get; init; }
         internal string? SourceTitle { get; init; }
         internal string? SourcePath { get; init; }
@@ -83,6 +85,7 @@ public partial class MainWindow
 
     private void SetWorkshopScreen(Control content, bool isHome = false)
     {
+        if (_workshopDraft?.Destination is {} picker) { picker.Content = content; return; }
 #if ODL_STUDIO_PRODUCT
         _opening007?.Cancel();
 #endif
@@ -177,6 +180,7 @@ public partial class MainWindow
     private void RenderWorkshopCreation()
     {
         var draft = _workshopDraft!;
+        if (draft.Destination != null && draft.Step > 3) draft.Step = 3;
         if (draft.Quick)
         {
             RenderQuickWorkshop(draft);
@@ -189,7 +193,7 @@ public partial class MainWindow
         }
         var shell = WorkshopPage();
         var header = new StackPanel { Spacing = 12 };
-        var title = WorkshopHeading(draft.Derive ? "Associer à un véhicule" : "Créer une livrée", 38);
+        var title = WorkshopHeading(draft.Destination != null ? "Destination de la livrée" : draft.Derive ? "Associer à un véhicule" : "Créer une livrée", 38);
         title.Focusable = true;
         title.IsTabStop = false;
         header.Children.Add(title);
@@ -217,9 +221,10 @@ public partial class MainWindow
             carSelection.Text = draft.Vehicle == null ? "Voiture à choisir" : $"Voiture · {draft.Vehicle.Label}";
         }
         ShowSelection();
-        var next = WorkshopButton(draft.Step == 4 ? "Ouvrir l’atelier" : "Continuer", async () =>
+        var next = WorkshopButton(draft.Destination != null ? "Continuer" : draft.Step == 4 ? "Ouvrir l’atelier" : "Continuer", async () =>
         {
             if (draft.Busy) return;
+            if (draft.Destination != null) { draft.Destination.Close(true); return; }
             if (draft.Step == 4)
             {
                 draft.Busy = true;
@@ -243,7 +248,23 @@ public partial class MainWindow
             draft.Step--;
             RenderWorkshopCreation();
         });
-        body.Children.Add(LiveryRow(back, next));
+        if (draft.Destination is {} picker)
+        {
+            if (draft.DeliveryIssue != null) body.Children.Insert(0, LiveryLabel(draft.DeliveryIssue));
+#if ODL_STUDIO_PRODUCT
+            if (_studio007?.Car.Personal is {} personal)
+                body.Children.Insert(0, WorkshopButton("Configurer les matériaux et les simulateurs…", async () =>
+                {
+                    if (draft.Busy) return;
+                    draft.Busy = true;
+                    try { await EditVehicle(PersonalModel.Read(personal.Owner??personal.Key),false,draft.Game!.Id); }
+                    catch (Exception ex) { error.Text=ex.Message; }
+                    finally { draft.Busy=false; }
+                }));
+#endif
+            body.Children.Add(LiveryRow(back, WorkshopButton("Annuler", () => picker.Close(false)), next));
+        }
+        else body.Children.Add(LiveryRow(back, next));
         var card = WorkshopPanel(body);
         var context = WorkshopPanel(selection, 20);
         context.VerticalAlignment = VerticalAlignment.Top;
@@ -405,6 +426,8 @@ public partial class MainWindow
             summary.Text = inputs.Guide == null ? status + " · Guide UV requis."
                 : $"{status} · {Path.GetFileName(inputs.Guide)}\n{inputs.Source}";
             if (inputs.Template != null) summary.Text += $"\nTemplate associé · {Path.GetFileName(inputs.Template)}";
+            if (game.Id == "acevo" && inputs.Guide == null)
+                summary.Text += "\nOuvrez les gabarits officiels Kunos et importez EXT_Skin.psd depuis le dossier du modèle exact.";
             if (game.Id == "acevo" && inputs.Guide != null)
                 summary.Text += inputs.Template != null && AceEvoGarage.MatchesTemplate(vehicle.Id, inputs.Template)
                     ? "\nGabarit Kunos reconnu pour ce modèle. Couleur issue de l’atelier, cartes matérielles facultatives à joindre à l’export."
@@ -414,7 +437,7 @@ public partial class MainWindow
         }
         void SetGuide(string? path, string source = "Import utilisateur")
         {
-            if (path != null && WorkshopCatalog.KnownTemplateConflict(vehicle, path) is { } conflict)
+            if (path != null && _workshopCatalog.AssociationConflict(vehicle, path) is { } conflict)
                 throw new InvalidDataException(conflict);
             if (path != inputs.Guide)
             {
@@ -486,11 +509,11 @@ public partial class MainWindow
                         inputs.Regions = ready.Regions;
                         inputs.Protection = ready.Protection;
                         inputs.Template = path;
-                        inputs.Prepared = true;
+                        inputs.Prepared = vehicle.IsCorvette || WorkshopAsset.Read(path, "PSD").Sha256 == Ams2Vehicle.Find(vehicle.Id)?.OfficialPsdHash;
                         RenderWorkshopCreation();
                     }), major: true));
             }
-            if (files.Length == 0) results.Children.Add(LiveryLabel("Aucun gabarit exact dans les dossiers connus."));
+            if (files.Length == 0 && inputs.Guide == null) results.Children.Add(LiveryLabel("Aucun gabarit exact dans les dossiers connus."));
         }
 
         body.Children.Add(LiveryRow(
@@ -573,7 +596,7 @@ public partial class MainWindow
             if (draft.PendingTemplate is { } pending)
             {
                 draft.PendingTemplate = null;
-                if (WorkshopCatalog.KnownTemplateConflict(vehicle, pending) is { } conflict)
+                if (_workshopCatalog.AssociationConflict(vehicle, pending) is { } conflict)
                     throw new InvalidDataException(conflict);
                 if(LayeredArtwork.Supports(pending))await Preview(pending);
                 else
@@ -589,7 +612,7 @@ public partial class MainWindow
                 inputs.ReuseLoaded = true;
                 var entry = await Task.Run(() =>
                 {
-                    var known = _workshopCatalog.Find(vehicle);
+                    var known = _workshopCatalog.NativeResources(vehicle);
                     return known != null && WorkshopCatalog.KnownTemplateConflict(vehicle, (known.Template ?? known.Guide).Path) == null
                         && known.Guide.Matches() ? known : null;
                 });
@@ -625,6 +648,7 @@ public partial class MainWindow
                 StringComparison.OrdinalIgnoreCase);
         Task OpenPrepared()
         {
+            if (draft.Destination is {} picker) { picker.Close(true); return Task.CompletedTask; }
             if (draft.Quick || vehicle.Game != "ac") return CreateWorkshopDocument(draft, body, error);
             draft.Step = 4;
             RenderWorkshopCreation();
@@ -818,7 +842,7 @@ public partial class MainWindow
             body.IsEnabled = false;
             error.Text = "Préparation des ressources du véhicule…";
             var templateSource = options.Template ?? options.Guide!;
-            if (WorkshopCatalog.KnownTemplateConflict(vehicle, templateSource) is { } conflict)
+            if (_workshopCatalog.AssociationConflict(vehicle, templateSource) is { } conflict)
                 throw new InvalidDataException(conflict);
             var studio = Studio3dEnabled;
             var resources = await Task.Run(() =>

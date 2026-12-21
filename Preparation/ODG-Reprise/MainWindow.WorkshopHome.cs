@@ -80,6 +80,7 @@ public partial class MainWindow
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = page
         };
+        if (_workshopDraft?.Destination != null) return scroll;
         frame.Children.Add(nav);
         Grid.SetColumn(scroll, 1);
         frame.Children.Add(scroll);

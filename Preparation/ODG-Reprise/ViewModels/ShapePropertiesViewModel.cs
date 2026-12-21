@@ -26,6 +26,8 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
     private readonly Func<IShape, bool> _canEditPaint;
     private readonly Func<IShape, ShapeEditingLocks, bool> _canEditOperation;
     private readonly Action<string, IReadOnlyList<IShapeStateSnapshot>, IReadOnlyList<IShapeStateSnapshot>>? _recordHistory;
+    internal Func<IShape, string, double?>? LinkedNumericValue { get; set; }
+    internal Func<IShape, string, double, bool>? LinkedNumericTransform { get; set; }
     private string _errorMessage = "";
     private ITypedPathShape? _editedPath;
     private IReadOnlyCollection<Guid> _selectedPathNodeIds = Array.Empty<Guid>();
@@ -512,13 +514,13 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
 
     public string PositionX
     {
-        get => Format(GetSelectedShape()?.PositionX);
+        get => Format(GetSelectedShape() is { } shape ? LinkedNumericValue?.Invoke(shape, nameof(PositionX)) ?? shape.PositionX : null);
         set => ApplyNumber(value, (shape, number) => shape.PositionX = number, nameof(PositionX));
     }
 
     public string PositionY
     {
-        get => Format(GetSelectedShape()?.PositionY);
+        get => Format(GetSelectedShape() is { } shape ? LinkedNumericValue?.Invoke(shape, nameof(PositionY)) ?? shape.PositionY : null);
         set => ApplyNumber(value, (shape, number) => shape.PositionY = number, nameof(PositionY));
     }
 
@@ -538,7 +540,7 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
 
     public string Width
     {
-        get => Format(GetSelectedShape() is { } shape ? PathPropertyDimensions.Width(shape) : null);
+        get => Format(GetSelectedShape() is { } shape ? LinkedNumericValue?.Invoke(shape, nameof(Width)) ?? PathPropertyDimensions.Width(shape) : null);
         set => ApplyPositiveDimension(value, (shape, number) =>
         {
             if (shape is (ITextShape or ImageShape) && IsAspectRatioLocked)
@@ -554,7 +556,7 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
 
     public string Height
     {
-        get => Format(GetSelectedShape() is { } shape ? PathPropertyDimensions.Height(shape) : null);
+        get => Format(GetSelectedShape() is { } shape ? LinkedNumericValue?.Invoke(shape, nameof(Height)) ?? PathPropertyDimensions.Height(shape) : null);
         set => ApplyPositiveDimension(value, (shape, number) =>
         {
             if (shape is (ITextShape or ImageShape) && IsAspectRatioLocked)
@@ -628,9 +630,9 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
 
     public string RotationDegrees
     {
-        get => Format(GetSelectedShape() is IGroupShape group
+        get => Format((GetSelectedShape() is { } selected ? LinkedNumericValue?.Invoke(selected, nameof(RotationDegrees)) : null) ?? (GetSelectedShape() is IGroupShape group
             ? ReferenceEquals(_propertyRotation?.Shape, group) ? _propertyRotation.Angle : 0
-            : GetSelectedShape()?.RotationDegrees);
+            : GetSelectedShape()?.RotationDegrees));
         set
         {
             if (GetSelectedShape() is not IGroupShape group)
@@ -644,6 +646,7 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
                 RaisePropertyChanged();
                 return;
             }
+            if (LinkedNumericTransform?.Invoke(group, nameof(RotationDegrees), degrees) == true) return;
             ApplyPropertyRotation(group, degrees);
         }
     }
@@ -655,6 +658,7 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
         var selectedShape = GetSelectedShape();
         if (selectedShape == null)
             return;
+        if (LinkedNumericTransform?.Invoke(selectedShape, nameof(RotationDegrees), degrees) == true) return;
         if (selectedShape is IGroupShape group)
         {
             ApplyPropertyRotation(group, degrees);
@@ -949,7 +953,8 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
             return;
         }
 
-        Apply(shape => edit(shape, value), propertyName);
+        if (GetSelectedShape() is { } shape && LinkedNumericTransform?.Invoke(shape, propertyName, value) == true) return;
+        Apply(item => edit(item, value), propertyName);
     }
 
     private void ApplyPositiveDimension(
@@ -964,7 +969,8 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
             return;
         }
 
-        Apply(shape => edit(shape, value), propertyName);
+        if (GetSelectedShape() is { } shape && LinkedNumericTransform?.Invoke(shape, propertyName, value) == true) return;
+        Apply(item => edit(item, value), propertyName);
     }
 
     private bool TryParseNumber(string? text, out double value)

@@ -217,7 +217,7 @@ public sealed partial class Document : IDocument
             if (!Layers.Any(layer => layer.Id == value)) throw new ArgumentException("Le calque actif n'appartient pas au document.", nameof(value));
             EnsureNoContractMutation();
             if (_activeLayerId == value) return;
-            _activeLayerId = value; MarkModified();
+            _activeLayerId = value; MarkModified(visual: false);
         }
     }
     public ILayer ActiveLayer => Layers.First(layer => layer.Id == _activeLayerId);
@@ -439,6 +439,8 @@ public sealed partial class Document : IDocument
         StudioAtlases = null;
         LayeredSource = null;
         BrowserFolders = [];
+        BrowserFolderSlots = new(StringComparer.Ordinal);
+        TransformationLinks = TransformLinks.Empty;
 
         // The importer has completed. Transfer its native layers, keeping the document's
         // identity and existing UI subscriptions just as Load does.
@@ -490,6 +492,8 @@ public sealed partial class Document : IDocument
             StudioAtlases = null;
             LayeredSource = null;
             BrowserFolders = [];
+            BrowserFolderSlots = new(StringComparer.Ordinal);
+            TransformationLinks = TransformLinks.Empty;
             OdlOriginalImages = new();
             OdlOriginalImageObjects = new();
             AddLayer(defaultLayer);
@@ -519,7 +523,8 @@ public sealed partial class Document : IDocument
         finally { Guides.CollectionChanged += OnGuidesCollectionChanged; }
     }
 
-    private bool _stateChangePending;
+    private bool _stateChangePending, _visualChangePending;
+    internal long VisualRevision { get; private set; }
 
     // Structural commands publish only their settled document. Reuses the
     // suppression already used by document replacement; nested scopes coalesce.
@@ -537,14 +542,17 @@ public sealed partial class Document : IDocument
             var owner = _document;
             _document = null;
             if (owner != null && --owner._stateChangeSuppressionDepth == 0 && owner._stateChangePending)
-                owner.PublishStateChanged();
+                owner.PublishStateChanged(visual: false);
         }
     }
 
-    private void PublishStateChanged()
+    private void PublishStateChanged(bool visual = true)
     {
+        _visualChangePending |= visual;
         if (_stateChangeSuppressionDepth > 0) { _stateChangePending = true; return; }
         _stateChangePending = false;
+        if (_visualChangePending) VisualRevision++;
+        _visualChangePending = false;
         InkRevision++;
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -560,14 +568,15 @@ public sealed partial class Document : IDocument
 
     private void OnGuideChanged(object? sender, EventArgs e) => MarkModified();
 
-    private void MarkModified()
+    private void MarkModified(bool visual = true)
     {
         if (ContractMutationActive) { _stateChangePending = true; return; }
         IsModified = true;
         _modified = DateTime.Now;
-        PublishStateChanged();
+        PublishStateChanged(visual);
     }
 
+    internal void NotifyMetadataChanged() => MarkModified(visual: false);
     public void NotifyModified() { EnsureNoContractMutation(); MarkModified(); }
 
     private void OnHistoryChanged(object? sender, EventArgs e)
@@ -577,7 +586,7 @@ public sealed partial class Document : IDocument
             IsModified = !History.IsAtSavePoint;
             if (IsModified) _modified = DateTime.Now;
         }
-        try { PublishStateChanged(); }
+        try { PublishStateChanged(visual: e != global::OpenDarkLivery.Candidate.Core.History.AlreadyNotified); }
         finally { RasterChangeBounds = null; PresentationOnlyChange = false; InkRgbOnly=false; InkMetadataOnly=false; InkMaskChanges=null; }
     }
 
@@ -597,7 +606,16 @@ public sealed partial class Document : IDocument
         LinkedCloneShape.ReleaseProjections(layer.Shapes);
     }
 
-    private void OnLayerPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => MarkModified();
+    private void OnLayerPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        // Layered imports can infer technical roles from layer names.
+        MarkModified(e.PropertyName switch
+        {
+            nameof(ILayer.IsLocked) or nameof(ILayer.Color) => false,
+            nameof(ILayer.Name) => LayeredSource != null,
+            _ => true
+        });
+    }
     private void OnLayerShapesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
         if (e.OldItems != null) LinkedCloneShape.ReleaseProjections(e.OldItems.Cast<IShape>());
@@ -651,6 +669,10 @@ public sealed partial class Document : IDocument
 
 public sealed partial class History : IHistory
 {
+    internal static readonly EventArgs AlreadyNotified = new();
+    private void PublishEntry(Entry entry) => Changed?.Invoke(this,
+        entry.Command is UndoableAction { NotifiesDocument: true } ? AlreadyNotified : EventArgs.Empty);
+
     private readonly List<Entry> _undoStack = new();
     private readonly List<Entry> _redoStack = new();
     private const int MaxHistory = 100;
@@ -717,7 +739,7 @@ public sealed partial class History : IHistory
         _redoStack.Clear();
         if (_undoStack.Count > MaxHistory)
             _undoStack.RemoveAt(0);
-        Changed?.Invoke(this, EventArgs.Empty);
+        PublishEntry(entry);
     }
 
     public void Undo()
@@ -732,7 +754,7 @@ public sealed partial class History : IHistory
         _undoStack.RemoveAt(_undoStack.Count - 1);
         _redoStack.Add(entry);
         _currentStateId = entry.BeforeStateId;
-        Changed?.Invoke(this, EventArgs.Empty);
+        PublishEntry(entry);
     }
 
     public void Redo()
@@ -747,7 +769,7 @@ public sealed partial class History : IHistory
         _redoStack.RemoveAt(_redoStack.Count - 1);
         _undoStack.Add(entry);
         _currentStateId = entry.AfterStateId;
-        Changed?.Invoke(this, EventArgs.Empty);
+        PublishEntry(entry);
     }
 
     public void Clear()

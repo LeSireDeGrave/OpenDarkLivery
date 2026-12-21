@@ -74,7 +74,10 @@ public partial class MainWindow
     private void EndColorTool()
     {
         if(_colorTool==ColorTool.Eyedropper)HideSamplePanel();
+        _sampleFill?.TrySetResult(null);
+        _sampleFill = null;
         _paintEyedropper = false;
+        _imageAlphaEyedropper = false;
         var wasGlass=_colorTool==ColorTool.StainedGlass;
         CancelGlassInteraction();
         _gradientDrag?.Cancel();_gradientDrag=null;var pointer=_gradientPointer;_gradientPointer=null;pointer?.Capture(null);
@@ -102,7 +105,22 @@ public partial class MainWindow
         if(_colorTool==ColorTool.Eyedropper)
         {
             if(SampleComposite(point,_sampleRadius,_sampleLayer) is not { } sampled){e.Handled=true;return true;}
+            if (_sampleFill is {} sample)
+            {
+                _sampleFill = null;
+                EndColorTool();
+                sample.TrySetResult(sampled);
+                e.Handled = true;
+                return true;
+            }
             KeepSample(sampled);
+            if (_imageAlphaEyedropper)
+            {
+                EndColorTool();
+                _imagePaletteViewModel?.SetColorAlpha?.Invoke(sampled.ToHex());
+                e.Handled = true;
+                return true;
+            }
             if (_paintEyedropper)
             {
                 _paintColor!.ColorHex = sampled.ToHex();

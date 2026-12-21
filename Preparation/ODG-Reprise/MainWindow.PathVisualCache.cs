@@ -5,6 +5,7 @@ using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Media;
 using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Services;
 using OpenDarkLivery.Candidate.Views;
 
 namespace OpenDarkLivery.Candidate;
@@ -240,6 +241,42 @@ public partial class MainWindow
         source.ContextMenu = _pathNodeEditing == null ? visual.Menu : null;
     }
 
+    private bool _showingFillComposite;
+    private (Document Doc,long Revision,LiveryProject? Project,Control Visual)? _compositionPreview;
+    private int _previewLongEdge;
+    private int CanvasPixelDemand(ShapeBounds page)
+    {
+        var physical = Math.Max(page.Width,page.Height) * CanvasViewport.ViewportState.EffectivePixelsPerMillimeter * RenderScaling;
+        return Math.Max(640,(int)Math.Ceiling(physical * 1.25));
+    }
+
+    private async void RefineComposition(Document doc, RasterExportScene scene, Control preview, int w, int h)
+    {
+        bool Obsolete() => _compositionPreview is not {} current || current.Visual != preview ||
+            current.Revision != doc.VisualRevision || current.Project != doc.Livery ||
+            doc != _viewModel?.Document || !DrawingCanvas.Children.Contains(preview);
+        try
+        {
+            if (_fillDraft != null)
+            {
+                await System.Threading.Tasks.Task.Delay(160);
+                if (Obsolete()) return;
+            }
+            var bytes = await scene.InteractivePixels(w,h,Obsolete);
+            if (Obsolete()) return;
+            var pixels = ImagePixels.TakeRgba(w,h,bytes,96,96,ImageDpiOrigin.Fallback,ImageDpiOrigin.Fallback,ImageOrientation.Normal);
+            var page = doc.PageBounds;
+            var image = new ImageShape(pixels,new Core.Point(page.CenterX,page.CenterY));
+            image.Resize(page.Width,page.Height);
+            if (CreateShapeControl(image) is not {} visual || Obsolete()) return;
+            visual.IsHitTestVisible = false;
+            _compositionPreview = (doc,doc.VisualRevision,doc.Livery,visual);
+            DrawingCanvas.Children[DrawingCanvas.Children.IndexOf(preview)] = visual;
+        }
+        catch (OperationCanceledException) when (Obsolete()) { }
+        catch (Exception error) { System.Diagnostics.Trace.TraceWarning("Aperçu natif : {0}",error); }
+    }
+
     private void SynchronizeDrawingVisuals(Control? selectionRect)
     {
         using var performance=InteractionPerformance.Measure("Drawing.Synchronize");
@@ -254,7 +291,62 @@ public partial class MainWindow
         }
         else DrawingCanvas.Clip = null;
         var project = (_viewModel?.Document as Document)?.Livery;
-        if (project != null && _viewModel?.Document is Document artwork
+        var hasFill = _viewModel?.Document.Layers.Any(layer => layer is Layer { Fill: not null }) == true;
+        var showFills = hasFill;
+#if ODL_STUDIO_PRODUCT
+        if (_studio007 is { Car.Islands: not null } pane && pane.Doc == _viewModel?.Document
+            && pane.Settings.Mode is 3 or 5) showFills = false;
+#endif
+        _showingFillComposite = false;
+        if (_viewModel?.Document is Document composed
+            && (showFills || _fillDraft?.Tint != null || LayerComposition.RequiresComposition(project)) && _workshopDisplay == WorkshopDisplay.Composition
+            && _artworkView == ArtworkView.Creation)
+        {
+            bool reusable = showFills == hasFill && _rasterGesture==null && _layerOpacityPreview==null
+                && !_groupDrag.IsActive && _gradientDrag == null;
+            if(reusable && _compositionPreview is {} cached && cached.Doc==composed
+                && cached.Revision==composed.VisualRevision && cached.Project==project)
+                desired.Add(cached.Visual);
+            else
+            {
+                var roots = ArtworkViewRoots().Where(root => root.IsVisible && IsArtworkNodeVisible(root))
+                    .ToLookup(root => DocumentHierarchyLocator.Find(composed,root)?.Layer);
+                var scene = RasterExportScene.Capture(composed,RasterExportScope.Document,[],null,shape=>CreateShapeControl(shape),
+                    includeLayer: layer=>roots.Contains(layer) || showFills && layer is Layer { Fill: not null, IsVisible: true }
+                        && project?.IsStudioChannel(layer.Id) != true, rootShapes: layer=>roots[layer],
+                    respectLayerVisibility:false, includeShape:(layer,shape)=>IsArtworkNodeVisible(shape),
+                    firstLayer:project?.Paint?.Layer, rasterDraft:_rasterGesture?.RasterDraft,
+                    fillDraft:_fillDraft, effectOverride:(layer,effect)=>_layerOpacityPreview is {} preview && preview.Layer==layer
+                        ? effect with {Opacity=preview.Opacity}:effect);
+                var page = composed.PageBounds;
+                var w = project?.Width ?? Math.Max(1, (int)Math.Round(page.Width * 96 / 25.4));
+                var h = project?.Height ?? Math.Max(1, (int)Math.Round(page.Height * 96 / 25.4));
+                var scale = Math.Min(1, 640d / Math.Max(w,h));
+                var pw = Math.Max(1,(int)Math.Round(w*scale));
+                var ph = Math.Max(1,(int)Math.Round(h*scale));
+                var pixels = scene.ReadTexturePixels(pw,ph,new Avalonia.PixelRect(0,0,pw,ph));
+                var image = new ImageShape(pixels,new Core.Point(page.CenterX,page.CenterY));
+                image.Resize(page.Width,page.Height);
+                if (CreateShapeControl(image) is {} visual)
+                {
+                    visual.IsHitTestVisible=false;
+                    desired.Add(visual);
+                    _compositionPreview=reusable?(composed,composed.VisualRevision,project,visual):null;
+                    if (reusable)
+                    {
+                        // The viewport only needs the pixels it can display. Zooming
+                        // in requests more detail up to the native atlas dimensions.
+                        _previewLongEdge = Math.Min(Math.Max(w,h),CanvasPixelDemand(page));
+                        var target = (double)_previewLongEdge / Math.Max(w,h);
+                        if (target > scale)
+                            RefineComposition(composed,scene,visual,Math.Max(1,(int)Math.Round(w*target)),
+                                Math.Max(1,(int)Math.Round(h*target)));
+                    }
+                }
+            }
+            _showingFillComposite = showFills && desired.Count != 0;
+        }
+        else if (project != null && _viewModel?.Document is Document artwork
             && (_rasterGesture != null || _layerOpacityPreview != null
                 || project.LayerSettings?.Any(settings => settings.Opacity != 1 || settings.Raster != null) == true))
         {
@@ -295,6 +387,7 @@ public partial class MainWindow
             if (_rasterGesture is { IsNew: true } draft) desired.Add(draft.Visual);
         }
         else foreach (var root in ArtworkViewRoots()) Add(root, desired, true);
+        if (!showFills && !LayerComposition.RequiresComposition(project)) _compositionPreview=null;
         AddCreationReference(desired);
         void Add(IShape shape, List<Control> target, bool retain)
         {

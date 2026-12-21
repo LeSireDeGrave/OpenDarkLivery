@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using OpenDarkLivery.Candidate.Core;
 using OpenDarkLivery.Candidate.Core.Persistence;
+using OpenDarkLivery.Candidate.Services;
 
 namespace OpenDarkLivery.Candidate;
 
@@ -40,7 +41,7 @@ public partial class MainWindow
                 Title = OdlSession.SourceV1 != null ? "Conversion V1 → V2 : choisir un autre fichier (V2 illisible par l'application V1)"
                     : _viewModel?.Document is Document { LayeredSource: not null } ? "Enregistrer le projet ODL V4"
                     : _viewModel?.Document is Document { Livery: not null } ? "Enregistrer la livrée ODL" : "Enregistrer le projet ODL V2",
-                SuggestedFileName = current == null ? "projet.odl" : Path.GetFileNameWithoutExtension(current) + (OdlSession.SourceV1 == null ? "" : "-v2") + ".odl",
+                SuggestedFileName = current == null ? "projet.odl" : Path.GetFileNameWithoutExtension(current) + (OdlSession.RecoverySource != null ? "-repare" : OdlSession.SourceV1 == null ? "" : "-v2") + ".odl",
                 FileTypeChoices = new[] { OdlFiles }, DefaultExtension = "odl", ShowOverwritePrompt = false
             });
             return file?.TryGetLocalPath();
@@ -129,6 +130,11 @@ public partial class MainWindow
                 Avalonia.Threading.Dispatcher.UIThread.Post(()=>opening?.Complete(new { view="2D" }),
                     Avalonia.Threading.DispatcherPriority.Background);
             _recentFiles.RecordUsed(path);
+            if (_viewModel?.Document is Document { Livery: { } project } document)
+            {
+                try { await VerifyInstallationTemplate(document, project, LiveryGames.Get(project, Studio3dEnabled)); }
+                catch (Exception error) { CreationHint(error.Message); }
+            }
             if (OdlSession.Warning is { } warning) await OdlMessage("Compatibilité ODL", warning);
         }
         catch (Exception ex) { await OdlMessage("Ouverture ODL refusée", ex.Message); }

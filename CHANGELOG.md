@@ -1,5 +1,29 @@
 # Historique OpenDarkLivery
 
+## 1.0.0-rc.2.local018 — 21 décembre 2026
+
+Guides AMS2 en pleine résolution, récupération des associations de la Mercedes GT3 Evo et de la Porsche 963, distinction entre dimensions d’atelier et dimensions BODY du jeu, contrôle des associations entre simulateurs et accès à l’export générique. Candidate installée pour recette utilisateur. [Suivi technique](Docs/ODL-V1-RESOURCE-PIPELINE-001.md).
+
+## 1.0.0-rc.2.local017 — 21 décembre 2026
+
+Récupération des preuves et ressources techniques disponibles pour les profils actifs, vérification du contenu des guides, extraction LMU générique des protections et régions, encodage cohérent des deux TGA non compressés. Trois contrôles ciblés réussis. Candidate installée, recette utilisateur en attente. [Suivi](Docs/ODL-V1-INSTALL-PREFLIGHT-004.md).
+
+## 1.0.0-rc.2.local016 — 20 décembre 2026
+
+Rétablissement de l’assistant d’installation guidé Choisir / Installer / Visualiser pour les six simulateurs actifs. Mode manuel conservé, assistance au précontrôle, destinations et associations mémorisées. Installation directe des deux TGA LMU et remplacement EVO avec sauvegarde et restauration. Candidate installée, recette utilisateur en attente. [Suivi](Docs/ODL-V1-INSTALL-UX-CORRECTION-001.md).
+
+## 1.0.0-rc.2.local015 — 20 décembre 2026
+
+Liaisons de transformation accessibles par une chaîne dans les objets, calques et groupes. Transformation commune, dissociation, historique et sauvegarde native. Parcours d’installation AMS2/LMU simplifié avec vérification des preuves du gabarit et récapitulatif. Candidate installée, recette utilisateur en attente. [Suivi](Docs/ODL-V1-UX-IMPROVEMENTS-003.md).
+
+## 1.0.0-rc.2.local014 — 20 décembre 2026
+
+Glisser-déposer natif des objets, calques et groupes, sélection multiple, repères d'insertion, commandes contextuelles et conservation de l'ordre des groupes vides. Identité, géométrie, liens, historique et composition préservés. Candidate installée, recette utilisateur en attente. [Suivi](Docs/ODL-V1-LAYERS-UX-002.md).
+
+## 1.0.0-rc.2.local013 — 20 décembre 2026
+
+Gestion des calques, groupes imbriqués, fusion, masques éditables, fondus et vignettes. Composition partagée et export direct LMU avec remplacement des deux TGA. Candidate installée pour recette utilisateur. [Suivi](Docs/ODL-V1-LAYERS-BLEND-001.md).
+
 ## 1.0.0-rc.2.local012 — 20 décembre 2026
 
 Suggestions du catalogue par jeu, reprise des données techniques, contrôle des UV sur maillages, configuration par destination et DDS protégé via profil Studio. [Recette et limites](Docs/ODL-V1-VEHICLE-IMPORT-002A.md).

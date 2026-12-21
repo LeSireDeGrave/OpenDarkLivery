@@ -117,6 +117,57 @@ public partial class MainWindow
             : _workspaceLayoutStore.Load(CreateStartupLayout());
         ObjectBrowserView.CreateRasterLayerRequested = () => { if (!IsFinalArtworkPreview) AddRasterLayer(); };
         ObjectBrowserView.CreateBasePaintRequested = CreateStudioBasePaint;
+        ObjectBrowserView.EditSolidColorRequested = layer =>
+        {
+            if (_viewModel?.Document is Document owner && layer is Layer { Fill: {} fill, IsLocked: false } target)
+            {
+                EditLayerFill(owner, target, fill);
+                return true;
+            }
+            if (_viewModel?.Document is not Document doc || layer.IsLocked ||
+                layer.Shapes.Where(shape=>shape.IsVisible).ToArray() is not [RectangleShape rectangle] ||
+                rectangle.VisualStyle.FillKind!=FillKind.Solid || rectangle.GetWorldBounds()!=doc.PageBounds)
+                return false;
+            EditSolidLayerColor(doc,rectangle);
+            return true;
+        };
+        ObjectBrowserView.CreateFillLayerRequested = gradient =>
+        {
+            if (IsFinalArtworkPreview || _viewModel?.Document is not Document document || _objectBrowser == null) return;
+            var bottom = 0;
+            if (document.Livery?.Paint is {} paint)
+            {
+                var baseLayer = document.Layers.FirstOrDefault(item => item.Id == paint.Layer);
+                if (baseLayer != null) bottom = document.Layers.IndexOf(baseLayer) + 1;
+            }
+#if ODL_STUDIO_PRODUCT
+            if (_studio007 is {} studio && studio.Doc == document)
+            {
+                var original = document.Layers.FirstOrDefault(item => item.Shapes.OfType<ImageShape>()
+                    .Any(image => image.IsLocked && image.AvailablePixels?.ContentKey == studio.Car.BaseHash));
+                if (original != null) bottom = Math.Max(bottom, document.Layers.IndexOf(original) + 1);
+            }
+#endif
+            var fill = new LayerFill(gradient ? ArtworkKind.Linear : ArtworkKind.Solid,
+                [new(0, "#FFFFFFFF"), new(1, gradient ? "#FF000000" : "#FFFFFFFF")]);
+            using (document.DeferStateChanges())
+                _objectBrowser.CreateLayerAt(bottom, fill, gradient ? "Dégradé" : "Couleur unie");
+            RedrawShapes();
+        };
+        ObjectBrowserView.CreateImageLayerRequested = async () =>
+        {
+            if (IsFinalArtworkPreview || _objectBrowser == null || _viewModel?.Document is not Document document) return;
+            var file = await ChooseDocumentFileAsync(FileBrowserPurpose.Import);
+            if (file == null || !ReferenceEquals(document, _viewModel?.Document)) return;
+            _objectBrowser.CreateLayer();
+            await ImportFilesAsync([file]);
+        };
+        ObjectBrowserView.CreateTextLayerRequested = () =>
+        {
+            if (IsFinalArtworkPreview || _objectBrowser == null) return;
+            _objectBrowser.CreateLayer();
+            CreateShape(ShapeType.Text);
+        };
         ObjectBrowserView.EditRasterMask = (layer, remove) =>
         {
             if (!IsFinalArtworkPreview && _viewModel?.Document is Document current) ApplyRasterLayerMask(current, layer, remove);
@@ -239,8 +290,8 @@ public partial class MainWindow
         CanvasViewport.FindControl<MenuItem>("InsertPathNodeContextMenuItem")!.Command = UiCommands.FindCommand("path.node.insert");
         Add("layer.visible","Calque actif visible / masqué","visible","layer",()=>_objectBrowser?.ToggleLayerVisibility(_viewModel!.Document.ActiveLayer),list:_layerActions);
         Add("layer.locked","Calque actif verrouillé / déverrouillé","locked","layer",()=>_objectBrowser?.ToggleLayerLocked(_viewModel!.Document.ActiveLayer),list:_layerActions);
-        Add("layer.up","Monter le calque actif","up","layer",()=>_objectBrowser?.MoveLayer(_viewModel!.Document.ActiveLayer,-1),list:_layerActions);
-        Add("layer.down","Descendre le calque actif","down","layer",()=>_objectBrowser?.MoveLayer(_viewModel!.Document.ActiveLayer,1),list:_layerActions);
+        Add("layer.up","Monter le calque actif","up","layer",()=>_objectBrowser?.MoveLayers([_viewModel!.Document.ActiveLayer],true),list:_layerActions);
+        Add("layer.down","Descendre le calque actif","down","layer",()=>_objectBrowser?.MoveLayers([_viewModel!.Document.ActiveLayer],false),list:_layerActions);
         UiCommands.Register("workspace.layout.reset",new UiCommand(ResetStartupLayout),"Réinitialiser l’espace de travail","Vue");
         InitializeTextPathCommands();
         InitializeLockCommands();

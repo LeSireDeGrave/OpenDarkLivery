@@ -105,7 +105,7 @@ public partial class MainWindow
         if (project?.IsRasterLayer(layer.Id) == true)
         {
             _studioRasterBlend = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch,
-                ItemsSource = new[] { "Normal", "Produit", "Écran", "Incrustation", "Obscurcir", "Éclaircir" } };
+                ItemsSource = new[] { "Normal", "Multiplier", "Écran", "Superposition", "Assombrir", "Éclaircir", "Lumière douce", "Lumière dure", "Addition", "Soustraction", "Différence", "Exclusion", "Teinte", "Saturation", "Couleur", "Luminosité" } };
             Avalonia.Automation.AutomationProperties.SetName(_studioRasterBlend, "Mode de fusion raster");
             _studioRasterBlend.SelectionChanged += (_, _) =>
             {
@@ -124,11 +124,29 @@ public partial class MainWindow
                 {
                     WorkshopHeading("Masque", 14),
                     _studioRasterMaskStatus,
-                    LiveryRow(LiveryButton("Créer depuis la sélection", () => ApplyRasterLayerMask(document, layer, false)), _studioRemoveMask)
+                    LiveryRow(LiveryButton("Blanc", () => ApplyRasterLayerMask(document, layer, false, "white")),
+                        LiveryButton("Noir", () => ApplyRasterLayerMask(document, layer, false, "black")),
+                        LiveryButton("Inverser", () => ApplyRasterLayerMask(document, layer, false, "invert"))),
+                    LiveryRow(LiveryButton("Depuis la sélection", () => ApplyRasterLayerMask(document, layer, false)),
+                        LiveryButton("Depuis les UV", () => ApplyRasterLayerMask(document, layer, false, "uv")),
+                        LiveryButton("Depuis l’alpha", () => ApplyRasterLayerMask(document, layer, false, "alpha")), _studioRemoveMask),
+                    LiveryRow(LiveryButton("Ajouter la sélection", () => ApplyRasterLayerMask(document, layer, false, "add")),
+                        LiveryButton("Retirer la sélection", () => ApplyRasterLayerMask(document, layer, false, "subtract")),
+                        LiveryButton("Intersection", () => ApplyRasterLayerMask(document, layer, false, "intersect"))),
+                    LiveryButton(project.Settings(layer).MaskDisabled ? "Activer le masque" : "Désactiver le masque", () =>
+                    {
+                        if (document.Livery is {} current && RasterPaintLayers.Mask(layer) != null)
+                        {
+                            var setting = current.Settings(layer);
+                            UpdateSettings(current, setting with { MaskDisabled = !setting.MaskDisabled }, "Activer le masque");
+                        }
+                    })
                 }
             };
             body.Children.Add(_studioRasterMaskActions);
         }
+        if (project != null && role == ArtworkLayerRole.Decoration)
+            body.Children.Add(CompositionProperties(document,layer,null));
         if (exportOptions != null) body.Children.Add(exportOptions);
         host.Content = body;
         RefreshStudioLayerProperties(document);
@@ -137,7 +155,7 @@ public partial class MainWindow
         {
             if (current.Settings(layer) == changed) return;
             var settings = (current.LayerSettings ?? []).Where(entry => entry.Layer != layer.Id).ToList();
-            if (changed.Opacity != 1 || changed.Export.HasValue || changed.Group != null || changed.Raster != null) settings.Add(changed);
+            if (changed.Opacity != 1 || changed.Export.HasValue || changed.Group != null || changed.Raster != null || changed.MaskDisabled || changed.Composition != null) settings.Add(changed);
             UpdateLiveryMetadata(document, current with { LayerSettings = settings.Count == 0 ? null : settings.ToArray() }, description);
         }
     }
@@ -190,7 +208,8 @@ public partial class MainWindow
                 WorkshopHeading(group.Name, 15),
                 WorkshopSecondary($"{group.Members.Length} calque(s)"),
                 WorkshopButton("Afficher ou masquer le groupe", () => _objectBrowser?.ToggleGroupVisibility(group)),
-                WorkshopButton("Isoler le groupe", () => _objectBrowser?.IsolateLayers(group.Members))
+                WorkshopButton("Isoler le groupe", () => _objectBrowser?.IsolateLayers(group.Members)),
+                _viewModel?.Document is Document document ? CompositionProperties(document,null,group) : new StackPanel()
             }
         };
     }
@@ -418,19 +437,18 @@ public partial class MainWindow
         WorkshopEditorNavigation.IsVisible = false;
         WorkshopDeliveryStrip.IsVisible = true;
         var profile = LiveryGames.Get(project);
-        var exportSupported = profile.CanExport;
+
         _workshopFooterContext = WorkshopSecondary("");
         _workshopFooterContext.VerticalAlignment = VerticalAlignment.Center;
-        var actions = project.Game == "studio3d" ? new WrapPanel() : LiveryRow(
+        var install = WorkshopButton("Installer…", () => UiCommands.TryExecute("livery.install"), true);
+        var another = new MenuItem { Header = "Choisir une autre destination…" };
+        another.Click += (_, _) => StartDelivery(LiveryDeliveryIntent.Install, true);
+        install.ContextMenu = new ContextMenu { Items = { another } };
+        ToolTip.SetTip(install, "Installer la livrée · clic droit pour changer de destination");
+        var actions = LiveryRow(
             WorkshopButton("Exporter…", () => UiCommands.TryExecute("livery.export")),
-            WorkshopButton("Préflight", () => UiCommands.TryExecute("livery.preflight")),
-            WorkshopButton("Installer…", () => UiCommands.TryExecute("livery.install"), true));
+            WorkshopButton("Préflight", () => UiCommands.TryExecute("livery.preflight")), install);
         actions.Children.Add(WorkshopButton("Identité de la livrée",()=>EditLiveryIdentity(document)));
-        foreach (var button in actions.Children.OfType<Button>())
-        {
-            if (Equals(button.Content, "Exporter…")) button.IsEnabled = exportSupported;
-            if (Equals(button.Content, "Installer…")) button.IsEnabled = profile.CanInstall && exportSupported;
-        }
         var footer = new Grid { ColumnDefinitions = new("*,Auto"), RowDefinitions = new("Auto,Auto") };
         footer.Children.Add(_workshopFooterContext);
         footer.Children.Add(actions);
@@ -490,10 +508,11 @@ public partial class MainWindow
         panel.Children.Add(WorkshopButton("Variantes d’équipe…", () => OnLiveryVariants(null, new RoutedEventArgs())));
     }
 
+    internal static string WorkshopDimensions(LiveryProject project) => $"{project.Width} × {project.Height} px";
+
     private void RefreshWorkshopFooter(Document document)
     {
         if (_workshopFooterContext == null || document.Livery is not { } project) return;
-        var (width, height) = LiveryGames.Get(project).OutputSize(project);
 #if ODL_STUDIO_3D
         var status = Studio3dEnabled
             ? Workshop3dStatus(project.Model?.Sha256 == _liveryMesh?.Sha256 ? project.Model : null)
@@ -502,7 +521,7 @@ public partial class MainWindow
         const string status = "Atelier UV";
 #endif
         _workshopFooterContext.Text = $"{document.LiveryName} · {status} · "
-            + $"{width} × {height} px";
+            + WorkshopDimensions(project);
     }
 
 #if ODL_STUDIO_3D

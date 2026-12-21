@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Buffers.Binary;
 using System.Linq;
 using System.Text.Json;
 using SkiaSharp;
@@ -39,6 +40,17 @@ internal sealed record UvLibrary(string[] Sources,UvFile[] Items,string[] Favori
             i.Path.EndsWith(".png",StringComparison.OrdinalIgnoreCase) && File.Exists(i.Path))
             .DistinctBy(i=>i.Hash).Select(i=>i.Path).ToArray();
     }
+    internal static (int Width, int Height) Dimensions(string path)
+    {
+        using var stream = File.OpenRead(path);
+        Span<byte> header = stackalloc byte[24];
+        stream.ReadExactly(header);
+        if (header[..4].SequenceEqual("8BPS"u8))
+            return (BinaryPrimitives.ReadInt32BigEndian(header[18..]), BinaryPrimitives.ReadInt32BigEndian(header[14..]));
+        if (header[..9].SequenceEqual("gimp xcf "u8))
+            return (BinaryPrimitives.ReadInt32BigEndian(header[14..]), BinaryPrimitives.ReadInt32BigEndian(header[18..]));
+        return WorkshopCatalog.PngDimensions(path);
+    }
     internal static UvLibrary Scan(IEnumerable<string> paths,IEnumerable<string> known)
     {
         lock(Gate)
@@ -56,10 +68,10 @@ internal sealed record UvLibrary(string[] Sources,UvFile[] Items,string[] Favori
                     var file=new FileInfo(path);
                     if(!file.Exists)return;
                     var stamp=file.LastWriteTimeUtc.Ticks;
-                    if(items.TryGetValue(path,out var old)&&old.Stamp==stamp&&old.Length==file.Length)return;
+                    if(items.TryGetValue(path,out var old)&&old.Stamp==stamp&&old.Length==file.Length&&old.Width>0&&old.Height>0)return;
                     var asset=WorkshopAsset.Read(path,"Personnel");
-                    using var codec=SKCodec.Create(path);
-                    items[path]=new(path,stamp,file.Length,asset.Sha256,codec?.Info.Width??0,codec?.Info.Height??0);
+                    var size=Dimensions(path);
+                    items[path]=new(path,stamp,file.Length,asset.Sha256,size.Width,size.Height);
                 }
                 catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException)
                 {System.Diagnostics.Trace.TraceWarning("Gabarit inaccessible. {0}",e.Message);}

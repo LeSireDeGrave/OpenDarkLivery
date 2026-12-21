@@ -22,6 +22,8 @@ public sealed partial class Document
     internal bool PresentationOnlyChange { get; set; }
     internal LayeredSource? LayeredSource { get; set; }
     internal string[] BrowserFolders { get; set; } = [];
+    internal Dictionary<string, int> BrowserFolderSlots { get; set; } = new(StringComparer.Ordinal);
+    internal TransformLinks TransformationLinks { get; set; } = TransformLinks.Empty;
     internal Dictionary<string, byte[]> OdlOriginalImages { get; private set; } = new();
     internal Dictionary<Guid, OdlOriginalImage> OdlOriginalImageObjects { get; private set; } = new();
 
@@ -50,6 +52,8 @@ public sealed partial class Document
         BlenderLink = prepared.BlenderLink;
         LayeredSource = prepared.LayeredSource;
         BrowserFolders = prepared.BrowserFolders;
+        BrowserFolderSlots = prepared.BrowserFolderSlots;
+        TransformationLinks = prepared.TransformationLinks;
         OdlOriginalImages = prepared.OdlOriginalImages;
         OdlOriginalImageObjects = prepared.OdlOriginalImageObjects;
         _filePath = path;

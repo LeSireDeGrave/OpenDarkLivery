@@ -131,7 +131,11 @@ internal sealed record LiveryLayerSettings(Guid Layer, double Opacity = 1, bool?
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     LiveryRasterLayer? Raster = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    StudioPaintChannel? StudioChannel = null);
+    StudioPaintChannel? StudioChannel = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool MaskDisabled = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    LayerComposition? Composition = null);
 
 internal sealed record LibreCorsaCredit(string Name, string Author, string License);
 
@@ -168,7 +172,9 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string? OfficialTemplateHash = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    LiveryIdentity? Identity = null)
+    LiveryIdentity? Identity = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    FolderComposition[]? FolderCompositions = null)
 {
     internal bool IsTechnical(Guid id) => id == GuideLayer || id == RegionLayer || id == ProtectedLayer
         || UvCoverage?.Layer == id || TemplateLayers?.Contains(id) == true;
@@ -230,11 +236,15 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
                 || !Hash(coverage.GuideHash) || !Hash(coverage.PixelsHash)))
             || (LayerSettings is { } settings && (settings.Any(item => item == null || item.Layer == Guid.Empty || IsTechnical(item.Layer)
                     || !double.IsFinite(item.Opacity) || item.Opacity is < 0 or > 1 || item.Raster is { IsValid: false }
+                    || item.Composition is { IsValid: false }
                     || item.Raster != null && IsPaintLayer(item.Layer)
                     || item.StudioChannel is { } channel && (!Enum.IsDefined(channel) || item.Raster == null
                         || IsPaintLayer(item.Layer) || IsVariantLayer(item.Layer))
                     || item.Group is { } group && (group.Length > 80 || string.IsNullOrWhiteSpace(group)))
                 || settings.Select(item => item.Layer).Distinct().Count() != settings.Length))
+            || (FolderCompositions is { } folders && (folders.Any(folder => folder == null || string.IsNullOrWhiteSpace(folder.Path)
+                || folder.Path.Contains('\0') || folder.Effect is not { IsValid: true })
+                || folders.Select(folder => folder.Path).Distinct(StringComparer.Ordinal).Count() != folders.Length))
             || (PaintCopies is { } copies && (Paint == null || copies.Length > 8 || copies.Any(copy => !ValidPaint(copy))
                 || copies.Any(copy => copy.Layer == Paint.Layer) || copies.Select(copy => copy.Layer).Distinct().Count() != copies.Length))
             || (Continuities is { } routes && (routes.Any(r => r is not { IsValid: true })

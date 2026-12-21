@@ -19,6 +19,13 @@
             <Setter Property="Width" Value="16" />
             <Setter Property="Height" Value="16" />
         </Style>
+        <Style Selector="Button.layer-action.transform-link">
+            <Setter Property="Opacity" Value="0.55" />
+        </Style>
+        <Style Selector="Button.layer-action.transform-link.link-active">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
         <Style Selector="Button.layer-visibility-command">
             <Setter Property="Padding" Value="10,4" />
             <Setter Property="FontSize" Value="14" />
@@ -147,7 +154,7 @@
                     <MenuItem Header="Développer tous les groupes" Click="OnExpandTree" />
                     <MenuItem Header="Réduire tous les groupes" Click="OnCollapseTree" />
                     <MenuItem Header="Afficher le détail des objets" ToggleType="CheckBox" IsChecked="{Binding FullLayerStructure, Mode=TwoWay}" IsVisible="{Binding HasLiverySections}" />
-                    <MenuItem Header="Nouveau calque raster" IsVisible="{Binding HasLiverySections}" Click="OnCreateRasterLayer" />
+                    <MenuItem Header="{DynamicResource LayerTree.Paint}" ToolTip.Tip="{DynamicResource LayerTree.Paint.Help}" IsVisible="{Binding HasLiverySections}" Click="OnCreateRasterLayer" />
                     <MenuItem Header="Ajouter une peinture de base" IsVisible="{Binding CanCreateBasePaint}" Click="OnCreateBasePaint" />
                     <MenuItem Header="Masquer le panneau" ToolTip.Tip="Réafficher dans Affichage › Panneaux" Click="OnHideClick" />
                 </MenuFlyout></Button.Flyout>
@@ -183,7 +190,7 @@
             </TabStrip>
         </Border>
         <ListBox x:Name="ObjectBrowserList" Grid.Row="3" ItemsSource="{Binding Rows}" SelectionMode="Multiple"
-                 SelectionChanged="OnSelectionChanged" PointerMoved="OnBrowserPointerMoved"
+                 SelectionChanged="OnSelectionChanged"
                  KeyDown="OnBrowserKeyDown" DragDrop.AllowDrop="True" Background="{DynamicResource PanelBackground}"
                  Foreground="{DynamicResource PrimaryTextBrush}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.Styles>
@@ -199,9 +206,18 @@
                     <Setter Property="Background" Value="{DynamicResource LayerSelectionBackground}" />
                     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
                 </Style>
-                <Style Selector="ListBoxItem.layer-folder-target /template/ ContentPresenter#PART_ContentPresenter">
+                <Style Selector="ListBoxItem.tree-drop-inside /template/ ContentPresenter#PART_ContentPresenter">
                     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                    <Setter Property="BorderThickness" Value="1" />
+                    <Setter Property="BorderThickness" Value="2" />
+                    <Setter Property="Background" Value="{DynamicResource LayerSelectionBackground}" />
+                </Style>
+                <Style Selector="ListBoxItem.tree-drop-above /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                    <Setter Property="BorderThickness" Value="0,3,0,0" />
+                </Style>
+                <Style Selector="ListBoxItem.tree-drop-below /template/ ContentPresenter#PART_ContentPresenter">
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                    <Setter Property="BorderThickness" Value="0,0,0,3" />
                 </Style>
             </ListBox.Styles>
             <ListBox.ItemsPanel>
@@ -209,7 +225,7 @@
             </ListBox.ItemsPanel>
             <ListBox.DataTemplates>
                 <DataTemplate DataType="{x:Type vm:ObjectBrowserLayerGroup}" x:DataType="vm:ObjectBrowserLayerGroup">
-                    <Grid ColumnDefinitions="26,26,24,*,26" MinHeight="40" Margin="{Binding TreeIndent}" Classes="layer-folder">
+                    <Grid ColumnDefinitions="26,26,24,*,26,26" MinHeight="40" Margin="{Binding TreeIndent}" Classes="layer-folder">
                         <Button Classes="layer-action" AutomationProperties.Name="Développer ou réduire le groupe" ToolTip.Tip="Développer ou réduire le groupe" Click="OnLayerGroupClick"><views:OpenDarkIcon Key="{Binding ExpansionIcon}" /></Button>
                         <Button Classes="layer-action" AutomationProperties.Name="Afficher ou masquer tous les calques du groupe" ToolTip.Tip="Afficher ou masquer tous les calques du groupe" Click="OnGroupVisibility" Grid.Column="1"><views:OpenDarkIcon Key="{Binding VisibilityIcon}" /></Button>
                         <views:OpenDarkIcon Grid.Column="2" Key="folder-open" Width="16" Height="16" />
@@ -217,25 +233,37 @@
                             <TextBlock Classes="layer-name" Text="{Binding Name}" />
                             <TextBox Classes="layer-name-editor" IsVisible="False" />
                         </Grid>
+                        <Button Grid.Column="5" Classes="layer-action transform-link" Classes.link-active="{Binding TransformLinked}"
+                                AutomationProperties.Name="{Binding TransformLinkTip}" ToolTip.Tip="{Binding TransformLinkTip}"
+                                IsEnabled="{Binding CanToggleTransformLink}" Click="OnTransformLinkClick"><views:OpenDarkIcon Key="link" /></Button>
                     </Grid>
                 </DataTemplate>
                 <DataTemplate DataType="{x:Type vm:ObjectBrowserLayerRowViewModel}" x:DataType="vm:ObjectBrowserLayerRowViewModel">
-                    <Grid ColumnDefinitions="26,26,24,*,26" MinHeight="40" Margin="{Binding TreeIndent}"
+                    <Grid ColumnDefinitions="26,26,24,*,26,26" MinHeight="40" Margin="{Binding TreeIndent}"
                           Classes="od-layer" Classes.drop-target="{Binding IsDropTarget}" ToolTip.Tip="{Binding ToolTip}">
                         <Button Classes="layer-action" AutomationProperties.Name="Développer ou réduire les objets du calque" ToolTip.Tip="Développer ou réduire les objets du calque" Click="OnLayerExpandClick" IsVisible="{Binding CanExpand}"><views:OpenDarkIcon Key="{Binding LayerExpansionIcon}" /></Button>
                         <Button Classes="layer-action" AutomationProperties.Name="Visibilité dans l’atelier" ToolTip.Tip="Visibilité dans l’atelier" Click="OnLayerVisibilityClick" Grid.Column="1"><views:OpenDarkIcon Key="{Binding VisibilityIcon}" /></Button>
                         <Border Grid.Column="2" Classes="active-layer-marker" Classes.active="{Binding ActiveState}">
-                            <views:OpenDarkIcon Key="{Binding TypeIcon}" Width="16" Height="16" />
+                            <Grid>
+                                <views:OpenDarkIcon Key="{Binding TypeIcon}" Width="16" Height="16" />
+                                <Image DoubleTapped="OnLayerThumbnailDoubleTapped" Source="{Binding Thumbnail}" Width="22" Height="25" IsVisible="{Binding HasThumbnail}" Stretch="Uniform" ToolTip.Tip="Aperçu du calque" />
+                            </Grid>
                         </Border>
                         <Grid Grid.Column="3" DoubleTapped="OnRenameDoubleTapped">
-                            <TextBlock Classes="layer-name" Text="{Binding DisplayText}" />
+                            <TextBlock Classes="layer-name" Text="{Binding DisplayText}" Margin="0,0,24,0" />
+                            <Image HorizontalAlignment="Right" Source="{Binding MaskThumbnail}" Width="22" Height="25" IsVisible="{Binding HasMaskThumbnail}" Stretch="Uniform" ToolTip.Tip="Masque" />
                             <TextBox Classes="layer-name-editor" IsVisible="False" />
                         </Grid>
                         <Button Classes="layer-action" AutomationProperties.Name="Verrouiller ou déverrouiller le calque" ToolTip.Tip="Verrouiller ou déverrouiller le calque" Click="OnLayerLockClick" Grid.Column="4" Classes.locked="{Binding LockedState}" IsEnabled="{Binding CanChangeLock}"><views:OpenDarkIcon Key="{Binding LockIcon}" /></Button>
+                        <Button Grid.Column="5" Classes="layer-action transform-link" Classes.link-active="{Binding TransformLinked}"
+                                AutomationProperties.Name="{Binding TransformLinkTip}" ToolTip.Tip="{Binding TransformLinkTip}"
+                                IsEnabled="{Binding CanToggleTransformLink}" Click="OnTransformLinkClick"><views:OpenDarkIcon Key="link" /></Button>
+                        <Border Grid.ColumnSpan="6" Height="2" VerticalAlignment="Top" Background="{DynamicResource AccentBrush}" IsVisible="{Binding IsDropBefore}" IsHitTestVisible="False" />
+                        <Border Grid.ColumnSpan="6" Height="2" VerticalAlignment="Bottom" Background="{DynamicResource AccentBrush}" IsVisible="{Binding IsDropAfter}" IsHitTestVisible="False" />
                     </Grid>
                 </DataTemplate>
                 <DataTemplate DataType="{x:Type vm:ObjectBrowserShapeRowViewModel}" x:DataType="vm:ObjectBrowserShapeRowViewModel">
-                    <Grid ColumnDefinitions="26,26,24,*,26" MinHeight="40" Margin="{Binding TreeIndent}" ToolTip.Tip="{Binding ToolTip}">
+                    <Grid ColumnDefinitions="26,26,24,*,26,26" MinHeight="40" Margin="{Binding TreeIndent}" ToolTip.Tip="{Binding ToolTip}">
                         <Button Classes="layer-action" ToolTip.Tip="{Binding ExpansionToolTip}" IsVisible="{Binding HasExpansionAction}" Click="OnGroupToggleClick">
                             <views:OpenDarkIcon Key="{Binding ExpansionIcon}" />
                         </Button>
@@ -246,10 +274,22 @@
                             <TextBox Classes="layer-name-editor" IsVisible="False" />
                         </Grid>
                         <Button Classes="layer-action" AutomationProperties.Name="Verrouiller ou déverrouiller l’objet" ToolTip.Tip="Verrouiller ou déverrouiller l’objet" Click="OnLockClick" Grid.Column="4" Classes.locked="{Binding LockedState}" IsEnabled="{Binding CanChangeLock}"><views:OpenDarkIcon Key="{Binding LockIcon}" /></Button>
+                        <Button Grid.Column="5" Classes="layer-action transform-link" Classes.link-active="{Binding TransformLinked}"
+                                AutomationProperties.Name="{Binding TransformLinkTip}" ToolTip.Tip="{Binding TransformLinkTip}"
+                                IsEnabled="{Binding CanToggleTransformLink}" Click="OnTransformLinkClick"><views:OpenDarkIcon Key="link" /></Button>
                     </Grid>
                 </DataTemplate>
             </ListBox.DataTemplates>
         </ListBox>
+        <Canvas x:Name="LayerDragOverlay" Grid.Row="3" IsHitTestVisible="False" ClipToBounds="True">
+            <Border x:Name="LayerDragCard" IsVisible="False" Width="220" Padding="9,6" CornerRadius="5"
+                    Background="{DynamicResource PanelBackgroundAlt}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" Opacity="0.96">
+                <StackPanel Spacing="4">
+                    <TextBlock x:Name="LayerDragCaption" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                    <TextBlock x:Name="LayerDragStatus" TextWrapping="Wrap" FontSize="12" />
+                </StackPanel>
+            </Border>
+        </Canvas>
         <Border Grid.Row="4" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,7,0,0">
           <UniformGrid Columns="6">
             <Button Classes="layer-action" AutomationProperties.Name="Nouveau calque" ToolTip.Tip="Nouveau calque" Click="OnNewLayerClick"><views:OpenDarkIcon Key="plus" /></Button>

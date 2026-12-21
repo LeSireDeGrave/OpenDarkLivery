@@ -60,6 +60,18 @@ public interface ILayer : INotifyPropertyChanged
 
 public sealed class Layer : ILayer
 {
+    private LayerFill? _fill;
+    internal LayerFill? Fill
+    {
+        get => _fill;
+        set
+        {
+            value?.Validate();
+            _fill = value;
+            OnPropertyChanged(nameof(Fill));
+        }
+    }
+
     private string _name;
     private string _color;
     private bool _isVisible;

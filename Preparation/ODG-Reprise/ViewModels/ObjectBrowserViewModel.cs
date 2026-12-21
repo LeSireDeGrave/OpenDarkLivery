@@ -47,6 +47,8 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
         }
     }
 
+    internal Func<ILayer, bool, Avalonia.Media.Imaging.Bitmap?>? ThumbnailFactory {get;set;}
+
     public ObjectBrowserViewModel(IDocument document, ISelectionService selectionService)
     {
         _document = document ?? throw new ArgumentNullException(nameof(document));
@@ -62,6 +64,11 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
     {
         using var performance=OpenDarkLivery.Candidate.Core.InteractionPerformance.Measure("ObjectBrowser.DocumentStateChanged");
         if (_refreshDepth > 0) { _statePending = true; return; }
+        if (_document is Document linkDocument && !ReferenceEquals(_lastTransformLinks, linkDocument.TransformationLinks))
+        {
+            _lastTransformLinks = linkDocument.TransformationLinks;
+            foreach (var group in Rows.OfType<ObjectBrowserLayerGroup>()) group.RefreshLinks(linkDocument);
+        }
         PropertyChanged?.Invoke(this, new(nameof(HasLiverySections)));
         PropertyChanged?.Invoke(this, new(nameof(CanCreateBasePaint)));
         var settings = (_document as Document)?.Livery?.LayerSettings;
@@ -177,13 +184,16 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
         return true;
     }
 
-    public ILayer CreateLayer()
+    public ILayer CreateLayer() => CreateLayerAt(_document.Layers.Count);
+
+    internal Layer CreateLayerAt(int index, LayerFill? fill = null, string? name = null)
     {
-        var index = _document.Layers.Count;
         var previousActive = _document.ActiveLayerId;
         var colors = new[] { "#E25555", "#4E8DD6", "#55A868", "#C77CDA", "#D89B3C", "#45A9A5" };
-        var layer = new Layer($"Calque {index + 1}", colors[index % colors.Length]);
-        _document.AddLayer(layer); SetActiveLayer(layer);
+        var layer = new Layer(name ?? $"Calque {index + 1}", colors[index % colors.Length]) { Fill = fill };
+        _document.AddLayer(layer);
+        if (index < _document.Layers.Count - 1) _document.MoveLayer(layer, index);
+        SetActiveLayer(layer);
         RecordLayerPresence("Créer un calque", layer, index, presentAfter: true, previousActive, layer.Id);
         return layer;
     }
@@ -191,7 +201,7 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
     public ILayer DuplicateLayer(ILayer source)
     {
         var copy = new Layer($"{source.Name} copie", source.Color)
-        { IsVisible = source.IsVisible, IsLocked = source.IsLocked,
+        { Fill = (source as Layer)?.Fill, IsVisible = source.IsVisible, IsLocked = source.IsLocked,
             ExportVisibility = source.ExportVisibility, BrowserFolder = source.BrowserFolder };
         foreach (var shape in source.Shapes) copy.AddShape(shape.Clone());
         TextPathService.RemapCopies(source.Shapes.Zip(copy.Shapes).Select(pair => (pair.First, pair.Second)));
@@ -220,7 +230,7 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
         if (!CanMoveLayer(layer, delta)) return;
         var before = _document.Layers.IndexOf(layer); var after = before + delta; _document.MoveLayer(layer, after);
         _document.History.Record(new UndoableAction("Réordonner un calque",
-            () => _document.MoveLayer(layer, before), () => _document.MoveLayer(layer, after)));
+            () => _document.MoveLayer(layer, before), () => _document.MoveLayer(layer, after)) { NotifiesDocument = true });
     }
 
     public void ToggleLayerVisibility(ILayer layer)
@@ -228,6 +238,7 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
     public void ToggleLayerLocked(ILayer layer)
     {
         if (IsVehicleLayer(layer)) return;
+        using var batch = (_document as Document)?.DeferStateChanges();
         var previous = layer.IsLocked; var activeBefore = _document.ActiveLayerId;
         layer.IsLocked = !layer.IsLocked;
         if (ReferenceEquals(layer, _document.ActiveLayer) && !ActiveLayerNavigation.IsValidCreationDestination(layer))
@@ -235,8 +246,7 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
         var activeAfter = _document.ActiveLayerId;
         _document.History.Record(new UndoableAction("Modifier le verrouillage du calque",
             () => { layer.IsLocked = previous; RestoreActive(activeBefore); },
-            () => { layer.IsLocked = !previous; RestoreActive(activeAfter); }));
-        RebuildRows();
+            () => { layer.IsLocked = !previous; RestoreActive(activeAfter); }) { NotifiesDocument = true });
     }
 
     public void SelectShape(IShape shape, bool additive = false)
@@ -297,9 +307,9 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
     {
         var location = DocumentHierarchyLocator.Find(_document, shape)
             ?? throw new InvalidOperationException("La forme n'appartient pas au document.");
-        if (location.ParentGroup != null) return false;
         var targetIndex = _document.Layers.IndexOf(location.Layer) + direction;
-        return targetIndex >= 0 && targetIndex < _document.Layers.Count && !_document.Layers[targetIndex].IsLocked;
+        return targetIndex >= 0 && targetIndex < _document.Layers.Count &&
+            MoveObjectsToLayerRefusal([shape], _document.Layers[targetIndex]) == null;
     }
 
     public bool MoveShapeToAdjacentLayer(IShape shape, int direction)
@@ -310,15 +320,7 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
     }
 
     public bool MoveShapeToLayer(IShape shape, ILayer target)
-    {
-        var source = DocumentHierarchyLocator.Find(_document, shape); var targetIndex = target.Shapes.Count;
-        var moved = new LayerTransferService().Move(_document, shape, target);
-        if (moved && source != null) _document.History.Record(new UndoableAction("Déplacer vers un calque",
-            () => { using var resolution = new CloneSourceResolutionScope(LinkedCloneService.Leaves(_document)); target.RemoveShape(shape); source.Insert(source.Index, shape); _document.NotifyModified(); RebuildRows(); },
-            () => { using var resolution = new CloneSourceResolutionScope(LinkedCloneService.Leaves(_document)); source.RemoveAtIndex(); target.Shapes.Insert(Math.Min(targetIndex, target.Shapes.Count), shape); _document.NotifyModified(); RebuildRows(); }));
-        if (moved) RebuildRows();
-        return moved;
-    }
+        => MoveObjectsToLayer([shape], target);
 
     private void RecordLayerPresence(string name, ILayer layer, int index, bool presentAfter, Guid activeBefore, Guid activeAfter,
         TextPathService.DependentStates? textDependents = null)
@@ -346,12 +348,13 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
         try
         {
             ResetFolderStateForDocument();
+            _lastTransformLinks = (_document as Document)?.TransformationLinks;
             UnsubscribeLayers();
             Rows.Clear();
             CreationLayers.Clear();
             _shapeRows.Clear();
 
-            var layers = (_document is Document { LayeredSource: not null } ? _document.Layers.Reverse() : _document.Layers.AsEnumerable()).ToArray();
+            var layers = _document.Layers.Reverse().ToArray();
             foreach (var layer in layers)
             {
                 layer.Shapes.CollectionChanged += OnShapesChanged;
@@ -418,7 +421,7 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
     }
 
     private IEnumerable<IShape> FrontFirst(IEnumerable<IShape> shapes) =>
-        _document is Document { LayeredSource: not null } ? shapes.Reverse() : shapes;
+        shapes.Reverse();
 
     private void OnLayersChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildRows();
 
@@ -426,16 +429,9 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
 
     private void OnLayerPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ILayer.IsVisible))
-        {
-            RebuildRows();
-            return;
-        }
-        if (e.PropertyName != nameof(ILayer.Name) || sender is not ILayer layer)
-            return;
-
-        foreach (var row in Rows.OfType<ObjectBrowserRowViewModel>().Where(row => ReferenceEquals(row.Layer, layer)))
-            row.Refresh();
+        if (e.PropertyName == nameof(ILayer.IsVisible) && sender is ILayer changed)
+            foreach (var group in Rows.OfType<ObjectBrowserLayerGroup>().Where(g => g.Members.Contains(changed)))
+                group.RefreshVisibility();
     }
 
     private void OnSelectionChanged(SelectionChangedEventArgs args)
@@ -475,9 +471,11 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
 
     private void RecordLayerValue<T>(string name, T before, T after, Action<T> apply)
     {
-        if (EqualityComparer<T>.Default.Equals(before, after)) return; apply(after);
+        if (EqualityComparer<T>.Default.Equals(before, after)) return;
+        using var batch = (_document as Document)?.DeferStateChanges();
+        apply(after);
         _document.History.Record(new UndoableAction(name,
-            () => { apply(before); RebuildRows(); }, () => { apply(after); RebuildRows(); }));
+            () => apply(before), () => apply(after)) { NotifiesDocument = true });
     }
 
     private void SetField(ref int field, int value, [CallerMemberName] string? propertyName = null)
@@ -494,11 +492,26 @@ public sealed record ObjectBrowserSection(string Title, bool IsTechnical)
     public bool IsDecoration => !IsTechnical;
 }
 
-public sealed record ObjectBrowserLayerGroup(string Name, bool IsExpanded)
+public sealed record ObjectBrowserLayerGroup(string Name, bool IsExpanded) : INotifyPropertyChanged
 {
+    public event PropertyChangedEventHandler? PropertyChanged;
+    internal void RefreshVisibility() => PropertyChanged?.Invoke(this,new(nameof(VisibilityIcon)));
+    internal void RefreshLinks(Document doc)
+    {
+        if (IsSystem) return;
+        TransformLinked = doc.TransformationLinks.Folders.Contains(Key);
+        CanToggleTransformLink = TransformLinked || TransformLinks.FolderEligible(doc,Key);
+        PropertyChanged?.Invoke(this,new(nameof(TransformLinked)));
+        PropertyChanged?.Invoke(this,new(nameof(CanToggleTransformLink)));
+        PropertyChanged?.Invoke(this,new(nameof(TransformLinkTip)));
+    }
     public string Caption => (IsExpanded ? "▾  " : "▸  ") + Name;
     public string Key { get; init; } = Name;
     public bool IsSystem { get; init; }
+    public bool TransformLinked { get; internal set; }
+    public bool CanToggleTransformLink { get; internal set; }
+    public string TransformLinkTip => TransformLinked ? "Dissocier les transformations" :
+        CanToggleTransformLink ? "Lier les transformations du groupe" : "Aucun contenu transformable dans ce groupe";
     public ILayer[] Members { get; init; } = [];
     public int Depth { get; init; }
     public Avalonia.Thickness TreeIndent => new(Depth * 10, 0, 0, 0);
@@ -521,6 +534,9 @@ public abstract class ObjectBrowserRowViewModel : INotifyPropertyChanged
 
     public virtual void Refresh()
     {
+        RaisePropertyChanged("TransformLinked");
+        RaisePropertyChanged("CanToggleTransformLink");
+        RaisePropertyChanged("TransformLinkTip");
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayText)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ToolTip)));
     }
@@ -534,9 +550,26 @@ public sealed class ObjectBrowserLayerRowViewModel : ObjectBrowserRowViewModel
     private readonly IDocument? _document;
     private readonly ObjectBrowserViewModel? _owner;
     private bool _isDropTarget;
+    private bool _dropBefore;
     public bool IsDropTarget => _isDropTarget;
+    public bool IsDropBefore => _isDropTarget && _dropBefore;
+    public bool IsDropAfter => _isDropTarget && !_dropBefore;
     public ObjectBrowserLayerRowViewModel(ILayer layer, IDocument? document = null, ObjectBrowserViewModel? owner = null, int depth = 0) : base(layer)
     { _document = document; _owner = owner; TreeIndent = new(depth * 10, 0, 0, 0); }
+
+    private long _thumbnailRevision = -1;
+    private Avalonia.Media.Imaging.Bitmap? _thumbnail, _maskThumbnail;
+    private void RefreshThumbnails()
+    {
+        if (_document is not Document doc || _owner?.ThumbnailFactory == null || _thumbnailRevision==doc.VisualRevision) return;
+        _thumbnailRevision=doc.VisualRevision;
+        _thumbnail=_owner.ThumbnailFactory(Layer,false);
+        _maskThumbnail=_owner.ThumbnailFactory(Layer,true);
+    }
+    public Avalonia.Media.Imaging.Bitmap? Thumbnail {get{RefreshThumbnails();return _thumbnail;}}
+    public Avalonia.Media.Imaging.Bitmap? MaskThumbnail {get{RefreshThumbnails();return _maskThumbnail;}}
+    public bool HasThumbnail => Thumbnail!=null;
+    public bool HasMaskThumbnail => MaskThumbnail!=null;
 
     public override IShape? Shape => null;
     public Avalonia.Thickness TreeIndent { get; }
@@ -557,10 +590,14 @@ public sealed class ObjectBrowserLayerRowViewModel : ObjectBrowserRowViewModel
     public string LockIcon => Layer.IsLocked ? "locked" : "unlocked";
     public bool LockedState => Layer.IsLocked;
     public bool CanChangeLock => _owner?.IsVehicleLayer(Layer) != true;
+    public bool TransformLinked => _document is Document doc && doc.TransformationLinks.Layers.Contains(Layer.Id);
+    public bool CanToggleTransformLink => TransformLinked || _document is Document doc && TransformLinks.LayerEligible(doc, Layer);
+    public string TransformLinkTip => TransformLinked ? "Dissocier les transformations" :
+        CanToggleTransformLink ? "Lier les transformations du calque" : "Calque de peinture fixe ou ressource technique protégée";
     public bool ActiveState => _document?.ActiveLayerId == Layer.Id;
     public string LockGlyph => Layer.IsLocked ? "🔒" : "🔓";
     public string ActiveGlyph => _document?.ActiveLayerId == Layer.Id ? "●" : "○";
-    internal int UpDirection => _document is Document { LayeredSource: not null } ? 1 : -1;
+    internal int UpDirection => 1;
     public bool CanMoveUp => CanMove(UpDirection);
     public bool CanMoveDown => CanMove(-UpDirection);
     public bool CanExpand => _owner?.LayerIsExpandable(Layer) == true;
@@ -573,16 +610,21 @@ public sealed class ObjectBrowserLayerRowViewModel : ObjectBrowserRowViewModel
     public Avalonia.Media.IBrush DropTargetBackground => _isDropTarget
         ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(55, 78, 141, 214))
         : Avalonia.Media.Brushes.Transparent;
-    public void SetDropTarget(bool value)
+    public void SetDropTarget(bool value, bool before = true)
     {
-        if (_isDropTarget == value) return; _isDropTarget = value; RaisePropertyChanged(nameof(DropTargetBackground)); RaisePropertyChanged(nameof(IsDropTarget));
+        if (_isDropTarget == value && _dropBefore == before) return;
+        _isDropTarget = value; _dropBefore = before;
+        RaisePropertyChanged(nameof(DropTargetBackground)); RaisePropertyChanged(nameof(IsDropTarget));
+        RaisePropertyChanged(nameof(IsDropBefore)); RaisePropertyChanged(nameof(IsDropAfter));
     }
     public override string DisplayText => Layer.Name;
     public override string ToolTip => string.Join("\n", new[] { Layer.Name, RoleText,
         ActiveState ? "Calque actif pour la création" : "", $"{Layer.Shapes.Count} objet(s)" }.Where(text => text.Length != 0));
     public override void Refresh()
     {
-        base.Refresh(); RaisePropertyChanged(nameof(EditableName)); RaisePropertyChanged(nameof(Color));
+        base.Refresh(); RaisePropertyChanged(nameof(Thumbnail)); RaisePropertyChanged(nameof(MaskThumbnail));
+        RaisePropertyChanged(nameof(HasThumbnail)); RaisePropertyChanged(nameof(HasMaskThumbnail));
+        RaisePropertyChanged(nameof(EditableName)); RaisePropertyChanged(nameof(Color));
         RaisePropertyChanged(nameof(VisibilityGlyph)); RaisePropertyChanged(nameof(LockGlyph)); RaisePropertyChanged(nameof(ActiveGlyph));
         RaisePropertyChanged(nameof(VisibilityIcon)); RaisePropertyChanged(nameof(LockIcon)); RaisePropertyChanged(nameof(LockedState)); RaisePropertyChanged(nameof(ActiveState));
         RaisePropertyChanged(nameof(CanMoveUp)); RaisePropertyChanged(nameof(CanMoveDown));
@@ -626,6 +668,10 @@ public sealed class ObjectBrowserShapeRowViewModel : ObjectBrowserRowViewModel
     public bool IsVehicleResource => _document is Document { Livery: not null } vehicle &&
         ArtworkLayerRoles.ForShape(vehicle, Layer, Shape) is not (ArtworkLayerRole.Decoration or ArtworkLayerRole.BasePaint);
     public bool CanChangeLock => !IsVehicleResource;
+    public bool TransformLinked => _document is Document doc && doc.TransformationLinks.Objects.Contains(Shape.Id);
+    public bool CanToggleTransformLink => TransformLinked || _document is Document doc && TransformLinks.CanLinkObject(doc, Shape);
+    public string TransformLinkTip => TransformLinked ? "Dissocier les transformations" :
+        CanToggleTransformLink ? "Lier les transformations de l’objet" : "Ressource protégée ou source de répétition";
     public bool IsExpanded { get; }
     public bool CanMoveToPreviousLayer => CanMove(-1);
     public bool CanMoveToNextLayer => CanMove(1);

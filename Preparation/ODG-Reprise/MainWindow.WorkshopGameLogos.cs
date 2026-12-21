@@ -17,7 +17,7 @@ namespace OpenDarkLivery.Candidate;
 
 public partial class MainWindow
 {
-    private static ToggleButton WorkshopGameCard(LiveryGameProfile game, bool selected, Action choose, Action<Action> register)
+    private static ToggleButton WorkshopGameCard(LiveryGameProfile game, bool selected, Action choose, Action<Action> register, bool delivery=false)
     {
         var name = WorkshopHeading(game.Name, 17);
         name.TextAlignment = TextAlignment.Center;
@@ -46,6 +46,41 @@ public partial class MainWindow
             Classes = { "workshop-game-card" }, IsChecked = selected,
             Content = new Grid { Children = { face, indicator } }
         };
+        if (delivery)
+        {
+            card.Height = 144;
+            card.Margin = new Thickness(5);
+            card.Padding = new Thickness(14,12);
+            card.CornerRadius = new CornerRadius(10);
+            card.BorderThickness = new Thickness(1);
+            card.HorizontalAlignment = HorizontalAlignment.Stretch;
+            card.VerticalAlignment = VerticalAlignment.Stretch;
+            card.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            card.VerticalContentAlignment = VerticalAlignment.Stretch;
+            card.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+            name.FontSize = 15;
+            name.HorizontalAlignment = HorizontalAlignment.Center;
+            fallback.Text = game.Id switch { "acevo"=>"AC EVO", "acr"=>"AC Rally", _=>game.Id.ToUpperInvariant() };
+            fallback.FontSize = 30;
+            fallback.HorizontalAlignment = HorizontalAlignment.Center;
+            fallback.FontWeight = FontWeight.Bold;
+            logo.MaxWidth = 180;
+            logo.MaxHeight = 68;
+            backing.Padding = new Thickness(6);
+            backing.Margin = new Thickness(3);
+            indicator.IsVisible = selected;
+            indicator.Bind(Border.BackgroundProperty,new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("AccentBrush"));
+            void Highlight(bool over)
+            {
+                card.Bind(BorderBrushProperty,new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension(
+                    over || selected ? "AccentBrush" : "BorderBrush"));
+                card.Bind(BackgroundProperty,new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension(
+                    over || selected ? "HoverBackground" : "ButtonBackground"));
+            }
+            Highlight(false);
+            card.PointerEntered += (_,_)=>Highlight(true);
+            card.PointerExited += (_,_)=>Highlight(false);
+        }
         void Refresh()
         {
             var bitmap = WorkshopGameLogos.Load(game.Id, card.ActualThemeVariant == ThemeVariant.Light);
@@ -58,7 +93,9 @@ public partial class MainWindow
                 _ => null
             };
             previous?.Dispose();
-            logo.IsVisible = name.IsVisible = bitmap != null;
+            logo.IsVisible = bitmap != null;
+            name.IsVisible = delivery || bitmap != null;
+            if (delivery && bitmap==null) backing.IsVisible=false;
             fallback.IsVisible = bitmap == null;
         }
         register(Refresh);
@@ -73,7 +110,7 @@ public partial class MainWindow
         };
         AutomationProperties.SetName(card, game.Name);
         AutomationProperties.SetHelpText(card, game.Status);
-        ToolTip.SetTip(card, game.Status);
+        ToolTip.SetTip(card, delivery ? game.Name : game.Status);
         return card;
     }
 

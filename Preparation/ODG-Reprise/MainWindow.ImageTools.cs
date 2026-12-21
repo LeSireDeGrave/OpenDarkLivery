@@ -9,6 +9,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using OpenDarkLivery.Candidate.Core;
+using OpenDarkLivery.Candidate.Services;
 using OpenDarkLivery.Candidate.Views;
 using OpenDarkLivery.Candidate.ViewModels;
 using WPoint=OpenDarkLivery.Candidate.Core.Point;
@@ -31,6 +32,7 @@ public partial class MainWindow
     private ImageShape[] ImageSelection()=>_selectionService.GetSelectedShapes().OfType<ImageShape>().ToArray();
     // Product-specific hosts can contribute real sections without changing the
     // common Image controls or depending on any manufacturing API here.
+    private bool _imageAlphaEyedropper;
     partial void ConfigureImagePaletteSections(ImagePaletteViewModel model,List<ImagePaletteSection> sections);
     private bool CanImageSettings()
     {
@@ -57,6 +59,38 @@ public partial class MainWindow
         Register("image.crop.apply","ApplyCrop",ApplyImageCrop,()=>_cropImage!=null&&!OperationPaletteDecisionPending);
         Register("image.crop.cancel","CancelCrop",CancelImageCrop,()=>_cropImage!=null&&!OperationPaletteDecisionPending);
         _imagePaletteViewModel=new ImagePaletteViewModel(UiCommands,PreviewImageValue,()=>EndImagePreview(true));
+        _imagePaletteViewModel.SetImageBlend = mode =>
+        {
+            if (!CanImageSettings() || !ArtworkBlending.CanRender(mode, false) || _viewModel?.Document is not Document document) return;
+            EndImagePreview(true);
+            var targets = ImageSelection();
+            var before = targets.Select(image => image.ArtworkBlend).ToArray();
+            if (targets.All(image => (image.ArtworkBlend ?? "norm") == mode)) return;
+            document.History.Push(new LiveryEdit("Fusion de l’image", () => Apply(true), () => Apply(false)));
+            void Apply(bool forward)
+            {
+                for (int i = 0; i < targets.Length; i++) targets[i].ArtworkBlend = forward ? mode : before[i];
+                document.NotifyModified();
+                RedrawImagePreview();RefreshImageTools();
+            }
+        };
+        _imagePaletteViewModel.SetColorAlpha = color =>
+        {
+            if (!CanImageSettings()) return;
+            if (color != null)
+            {
+                if (!VectorColor.TryParse(color, out var value)) return;
+                color = new VectorColor(value.R, value.G, value.B).ToHex();
+            }
+            var next = color;
+            ImageAction("Couleur vers alpha", image => image.SetAdjustments(image.Adjustments with { ColorToAlpha = next }));
+        };
+        _imagePaletteViewModel.PickColorAlpha = () =>
+        {
+            if (!CanImageSettings()) return;
+            StartColorTool(ColorTool.Eyedropper);
+            _imageAlphaEyedropper = _colorTool == ColorTool.Eyedropper;
+        };
         var sections=new List<ImagePaletteSection>();ConfigureImagePaletteSections(_imagePaletteViewModel,sections);
         _imagePalette=new ImagePaletteControl(_imagePaletteViewModel,sections);
         var integrated=new ImagePaletteControl(_imagePaletteViewModel,sections);
@@ -125,7 +159,13 @@ public partial class MainWindow
         ImageAdjustments Change(ImageAdjustments a)=>key switch{
             "Brightness"=>a with{Brightness=value},"Contrast"=>a with{Contrast=value},"Gamma"=>a with{Gamma=value},"Saturation"=>a with{Saturation=value},
             "LevelsBlack"=>a with{LevelsBlack=Math.Min(value,a.LevelsWhite-1)},"LevelsWhite"=>a with{LevelsWhite=Math.Max(value,a.LevelsBlack+1)},
-            "LevelsMid"=>a with{LevelsMid=value},_=>a with{ThresholdValue=value}};
+            "LevelsMid"=>a with{LevelsMid=value},
+            "FadeLeft"=>a with{FadeLeft=value},"FadeRight"=>a with{FadeRight=value},"FadeTop"=>a with{FadeTop=value},"FadeBottom"=>a with{FadeBottom=value},
+            "FadeLeftPixels"=>a with{FadeLeftPixels=value},"FadeRightPixels"=>a with{FadeRightPixels=value},
+            "FadeTopPixels"=>a with{FadeTopPixels=value},"FadeBottomPixels"=>a with{FadeBottomPixels=value},
+            "FadeStrength"=>a with{FadeStrength=value},"FadeSoftness"=>a with{FadeSoftness=value},
+            "ColorAlphaTolerance"=>a with{ColorAlphaTolerance=value},
+            _=>a with{ThresholdValue=value}};
         foreach(var i in _imagePreviewTargets){var a=Change(i.VisibleAdjustments);a.Validate();i.PreviewAdjustments=a;}
         RedrawImagePreview();RefreshImageTools();
     }

@@ -195,10 +195,12 @@ internal static class OdlGraphMapper
             Presentation = standaloneAtlas || doc.Presentation == null ? null : OdlStoredStudio.Capture(doc.Presentation, captureBlobs ? blobs : null),
             LayeredSource = doc.LayeredSource,
             BrowserFolders = doc.BrowserFolders.Length == 0 ? null : doc.BrowserFolders,
+            BrowserFolderSlots = doc.BrowserFolderSlots.Count == 0 ? null : doc.BrowserFolderSlots,
+            TransformationLinks = doc.TransformationLinks.ForSave(doc),
             Id = doc.OdlId, Title = doc.Title, Author = doc.Author, Created = doc.Created, Modified = doc.Modified,
             Page = new(doc.PageBounds.MinX, doc.PageBounds.MinY, doc.WidthMm, doc.HeightMm), ActiveLayer = doc.ActiveLayerId,
             Layers = doc.Layers.Select(l => new OdlLayer(l.Id, l.Name, l.Color, l.IsVisible, l.IsLocked,
-                l.Shapes.Select(s => s.Id).ToArray(), l.ExportVisibility, l.BrowserFolder)).ToList(),
+                l.Shapes.Select(s => s.Id).ToArray(), l.ExportVisibility, l.BrowserFolder, (l as Layer)?.Fill)).ToList(),
             Objects = nodes, Resources = resources,
             Guides = doc.Guides.Select(WorkspaceGuideData.FromGuide).ToList()
         }, blobs) { Raw = rawBlocks };
@@ -441,10 +443,11 @@ internal static class OdlGraphMapper
         }
         var doc = new Document { Title = s.Title, Author = s.Author };
         doc.Clear();
+        var fills = s.Layers.ToDictionary(layer => layer.Id, layer => layer.Fill);
         foreach (var l in validation.Layers)
         {
             var layer = new Layer(l.Name, l.Color, l.Id)
-            { IsVisible = l.IsVisible, IsLocked = l.IsLocked, ExportVisibility = l.ExportVisibility, BrowserFolder = l.BrowserFolder };
+            { Fill = fills[l.Id], IsVisible = l.IsVisible, IsLocked = l.IsLocked, ExportVisibility = l.ExportVisibility, BrowserFolder = l.BrowserFolder };
             foreach (var data in l.Nodes!)
             {
                 var root = RestoreNode(data);
@@ -470,6 +473,11 @@ internal static class OdlGraphMapper
         doc.ActiveLayerId = s.ActiveLayer;
         doc.LayeredSource = s.LayeredSource;
         doc.BrowserFolders = s.BrowserFolders ?? [];
+        doc.BrowserFolderSlots = s.BrowserFolderSlots ?? new(StringComparer.Ordinal);
+        OdlArchive.Require(s.TransformationLinks is null or { IsValid: true }, "Liaisons de transformation invalides.");
+        doc.TransformationLinks = s.TransformationLinks ?? TransformLinks.Empty;
+        OdlArchive.Require(doc.BrowserFolderSlots.All(item => doc.BrowserFolders.Contains(item.Key) && item.Value >= 0),
+            "Positions des groupes de calques invalides.");
         OdlArchive.Require(doc.BrowserFolders.All(name => !string.IsNullOrWhiteSpace(name) && !name.Contains('\0'))
             && doc.BrowserFolders.Distinct(StringComparer.Ordinal).Count() == doc.BrowserFolders.Length
             && doc.Layers.All(layer => layer.BrowserFolder?.Contains('\0') != true), "Dossiers de calques invalides.");

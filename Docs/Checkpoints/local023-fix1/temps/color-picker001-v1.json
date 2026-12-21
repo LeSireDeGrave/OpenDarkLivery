@@ -1,0 +1,41 @@
+[
+  {
+    "version": 1,
+    "policy": "GLOBAL-AI-TIME-001",
+    "project": "OpenDarkLivery",
+    "lot": "ODL-V1-COLOR-PICKER-001",
+    "phase": "intervention",
+    "start_utc": null,
+    "end_utc": null,
+    "source": "intervention_complete_non_attestee",
+    "agent_seconds": null,
+    "elapsed_seconds": null,
+    "aggregate": false
+  },
+  {
+    "version": 1,
+    "policy": "GLOBAL-AI-TIME-001",
+    "project": "OpenDarkLivery",
+    "lot": "ODL-V1-COLOR-PICKER-001",
+    "phase": "fenetre_observee_jusqu_au_controle",
+    "start_utc": "2026-12-21T15:57:04.1455406Z",
+    "end_utc": "2026-12-21T16:08:39.0297763Z",
+    "source": "command_timestamps",
+    "agent_seconds": null,
+    "elapsed_seconds": 694.884,
+    "aggregate": false
+  },
+  {
+    "version": 1,
+    "policy": "GLOBAL-AI-TIME-001",
+    "project": "OpenDarkLivery",
+    "lot": "ODL-V1-COLOR-PICKER-001",
+    "phase": "installation_lancement",
+    "start_utc": "2026-12-21T16:07:58.2497868Z",
+    "end_utc": "2026-12-21T16:08:27.4431342Z",
+    "source": "command_timestamps",
+    "agent_seconds": null,
+    "elapsed_seconds": 29.193,
+    "aggregate": false
+  }
+]

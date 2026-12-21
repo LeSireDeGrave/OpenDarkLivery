@@ -152,12 +152,7 @@ public partial class MainWindow
         foreach (var intent in Enum.GetValues<LiveryDeliveryIntent>())
         {
             UiCommands.Register("livery." + intent.ToString().ToLowerInvariant(), new UiCommand(() => OpenLiveryDelivery(intent), () =>
-                _workshops.Active == this && IsEnabled && !_odlIoBusy && _viewModel?.Document is Document { Livery: { } project }
-                && intent switch {
-                    LiveryDeliveryIntent.Install => LiveryGames.Get(project).CanInstall,
-                    LiveryDeliveryIntent.Export => LiveryGames.Get(project).CanExport,
-                    _ => true
-                }), intent.ToString(), "Livrée");
+                _workshops.Active == this && IsEnabled && !_odlIoBusy && _viewModel?.Document is Document { Livery: not null } && !_deliveryBusy), intent.ToString(), "Livrée");
         }
         var choices = new MenuFlyout();
         choices.Items.Add(new MenuItem { Header = "Nouvel atelier", Command = UiCommands.FindCommand("workshop.new") });

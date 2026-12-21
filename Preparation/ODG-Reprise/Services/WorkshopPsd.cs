@@ -30,7 +30,7 @@ internal static class WorkshopPsd
         if (!Path.IsPathFullyQualified(root) || !Directory.Exists(Path.GetPathRoot(root)))
             throw new IOException("Le volume de préparation des ressources est indisponible.");
         var asset = await Task.Run(() => WorkshopAsset.Read(path, "Gabarit PSD"));
-        var cache = Path.Combine(root, "workshop-resources", (ams2 ? "mercedes-body-v2-" : "corvette-wec-v1-") + asset.Sha256);
+        var cache = Path.Combine(root, "workshop-resources", (ams2 ? "mercedes-body-native-v3-" : "corvette-wec-v1-") + asset.Sha256);
         var result = (Guide: Path.Combine(cache, "guide.png"), Regions: ams2 ? null : Path.Combine(cache, "regions.png"),
             Protection: Path.Combine(cache, "protection.png"));
         var expected = new[] { result.Guide, result.Regions, result.Protection }.OfType<string>().ToArray();
@@ -104,8 +104,6 @@ internal static class WorkshopPsd
         image = Gimp.file_load(Gimp.RunMode.NONINTERACTIVE, source)
         if (image.get_width(), image.get_height()) != (4096, 6144 if ams2 else 4096):
             raise ValueError("Unexpected PSD dimensions")
-        if ams2:
-            image.scale(2730, 4095)
 
         def export(name, expected):
             layers = image.get_layers()

@@ -22,7 +22,7 @@ internal static class LiveryTextures
         return encoded.ToArray();
     }
 
-    internal static ImagePixels ReadPng(string path) => ReadImage(path, allowJpeg: false);
+    internal static ImagePixels ReadPng(string path) => ReadImage(path, allowJpeg: false, limit: 6144);
 
     internal static ImagePixels ReadPng(byte[] bytes, int limit = 4096)
     {
@@ -34,9 +34,7 @@ internal static class LiveryTextures
     }
     internal static ImagePixels ReadWorkshopGuide(string path, bool ams2)
     {
-        if (!ams2) return ReadPng(path);
-        var guide = ReadImage(path, allowJpeg: false, limit: 6144);
-        return (guide.Width, guide.Height) == (4096, 6144) ? Reduce(guide, 2730, 4095) : guide;
+        return ReadPng(path);
     }
 
     internal static ImagePixels ReadPreviewImage(string path) => ReadImage(path, allowJpeg: true);

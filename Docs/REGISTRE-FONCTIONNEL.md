@@ -1,4 +1,20 @@
-﻿# Registre fonctionnel OpenDarkLivery
+# Registre fonctionnel OpenDarkLivery
+
+## local016 - 20 décembre 2026
+
+Assistant historique restauré pour les six profils actifs, vérifications et assistance communes. Installation LMU transactionnelle avec sauvegarde externe et remplacement EVO explicite, restauration contrôlée. Quatre contrôles techniques ciblés réussis. Recette réelle en jeu ouverte. [Suivi](ODL-V1-INSTALL-UX-CORRECTION-001.md).
+
+## local015 - 20 décembre 2026
+
+Liaisons de transformation intercalques, persistance et historique contrôlés. Installation AMS2 et LMU par le récapitulatif commun, avec preuves de gabarit et commandes de correction ; essais réels en jeu ouverts. Quatre contrôles ciblés réussis. [Suivi](ODL-V1-UX-IMPROVEMENTS-003.md).
+
+## local014 - 20 décembre 2026
+
+Réorganisation native du panneau Calques, transfert des objets et groupes et persistance de la composition. Tests ciblés A, B et C réussis. Vérification ergonomique à la souris et rendu réel Studio en attente de recette utilisateur. [Suivi](ODL-V1-LAYERS-UX-002.md).
+
+## local013 — 20 décembre 2026
+
+Composition des calques et groupes, masques liés et dissociés et égalité avec le PNG contrôlées sur trois scénarios techniques. Export LMU direct contrôlé précédemment en dossier isolé. Candidate installée, recette graphique et validation dans le jeu ouvertes. [Suivi](ODL-V1-LAYERS-BLEND-001.md).
 
 ## local012 — 20 décembre 2026
 

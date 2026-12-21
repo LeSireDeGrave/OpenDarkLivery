@@ -23,9 +23,18 @@ public partial class MainWindow
         SetWorkshopScreen(screen);
         try
         {
-            var known=_workshopCatalog.KnownVehicles;
+            var known=await Task.Run(()=>{
+                var entries=_workshopCatalog.KnownVehicles;
+                foreach(var key in entries.Keys.Where(key=>key.StartsWith("ams2/",StringComparison.Ordinal)))
+                {
+                    var parts=key.Split('/',3);
+                    if(parts.Length==3 && !entries[key].Prepared)
+                        _workshopCatalog.NativeResources(WorkshopCatalog.Resolve(parts[0],parts[1],parts[2]));
+                }
+                return _workshopCatalog.KnownVehicles;
+            });
             var folder=_workshopCatalog.SearchDirectory;
-            var data=await Task.Run(()=>UvLibrary.Scan(paths,known.Values.Select(v=>v.Guide.Path)
+            var data=await Task.Run(()=>UvLibrary.Scan(paths,known.Values.SelectMany(v=>v.Template is { } source ? new[]{v.Guide.Path,source.Path} : new[]{v.Guide.Path})
                 .Concat(folder==null?Array.Empty<string>():new[]{folder})));
             if(WorkshopStartContent.Content!=screen)return;
             var search=new TextBox{PlaceholderText="Gabarit, véhicule ou format",Width=280};
@@ -48,7 +57,11 @@ public partial class MainWindow
             page.Children.Add(list);
             var groups=data.Items.GroupBy(i=>i.Hash).Select(g=>{
                 var file=g.FirstOrDefault(i=>File.Exists(i.Path))??g.First();
-                var linked=known.Where(k=>k.Value.Guide.Sha256==g.Key).ToArray();
+                var linked=known.Where(k=>{
+                    var key=k.Key.Split('/',3);
+                    return key.Length==3 && (k.Value.Guide.Sha256==g.Key || k.Value.Template?.Sha256==g.Key)
+                        && WorkshopCatalog.KnownTemplateConflict(WorkshopCatalog.Resolve(key[0],key[1],key[2]),(k.Value.Template??k.Value.Guide).Path)==null;
+                }).ToArray();
                 return (file,missing:!File.Exists(file.Path),copies:g.Count(),linked);
             }).OrderBy(x=>x.missing).ThenBy(x=>Path.GetFileName(x.file.Path)).ToArray();
             void Filter()
@@ -63,7 +76,10 @@ public partial class MainWindow
             {
                 if(file==null)return null;
                 var g=groups.First(x=>x.file==file);
-                var source=g.linked.FirstOrDefault().Value?.Guide.Source??"Personnel · non vérifié";
+                var entry=g.linked.FirstOrDefault().Value;
+                var source=entry==null ? "Personnel · non vérifié" :
+                    (entry.Template?.Sha256==file.Hash ? entry.Template.Source : entry.Guide.Source)
+                    + (entry.Prepared ? " · association vérifiée" : " · associé, non vérifié");
                 var size=file.Width>0?$"{file.Width} × {file.Height}":"Dimensions à vérifier";
                 var star=new CheckBox{Content="Favori",IsChecked=favorites.Contains(file.Hash)};
                 star.IsCheckedChanged+=async (_,_)=>{
@@ -72,7 +88,7 @@ public partial class MainWindow
                     catch(Exception e){status.Text=e.Message;}
                 };
                 var use=WorkshopChoice(Path.GetFileName(file.Path),"image",false,()=>BeginWorkshopCreation(false,template:file.Path),
-                    g.missing?"Fichier manquant":size+" · "+source,studioThumbnail:!g.missing&&file.Width>0?file.Path:null);
+                    g.missing?"Fichier manquant":size+" · "+source,studioThumbnail:!g.missing&&file.Path.EndsWith(".png",StringComparison.OrdinalIgnoreCase)?file.Path:null);
                 use.Width=340;use.IsEnabled=!g.missing;
                 var details=new StackPanel{Spacing=5,Width=480};
                 details.Children.Add(WorkshopSecondary(file.Path+" · "+g.copies+" emplacement(s)"));

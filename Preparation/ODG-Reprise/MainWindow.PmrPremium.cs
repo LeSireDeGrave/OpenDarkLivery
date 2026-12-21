@@ -13,16 +13,19 @@ namespace OpenDarkLivery.Candidate;
 
 public partial class MainWindow
 {
-    private async Task ShowPmrPremium(Document? document, LiveryProject? project, PmrLivery.Package? received, bool export)
+    private async Task ShowPmrPremium(Document? document, LiveryProject? project, PmrLivery.Package? received, bool export, bool manualMode = false)
     {
         var page = new Ams2Page(this, "", "Project Motor Racing", "Pmr");
         var panel = page.Content;
-        var folder = PmrLivery.Mods;
+        var remembered = document == null || project == null ? new GuidedDeliveryChoice() : LiveryGuideJournal.ReadDeliveryChoice(document.OdlId, project);
+        var folder = export ? PmrLivery.Mods : remembered.Root ?? PmrLivery.Mods;
         var title = new TextBox { Text = document?.LiveryName ?? "Livrée ODL" };
         var variant = project == null ? null : LiveryVariantChoice(project);
+        if (variant != null && project != null && remembered.Variant != null)
+            variant.SelectedIndex = 1 + Array.FindIndex(project.Variants, item => item.Name == remembered.Variant);
         var package = received;
         var name = received?.FileName ?? $"PMR1_odl_{document!.OdlId:N}.zip";
-        var manual = false;
+        var manual = manualMode;
         var busy = false;
         int step = 0;
         Dictionary<string,string?>? expected = null;
@@ -38,7 +41,11 @@ public partial class MainWindow
                 if (!busy && step == 0) Choose();
             };
         Choose();
-        await page.Dialog.ShowDialog<bool>(this);
+        var showing = page.Dialog.ShowDialog<bool>(this);
+        if (document != null && project != null && !export && !manualMode && Directory.Exists(folder) &&
+            GuidedInstallationPolicy.HasDefiniteVariant(project, remembered.Variant))
+            await Run(Advance);
+        await showing;
 
         async Task Run(Func<Task> action)
         {
@@ -137,7 +144,7 @@ public partial class MainWindow
                 if (export && expected[name]!=null) throw new IOException("Un ZIP porte déjà ce nom. Choisissez un autre dossier d’export.");
                 if (received==null)
                 {
-                    if (document != _viewModel?.Document || project != document!.Livery) throw new IOException("Le projet a changé.");
+                    if (document != DeliveryDocument || project != document!.Livery) throw new IOException("Le projet a changé.");
                     var errors=PrepareLiveryPaint(document,project!,new PmrProfile(),SelectedLiveryVariant(project!,variant!),out var pixels,out _);
                     if (errors.Count>0) throw new IOException(string.Join("\n",errors));
                     var label=title.Text ?? "";
@@ -173,6 +180,8 @@ public partial class MainWindow
             else
             {
                 var backup = await RunLiveryIo(() => LiveryDelivery.Install(folder,files,expected));
+                if (document != null && project != null)
+                    page.Notice.Text = SaveGuidedChoice(document, project, new(folder, SelectedLiveryVariant(project, variant!)?.Name ?? ""));
                 if (document != null && project != null && SelectedLiveryVariant(project,variant!) == null)
                 {
                     try { page.Status.Text = RecordGuideInstall(document,project,LiveryGuideJournal.Key(document),Path.Combine(folder,name)+"\nSauvegarde · "+backup); }

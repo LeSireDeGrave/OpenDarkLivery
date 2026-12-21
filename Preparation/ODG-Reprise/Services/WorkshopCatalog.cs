@@ -24,8 +24,7 @@ internal sealed record WorkshopVehicle(string Game, string Category, string Id, 
     internal bool IsPeugeot => Game == "acr" && Id == "Peugeot306IIMaxi";
     internal bool IsPorscheRsr => InstalledId == WorkshopCatalog.PorscheRsr.InstalledId;
     internal string DisplayCategory => Reference?.Class.Name ?? Category;
-    internal bool HasQualifiedExport => IsCorvette || IsMercedes;
-    internal string ExportStatus => HasQualifiedExport ? "Export natif qualifié" : Game switch
+    internal string ExportStatus => Game switch
     {
         "acevo" => "Livrée externe · gabarit UV et voiture du garage requis",
         "acr" => "Export DDS BODY disponible · contrôle dans le jeu requis",
@@ -168,7 +167,66 @@ internal sealed class WorkshopCatalog
     private static Uri DownloadReiza(Ams2Vehicle car) =>
         new(car.Package ?? $"https://downloads.game-automobilista2.com/AMS2/templates/{car.Template}.rar");
 
-    internal WorkshopResources? Find(WorkshopVehicle vehicle) => Read().Vehicles.GetValueOrDefault(vehicle.Key);
+    internal WorkshopResources? Find(WorkshopVehicle vehicle)
+    {
+        var entries = Read().Vehicles;
+        var entry = entries.GetValueOrDefault(vehicle.Key);
+        if (entry == null && vehicle.Game == "ams2" && Ams2Vehicle.Find(vehicle.Id) is { } car)
+            entry = entries.GetValueOrDefault($"{vehicle.Game}/{vehicle.Category}/{car.CatalogId}");
+        if (entry == null || KnownTemplateConflict(vehicle, (entry.Template ?? entry.Guide).Path) != null) return null;
+        return entry;
+    }
+
+    internal WorkshopResources? NativeResources(WorkshopVehicle vehicle)
+    {
+        var entry = Find(vehicle);
+        if (entry?.Template is not { } original || vehicle.Game != "ams2" ||
+            Ams2Vehicle.Find(vehicle.Id) is not { OfficialGuideScene: int scene } car ||
+            original.Sha256 != car.OfficialPsdHash || !original.Matches() || !entry.Guide.Matches()) return entry;
+        var native = NativeWorkshopPsd.Prepare(vehicle, original.Path, scene);
+        if (!native.TemplatePrepared) return entry;
+        if (entry.Prepared && entry.Guide.Path == native.Guide && (entry.Width, entry.Height) == car.AtlasSize) return entry;
+        var guide = LiveryTextures.ReadWorkshopGuide(native.Guide, true);
+        // Preserve a personally selected UV layer. Only the old BODY derivative may be promoted.
+        var old = LiveryTextures.ReadWorkshopGuide(entry.Guide.Path, true);
+        if (!ResourceRecovery.SamePixels(old, guide) && !ResourceRecovery.LegacyBodyMatches(old, guide) &&
+            !(NativeWorkshopPsd.LegacyBodyGuide(vehicle, original.Path) is { } legacy && ResourceRecovery.SamePixels(old, legacy))) return entry;
+        var protection = entry.Protection;
+        if (native.Protection != null)
+        {
+            var required = LiveryTextures.ReadPng(native.Protection);
+            if (protection != null && (!protection.Matches() ||
+                !(ResourceRecovery.SamePixels(LiveryTextures.ReadPng(protection.Path), required) ||
+                  ResourceRecovery.LegacyBodyMatches(LiveryTextures.ReadPng(protection.Path), required)))) return entry;
+            protection = WorkshopAsset.Read(native.Protection, "Protection BODY Reiza");
+        }
+        var result = entry with { Guide = WorkshopAsset.Read(native.Guide, "Guide BODY dérivé du PSD officiel Reiza"),
+            GuideContentKey = guide.ContentKey, Width = guide.Width, Height = guide.Height, Protection = protection,
+            Prepared = true, Model = entry.GuideContentKey == guide.ContentKey ? entry.Model : null };
+        lock (_writeGate)
+        {
+            var latest = Find(vehicle);
+            if (latest == null || JsonSerializer.Serialize(latest) != JsonSerializer.Serialize(entry)) return latest;
+            Save(vehicle, result, preserveModel: true);
+        }
+        return result;
+    }
+    internal string? AssociationConflict(WorkshopVehicle vehicle, string path)
+    {
+        if (KnownTemplateConflict(vehicle, path) is { } conflict) return conflict;
+        var owners = KnownVehicles.Where(item =>
+            string.Equals(item.Value.Guide.Path, path, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(item.Value.Template?.Path, path, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (owners.Length == 0) return null;
+        foreach (var owner in owners)
+        {
+            var key = owner.Key.Split('/', 3);
+            if (key.Length == 3 && Resolve(key[0], key[1], key[2]).Key == vehicle.Key &&
+                KnownTemplateConflict(vehicle, (owner.Value.Template ?? owner.Value.Guide).Path) == null) return null;
+        }
+        return "Cette ressource est associée à " + owners[0].Key + ". Choisissez le gabarit correspondant à " + vehicle.Label + ".";
+    }
+
     internal string? SearchDirectory => Read().SearchDirectory;
     internal string? ProjectDirectory => Read().ProjectDirectory;
     internal IReadOnlyDictionary<string, WorkshopResources> KnownVehicles => Read().Vehicles;
@@ -214,6 +272,8 @@ internal sealed class WorkshopCatalog
     {
         lock (_writeGate)
         {
+            if (KnownTemplateConflict(vehicle, (entry.Template ?? entry.Guide).Path) is { } conflict)
+                throw new InvalidDataException(conflict);
             var data = Read();
             if (preserveModel && data.Vehicles.GetValueOrDefault(vehicle.Key) is { Model: { } model } previous)
             {
@@ -223,6 +283,21 @@ internal sealed class WorkshopCatalog
                     var models = data.Models ?? new(StringComparer.Ordinal);
                     models.TryAdd($"{vehicle.Key}/{previous.GuideContentKey}/{model.Sha256}", model);
                     data = data with { Models = models };
+                }
+            }
+            if (vehicle.Game == "ams2" && Ams2Vehicle.Find(vehicle.Id) is { } body)
+            {
+                var oldKey = $"{vehicle.Game}/{vehicle.Category}/{body.CatalogId}";
+                if (oldKey != vehicle.Key && data.Vehicles.TryGetValue(oldKey, out var previousEntry) &&
+                    previousEntry.Template?.Sha256 == entry.Template?.Sha256)
+                {
+                    if (previousEntry.Model is { } oldModel && previousEntry.GuideContentKey != entry.GuideContentKey)
+                    {
+                        var models = data.Models ?? new(StringComparer.Ordinal);
+                        models.TryAdd($"{oldKey}/{previousEntry.GuideContentKey}/{oldModel.Sha256}", oldModel);
+                        data = data with { Models = models };
+                    }
+                    data.Vehicles.Remove(oldKey);
                 }
             }
             data.Vehicles[vehicle.Key] = entry;
@@ -428,7 +503,12 @@ internal sealed class WorkshopCatalog
             : null;
 
     internal static string? KnownTemplateConflict(WorkshopVehicle vehicle, string template) =>
-        LmuTemplateConflict(vehicle, template) ?? Ams2TemplateConflict(vehicle, template) ?? RallyTemplateConflict(vehicle, template)
+        (vehicle.Game != "ams2" && (Path.GetFileName(template).StartsWith("AMS2_", StringComparison.OrdinalIgnoreCase)
+            || Ams2Vehicle.Profiles.Any(body => body.OfficialPsdHash != null && string.Equals(Path.GetFileNameWithoutExtension(template), body.Template, StringComparison.OrdinalIgnoreCase)))
+            ? "Gabarit AMS2 associé à un autre simulateur. Sélectionnez le gabarit du véhicule dans " + vehicle.Game + "." : null)
+        ?? (vehicle.Game != "lmu" && LmuTemplateOwners(Path.GetFileNameWithoutExtension(template)).Any()
+            ? "Gabarit LMU associé à un autre simulateur. Sélectionnez le gabarit de ce véhicule." : null)
+        ?? LmuTemplateConflict(vehicle, template) ?? Ams2TemplateConflict(vehicle, template) ?? RallyTemplateConflict(vehicle, template)
         ?? IRacingTemplateConflict(vehicle, template);
 
     internal static string? IRacingTemplateConflict(WorkshopVehicle vehicle, string path, string? hash = null)

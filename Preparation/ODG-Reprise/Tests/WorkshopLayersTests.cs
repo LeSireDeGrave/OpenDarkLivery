@@ -151,20 +151,23 @@ public sealed class WorkshopLayersTests
             browser.SetTreeExpanded(false);
             Assert.DoesNotContain(browser.Rows, row => row is ObjectBrowserLayerRowViewModel);
             browser.SetTreeExpanded(true);
-            Assert.Equal(new ILayer[] { decoration, raster }, Rows());
+            Assert.Equal(new ILayer[] { raster, decoration }, Rows());
             browser.SetTechnicalOnly(true);
-            Assert.Equal(new ILayer[] { guide, material, mask }, Rows());
+            Assert.Equal(new ILayer[] { mask, material, guide }, Rows());
             browser.SetTabVisibility(true);
             Assert.All(Rows(), layer => Assert.True(layer.IsVisible));
             Assert.True(decoration.IsVisible);
             Assert.Equal(baseline, Export(false));
             browser.RestoreVisibility();
             browser.SetTechnicalOnly(false);
+            Assert.Equal(new ILayer[] { raster, decoration }, Rows());
+            browser.ReorderLayer(decoration, raster, insertAfter: true);
+            Assert.True(document.Layers.IndexOf(decoration) > document.Layers.IndexOf(raster));
             Assert.Equal(new ILayer[] { decoration, raster }, Rows());
-            browser.ReorderLayer(raster, decoration, insertAfter: false);
-            Assert.True(document.Layers.IndexOf(raster) < document.Layers.IndexOf(decoration));
+            Assert.False(baseline.SequenceEqual(Export(false)));
             document.History.Undo();
             Assert.True(document.Layers.IndexOf(decoration) < document.Layers.IndexOf(raster));
+            Assert.Equal(baseline, Export(false));
 
             using var archive = new MemoryStream();
             OdlArchive.Write(archive, OdlGraphMapper.Capture(document));

@@ -24,6 +24,13 @@ public partial class MainWindow
     private WorkshopTiming? _simulatorTiming;
     private void ShowWorkshopSelection(WorkshopDraft draft)
     {
+        if (draft.Destination != null && draft.Step==0)
+        {
+            ShowDestinationGames(draft);
+            return;
+        }
+        if (draft.Destination is { IsVisible:true } win && win.Width<1000)
+            WindowUx.FitToWorkArea(win,this,preferred:new Size(1080,750));
         var inventory=draft.Game?.Id=="ac"?AcGarage.PrepareAsync():Task.CompletedTask;
 #if ODL_STUDIO_PRODUCT
         // Warm only metadata while the user is choosing a simulator. No mesh or atlas is decoded here.
@@ -45,7 +52,7 @@ public partial class MainWindow
                 try{await inventory;}
                 catch(Exception error)
                 {
-                    if(ReferenceEquals(WorkshopStartContent.Content,loading))
+                    if(ReferenceEquals(draft.Destination?.Content ?? WorkshopStartContent.Content,loading))
                     {
                         _simulatorTiming=null;
                         draft.Game=null;
@@ -55,7 +62,7 @@ public partial class MainWindow
                     }
                     return;
                 }
-                if(ReferenceEquals(WorkshopStartContent.Content,loading) && _workshopDraft==draft && draft.Step<3)
+                if(ReferenceEquals(draft.Destination?.Content ?? WorkshopStartContent.Content,loading) && _workshopDraft==draft && draft.Step<3)
                     RenderWorkshopCreation();
             }
         }
@@ -64,16 +71,26 @@ public partial class MainWindow
         _simulatorTiming=null;
         var page = WorkshopPage();
         page.MaxWidth = 1848;
+        if (draft.Destination==null)
+        {
         var header = new StackPanel { Spacing = 5 };
-        header.Children.Add(WorkshopHeading(draft.Derive ? "Associer à un véhicule" : "Créer une livrée", 36));
+        header.Children.Add(WorkshopHeading(draft.Destination != null ? "Destination de la livrée" : draft.Derive ? "Associer à un véhicule" : "Créer une livrée", 36));
         header.Children.Add(WorkshopSecondary("Choisissez le jeu, la catégorie et la voiture pour ouvrir ses ressources."));
         page.Children.Add(new Border { Classes = { "workshop-wizard" }, Padding = new Thickness(20, 15), Child = header });
 
+        }
+        else
+        {
+            var back=WorkshopButton("← Simulateurs",()=>{draft.Step=0;RenderWorkshopCreation();});
+            page.Children.Add(LiveryRow(back,WorkshopHeading(draft.Game!.Name,21)));
+        }
         var known = _workshopCatalog.KnownVehicles;
         var local = known.Keys.Select(key => key.Split('/', 3))
             .Where(key => key.Length == 3 && key[0] == draft.Game?.Id)
             .Select(key => WorkshopCatalog.Resolve(key[0], key[1], key[2])).ToArray();
         var (gameDeck, games) = WorkshopDeck(205, 6, maxWidth: 1820);
+        if (draft.Destination==null)
+        {
         var refreshGameLogos = new List<Action>();
         var manageLogos = WorkshopButton("Logos locaux…",
             () => ShowWorkshopGameLogos(draft.Game, () => refreshGameLogos.ForEach(refresh => refresh())));
@@ -109,6 +126,7 @@ public partial class MainWindow
             games.Children.Add(new StackPanel { Spacing = 4, Children = { card, help } });
         }
 
+        }
         Control? categoryFocus = null;
         Control? vehicleFocus = null;
         if (draft.Game is { } selectedGame)
@@ -157,7 +175,7 @@ public partial class MainWindow
             }
             if (categories.Length > 0)
             {
-                AddSection("2   Catégorie", categorySection);
+                AddSection(draft.Destination==null?"2   Catégorie":"Catégorie", categorySection);
                 categoryFocus = firstCategory;
             }
 
@@ -178,12 +196,12 @@ public partial class MainWindow
             };
             gallery.Children.Add(LiveryRow(search, brand, allCategories));
             var availability = new WrapPanel();
-            gallery.Children.Add(availability);
+            if (draft.Destination==null) gallery.Children.Add(availability);
             gallery.Children.Add(result);
             gallery.Children.Add(vehicleDeck);
             AceEvoGarage.SavedCar[] evoCars = [];
             ComboBox? evoPicker = null;
-            if (selectedGame.Id == "acevo")
+            if (selectedGame.Id == "acevo" && draft.Destination==null)
             {
                 var garage = new StackPanel { Spacing = 8 };
                 var selection = EvoGaragePicker(garage, null, null, out var vehicles);
@@ -205,7 +223,7 @@ public partial class MainWindow
                 garage.Children.Add(open);
                 AddSection("Garage Assetto Corsa EVO", garage);
             }
-            AddSection("3   Voiture", gallery);
+            AddSection(draft.Destination==null?"3   Voiture":"Voiture", gallery);
 
             var roots = WorkshopCatalog.InstalledRoot(selectedGame);
             timing?.Mark("simulator");
@@ -216,6 +234,7 @@ public partial class MainWindow
             var presence = allCars.ToDictionary(car => car.Key, car =>
             {
 #if ODL_INTEGRATION_007C
+                if(draft.Destination!=null)return (HasUv:known.ContainsKey(car.Key),HasModel:false,HasUvQualification:false,HasSurfaceMatch:false);
                 if(StudioKey(car)!=null)return (HasUv:true,HasModel:true,HasUvQualification:true,HasSurfaceMatch:true);
                 var assets = known.GetValueOrDefault(car.Key);
 #else
@@ -236,6 +255,7 @@ public partial class MainWindow
             void UpdateAvailability()
             {
                 availability.Children.Clear();
+                if (draft.Destination!=null) return;
                 foreach (var filter in new[] { "Toutes", "UV détecté", "Modèle 3D associé", "Ressources à importer", "Atelier 2D" })
                 {
 #if ODL_INTEGRATION_007C
@@ -322,9 +342,9 @@ public partial class MainWindow
                     : files.HasUv ? "Gabarit UV détecté" : "Guide à importer");
                 var thumb = draft.Entries.GetValueOrDefault(car.Key)?.Thumbnail ?? known.GetValueOrDefault(car.Key)?.Thumbnail;
                 var card = WorkshopChoice(car.Label, "vehicle", car.Key == draft.Vehicle?.Key, () => ChooseCar(car),
-                    detail + "\n" + (selectedGame.Id == "acevo" ? AceEvoGarage.CatalogStatus(car.Id, evoCars) : car.ExportStatus), thumb);
+                    draft.Destination!=null ? car.DisplayCategory : detail + "\n" + (selectedGame.Id == "acevo" ? AceEvoGarage.CatalogStatus(car.Id, evoCars) : car.ExportStatus), thumb);
 #if ODL_INTEGRATION_007C
-                if(card.Content is StackPanel items)items.Children.Add(WorkshopSecondary(selectedGame.Name+" · "+(files.HasModel?"Aperçu 3D associé":"2D")));
+                if(draft.Destination==null && card.Content is StackPanel items)items.Children.Add(WorkshopSecondary(selectedGame.Name+" · "+(files.HasModel?"Aperçu 3D associé":"2D")));
 #endif
                 return card;
             }
@@ -352,7 +372,7 @@ public partial class MainWindow
             var provenance = snapshot.CoverageNote == null ? "" : " · " + snapshot.CoverageNote;
             var source = WorkshopSecondary($"{snapshot.Version} · {snapshot.AsOf} · {Count(allGroups.Length, "catégorie")} · "
                 + Count(allGroups.Sum(group => group.Cars.Length), "entrée") + provenance);
-            page.Children.Add(source);
+            if (draft.Destination==null) page.Children.Add(source);
             if (selectedGame.Id == "ac")
             {
                 var rescan = WorkshopButton("Actualiser les voitures", async () =>
@@ -382,7 +402,7 @@ public partial class MainWindow
                     catch (Exception ex) { await ShowMessage(selectedGame.Name, ex.Message); }
                 })));
             }
-            if (selectedGame.Id is "iracing" or "acevo")
+            if (draft.Destination==null && selectedGame.Id is ("iracing" or "acevo"))
             {
                 var extras = new StackPanel { Spacing = 8 };
                 var category = WorkshopSelectionField("Catégorie du véhicule", "");
@@ -399,13 +419,14 @@ public partial class MainWindow
         }
         page.Children.Add(WorkshopButton("Annuler", () =>
         {
-            if (_workshopEditorOpened) ResumeWorkshopEditor();
+            if (draft.Destination is {} picker) picker.Close(false);
+            else if (_workshopEditorOpened) ResumeWorkshopEditor();
             else ShowWorkshopHome();
         }));
         var view = WorkshopScreen("Véhicules", page);
         SetWorkshopScreen(view);
         Dispatcher.UIThread.Post(()=>{
-            if(!ReferenceEquals(WorkshopStartContent.Content,view))return;
+            if(!ReferenceEquals(draft.Destination?.Content ?? WorkshopStartContent.Content,view))return;
             change?.Complete(new {game=draft.Game?.Id});
             timing?.Complete(new {game=draft.Game?.Id});
         },DispatcherPriority.Background);
@@ -418,13 +439,13 @@ public partial class MainWindow
         };
         Dispatcher.UIThread.Post(() =>
         {
-            if (!ReferenceEquals(WorkshopStartContent.Content, view) || FocusTarget() is not { } focus) return;
+            if (!ReferenceEquals(draft.Destination?.Content ?? WorkshopStartContent.Content, view) || FocusTarget() is not { } focus) return;
             focus.BringIntoView();
             if(focus is VehicleRows rows)rows.FocusCar();
             else focus.Focus(NavigationMethod.Tab);
             Dispatcher.UIThread.Post(() =>
             {
-                if (ReferenceEquals(WorkshopStartContent.Content, view) && FocusManager?.GetFocusedElement() == null)
+                if (ReferenceEquals(draft.Destination?.Content ?? WorkshopStartContent.Content, view) && FocusManager?.GetFocusedElement() == null)
                     FocusTarget()?.Focus(NavigationMethod.Tab);
             }, DispatcherPriority.Background);
         }, DispatcherPriority.Loaded);
@@ -452,10 +473,16 @@ public partial class MainWindow
 
         void ChooseCar(WorkshopVehicle car)
         {
+            if (draft.Vehicle?.Key != car.Key) draft.DeliveryIssue = null;
             draft.Category = car.Reference?.Class.Id ?? car.Category;
             draft.Family = car.Reference?.Class.Family;
             draft.Vehicle = car;
             draft.Step = 3;
+            if (draft.Destination is {} destination)
+            {
+                destination.Close(true);
+                return;
+            }
             RenderWorkshopCreation();
         }
     }

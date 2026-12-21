@@ -65,7 +65,11 @@ internal sealed class IslandMap
         if(mask!=null&&clipped!=null&&ids.SequenceEqual(clipped))return mask;
         using var bmp=new SKBitmap(w,h,SKColorType.Alpha8,SKAlphaType.Premul);
         using var canvas=new SKCanvas(bmp);canvas.Clear(SKColors.Transparent);Paint(canvas,ids.ToHashSet(),SKColors.White);
-        clipped=ids;mask=bmp.GetPixelSpan().ToArray();return mask;
+        clipped=ids;
+        mask=new byte[checked(w*h)];
+        var data=bmp.GetPixelSpan();
+        for(int y=0;y<h;y++)data.Slice(y*bmp.RowBytes,w).CopyTo(mask.AsSpan(y*w,w));
+        return mask;
     }
     internal ImagePixels Guide(IslandSettings settings){
         if(visual!=null&&prior==settings)return visual;

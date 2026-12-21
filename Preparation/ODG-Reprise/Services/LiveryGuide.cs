@@ -80,6 +80,12 @@ internal sealed record Ams2InstallProgress(Ams2InstallStep Step = Ams2InstallSte
     string? ThumbnailSource = null, string? ThumbnailBackup = null, Ams2LiveryCatalogue.Choice? CatalogueChoice = null,
     bool ManualSlot = false, bool CatalogueBatch = false);
 
+internal sealed record GuidedDeliveryChoice(string? Root = null, string? Variant = null, AceEvoTarget? EvoTarget = null,
+    string? Destination = null, string? Texture = null);
+
+internal sealed record DeliveryBinding(string Game, string Category, string Vehicle, string Material,
+    WorkshopResources Resources, int Width, int Height, string[] Outputs, AceEvoTarget? Evo, string? BodyMaterial = null);
+
 internal static class LiveryGuideJournal
 {
     internal static string Key(Document document, bool ignoreAms2Slot = false)
@@ -98,6 +104,25 @@ internal static class LiveryGuideJournal
     private static string FilePath(Guid project, string key) => Path.Combine(Folder(project), key + ".json");
     private static string PositionKey(LiveryProject project) => "position-" + Convert.ToHexString(SHA256.HashData(
         JsonSerializer.SerializeToUtf8Bytes(new { project.Game, project.Vehicle, project.VehicleClass, project.GuideHash })));
+
+    private static string DeliveryKey(LiveryProject source, string material) =>
+        "destinations-" + PositionKey(source) + "-" + Convert.ToHexString(SHA256.HashData(
+            JsonSerializer.SerializeToUtf8Bytes(new { source.Model?.Sha256, source.Width, source.Height, material })));
+
+    internal static DeliveryBinding[] Destinations(Guid id, LiveryProject source, string material)
+    {
+        var path = FilePath(id, DeliveryKey(source, material));
+        try { return File.Exists(path) ? JsonSerializer.Deserialize<DeliveryBinding[]>(File.ReadAllBytes(path)) ?? [] : []; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return []; }
+    }
+
+    internal static void SaveDestination(Guid id, LiveryProject source, DeliveryBinding value)
+    {
+        var prior = Destinations(id,source,value.Material);
+        Write(id,DeliveryKey(source,value.Material),new[]{value}.Concat(prior.Where(x =>
+            x.Game!=value.Game || x.Vehicle!=value.Vehicle || x.Category!=value.Category ||
+            x.Resources.GuideContentKey!=value.Resources.GuideContentKey)).ToArray());
+    }
 
     internal static int ReadStep(Guid id, LiveryProject project) => Read(id, PositionKey(project)).Step;
     internal static void SaveStep(Guid id, LiveryProject project, int step) =>
@@ -149,6 +174,16 @@ internal static class LiveryGuideJournal
 
     internal static void SaveAms2Install(Guid id, LiveryProject project, Ams2InstallProgress install) =>
         Write(id, "ams2-install-" + PositionKey(project), install);
+
+    internal static GuidedDeliveryChoice ReadDeliveryChoice(Guid id, LiveryProject project)
+    {
+        var path = FilePath(id, "delivery-choice-" + PositionKey(project));
+        try { return File.Exists(path) ? JsonSerializer.Deserialize<GuidedDeliveryChoice>(File.ReadAllBytes(path)) ?? new() : new(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return new(); }
+    }
+
+    internal static void SaveDeliveryChoice(Guid id, LiveryProject project, GuidedDeliveryChoice choice) =>
+        Write(id, "delivery-choice-" + PositionKey(project), choice);
 
     internal static LiveryGuideEvidence Read(Guid project, string key)
     {

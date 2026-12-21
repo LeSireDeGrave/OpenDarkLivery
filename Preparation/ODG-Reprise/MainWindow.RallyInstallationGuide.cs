@@ -32,6 +32,8 @@ public partial class MainWindow
         var content = page.Content;
         var next = page.Next;
         var back = page.Back;
+        var remembered = document == null || project == null ? new GuidedDeliveryChoice() : LiveryGuideJournal.ReadDeliveryChoice(document.OdlId, project);
+        draft = draft with { Root = draft.Root ?? remembered.Root, Variant = draft.Variant ?? remembered.Variant };
         var root = draft.Root ?? profile.DetectRoot();
         var materials = draft.Materials;
         var variant = project == null ? null : LiveryVariantChoice(project);
@@ -75,6 +77,9 @@ public partial class MainWindow
         Setup();
         var showing = dialog.ShowDialog<bool>(this);
         page.Fit();
+        if (document != null && project != null && next.IsEnabled &&
+            GuidedInstallationPolicy.HasDefiniteVariant(project, draft.Variant) && !RallyDelivery.IsRunning())
+            await Run(Prepare);
         var useManual = await showing;
         if (edit != null) await edit();
         return useManual && project != null ? new(root, Variant()?.Name, materials) : null;
@@ -90,7 +95,7 @@ public partial class MainWindow
 
         void CheckProject()
         {
-            if (document != null && (!ReferenceEquals(document, _viewModel?.Document) || !ReferenceEquals(document.Livery, project)))
+            if (document != null && (!ReferenceEquals(document, DeliveryDocument) || !ReferenceEquals(document.Livery, project)))
                 throw new IOException("La livrée a changé. Rouvrez l’installation.");
         }
 
@@ -307,6 +312,8 @@ public partial class MainWindow
                     });
                     var result = Details(target, backup);
                     var warning = document != null && project != null ? RecordGuideInstall(document, project, key, result) : "";
+                    if (document != null && project != null)
+                        warning += SaveGuidedChoice(document, project, new(root, Variant()?.Name ?? ""));
                     Finish("Fichiers installés", result, warning, backup != null, files[RallyReceivedLivery.Body]);
                 });
             }

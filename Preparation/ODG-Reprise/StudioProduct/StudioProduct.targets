@@ -14,8 +14,8 @@
     </Reference>
     <None Include="$(StudioSdk)/runtimes/win-x64/native/WebView2Loader.dll" Link="WebView2Loader.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(StudioSdk)/LICENSE.txt" Link="Notices/WebView2-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="$(MSBuildThisFileDirectory)Runtime/Parc-local/view.js" Link="Parc-local/view.js" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
-    <None Include="$(OdlStudioRuntime)/Parc-local/**/*" Exclude="$(OdlStudioRuntime)/Parc-local/vehicles*/**/*;$(OdlStudioRuntime)/Parc-local/view.js" Link="Parc-local/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(MSBuildThisFileDirectory)Runtime/Parc-local/view.js;$(MSBuildThisFileDirectory)Runtime/Parc-local/index.html" Link="Parc-local/%(Filename)%(Extension)" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
+    <None Include="$(OdlStudioRuntime)/Parc-local/**/*" Exclude="$(OdlStudioRuntime)/Parc-local/vehicles*/**/*;$(OdlStudioRuntime)/Parc-local/view.js;$(OdlStudioRuntime)/Parc-local/index.html" Link="Parc-local/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(OdlStudioRuntime)/Engine/**/*" Link="Engine/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(OdlStudioRuntime)/Notices/**/*" Link="Notices/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(OdlStudioRuntime)/qualification/capture.py" Link="qualification/capture.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

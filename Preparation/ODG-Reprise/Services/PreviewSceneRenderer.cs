@@ -197,7 +197,7 @@ internal static class PreviewSceneRenderer
     internal static SKBitmap Raster(ImagePixels pixels)
     {
         var bitmap = new SKBitmap(pixels.Width, pixels.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
-        var bytes = pixels.CopyRgba(); System.Runtime.InteropServices.Marshal.Copy(bytes, 0, bitmap.GetPixels(), bytes.Length);
+        pixels.Rgba.CopyTo(bitmap.GetPixelSpan());
         bitmap.SetImmutable();
         return bitmap;
     }

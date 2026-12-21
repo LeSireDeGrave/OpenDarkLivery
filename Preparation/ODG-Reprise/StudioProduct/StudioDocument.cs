@@ -194,15 +194,27 @@ internal sealed record ProjectionLimits(Guid[] Include,Guid[] Exclude,double[][]
 
 public partial class MainWindow
 {
-    private byte[] StudioPixels(Document doc, StudioProfile car,bool export=false)
+    private RasterExportScene StudioScene(Document doc, StudioProfile car,bool export)
     {
         var p=doc.Livery!;
         if(!IsLiveryPageAligned(doc,p))throw new InvalidDataException("Rétablissez le cadre UV d’origine");
-        var n=doc.Livery!.Width;var h=p.Height;
         var links=doc.CaptureLinks()??[];
         var sources=links.SelectMany(x=>new[]{x.Source}.Concat(x.Limits?.Include??[]).Concat(x.Limits?.Exclude??[])).ToHashSet();
-        var pixels=CaptureLiveryPaint(doc,p,null,n,h,preserveAlpha:car.Personal!=null,rootShapes:l=>l.Shapes.Where(s=>!sources.Contains(s.Id) && (car.Personal==null || car.CustomBase || export || !(s is ImageShape image && image.IsLocked && image.Pixels.ContentKey==car.BaseHash))),applyUvPadding:false,matchWorkingVisibility:!export,
-            previewArea:new PixelRect(0,0,n,h));
+        return CapturePaintScene(doc,p,null,l=>l.Shapes.Where(s=>!sources.Contains(s.Id) && (car.Personal==null || car.CustomBase || export || LayerComposition.RequiresComposition(p) || !(s is ImageShape image && image.IsLocked && image.Pixels.ContentKey==car.BaseHash))),matchWorkingVisibility:!export);
+    }
+
+    private byte[] StudioPixels(Document doc, StudioProfile car,bool export=false)
+    {
+        var p=doc.Livery!;
+        var rgba=StudioScene(doc,car,export).ReadTextureBytes(p.Width,p.Height,new PixelRect(0,0,p.Width,p.Height));
+        return FinishStudioPixels(p,car,export,rgba);
+    }
+
+    private static byte[] FinishStudioPixels(LiveryProject p, StudioProfile car,bool export,byte[] rgba)
+    {
+        var pixels = car.Personal != null ? rgba : LiveryTextures.Composite(
+            ImagePixels.TakeRgba(p.Width,p.Height,rgba,96,96,ImageDpiOrigin.Fallback,ImageDpiOrigin.Fallback,ImageOrientation.Normal),
+            null,p.BaseColor,p.Levels);
         car.Protect(pixels);
         if(car.Personal!=null){
             var clip=car.Islands?.Mask(p.Model?.Islands);

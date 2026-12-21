@@ -216,7 +216,7 @@ public partial class MainWindow
         }
         internal StudioPane(MainWindow window,Document doc,StudioProfile car)
         {
-            owner=window;Doc=doc;Car=car;
+            owner=window;Doc=doc;Car=car;visualRevision=doc.VisualRevision;
             Host=RenderProvider.Create(car.Key,Receive,Fail);
             var bar=new Border{Background=Brush.Parse("#182932"),Child=status};
             var footer=new Border{Child=info};
@@ -337,11 +337,12 @@ public partial class MainWindow
             catch(Exception e){info.Text=e.Message;}
             finally{Busy=false;project.IsEnabled=rebuild.IsEnabled=export.IsEnabled=true;}
         }
+        internal void ExportFromFooter() => export.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         internal async Task<JsonElement> Export()
         {
             await owner.SyncSources(this);
             var pixels=owner.StudioPixels(Doc,Car,true);
-            return await Worker.Request(new{op="export",key=Car.Key,source=Convert.ToBase64String(LiveryTextures.EncodePng(Car.Size,Car.Size,pixels))});
+            return await Worker.Request(new{op="export",key=Car.Key,source=Convert.ToBase64String(LiveryTextures.EncodePng(Car.Size,Car.Height,pixels))});
         }
         private FinishMask[]? masks;
         private readonly System.Collections.Generic.HashSet<Guid> dirtyInks=new();
@@ -380,7 +381,7 @@ public partial class MainWindow
                 if(masks==null||maskKeys==null||!keys.SequenceEqual(maskKeys)||dirtyInks.Count>0)
                 {
                     var previous=dirtyInks.Count>0?masks:null;
-                    masks=owner.CaptureFinishMasks(Doc,set,Car.Size,Car.Size,true,previous:previous,dirty:dirtyInks);
+                    masks=owner.CaptureFinishMasks(Doc,set,Car.Size,Car.Height,true,previous:previous,dirty:dirtyInks);
                     dirtyInks.Clear();
                     ReusedInkMasks=previous==null?0:masks.Zip(previous).Count(pair=>ReferenceEquals(pair.First,pair.Second));
                     maskKeys=keys;
@@ -397,8 +398,10 @@ public partial class MainWindow
             catch(OperationCanceledException){}
             catch(Exception e){if(!disposed)info.Text=e.Message;}
         }
+        private long visualRevision;
         private void Changed(object? sender,EventArgs e){
-            if(Doc.InkMetadataOnly)return;
+            if(Doc.InkMetadataOnly || visualRevision==Doc.VisualRevision)return;
+            visualRevision=Doc.VisualRevision;
             if(Doc.PresentationOnlyChange){RefreshFinish();return;}
             if(!Doc.InkRgbOnly && (owner._shapeProperties?.SolidRgbChange!=true || owner._viewModel?.Document!=Doc))
             {
@@ -455,6 +458,7 @@ public partial class MainWindow
         }
         private void Fail(string message)
         {
+            timer.Stop();DiscardPreparation();Ready=false;
             Error=message;info.Text=message;status.Text="Studio 3D indisponible · atelier 2D conservé";
         }
         private void Receive(JsonElement q)
@@ -489,7 +493,7 @@ public partial class MainWindow
                     Car.Timing?.Mark("scene");
                     if(q.GetProperty("vehicle").GetString()!=Car.Key || (Car.Personal==null && q.GetProperty("triangles").GetInt32()!=Car.Triangles))
                         throw new InvalidDataException("Géométrie inattendue "+q);
-                    sentFaces=false;sentSource=null;Scene=q;Ready=true;RestoreOrbit();Sent=Received=0;sentProtection=false;Handles(Doc.CaptureLinks()?.LastOrDefault());
+                    Error=null;sentFaces=false;sentSource=null;Scene=q;Ready=true;RestoreOrbit();Sent=Received=0;sentProtection=false;Handles(Doc.CaptureLinks()?.LastOrDefault());
                     timer.Stop();Refresh();break;
                 case "finish":FinishMs=finishClock.Elapsed.TotalMilliseconds;FinishRevision++;break;
                 case "texture":
@@ -536,20 +540,26 @@ public partial class MainWindow
                 {
                     textureClock=Stopwatch.StartNew();
                     Car.Timing?.Mark("compositeStart");
-                    byte[] pixels=owner.StudioPixels(Doc,Car);
+                    var project=Doc.Livery!;
+                    bool Obsolete()=>disposed || dirty || !Ready || !Shown;
+                    var scene=owner.StudioScene(Doc,Car,false);
+                    var rgba=await scene.InteractivePixels(project.Width,project.Height,Obsolete);
+                    if(Obsolete())return;
+                    var pixels=FinishStudioPixels(project,Car,false,rgba);
                     Car.Timing?.Mark("composite");
-                    hash=StudioProfile.Hash(pixels);
-                    if(hash==Hash && Sent>0)return;
-                    data=await Task.Run(()=>Convert.ToBase64String(EncodeTexture(Car.Size,pixels)));
+                    hash=await Task.Run(()=>StudioProfile.Hash(pixels));
+                    if(Obsolete() || hash==Hash && Sent>0)return;
+                    data=await Task.Run(()=>Convert.ToBase64String(EncodeTexture(project.Width,pixels)));
                 }
-                if(disposed)return;
+                if(disposed || !Ready || !Shown)return;
                 if(dirty){Queue();return;}
                 var id=++Sent;
                 Hash=hash;
                 Car.Timing?.Mark("encoded");
                 Host.Post(new{op="texture",height=Car.Height,size=Car.Size,id,data,verify=Studio007Start.Proof!=null});
                 Car.Timing?.Mark("posted");
-            }catch(Exception e){Received=Sent;info.Text=e.Message;}finally{syncing=false;}
+            }catch(OperationCanceledException) when(disposed || dirty || !Ready || !Shown) { }
+            catch(Exception e){Received=Sent;info.Text=e.Message;}finally{syncing=false;}
         }
         public void Dispose()
         {

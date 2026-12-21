@@ -22,7 +22,7 @@ public partial class MainWindow
     private PointSnap _affineSnap;
     private bool HasAffineGesture => _affineHandle != null || _affinePivotDragging;
 
-    private WPoint AffineSelectionPivot() => AffineShear.Pivot(_selectionService.GetSelectedShapes(), _groupTransformationState.RotationPivot);
+    private WPoint AffineSelectionPivot() => AffineShear.Pivot(LinkedTransformRoots(_selectionService.GetSelectedShapes()), _groupTransformationState.RotationPivot);
     private void RefreshAdvancedSelection(System.Collections.Generic.IReadOnlyList<IShape> selected)
     {
         var ids = selected.Select(s => s.Id).OrderBy(id => id).ToArray();
@@ -41,11 +41,12 @@ public partial class MainWindow
     private bool TryBeginAffineHandle(PointerPressedEventArgs e, TransformationHandleKind handle, WPoint pointer)
     {
         if (!_advancedTransformMode || handle == TransformationHandleKind.None) return false;
-        var selected = _selectionService.GetSelectedShapes();
+        var original = _selectionService.GetSelectedShapes();
+        var selected = LinkedTransformRoots(original);
         var pivotHandle = handle is TransformationHandleKind.RotationPivot or TransformationHandleKind.GroupRotationPivot;
         var operation = pivotHandle ? ShapeEditingLocks.Pivot : AffineHandleInteraction.IsRotationHandle(handle)
             ? ShapeEditingLocks.Rotation | ShapeEditingLocks.Position : ShapeEditingLocks.Geometry | ShapeEditingLocks.Dimensions | ShapeEditingLocks.Position;
-        if (!CanEditSelection(operation)) { e.Handled = true; return true; }
+        if (!CanTransformLinked(original, operation, explain: true)) { e.Handled = true; return true; }
         var pivot = AffineSelectionPivot();
         var layout = CanvasViewport.CurrentTransformationLayout();
         var screen = layout.Handles.Single(h => h.Kind == handle).Center;

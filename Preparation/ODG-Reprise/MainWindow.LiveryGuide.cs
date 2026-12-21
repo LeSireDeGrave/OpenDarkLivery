@@ -347,9 +347,14 @@ public partial class MainWindow
         });
     }
 
-    private async Task CompleteGuideInstall(Document document, LiveryProject project, string? key, string details)
+    private async Task CompleteGuideInstall(Document document, LiveryProject project, string? key, string details, bool showGuide = true)
     {
         var warning = RecordGuideInstall(document, project, key, details);
+        if (!showGuide)
+        {
+            CreationHint("Livrée installée. Les fichiers précédents sont disponibles dans Restaurer une version." + warning);
+            return;
+        }
         await ShowMessage("Livrée installée", details + "\n\n" + LiveryGuideInstructions.For(project.Game).Play + warning);
         if (ReferenceEquals(document.Livery, project)) OpenLiveryGuide(project.Game, document, requestedStep: 6);
     }

@@ -612,26 +612,105 @@ public partial class MainWindow
         }
     }
 
-    private void ApplyRasterLayerMask(Document document, ILayer layer, bool remove)
+    private void ApplyRasterLayerMask(Document document, ILayer layer, bool remove, string mode = "selection")
     {
         if (layer.IsLocked || document.Livery?.Settings(layer).Raster is not { } raster || IsFinalArtworkPreview) return;
         var prior = RasterPaintLayers.Mask(layer);
         ImageShape? mask = null;
         if (!remove)
         {
-            if (_pixelSelection is not { } selection || (selection.Width, selection.Height) != (raster.Width, raster.Height))
+            byte[] coverage;
+            if (mode == "white" || mode == "black")
             {
-                CreationHint("Créez une sélection raster pour définir le masque du calque.");
+                coverage = new byte[checked(raster.Width * raster.Height)];
+                if (mode == "white") Array.Fill(coverage, (byte)255);
+            }
+            else if (mode is "add" or "subtract" or "intersect")
+            {
+                if (prior?.AvailablePixels is not {} oldMask || _pixelSelection is not {} selection ||
+                    (oldMask.Width, oldMask.Height) != (raster.Width, raster.Height) ||
+                    (selection.Width, selection.Height) != (raster.Width, raster.Height))
+                {
+                    CreationHint("Un masque et une sélection de même taille sont nécessaires.");
+                    return;
+                }
+                var existing = oldMask.CopyRgba();
+                coverage = new byte[checked(raster.Width * raster.Height)];
+                for (int i = 0; i < coverage.Length; i++)
+                {
+                    int a = existing[i * 4 + 3], b = selection.Coverage[i];
+                    coverage[i] = (byte)(mode switch {
+                        "add" => a + b - (a * b + 127) / 255,
+                        "subtract" => (a * (255 - b) + 127) / 255,
+                        _ => (a * b + 127) / 255
+                    });
+                }
+            }
+            else if (mode == "alpha")
+            {
+                coverage = new byte[checked(raster.Width * raster.Height)];
+                foreach (var (position, tile) in RasterPaintLayers.Read(document, layer.Shapes, raster.Width, raster.Height))
+                {
+                    if (!tile.IsVisible || tile.AvailablePixels is not {} tileImage) continue;
+                    var rgba = tileImage.CopyRgba();
+                    for (int y = 0; y < tileImage.Height; y++)
+                        for (int x = 0; x < tileImage.Width; x++)
+                            coverage[(position.Y + y) * raster.Width + position.X + x] = rgba[(y * tileImage.Width + x) * 4 + 3];
+                }
+            }
+            else if (mode == "uv")
+            {
+#if ODL_STUDIO_PRODUCT
+                if (_studio007 is not { Car.Islands: {} islands } studio || studio.Doc != document
+                    || studio.Settings.Selection is not { Length: > 0 })
+                {
+                    CreationHint("Sélectionnez d’abord un ou plusieurs îlots UV dans le Studio.");
+                    return;
+                }
+                coverage = islands.Mask(studio.Settings with { Clip=true }) ?? [];
+                if (coverage.Length != checked(raster.Width * raster.Height))
+                    throw new InvalidDataException("Le masque UV ne correspond pas au calque.");
+#else
+                CreationHint("La sélection d’îlots UV est disponible dans le Studio.");
                 return;
+#endif
+            }
+            else if (mode == "invert")
+            {
+                if (prior == null) { CreationHint("Créez d’abord un masque."); return; }
+                var existing = prior.AvailablePixels ?? throw new InvalidDataException("Données du masque indisponibles.");
+                if ((existing.Width, existing.Height) != (raster.Width, raster.Height))
+                    throw new InvalidDataException("Dimensions du masque incorrectes.");
+                var data = existing.CopyRgba();
+                coverage = new byte[checked(raster.Width * raster.Height)];
+                for (int i = 0; i < coverage.Length; i++) coverage[i] = (byte)(255 - data[4 * i + 3]);
+            }
+            else
+            {
+                if (_pixelSelection is not { } selection || (selection.Width, selection.Height) != (raster.Width, raster.Height))
+                {
+                    CreationHint("Créez une sélection raster pour définir le masque du calque.");
+                    return;
+                }
+                coverage = selection.Coverage;
             }
             var page = document.PageBounds;
-            var image = ImagePixels.CompressRgba(selection.Width, selection.Height, MaskRgba(selection.Coverage));
+            var image = ImagePixels.CompressRgba(raster.Width, raster.Height, MaskRgba(coverage));
             mask = new ImageShape(image, new(page.CenterX, page.CenterY), prior?.Id, RasterPaintLayers.MaskName)
                 { IsVisible = false, IsLocked = true };
             mask.SetSourceMetadata(RasterPaintLayers.MaskName, null);
             mask.Resize(page.Width, page.Height);
         }
         if (mask == null && prior == null) return;
+        var beforeProject=document.Livery!;
+        var beforeSettings=beforeProject.Settings(layer);
+        var afterProject=beforeProject;
+        if(beforeSettings.Composition is {} effect)
+        {
+            var next=beforeSettings with {Composition=effect with {Mask=mask?.Id,Disabled=false,
+                Anchor=mask==null?null:effect.Anchor,AnchorFrame=mask==null?null:effect.AnchorFrame},MaskDisabled=false};
+            afterProject=beforeProject with {LayerSettings=(beforeProject.LayerSettings??[]).Where(s=>s.Layer!=layer.Id).Append(next).ToArray()};
+        }
         document.History.Push(new LiveryEdit(remove ? "Retirer le masque raster" : "Masquer le raster par la sélection",
             () => Apply(prior, mask), () => Apply(mask, prior)));
         RedrawShapes();
@@ -641,6 +720,7 @@ public partial class MainWindow
             using var batch = document.DeferStateChanges();
             if (before != null) layer.Shapes.Remove(before);
             if (after != null) layer.Shapes.Add(after);
+            if(afterProject!=beforeProject) document.Livery=ReferenceEquals(after,mask)?afterProject:beforeProject;
         }
     }
 

@@ -17,7 +17,7 @@ public sealed class GroupResizeInteraction
     private readonly IShapeStateSnapshot[]? _affineStates;
 
     private GroupResizeInteraction(IReadOnlyList<IShape> shapes, TransformationHandleKind handle, WorldPoint pointer,
-        bool preserveAspectRatio)
+        bool preserveAspectRatio, bool linkedAffine = false)
     {
         HandleKind = handle;
         InitialBounds = SelectionBounds(shapes);
@@ -27,7 +27,7 @@ public sealed class GroupResizeInteraction
         // The native resize path writes child geometry in its own coordinates.
         // A placed group may have a translated, rotated or scaled parent. In that
         // case apply the document-space delta through those parent matrices.
-        if (shapes.Any(s => s is DynamicArrayShape) ||
+        if (linkedAffine || shapes.Any(s => s is DynamicArrayShape) ||
             (shapes.All(s => s is not LinkedCloneShape) && shapes.Any(s => !AffineGeometry.EffectiveTransform(s).IsIdentity)))
             _affineStates = shapes.Select(ShapeStateCapture.Capture).ToArray();
         _snapshots = shapes.Select(shape => new Snapshot(
@@ -68,14 +68,14 @@ public sealed class GroupResizeInteraction
         shapes.Count >= 2 && IsResizeHandle(handle);
 
     public static GroupResizeInteraction Begin(IReadOnlyList<IShape> shapes, TransformationHandleKind handle,
-        WorldPoint pointer, bool preserveAspectRatio = false)
+        WorldPoint pointer, bool preserveAspectRatio = false, bool linkedAffine = false)
     {
         ArgumentNullException.ThrowIfNull(shapes);
         if (shapes.Count < 2) throw new ArgumentException("Au moins deux objets sont requis.", nameof(shapes));
         if (!CanResize(shapes, handle)) throw new NotSupportedException("La sélection multiple contient une forme non redimensionnable.");
         var bounds = SelectionBounds(shapes);
         if (bounds.Width <= 0 || bounds.Height <= 0) throw new InvalidOperationException("La sélection doit avoir des dimensions positives.");
-        return new GroupResizeInteraction(shapes, handle, pointer, preserveAspectRatio);
+        return new GroupResizeInteraction(shapes, handle, pointer, preserveAspectRatio, linkedAffine);
     }
 
     public void Apply(WorldPoint pointer)

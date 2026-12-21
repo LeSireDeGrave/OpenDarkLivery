@@ -71,7 +71,9 @@ public partial class MainWindow
             var mips=new CheckBox{Content="Générer les niveaux de détail (mipmaps)",IsChecked=game=="pmr" || game!="acr" && input.Levels>1};
             var dialog=new Window{Title="Exporter la texture DDS",Width=510,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner};
             var body=new StackPanel{Spacing=12,Margin=new Thickness(20)};
-            body.Children.Add(WorkshopHeading($"{width} × {height} px",20));
+            body.Children.Add(WorkshopHeading($"Sortie DDS · {width} × {height} px",20));
+            if (doc.Livery is {} project && (width,height) != (project.Width,project.Height))
+                body.Children.Add(WorkshopSecondary($"Atelier · {WorkshopDimensions(project)}. Le profil redimensionne la texture à l’export. Le PNG conserve les dimensions de travail."));
             if(source!=null)body.Children.Add(WorkshopSecondary($"{origin!.SourceName} · {input.Label} {(input.Srgb?"sRGB":"")} · {input.Levels} niveau(x)"));
             if(input.Format is 95 or 96 or 81 or 84)
                 body.Children.Add(WorkshopSecondary("La vue éditable utilise 8 bits par canal. Pour retrouver les valeurs HDR ou signées, extraire l’original."));

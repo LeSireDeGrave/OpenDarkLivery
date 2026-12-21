@@ -80,6 +80,11 @@ public partial class MainWindow
         if (_viewModel?.Document is not Document { Livery: { } project } document || IsFinalArtworkPreview
             || (_artworkView == ArtworkView.Creation && _workshopDisplay != WorkshopDisplay.Composition)
             || document.Layers.FirstOrDefault(layer => layer.Id == project.GuideLayer)?.IsVisible != true) return;
+#if ODL_STUDIO_PRODUCT
+        // AdoptOdl publishes before the Studio attaches its material-specific UV guide.
+        // Avoid allocating an entire temporary atlas which would be discarded immediately.
+        if (project.Game=="studio3d" && _opening007!=null && _studio007==null) return;
+#endif
         var pixels = LiveryTextures.ArtworkGuide(document, project);
         if (pixels == null) return;
 #if ODL_STUDIO_PRODUCT

@@ -183,7 +183,7 @@ public partial class MainWindow : Window
         if (_viewModel != null && CreationToolPalette != null)
         {
             CreationToolPalette.RecentShapesItemsSource = _viewModel.RecentShapes;
-            _objectBrowser = new ObjectBrowserViewModel(_viewModel.Document, _selectionService);
+            _objectBrowser = new ObjectBrowserViewModel(_viewModel.Document, _selectionService) {ThumbnailFactory=LayerThumbnail};
             if (ObjectBrowserView != null)
                 ObjectBrowserView.DataContext = _objectBrowser;
             _shapeProperties = new ShapePropertiesViewModel(
@@ -194,6 +194,7 @@ public partial class MainWindow : Window
                 recordHistory: (name, before, after) => RecordShapeHistory(name, before, after),
                 canEditPaint: shape => _viewModel != null && ColorEditing.CanEdit(_viewModel.Document, shape), canEditOperation: CanEditShape, beginUpdate: BeginPropertyUpdate,
                 groupTransformationState: _groupTransformationState, validateEdit: ValidateDynamicArraySourceEdit);
+            ConfigureTransformLinkProperties();
             if (ShapePropertiesView != null)
                 ShapePropertiesView.DataContext = _shapeProperties;
             ConfigureLockProperties();
@@ -316,7 +317,13 @@ public partial class MainWindow : Window
         UpdateScreenSpaceVisualMetrics();
         RefreshPathInteractionVisuals();
         DrawTextPathHandle();
-        if (_booleanResult != null || _contourActive || _symmetryActive) RedrawShapes();
+        if (_compositionPreview is {} cached && cached.Doc == _viewModel?.Document &&
+            Math.Min(CanvasPixelDemand(cached.Doc.PageBounds),cached.Project is {} p ? Math.Max(p.Width,p.Height) : int.MaxValue) > _previewLongEdge)
+        {
+            _compositionPreview=null;
+            RedrawShapes();
+        }
+        else if (_booleanResult != null || _contourActive || _symmetryActive) RedrawShapes();
     }
 
     private void UpdateScreenSpaceVisualMetrics()
@@ -1269,6 +1276,25 @@ public partial class MainWindow : Window
             return;
 
         var selected = _selectionService.GetSelectedShapes();
+        if (HasLinkedCompanions(selected))
+        {
+            var linked = LinkedTransformRoots(selected);
+            var position = CanvasViewport.ViewportState.ScreenToWorld(screen);
+            var toleranceLinked = EditingInteractionMetrics.ToWorldUnits(EditingInteractionMetrics.ScreenHitTolerancePx,
+                CanvasViewport.ViewportState.EffectivePixelsPerMillimeter);
+            if (!linked.Any(shape => ShapeHitTester.HitTest(shape, new Point(position.X, position.Y), toleranceLinked))) return;
+            if (!CanTransformLinked(selected, ShapeEditingLocks.Position | ShapeEditingLocks.Dimensions, explain: true)) { e.Handled = true; return; }
+            var wheel = _resizeWheelInput.Normalize(e.Delta.X, e.Delta.Y);
+            if (wheel != WheelIntent.None)
+            {
+                var factor = WheelInputNormalizer.Direction(wheel) > 0 ? ProportionalWheelResize.StepFactor : 1 / ProportionalWheelResize.StepFactor;
+                var bounds = SelectionBounds(linked);
+                var pivot = _groupTransformationState.RotationPivot ?? new Point(bounds.CenterX, bounds.CenterY);
+                ApplyLinkedDelta(linked, DocumentAffine.Around(pivot, DocumentAffine.Scale(factor, factor)), "Redimensionner les éléments liés");
+            }
+            e.Handled = true;
+            return;
+        }
         var targets = EffectiveTransformShapes(selected).Where(ProportionalWheelResize.CanResize).ToArray();
         if (targets.Length == 0)
             return;
@@ -1555,12 +1581,13 @@ public partial class MainWindow : Window
         }
         var selectedShapes = _selectionService.GetSelectedShapes();
         var transformShapes = EffectiveTransformShapes(selectedShapes);
+        var linkedTransforms = HasLinkedCompanions(selectedShapes);
         var handle = exitedPathEditing
             ? TransformationHandleKind.None
             : CanvasViewport.HitTestTransformationHandle(screenPoint);
-        if (TryBeginDynamicArrayHandle(e, handle, new(position.X, position.Y))) return;
+        if (!linkedTransforms && TryBeginDynamicArrayHandle(e, handle, new(position.X, position.Y))) return;
         if (TryBeginAffineHandle(e, handle, new(position.X, position.Y))) return;
-        if (handle != TransformationHandleKind.None && !CanEditSelection(HandleOperation(handle) | (transformShapes.Count >= 2 && handle != TransformationHandleKind.GroupRotationPivot ? ShapeEditingLocks.Position : ShapeEditingLocks.None))) { e.Handled = true; return; }
+        if (handle != TransformationHandleKind.None && !CanTransformLinked(selectedShapes, HandleOperation(handle) | (transformShapes.Count >= 2 && handle != TransformationHandleKind.GroupRotationPivot ? ShapeEditingLocks.Position : ShapeEditingLocks.None), explain: true)) { e.Handled = true; return; }
         if (transformShapes.Count >= 2 && handle == TransformationHandleKind.GroupRotationPivot)
         {
             _groupPivotDragInteraction = new GroupPivotDragInteraction(_groupTransformationState);
@@ -1572,7 +1599,7 @@ public partial class MainWindow : Window
             _groupTransformationState.RotationPivot is { } groupPivot)
         {
             _groupRotationInteraction = GroupRotationInteraction.Begin(transformShapes, groupPivot,
-                new OpenDarkLivery.Candidate.Core.Point(position.X, position.Y));
+                new OpenDarkLivery.Candidate.Core.Point(position.X, position.Y), linkedTransforms);
             BeginInteractionHistory("Pivoter", transformShapes);
             BeginGroupTransformationCapture(e, handle);
             _lastTransformationPointerWorld = new OpenDarkLivery.Candidate.Core.Point(position.X, position.Y);
@@ -1582,7 +1609,7 @@ public partial class MainWindow : Window
         {
             _groupResizeInteraction = GroupResizeInteraction.Begin(
                 transformShapes, handle, new OpenDarkLivery.Candidate.Core.Point(position.X, position.Y),
-                _shapeProperties?.IsAspectRatioLocked ?? true);
+                _shapeProperties?.IsAspectRatioLocked ?? true, linkedTransforms);
             BeginInteractionHistory("Redimensionner", transformShapes);
             _resizePointer = e.Pointer;
             _activeTransformationChanged = false;
@@ -1597,19 +1624,21 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (selectedShapes.Count == 1 && TransformationDragInteraction.CanBegin(selectedShapes[0], handle))
+        var singleTransformShape = linkedTransforms ? (transformShapes.Count == 1 ? transformShapes[0] : null)
+            : selectedShapes.Count == 1 ? selectedShapes[0] : null;
+        if (singleTransformShape != null && TransformationDragInteraction.CanBegin(singleTransformShape, handle))
         {
             _resizeInteraction = TransformationDragInteraction.Begin(
-                selectedShapes[0],
+                singleTransformShape,
                 handle,
-                TransformationPointer(selectedShapes[0], new(position.X, position.Y)),
+                TransformationPointer(singleTransformShape, new(position.X, position.Y)),
                 _editingPreferences.LineAngularConstraint,
                 _shapeProperties?.IsAspectRatioLocked ?? true,
                 MeasureTextRenderBounds);
-            var preservePosition = (ShapeEditPolicy.EffectiveLocks(_viewModel?.Document, selectedShapes[0]) & ShapeEditingLocks.Position) != 0;
+            var preservePosition = (ShapeEditPolicy.EffectiveLocks(_viewModel?.Document, singleTransformShape) & ShapeEditingLocks.Position) != 0;
             if (_resizeInteraction is ShapeResizeInteraction resize) resize.PreservePosition = preservePosition;
             if (_resizeInteraction is ShapeRotationInteraction rotate) rotate.PreservePosition = preservePosition;
-            BeginInteractionHistory(handle == TransformationHandleKind.Rotation ? "Pivoter" : "Redimensionner", selectedShapes);
+            BeginInteractionHistory(handle == TransformationHandleKind.Rotation ? "Pivoter" : "Redimensionner", [singleTransformShape]);
             _resizePointer = e.Pointer;
             _activeTransformationChanged = false;
             _lastTransformationPointerWorld = new OpenDarkLivery.Candidate.Core.Point(position.X, position.Y);
@@ -1668,7 +1697,9 @@ public partial class MainWindow : Window
                 BeginObjectPathEditing(clickedShape);
                 e.Handled = true; return;
             }
-            if (_pointerVisuals.ContainsKey(clickedShape) || clickedShape is IGroupShape group &&
+            // A fill composite has one canvas visual. Its editable objects still have document hits.
+            if ((_showingFillComposite && IsArtworkNodeInteractive(clickedShape)) ||
+                _pointerVisuals.ContainsKey(clickedShape) || clickedShape is IGroupShape group &&
                 GroupHierarchy.RenderLeaves(group).Any(_pointerVisuals.ContainsKey))
             {
                 var sameSelection = !_isCtrlPressed && _selectionService.IsSelected(clickedShape) && !exitedPathEditing;
@@ -3091,7 +3122,7 @@ public partial class MainWindow : Window
 #if ODL_STUDIO_PRODUCT
             if(_studio007 is {Car.Islands:not null} studio)CaptureMaterials(studio);
 #endif
-            saveAs |= OdlSession.CurrentPath == null || OdlSession.SourceV1 != null;
+            saveAs |= OdlSession.CurrentPath == null || OdlSession.SourceV1 != null || OdlSession.RecoverySource != null;
             string? path;
             OpenDarkLivery.Candidate.Core.Persistence.OdlFingerprint? expected;
             do
@@ -3344,11 +3375,12 @@ public partial class MainWindow : Window
             ResetTransientEditorState();
             _objectBrowser?.Dispose();
             _shapeProperties?.Dispose();
-            _objectBrowser = new ObjectBrowserViewModel(_viewModel.Document, _selectionService);
+            _objectBrowser = new ObjectBrowserViewModel(_viewModel.Document, _selectionService) {ThumbnailFactory=LayerThumbnail};
             _shapeProperties = new ShapePropertiesViewModel(_selectionService, OnShapePropertyChanged, _userFontLibrary,
                 isEffectivelyLocked: IsEffectivelyLocked, recordHistory: (name, before, after) => RecordShapeHistory(name, before, after),
                 canEditPaint: shape => _viewModel != null && ColorEditing.CanEdit(_viewModel.Document, shape), canEditOperation: CanEditShape, beginUpdate: BeginPropertyUpdate,
                 groupTransformationState: _groupTransformationState, validateEdit: ValidateDynamicArraySourceEdit);
+            ConfigureTransformLinkProperties();
             ObjectBrowserView.DataContext = _objectBrowser;
             ShapePropertiesView.DataContext = _shapeProperties;
             ObjectBrowserView.ConfigureCreationPanel(false, _shapeProperties);
@@ -3872,8 +3904,9 @@ public partial class MainWindow : Window
             ? EffectiveTransformShapes(selectedShapes).Where(IsArtworkNodeInteractive).ToArray()
             : Array.Empty<IShape>();
         var aggregateBounds = transformShapes.Count > 1 ? CanvasViewportControl.SelectionBounds(transformShapes) : (ShapeBounds?)null;
-        _groupTransformationState.UpdateSelection(selectedShapes, transformShapes, aggregateBounds);
-        RefreshAdvancedSelection(selectedShapes);
+        var linkSelection = HasLinkedCompanions(selectedShapes) ? LinkedTransformRoots(selectedShapes) : selectedShapes;
+        _groupTransformationState.UpdateSelection(linkSelection, transformShapes, aggregateBounds);
+        RefreshAdvancedSelection(linkSelection);
         ShapeBounds? selectionVisualBounds = null;
         if (transformShapes.Count > 0 && selectedShapes.Any(shape => shape is IGroupShape))
         {
@@ -4228,6 +4261,13 @@ public partial class MainWindow : Window
     private IReadOnlyList<IShape> EffectiveTransformShapes(IReadOnlyList<IShape> selected)
     {
         using var hierarchy = new DocumentHierarchyReadScope();
+        if (HasLinkedCompanions(selected))
+        {
+            if (!CanTransformLinked(selected, ShapeEditingLocks.None)) return [];
+            var roots = LinkedTransformRoots(selected);
+            if (roots.Length > 1) return roots;
+            selected = roots;
+        }
         return selected.SelectMany(shape => shape is DynamicArrayShape ? new[] { shape } : shape is IGroupShape group
             ? IsEffectivelyLocked(group) ? Array.Empty<IShape>() : GroupHierarchy.LogicalLeaves(group).Where(leaf => !IsEffectivelyLocked(leaf))
             : IsEffectivelyLocked(shape) ? Array.Empty<IShape>() : new[] { shape }).Distinct().ToArray();
@@ -4479,6 +4519,15 @@ public partial class MainWindow : Window
         if (DrawingCanvas == null || _selectedShapes.Count == 0 || _viewModel == null)
             return;
         if (!CanEditSelection(ShapeEditingLocks.Position)) return;
+        if (HasLinkedCompanions(_selectedShapes))
+        {
+            if (!CanTransformLinked(_selectedShapes, ShapeEditingLocks.Position, explain: true)) return;
+            var roots = LinkedTransformRoots(_selectedShapes);
+            var bounds = SelectionBounds(roots);
+            ApplyLinkedDelta(roots, DocumentAffine.Translation(_graphicsWorkspace.WidthMm / 2 - bounds.CenterX,
+                _graphicsWorkspace.HeightMm / 2 - bounds.CenterY), "Centrer les éléments liés");
+            return;
+        }
 
         if (!_workspaceCenteringService.Apply(_selectedShapes, _graphicsWorkspace)) return;
         _viewModel.Document.NotifyModified();

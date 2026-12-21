@@ -33,14 +33,6 @@ public partial class ObjectBrowserControl : UserControl
     private readonly Expander _compactProperties;
     private readonly Button _creationLayersTab;
     private readonly Button _technicalLayersTab;
-    private ObjectBrowserRowViewModel? _draggedRow;
-    private Avalonia.Point _dragStart;
-    private bool _dragStarted;
-    private PointerPressedEventArgs? _dragPress;
-    private static readonly DataFormat<IShape> ShapeFormat = DataFormat.CreateInProcessFormat<IShape>("odg-shape");
-    private static readonly DataFormat<ILayer> LayerFormat = DataFormat.CreateInProcessFormat<ILayer>("odl-layer");
-    private ObjectBrowserLayerRowViewModel? _dropTargetRow;
-    private Control? _dropTargetFolder;
     private ObjectBrowserViewModel? _browser;
     private Guid[] _layersBeforeRebuild = Array.Empty<Guid>();
     private string[] _foldersBeforeRebuild = [];
@@ -57,12 +49,9 @@ public partial class ObjectBrowserControl : UserControl
         _compactProperties = this.FindControl<Expander>("CompactProperties")!;
         _creationLayersTab = this.FindControl<Button>("CreationLayersTab")!;
         _technicalLayersTab = this.FindControl<Button>("TechnicalLayersTab")!;
-        DragDrop.AddDragOverHandler(_objectBrowserList, OnBrowserDragOver);
-        DragDrop.AddDragLeaveHandler(_objectBrowserList, OnBrowserDragLeave);
-        DragDrop.AddDropHandler(_objectBrowserList, OnBrowserDrop);
+        InitializeTreeDrag();
         _objectBrowserList.AddHandler(PointerPressedEvent, OnLayerNamePointerPressed, RoutingStrategies.Tunnel);
         _objectBrowserList.AddHandler(PointerPressedEvent, OnLayerContextPointerPressed, RoutingStrategies.Tunnel);
-        _objectBrowserList.AddHandler(PointerPressedEvent, OnBrowserPointerPressed, RoutingStrategies.Tunnel);
         DataContextChanged += OnBrowserDataContextChanged;
         UpdateLayerActions();
     }
@@ -193,22 +182,30 @@ public partial class ObjectBrowserControl : UserControl
 
     private void RememberLayerSelection()
     {
+        if (_browser?.RestoringMovedLayerSelection is { } moved)
+        {
+            _layersBeforeRebuild = moved.Layers;
+            _foldersBeforeRebuild = moved.Folders;
+            _restoringSelection = true;
+            return;
+        }
         _layersBeforeRebuild = (SelectedItems ?? Array.Empty<object>())
             .OfType<ObjectBrowserLayerRowViewModel>().Select(row => row.Layer.Id).ToArray();
         _foldersBeforeRebuild = (SelectedItems ?? Array.Empty<object>())
-            .OfType<ObjectBrowserLayerGroup>().Select(row => row.Key).ToArray();
+            .OfType<ObjectBrowserLayerGroup>().Select(row => _browser?.RestoringFolderPaths?.GetValueOrDefault(row.Key) ?? row.Key).ToArray();
         _restoringSelection = true;
     }
 
     private void RestoreBrowserSelection()
     {
+        var movedLayers = _browser?.RestoringMovedLayerSelection != null;
         try
         {
             if (_browser == null || SelectedItems == null) return;
             var layers = _browser.Rows.OfType<ObjectBrowserLayerRowViewModel>().ToDictionary(row => row.Layer.Id);
             // Object selection remains owned by the existing selection service via these row states.
             RestoreSelection(_layersBeforeRebuild.Where(layers.ContainsKey).Select(id => (object)layers[id])
-                .Concat(_browser.Rows.OfType<ObjectBrowserShapeRowViewModel>().Where(row => row.IsSelected))
+                .Concat(_browser.Rows.OfType<ObjectBrowserShapeRowViewModel>().Where(row => !movedLayers && row.IsSelected))
                 .Concat(_browser.Rows.OfType<ObjectBrowserLayerGroup>().Where(row => _foldersBeforeRebuild.Contains(row.Key))));
         }
         finally
@@ -218,6 +215,10 @@ public partial class ObjectBrowserControl : UserControl
             _restoringSelection = false;
             UpdateLayerActions();
         }
+        if (movedLayers)
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => BrowserSelectionChanged?.Invoke(this,
+                new SelectionChangedEventArgs(SelectingItemsControl.SelectionChangedEvent,
+                    Array.Empty<object>(), SelectedItems ?? Array.Empty<object>())));
     }
 
     private void OnLayerNamePointerPressed(object? sender, PointerPressedEventArgs e)
@@ -232,105 +233,29 @@ public partial class ObjectBrowserControl : UserControl
         if (_objectBrowserList.UpdateSelectionFromEvent(container, e)) e.Handled = false;
     }
 
-    private void OnBrowserPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        _draggedRow = null;
-        if (!e.GetCurrentPoint(_objectBrowserList).Properties.IsLeftButtonPressed) return;
-        if (e.Source is Visual source && source.GetSelfAndVisualAncestors().TakeWhile(item => item != _objectBrowserList).Any(item => item is Button or TextBox))
-            return;
-        _draggedRow = FindRow<ObjectBrowserRowViewModel>(e.Source);
-        if (_draggedRow is ObjectBrowserShapeRowViewModel { IsVehicleResource: true } ||
-            _draggedRow is ObjectBrowserLayerRowViewModel layer && _browser?.IsVehicleLayer(layer.Layer) == true)
-            _draggedRow = null;
-        _dragPress = e;
-        _dragStart = e.GetPosition(_objectBrowserList); _dragStarted = false;
-    }
-
-    private async void OnBrowserPointerMoved(object? sender, PointerEventArgs e)
-    {
-        if (_draggedRow == null || _dragStarted || !e.GetCurrentPoint(_objectBrowserList).Properties.IsLeftButtonPressed) return;
-        var point = e.GetPosition(_objectBrowserList);
-        if (Math.Abs(point.X - _dragStart.X) < 5 && Math.Abs(point.Y - _dragStart.Y) < 5) return;
-        _dragStarted = true;
-        if (_dragPress == null) return;
-        var item = new DataTransferItem();
-        if (_draggedRow.Shape is { } shape) item.Set(ShapeFormat, shape);
-        else item.Set(LayerFormat, _draggedRow.Layer);
-        var data = new DataTransfer(); data.Add(item);
-        await DragDrop.DoDragDropAsync(_dragPress, data, DragDropEffects.Move);
-        _draggedRow = null; _dragPress = null; _dragStarted = false;
-    }
-
-    private void OnBrowserDragOver(object? sender, DragEventArgs e)
-    {
-        var shape = e.DataTransfer.TryGetValue(ShapeFormat);
-        var source = e.DataTransfer.TryGetValue(LayerFormat);
-        var row = FindRow<ObjectBrowserLayerRowViewModel>(e.Source);
-        var layer = row?.Layer;
-        var group = FindRow<ObjectBrowserLayerGroup>(e.Source);
-        var allowed = _browser is { } vm && (source != null &&
-            (layer != null && vm.CanReorder(source, layer) || group != null && vm.CanMoveIntoFolder(source, group))
-            || shape != null && layer != null && new LayerTransferService().CanMove(vm.Document, shape, layer));
-        SetDropTarget(allowed ? row : null);
-        SetFolderDropTarget(allowed && group != null ? _objectBrowserList.ContainerFromItem(group) as Control : null);
-        e.DragEffects = allowed ? DragDropEffects.Move : DragDropEffects.None;
-        e.Handled = true;
-    }
-
-    private void OnBrowserDragLeave(object? sender, DragEventArgs e)
-    {
-        SetDropTarget(null);
-        SetFolderDropTarget(null);
-    }
-
-    private void OnBrowserDrop(object? sender, DragEventArgs e)
-    {
-        var shape = e.DataTransfer.TryGetValue(ShapeFormat);
-        var row = FindRow<ObjectBrowserLayerRowViewModel>(e.Source);
-        var layer = row?.Layer;
-        if (_browser is { } browser && e.DataTransfer.TryGetValue(LayerFormat) is { } source)
-        {
-            if (row != null && _objectBrowserList.ContainerFromItem(row) is Control container)
-            {
-                var below = e.GetPosition(container).Y >= container.Bounds.Height / 2;
-                browser.ReorderLayer(source, row.Layer, below == (row.UpDirection < 0));
-            }
-            else if (FindRow<ObjectBrowserLayerGroup>(e.Source) is { } group) browser.MoveIntoFolder(source, group);
-        }
-        if (shape != null && layer != null && DataContext is ObjectBrowserViewModel vm) vm.MoveShapeToLayer(shape, layer);
-        SetDropTarget(null);
-        SetFolderDropTarget(null);
-        e.Handled = true;
-    }
-
-    private void SetDropTarget(ObjectBrowserLayerRowViewModel? row)
-    {
-        if (ReferenceEquals(_dropTargetRow, row)) return;
-        _dropTargetRow?.SetDropTarget(false); _dropTargetRow = row; _dropTargetRow?.SetDropTarget(true);
-    }
-
-    private void SetFolderDropTarget(Control? control)
-    {
-        if (ReferenceEquals(_dropTargetFolder, control)) return;
-        _dropTargetFolder?.Classes.Remove("layer-folder-target");
-        _dropTargetFolder = control;
-        _dropTargetFolder?.Classes.Add("layer-folder-target");
-    }
-
-    private static T? FindRow<T>(object? source) where T : class
-    {
-        for (var control = source as Control; control != null; control = control.Parent as Control)
-            if (control.DataContext is T row) return row;
-        return null;
-    }
-
     private void OnHideClick(object? sender, RoutedEventArgs e) =>
         HideRequested?.Invoke(this, e);
 
     private void OnNewLayerClick(object? sender, RoutedEventArgs e)
     {
-        SelectPersonalLayers();
-        _browser?.CreateLayer();
+        if (sender is not Control anchor || _browser == null) return;
+        var menu = new ContextMenu();
+        void Add(string key, Action action)
+        {
+            var item = new MenuItem { Header = WindowUx.Text(key) };
+            ToolTip.SetTip(item, WindowUx.Text(key + ".Help"));
+            item.Click += (_, _) => { SelectPersonalLayers(); action(); };
+            menu.Items.Add(item);
+        }
+        Add("LayerTree.Drawing", () => _browser.CreateLayer());
+        Add("LayerTree.Solid", () => CreateFillLayerRequested?.Invoke(false));
+        Add("LayerTree.Gradient", () => CreateFillLayerRequested?.Invoke(true));
+        Add("LayerTree.Paint", () => CreateRasterLayerRequested?.Invoke());
+        Add("LayerTree.Image", () => CreateImageLayerRequested?.Invoke());
+        Add("LayerTree.Text", () => CreateTextLayerRequested?.Invoke());
+        Add("LayerTree.Group", GroupSelectedRows);
+        Add("LayerTree.Body", () => CreateBasePaintRequested?.Invoke());
+        menu.Open(anchor);
         e.Handled = true;
     }
     private void OnActivateLayerClick(object? sender, RoutedEventArgs e) { if (Layer(sender) is { } layer) (DataContext as ObjectBrowserViewModel)?.SetActiveLayer(layer); e.Handled = true; }

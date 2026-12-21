@@ -472,7 +472,7 @@ public partial class MainWindow
         var footer=LiveryRow(WorkshopButton("Enregistrer",()=>dialog.Close(true),true),WorkshopButton("Annuler",()=>dialog.Close(false)));
         var dock=new DockPanel();DockPanel.SetDock(footer,Dock.Bottom);dock.Children.Add(footer);dock.Children.Add(new ScrollViewer{Content=page});
         dialog.Content=dock;
-        if(!await dialog.ShowDialog<bool>(this))return;
+        if(!await dialog.ShowDialog<bool>(_workshopDraft?.Destination ?? this))return;
         var links=readers.Select(r=>r()).Concat(model.Links.Where(l=>!LiveryGames.Profiles.Any(g=>g.Id==l.Game))).ToArray();
         var primary=links.FirstOrDefault(l=>l.Enabled);
         var title=string.Join(" ",new[]{make.Text,name.Text,variant.Text}.Where(x=>!string.IsNullOrWhiteSpace(x)));

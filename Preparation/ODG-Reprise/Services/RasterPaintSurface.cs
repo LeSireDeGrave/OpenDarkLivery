@@ -10,7 +10,7 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal enum RasterTool { None, Brush, Spray, Smudge, Eraser, Bucket, Gradient, Rectangle, Ellipse, Lasso, Polygon, Wand, Color, Island, UvAssist }
 internal enum RasterPaintScope { Free, Uv, Selection }
-internal enum RasterBlend { Normal, Multiply, Screen, Overlay, Darken, Lighten }
+internal enum RasterBlend { Normal, Multiply, Screen, Overlay, Darken, Lighten, SoftLight, HardLight, Add, Subtract, Difference, Exclusion, Hue, Saturation, Color, Luminosity }
 internal enum PixelSelectionOperation { Replace, Add, Subtract, Intersect }
 
 internal readonly record struct RasterBrush(double Diameter, double Hardness, double Opacity, double Flow,
@@ -67,6 +67,23 @@ internal static class RasterPaintLayers
     internal static ImageShape? Mask(ILayer layer) => layer.Shapes.OfType<ImageShape>()
         .FirstOrDefault(image => image.SourceName == MaskName && image.IsLocked && !image.IsVisible && image.Link == null);
 
+    private static readonly Lazy<SKBlender> SubtractBlender = new(() =>
+    {
+        const string shader = """
+            half4 main(half4 s, half4 d) {
+                half3 cs = s.a > 0 ? s.rgb / s.a : half3(0);
+                half3 cd = d.a > 0 ? d.rgb / d.a : half3(0);
+                half3 blended = max(cd - cs, half3(0));
+                return half4(s.rgb * (1-d.a) + d.rgb * (1-s.a) + blended * s.a * d.a,
+                    s.a + d.a - s.a*d.a);
+            }
+            """;
+        using var effect = SKRuntimeEffect.CreateBlender(shader, out var error)
+            ?? throw new InvalidOperationException("Fusion Soustraction indisponible : " + error);
+        return effect.ToBlender() ?? throw new InvalidOperationException("Fusion Soustraction indisponible.");
+    });
+    internal static SKBlender? Blender(RasterBlend blend) => blend == RasterBlend.Subtract ? SubtractBlender.Value : null;
+
     internal static SKBlendMode SkiaBlend(RasterBlend blend) => blend switch
     {
         RasterBlend.Multiply => SKBlendMode.Multiply,
@@ -74,6 +91,15 @@ internal static class RasterPaintLayers
         RasterBlend.Overlay => SKBlendMode.Overlay,
         RasterBlend.Darken => SKBlendMode.Darken,
         RasterBlend.Lighten => SKBlendMode.Lighten,
+        RasterBlend.SoftLight => SKBlendMode.SoftLight,
+        RasterBlend.HardLight => SKBlendMode.HardLight,
+        RasterBlend.Add => SKBlendMode.Plus,
+        RasterBlend.Difference => SKBlendMode.Difference,
+        RasterBlend.Exclusion => SKBlendMode.Exclusion,
+        RasterBlend.Hue => SKBlendMode.Hue,
+        RasterBlend.Saturation => SKBlendMode.Saturation,
+        RasterBlend.Color => SKBlendMode.Color,
+        RasterBlend.Luminosity => SKBlendMode.Luminosity,
         _ => SKBlendMode.SrcOver
     };
 }

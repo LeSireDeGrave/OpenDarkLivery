@@ -21,8 +21,12 @@ namespace OpenDarkLivery.Candidate.Services;
 internal sealed class RasterExportScene
 {
     private readonly Canvas _world;
+    private readonly LayerComposite? _composition;
+    private RasterExportScene(LayerComposite composition, ShapeBounds bounds, int count) : this(new Canvas(), bounds, count)
+        => _composition = composition;
     internal ShapeBounds Bounds { get; }
     internal int ObjectCount { get; }
+    internal bool HasVisuals => _world.Children.Count != 0 || _composition != null;
     private RasterExportScene(Canvas world, ShapeBounds bounds, int count) { _world = world; Bounds = bounds; ObjectCount = count; }
 
     internal static RasterExportScene Capture(IDocument document, RasterExportScope scope, IReadOnlyCollection<IShape> selection,
@@ -31,11 +35,42 @@ internal sealed class RasterExportScene
         Func<ILayer, bool>? includeLayer = null, bool respectLayerVisibility = true,
         Func<ILayer, IEnumerable<IShape>>? rootShapes = null, Func<ILayer, IShape, bool>? includeShape = null,
         Guid? firstLayer = null, Func<IShape, DocumentAffine?>? previewTransform = null, RasterDraft? rasterDraft = null,
-        VariantProjection? variant = null)
+        VariantProjection? variant = null, bool neutralLayerEffects = false,
+        Func<ILayer,LayerComposition,LayerComposition>? effectOverride = null, ColorDraft? fillDraft = null)
     {
         Dispatcher.UIThread.VerifyAccess();
         if (!Enum.IsDefined(scope)) throw new ArgumentException("Zone d'export invalide.");
         if (scope == RasterExportScope.Layer && !document.Layers.Any(l => l.Id == layerId)) throw new ArgumentException("Choisissez un calque.");
+        if (!neutralLayerEffects && document is Document composed &&
+            (fillDraft != null || LayerComposition.RequiresComposition(composed.Livery) ||
+             scope != RasterExportScope.Selection && composed.Layers.Any(layer => layer is Layer { Fill: not null })))
+        {
+            var frame = frameBounds ?? document.PageBounds;
+            var ordered = firstLayer.HasValue ? document.Layers.OrderBy(layer => layer.Id != firstLayer.Value)
+                : document.Layers.AsEnumerable();
+            if(rasterDraft is {IsNew:true} && !document.Layers.Contains(rasterDraft.Layer))
+                ordered=ordered.Append(rasterDraft.Layer);
+            var leavesForComposition = ordered.Where(layer =>
+                (rasterDraft?.Layer==layer || ((!respectLayerVisibility || layer.IsVisibleForExport)
+                && (includeLayer == null || includeLayer(layer))))
+                && (scope != RasterExportScope.Layer || layer.Id == layerId)).Select(layer =>
+            {
+                var setting = rasterDraft?.Layer==layer?rasterDraft.Settings:composed.Livery?.Settings(layer) ?? new LiveryLayerSettings(layer.Id);
+                var effect = rasterDraft?.Layer==layer
+                    ? (setting.Composition??new()) with {Opacity=setting.Opacity,Blend=setting.Raster?.Blend??RasterBlend.Normal}
+                    : composed.Livery == null ? new LayerComposition() : LayerComposition.ForLayer(composed.Livery, layer);
+                if (setting.Raster != null && effect.Mask == null)
+                    effect = effect with { Mask=RasterPaintLayers.Mask(layer)?.Id, Disabled=setting.MaskDisabled };
+                if(effectOverride!=null) effect=effectOverride(layer,effect);
+                var scene = Capture(document, scope, selection, layerId, createVisual, localSelectionOpacity,
+                    substitutions, keepOriginals, frame, candidate => candidate == layer, false,
+                    rootShapes, includeShape, null, previewTransform, rasterDraft?.Layer == layer ? rasterDraft : null,
+                    variant, neutralLayerEffects: true);
+                return (layer, scene, effect);
+            }).ToArray();
+            return new(new LayerComposite(composed,frame,leavesForComposition,scope != RasterExportScope.Selection,fillDraft),frame,
+                leavesForComposition.Sum(item => item.scene.ObjectCount + (scope != RasterExportScope.Selection && item.layer is Layer { Fill: not null } ? 1 : 0)));
+        }
         var selected = selection.SelectMany(GroupHierarchy.RenderLeaves).ToHashSet();
         // Preview substitutions affect detached controls only. Unselected nodes stay
         // in their original containers/order; the canvas factory remains the renderer.
@@ -80,7 +115,8 @@ internal sealed class RasterExportScene
             {
                 if (rasterLayers.Add(layer.Id))
                 {
-                    world.Children.Add(new RasterPaintLayerControl(artwork, layer, settings,
+                    world.Children.Add(new RasterPaintLayerControl(artwork, layer, neutralLayerEffects
+                        ? settings with { Opacity=1, MaskDisabled=true, Raster=settings.Raster! with { Blend=RasterBlend.Normal } } : settings,
                         leaves.Where(item => item.Layer == layer).Select(item => item.Shape)));
                     var page = document.PageBounds;
                     bounds = bounds is { } oldBounds
@@ -124,7 +160,7 @@ internal sealed class RasterExportScene
             // Preserve group isolation/opacity as in CreateShapeControl, including
             // overlapping translucent children. Geometry already carries world affine.
             var parent = world;
-            var layerOpacity = livery?.LayerOpacity(layer) ?? 1;
+            var layerOpacity = neutralLayerEffects ? 1 : livery?.LayerOpacity(layer) ?? 1;
             if (layerOpacity != 1)
             {
                 if (!layerCanvases.TryGetValue(layer.Id, out var canvas))
@@ -157,7 +193,9 @@ internal sealed class RasterExportScene
         void AddDraft()
         {
             var draft = rasterDraft!;
-            var control = new RasterPaintLayerControl((Document)document, draft.Layer, draft.Settings, draft.Layer.Shapes);
+            var control = new RasterPaintLayerControl((Document)document, draft.Layer, neutralLayerEffects
+                ? draft.Settings with { Opacity=1, MaskDisabled=true, Raster=draft.Settings.Raster! with { Blend=RasterBlend.Normal } }
+                : draft.Settings, draft.Layer.Shapes);
             control.UpdateTiles(draft.Pixels);
             world.Children.Add(control);
             draftPainted = true;
@@ -174,6 +212,8 @@ internal sealed class RasterExportScene
     {
         Dispatcher.UIThread.VerifyAccess();
         if (width is < 1 or > 1024 || height is < 1 or > 1024) throw new ArgumentOutOfRangeException(nameof(width));
+        if (_composition != null)
+            return LiveryTextures.EncodePng(width,height,ReadTextureBytes(width,height,new PixelRect(0,0,width,height)));
         var frame = PreviewFraming.Fit(Bounds, width, height, 1);
         var canvas = new Canvas { Width = width, Height = height, UseLayoutRounding = false, ClipToBounds = true, Background = Brushes.Transparent };
         _world.RenderTransformOrigin = new RelativePoint(0, 0, RelativeUnit.Absolute);
@@ -212,6 +252,28 @@ internal sealed class RasterExportScene
         => ImagePixels.TakeRgba(area.Width,area.Height,ReadTextureBytes(width,height,area),96,96,
             ImageDpiOrigin.Fallback,ImageDpiOrigin.Fallback,ImageOrientation.Normal);
 
+    internal async System.Threading.Tasks.Task<byte[]> InteractivePixels(int width,int height,Func<bool> obsolete)
+    {
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        if (obsolete()) throw new OperationCanceledException();
+        var area = new PixelRect(0,0,width,height);
+        if (_composition == null)
+        {
+            if (_world.Children.Count != 0) return ReadTextureBytes(width,height,area);
+            RasterMemoryBudget.Ensure(RasterMemoryBudget.PixelBytes(width,height),width,height);
+            return new byte[checked(width*height*4)];
+        }
+        var gate = _composition.InteractiveGate;
+        await gate.WaitAsync();
+        try
+        {
+            if (obsolete()) throw new OperationCanceledException();
+            using var budget = RasterMemoryBudget.Reserve((long)width*height*12,width,height);
+            return await _composition.RenderCore(width,height,area,obsolete);
+        }
+        finally { gate.Release(); }
+    }
+
     internal byte[] ReadTextureBytes(int width, int height, PixelRect area)
     {
         Dispatcher.UIThread.VerifyAccess();
@@ -220,6 +282,7 @@ internal sealed class RasterExportScene
             || RasterMemoryBudget.PixelBytes(area.Width, area.Height) > Array.MaxLength)
             throw new ArgumentOutOfRangeException(nameof(area));
         using var budget = RasterMemoryBudget.Reserve((long)area.Width * area.Height * 12, area.Width, area.Height);
+        if (_composition != null) return _composition.Render(width,height,area);
         var sx = width / Bounds.Width;
         var sy = height / Bounds.Height;
         _world.RenderTransformOrigin = new RelativePoint(0, 0, RelativeUnit.Absolute);
@@ -258,6 +321,26 @@ internal sealed class RasterExportScene
 
     private byte[] EncodeCore(RasterExportOptions options, RasterExportSize size, bool density = true)
     {
+        if (_composition != null)
+        {
+            var rgba = ReadTextureBytes(size.Width,size.Height,new PixelRect(0,0,size.Width,size.Height));
+            using var source = new SKBitmap(new SKImageInfo(size.Width,size.Height,SKColorType.Rgba8888,SKAlphaType.Unpremul));
+            rgba.AsSpan().CopyTo(source.GetPixelSpan());
+            var composedColor = options.Background == RasterExportBackground.White ? VectorColor.Parse("#FFFFFF") : options.BackgroundColor;
+            using var output = new SKBitmap(new SKImageInfo(size.Width,size.Height,SKColorType.Rgba8888,SKAlphaType.Premul));
+            using (var draw = new SKCanvas(output))
+            {
+                draw.Clear(options.Background==RasterExportBackground.Transparent ? SKColors.Transparent : new SKColor(composedColor.R,composedColor.G,composedColor.B));
+                draw.DrawBitmap(source,0,0);
+            }
+            using var image=SKImage.FromBitmap(output);
+            using var encoded=image.Encode(options.Format==RasterExportFormat.Png ? SKEncodedImageFormat.Png :
+                options.Format==RasterExportFormat.Jpeg ? SKEncodedImageFormat.Jpeg : SKEncodedImageFormat.Webp,options.Quality)
+                ?? throw new IOException("Encodage de composition impossible.");
+            var bytes=encoded.ToArray();
+            return !density ? bytes : options.Format==RasterExportFormat.Png ? WithPngDpi(bytes,options.Dpi)
+                : options.Format==RasterExportFormat.Jpeg ? WithJpegDpi(bytes,options.Dpi) : bytes;
+        }
         var scale = options.Dpi / 25.4;
         var color = options.Background == RasterExportBackground.White ? VectorColor.Parse("#FFFFFF") : options.BackgroundColor;
         var canvas = new Canvas { Width = size.Width, Height = size.Height, UseLayoutRounding = false, ClipToBounds = true,

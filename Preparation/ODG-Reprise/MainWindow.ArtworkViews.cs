@@ -242,9 +242,11 @@ public partial class MainWindow
 #if ODL_INTEGRATION_007A
             if (_studio007 is { } studio)
             {
-                var n = studio.Car.Size;
-                png = LiveryTextures.EncodePng(n, n, StudioPixels(document, studio.Car, true));
-                label = $"{studio.Car.Label} · {n} × {n} px · atlas protégé avant encodage · bouton DDS pour {studio.Car.Codec}";
+                var atlas = document.Livery!;
+                if (studio.Doc != document || atlas.Width != studio.Car.Size || atlas.Height != studio.Car.Height)
+                    throw new InvalidDataException("Le matériau actif ne correspond plus à l’atlas du projet. Rouvrez ce matériau.");
+                png = LiveryTextures.EncodePng(atlas.Width, atlas.Height, StudioPixels(document, studio.Car, true));
+                label = $"{studio.Car.Label} · {atlas.Width} × {atlas.Height} px · atlas protégé · {studio.Car.Codec}";
             }
             else
 #endif

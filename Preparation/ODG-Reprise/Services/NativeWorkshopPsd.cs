@@ -11,7 +11,7 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal sealed record PsdTemplatePart(string Name, string Path, int Left, int Top);
 internal sealed record PsdTemplateResult(string Guide, string? Protection, PsdTemplatePart[] Parts, LiveryLevels? Levels,
-    string? Regions = null, bool TemplatePrepared = false);
+    string? Regions = null, bool TemplatePrepared = false, string? LegacyProtection = null);
 
 internal static class NativeWorkshopPsd
 {
@@ -49,7 +49,7 @@ internal static class NativeWorkshopPsd
 
     internal static PsdTemplateResult Prepare(WorkshopVehicle vehicle, string path, int? guideScene = null)
     {
-        if (WorkshopCatalog.Ams2TemplateConflict(vehicle, path) is { } conflict) throw new InvalidDataException(conflict);
+        if (WorkshopCatalog.KnownTemplateConflict(vehicle, path) is { } conflict) throw new InvalidDataException(conflict);
         using var sourceGuard = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         var index = PsdTemplateIndex.Read(path);
         var expected = vehicle.IsMercedes ? (4096, 6144) : (vehicle.Width, vehicle.Height);
@@ -62,6 +62,14 @@ internal static class NativeWorkshopPsd
 
         var nativeLmu = !vehicle.IsPorscheRsr && WorkshopCatalog.IsInstalledLmuTemplate(vehicle, path);
         var folder = CacheDirectory(path, vehicle, guide.Scene, nativeLmu);
+        var oldFolder = nativeLmu ? CacheDirectory(path, vehicle, guide.Scene, nativeLmu, legacyLmu: true) : null;
+        PsdTemplateResult? old = null;
+        if (oldFolder != null && File.Exists(Path.Combine(oldFolder, "native.json")))
+            try { old = JsonSerializer.Deserialize<PsdTemplateResult>(File.ReadAllBytes(Path.Combine(oldFolder, "native.json"))); }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
+        string? OldPath(string? candidate) => oldFolder != null && candidate != null &&
+            Path.GetFullPath(candidate).StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(oldFolder)) + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase) ? candidate : null;
         Directory.CreateDirectory(folder);
         using var gate = new FileStream(Path.Combine(folder, "import.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
         var manifest = Path.Combine(folder, "native.json");
@@ -70,19 +78,14 @@ internal static class NativeWorkshopPsd
             var cached = JsonSerializer.Deserialize<PsdTemplateResult>(File.ReadAllBytes(manifest));
             if (cached != null && File.Exists(cached.Guide) && (cached.Protection == null || File.Exists(cached.Protection))
                 && (cached.Regions == null || File.Exists(cached.Regions))
-                && cached.Parts.All(part => File.Exists(part.Path))) return cached;
+                && cached.Parts.All(part => File.Exists(part.Path))
+                && (cached.LegacyProtection == null || File.Exists(cached.LegacyProtection))) return cached;
         }
 
         var guidePath = Path.Combine(folder, "guide.png");
         using (var surface = Render(path, index, [guide], new SKRectI(0, 0, index.Width, index.Height), ignoreOpacity: true))
         {
-            if (vehicle.IsMercedes)
-            {
-                using var reduced = surface.Resize(new SKImageInfo(2730, 4095), new SKSamplingOptions(SKFilterMode.Linear))
-                    ?? throw new IOException("Redimensionnement du guide Mercedes impossible.");
-                SavePng(reduced, guidePath);
-            }
-            else SavePng(surface, guidePath);
+            guidePath = SavePngReuse(surface, guidePath, OldPath(old?.Guide));
         }
 
         // The Porsche has named PSD groups. Other vehicles keep their previously verified workflows.
@@ -151,22 +154,34 @@ internal static class NativeWorkshopPsd
             parts.Add(new(BodyPaintMaskName, filename, 0, 0));
         }
 
-        var levels = index.Layers.FirstOrDefault(layer => layer.Visible && layer.Levels != null)?.Levels;
-        var (nativeProtection, nativeRegions, templatePrepared) = nativeLmu
-            ? PrepareLmuAtlas(vehicle, path, index, folder, parts, levels)
-            : (null, null, false);
+        var reiza = vehicle.Game == "ams2" ? Ams2Vehicle.Find(vehicle.Id) : null;
+        var officialBody = reiza?.OfficialGuideScene == guide.Scene && reiza?.OfficialPsdHash != null
+            && WorkshopAsset.Read(path, "Reiza").Sha256 == reiza.OfficialPsdHash;
+        if (officialBody && index.Layers.FirstOrDefault(layer => layer.Name == "MAND" && PsdArtworkReader.HasPixels(layer)) is { } mandatory)
+        {
+            using var raster = Render(path, index, [mandatory], new(0, 0, index.Width, index.Height));
+            protection = Path.Combine(folder, "protection.png");
+            SavePng(raster, protection);
+        }
+        var visibleLevels = index.Layers.Where(layer => layer.Visible && layer.Levels != null).ToArray();
+        var levels = !nativeLmu || visibleLevels.Length == 1 ? visibleLevels.FirstOrDefault()?.Levels : null;
+        var (nativeProtection, nativeRegions, templatePrepared, legacyProtection) = nativeLmu
+            ? PrepareLmuAtlas(vehicle, path, index, folder, parts, levels, old, OldPath)
+            : (null, null, false, null);
         var result = new PsdTemplateResult(guidePath, protection ?? nativeProtection, parts.ToArray(), levels,
-            nativeRegions, templatePrepared && FindGuide(index, path, vehicle)?.Scene == guide.Scene);
+            nativeRegions, officialBody || templatePrepared && FindGuide(index, path, vehicle)?.Scene == guide.Scene, legacyProtection);
         File.WriteAllBytes(manifest, JsonSerializer.SerializeToUtf8Bytes(result));
         return result;
     }
 
-    private static (string? Protection, string? Regions, bool Prepared) PrepareLmuAtlas(WorkshopVehicle vehicle,
-        string path, PsdTemplateIndex index, string folder, List<PsdTemplatePart> parts, LiveryLevels? levels)
+    private static (string? Protection, string? Regions, bool Prepared, string? LegacyProtection) PrepareLmuAtlas(WorkshopVehicle vehicle,
+        string path, PsdTemplateIndex index, string folder, List<PsdTemplatePart> parts, LiveryLevels? levels,
+        PsdTemplateResult? old, Func<string?, string?> oldPath)
     {
         var canvasBounds = new SKRectI(0, 0, index.Width, index.Height);
         var isOreca2024 = vehicle.Id == "oreca-07-gibson-2024";
-        var plate = LmuRoot(index, "numberplatesdontmove");
+        var legacyPlate = LmuRoot(index, "numberplatesdontmove");
+        var plate = LmuRoot(index, "numberplatesdontmove", "numberplates", "numplates", "numplatesdontmove", "numberplate");
         if (isOreca2024 && plate != null)
         {
             var season = GroupChildren(index, plate).SingleOrDefault(layer => layer.Name == "2024" && layer.GroupKind is 1 or 2);
@@ -177,7 +192,11 @@ internal static class NativeWorkshopPsd
         var carbon = LmuRoot(index, "carbon");
         using var protection = Bitmap(index.Width, index.Height);
         using var surface = new SKCanvas(protection);
-        var plateReady = AddProtection(plate, isOreca2024 ? "Number Plates (Don't Move) · Le Mans 2024" : "Number Plates (Don't Move)");
+        // Older caches omitted plates when the official PSD used an alternate group label.
+        // Reconstruct that previous composite to identify an exact legacy protection safely.
+        using var legacy = legacyPlate == null && plate != null ? Bitmap(index.Width, index.Height) : null;
+        using var legacySurface = legacy == null ? null : new SKCanvas(legacy);
+        var plateReady = AddProtection(plate, isOreca2024 ? "Number Plates (Don't Move) · Le Mans 2024" : "Number Plates (Don't Move)", false);
         var classReady = AddProtection(classStickers, "Class Stickers");
         var carReady = AddProtection(carStickers, "Car Stickers");
         var carbonReady = AddProtection(carbon, "Carbon");
@@ -186,7 +205,13 @@ internal static class NativeWorkshopPsd
         if (plateReady || classReady || carReady || carbonReady)
         {
             protectionPath = Path.Combine(folder, "protection.png");
-            SavePng(protection, protectionPath);
+            protectionPath = SavePngReuse(protection, protectionPath, oldPath(old?.Protection));
+        }
+        string? legacyProtectionPath = null;
+        if (legacy != null && (classReady || carReady || carbonReady))
+        {
+            legacySurface!.Flush();
+            legacyProtectionPath = SavePngReuse(legacy, Path.Combine(folder, "legacy-protection.png"), oldPath(old?.Protection));
         }
 
         string? regionsPath = null;
@@ -195,14 +220,16 @@ internal static class NativeWorkshopPsd
             if (raster != null)
             {
                 regionsPath = Path.Combine(folder, "regions.png");
-                SavePng(raster, regionsPath);
+                regionsPath = SavePngReuse(raster, regionsPath, oldPath(old?.Regions));
             }
         }
-        // Known season selection, with all regulatory parts and native region data intact.
-        return (protectionPath, regionsPath, isOreca2024 && plateReady && classReady && carReady
-            && (carbon == null || carbonReady) && regionsPath != null && levels != null);
+        // Qualification depends on the structure and actual extracted resources of
+        // the official template. Optional sticker groups need only be read if present.
+        return (protectionPath, regionsPath, plateReady && (classStickers == null || classReady)
+            && (carStickers == null || carReady) && (carbon == null || carbonReady)
+            && regionsPath != null && levels != null, legacyProtectionPath);
 
-        bool AddProtection(PsdTemplateLayer? root, string name)
+        bool AddProtection(PsdTemplateLayer? root, string name, bool includeInLegacy = true)
         {
             if (root == null) return false;
             var layers = ProtectionLayers(index, root).OrderBy(layer => layer.Scene).ToArray();
@@ -213,8 +240,9 @@ internal static class NativeWorkshopPsd
             if (!HasVisiblePixels(raster.GetPixelSpan())) return false;
             using var trimmed = Trim(raster, ref bounds);
             var filename = Path.Combine(folder, $"protection-{parts.Count + 1}.png");
-            SavePng(trimmed, filename);
+            filename = SavePngReuse(trimmed, filename, oldPath(old?.Parts.FirstOrDefault(part => part.Name == name)?.Path));
             surface.DrawBitmap(trimmed, bounds.Left, bounds.Top);
+            if (includeInLegacy) legacySurface?.DrawBitmap(trimmed, bounds.Left, bounds.Top);
             parts.Add(new(name, filename, bounds.Left, bounds.Top));
             return true;
         }
@@ -284,10 +312,10 @@ internal static class NativeWorkshopPsd
         }
     }
 
-    private static PsdTemplateLayer? LmuRoot(PsdTemplateIndex index, string name)
+    private static PsdTemplateLayer? LmuRoot(PsdTemplateIndex index, params string[] names)
     {
-        var matches = index.Layers.Where(layer => string.Concat(layer.Name.Where(char.IsAsciiLetterOrDigit))
-            .Equals(name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+        var matches = index.Layers.Where(layer => names.Contains(string.Concat(layer.Name.Where(char.IsAsciiLetterOrDigit)),
+            StringComparer.OrdinalIgnoreCase)).Take(2).ToArray();
         return matches.Length == 1 ? matches[0] : null;
     }
 
@@ -409,13 +437,37 @@ internal static class NativeWorkshopPsd
         png.SaveTo(output);
     }
 
-    private static string CacheDirectory(string path, WorkshopVehicle vehicle, int scene, bool nativeLmu)
+    private static string SavePngReuse(SKBitmap bitmap, string path, string? oldPath)
+    {
+        using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100) ?? throw new IOException("Encodage PNG du gabarit impossible.");
+        if (oldPath != null && File.Exists(oldPath) && png.AsSpan().SequenceEqual(File.ReadAllBytes(oldPath))) return oldPath;
+        using var stream = File.Create(path);
+        png.SaveTo(stream);
+        return path;
+    }
+
+    internal static ImagePixels? LegacyBodyGuide(WorkshopVehicle vehicle, string path)
+    {
+        if (vehicle.Game != "ams2" || Ams2Vehicle.Find(vehicle.Id) is not { OfficialGuideScene: int scene } car ||
+            WorkshopAsset.Read(path, "Reiza").Sha256 != car.OfficialPsdHash) return null;
+        var index = PsdTemplateIndex.Read(path);
+        if ((index.Width, index.Height) != (4096, 6144)) return null;
+        var layer = index.Layers.Single(l => l.Scene == scene);
+        using var rendered = Render(path, index, [layer], new SKRectI(0, 0, index.Width, index.Height), ignoreOpacity: true);
+        using var previous = rendered.Resize(new SKImageInfo(2730, 4095), new SKSamplingOptions(SKFilterMode.Linear));
+        if (previous == null) return null;
+        using var image = SKImage.FromBitmap(previous);
+        using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+        return LiveryTextures.ReadPng(png.ToArray());
+    }
+
+    private static string CacheDirectory(string path, WorkshopVehicle vehicle, int scene, bool nativeLmu, bool legacyLmu = false)
     {
         var hash = WorkshopAsset.Read(path, "Template PSD").Sha256;
         var root = Environment.GetEnvironmentVariable("OdlArtifactsRoot")
             ?? (OperatingSystem.IsWindows() && Directory.Exists(@"E:\OpenDarkLivery\Development")
                 ? @"E:\OpenDarkLivery\Development" : CandidatePaths.DataDirectory);
-        var profile = nativeLmu ? $"v10-lmu-{vehicle.Id}" : $"v7-{(vehicle.IsPorscheRsr ? "rsr" : vehicle.IsMercedes ? "ams2" : "uv")}";
+        var profile = nativeLmu ? $"v{(legacyLmu ? 10 : 11)}-lmu-{vehicle.Id}" : vehicle.Game == "ams2" ? $"v8-body-{vehicle.Id}" : $"v7-{(vehicle.IsPorscheRsr ? "rsr" : vehicle.IsMercedes ? "ams2" : "uv")}";
         return Path.Combine(root, "workshop-resources", $"native-psd-{profile}-{hash}-{scene}");
     }
 }
