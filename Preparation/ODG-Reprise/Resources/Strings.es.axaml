@@ -584,7 +584,7 @@ Las dimensiones y coordenadas no cambian. La vista abarcará el dibujo, incluso 
   <x:String x:Key="Vectorize.EmptyThreshold">Luminancia visible {0}…{1}, umbral {2}. Ajuste el umbral o la inversión.</x:String>
   <x:String x:Key="Vectorize.EmptyFiltered">Se han filtrado todas las regiones. Reduzca el área mínima de región.</x:String>
     <x:String x:Key="Vectorize.Preparation">Preparación avanzada</x:String>
-    <x:String x:Key="Vectorize.Denoise">Filtrado raster (pasadas)</x:String>
+    <x:String x:Key="Vectorize.Denoise">Filtrado de píxeles (pasadas)</x:String>
     <x:String x:Key="Vectorize.Merge">Agrupar regiones pequeñas (píxeles de trabajo)</x:String>
     <x:String x:Key="Vectorize.Resolution">Resolución de trabajo (%)</x:String>
     <x:String x:Key="Vectorize.DenoiseHint">0: desactivado. Hasta 3 pasadas bilaterales; conserva bordes fuertes y alfa.</x:String>

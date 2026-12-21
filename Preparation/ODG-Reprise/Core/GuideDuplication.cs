@@ -7,14 +7,30 @@ namespace OpenDarkLivery.Candidate.Core;
 
 public sealed record GuideClonePlacement(GuideOrientation Axis, double PositionMm, SymmetryContentOrientation Orientation)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? GuideId { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public double Angle { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Manual { get; init; }
+    internal GuideClonePlacement On(WorkspaceGuide guide) => this with
+        { GuideId = guide.Id, Axis = guide.Orientation, PositionMm = guide.PositionMm, Angle = guide.Angle };
+
     internal DocumentAffine Map(IShape source) => Map(source.GetWorldBounds());
 
     internal DocumentAffine Map(ShapeBounds bounds)
     {
+        if (Manual) return DocumentAffine.Identity;
         var center = new Point(bounds.CenterX, bounds.CenterY);
         var horizontal = Axis == GuideOrientation.Horizontal;
         var reflection = horizontal ? DocumentAffine.Scale(1, -1) : DocumentAffine.Scale(-1, 1);
         var anchor = horizontal ? new Point(0, PositionMm) : new Point(PositionMm, 0);
+        if (Axis == GuideOrientation.Inclined)
+        {
+            var line = WorkspaceGuide.Geometry(Axis, PositionMm, Angle);
+            anchor = line.Origin;
+            reflection = DocumentAffine.Rotation(2 * Angle) * DocumentAffine.Scale(1, -1);
+        }
         if (Orientation == SymmetryContentOrientation.Mirror)
             return DocumentAffine.Around(anchor, reflection);
 
@@ -25,32 +41,105 @@ public sealed record GuideClonePlacement(GuideOrientation Axis, double PositionM
             : placement;
     }
 
-    internal bool IsValid => Enum.IsDefined(Axis) && Enum.IsDefined(Orientation) &&
+    // The historical Preserve mode translates the whole group. Smart copies
+    // reflect leaf centres separately, keeping all intermediate local frames.
+    internal DocumentAffine Project(IShape source, IShape copy, ShapeBounds bounds, Document? document)
+    {
+        var world = AffineGeometry.EffectiveTransform(source);
+        if (Orientation is not (SymmetryContentOrientation.Readable or SymmetryContentOrientation.SameOrientation))
+            return Map(bounds) * world;
+
+        if (source is IGroupShape group && copy is IGroupShape target)
+        {
+            copy.DocumentTransform = AffineGeometry.ParentTransform(copy).Inverse() * world;
+            var inverse = world.Inverse();
+            for (var i = 0; i < group.Children.Count; i++)
+            {
+                var child = group.Children[i];
+                var replica = target.Children[i];
+                replica.DocumentTransform = inverse * Project(child, replica, child.GetWorldBounds(), document);
+            }
+            return world;
+        }
+
+        var center = new Point(bounds.CenterX, bounds.CenterY);
+        var opposite = Map(bounds).Apply(center);
+        var orientation = DocumentAffine.Identity;
+        if (Orientation == SymmetryContentOrientation.Readable)
+        {
+            // Rotate the world baseline onto the reversed reflected baseline.
+            // A rigid rotation keeps the original handedness even under shear.
+            var basis = world * DocumentAffine.Rotation(ReflectionGeometry.VisualRotation(source));
+            var angle = Math.Atan2(basis.B, basis.A) * 180 / Math.PI;
+            orientation = DocumentAffine.Rotation(ReadingAngle(document, center, opposite, angle));
+        }
+        var result = DocumentAffine.Translation(opposite.X, opposite.Y) * orientation *
+            DocumentAffine.Translation(-center.X, -center.Y) * world;
+        // A rotated asymmetric outline can change its bounding-box centre.
+        copy.DocumentTransform = AffineGeometry.ParentTransform(copy).Inverse() * result;
+        var placed = copy.GetWorldBounds();
+        return DocumentAffine.Translation(opposite.X - placed.CenterX, opposite.Y - placed.CenterY) * result;
+    }
+
+    private double ReadingAngle(Document? document, Point center, Point opposite, double angle)
+    {
+        var fallback = (Axis == GuideOrientation.Inclined ? 180 + 2 * Angle : Axis == GuideOrientation.Horizontal ? 180 : 0) - 2 * angle;
+        if (document?.Livery is not { Symmetries: { Length: > 0 } pairs } project) return fallback;
+        bool Contains(string name, Point p)
+        {
+            var (u, v) = project.CanvasToUv(document.PageBounds, p.X, p.Y);
+            return project.Zones.Any(z => z.Name == name && u >= z.U && u < z.U + z.Width &&
+                v >= z.V && v < z.V + z.Height);
+        }
+        // Confirmed UV axes may resolve orientation, never stretch an island
+        // or replace the position dictated by the document guide.
+        var matches = pairs.Where(pair =>
+            Contains(pair.Source, center) && Contains(pair.Target, opposite) ||
+            Contains(pair.Target, center) && Contains(pair.Source, opposite)).Take(2).ToArray();
+        if (matches.Length != 1) return fallback;
+        var pair = matches[0];
+        if (pair.MirrorU == pair.MirrorV) return pair.MirrorU ? 180 : 0;
+        return (pair.MirrorV ? 180 : 0) - 2 * angle;
+    }
+
+    internal bool IsValid => GuideId != Guid.Empty && double.IsFinite(Angle) && Math.Abs(Angle) <= 360 && Enum.IsDefined(Axis) && Enum.IsDefined(Orientation) &&
         double.IsFinite(PositionMm) && Math.Abs(PositionMm) <= GeometryConstants.MaxCoordinate;
 }
 
 internal sealed class GuideDuplication
 {
     private readonly IDocument _document;
-    private readonly WorkspaceGuide _guide;
+    private readonly WorkspaceGuide? _guide;
     private readonly GuideSymmetry _settings;
     private readonly (DocumentNodeLocation Parent, IShape Source, IShape Copy)[] _copies;
 
-    internal GuideDuplication(IDocument document, WorkspaceGuide guide, GuideSymmetry settings, IReadOnlyList<IShape> selection)
+    internal GuideDuplication(IDocument document, WorkspaceGuide? guide, GuideSymmetry settings, IReadOnlyList<IShape> selection, bool fromSelection = false, Point? destination = null)
     {
         _document = document;
         _guide = guide;
-        _settings = settings;
-        var placement = new GuideClonePlacement(guide.Orientation, guide.PositionMm, settings.ContentOrientation);
+        _settings = fromSelection ? guide?.Symmetry ?? settings : settings;
+        if (guide == null && destination == null) throw new ArgumentNullException(nameof(guide));
+        var placement = guide == null
+            ? new GuideClonePlacement(GuideOrientation.Horizontal, 0, SymmetryContentOrientation.Preserve) { Manual = true }
+            : new GuideClonePlacement(guide.Orientation, guide.PositionMm, settings.ContentOrientation).On(guide);
         var selected = selection.ToHashSet();
-        _copies = selection.Distinct().Where(source => IsOnSourceSide(source, guide, settings))
+        _copies = selection.Distinct().Where(source => fromSelection || guide == null || IsOnSourceSide(source, guide, settings))
             .Select(source => (Source: source, Parent: DocumentHierarchyLocator.Find(document, source)))
-            .Where(item => item.Parent is { IsEffectivelyLocked: false, Layer.IsVisible: true } parent &&
+            .Where(item => item.Parent is { Layer.IsVisible: true } parent &&
                 parent.Ancestors.All(group => group.IsVisible && !selected.Contains(group)) &&
-                item.Source.IsVisible && !item.Source.IsLocked &&
+                item.Source.IsVisible &&
                 item.Source is not LinkedCloneShape && LinkedCloneService.CanCreate(document, item.Source))
             .Select(item => (item.Parent!, item.Source, MakeCopy(document, item.Source, placement, settings.IsLive)))
             .ToArray();
+        if (destination is { } point && Count > 0)
+        {
+            var boxes = Preview.Select(s => s.GetWorldBounds()).ToArray();
+            var dx = point.X - (boxes.Min(b => b.MinX) + boxes.Max(b => b.MaxX)) / 2;
+            var dy = point.Y - (boxes.Min(b => b.MinY) + boxes.Max(b => b.MaxY)) / 2;
+            foreach (var copy in Preview)
+                if (copy is LinkedCloneShape clone) clone.Translate(dx, dy);
+                else copy.DocumentTransform = DocumentAffine.Translation(dx, dy) * copy.DocumentTransform;
+        }
     }
 
     internal IEnumerable<IShape> Preview => _copies.Select(item => item.Copy);
@@ -59,7 +148,7 @@ internal sealed class GuideDuplication
     private static bool IsOnSourceSide(IShape shape, WorkspaceGuide guide, GuideSymmetry settings)
     {
         var bounds = shape.GetWorldBounds();
-        var coordinate = guide.Orientation == GuideOrientation.Horizontal ? bounds.CenterY : bounds.CenterX;
+        var coordinate = guide.Coordinate(bounds.CenterX, bounds.CenterY);
         var distance = coordinate - guide.PositionMm;
         return settings.SourceSide == SymmetrySourceSide.Negative
             ? distance < -GeometryConstants.Tolerance
@@ -77,21 +166,26 @@ internal sealed class GuideDuplication
             var transform = new CloneTransform(0, 0) { GuidePlacement = placement };
             var clone = new LinkedCloneShape(source.Id, id => LinkedCloneService.Nodes(document).FirstOrDefault(s => s.Id == id),
                 transform, name: name) { IsFlattened = source.IsFlattened };
+            clone.AttachDocument(document);
             return clone;
         }
-        var copy = source.Clone();
+        var copy = ShapeEditPolicy.UnlockCopy(source.Clone());
         copy.Name = name;
         copy.IsSelected = false;
-        copy.DocumentTransform = placement.Map(source) * AffineGeometry.EffectiveTransform(source);
+        copy.DocumentTransform = placement.Project(source, copy, source.GetWorldBounds(), document as Document);
         return copy;
     }
 
     internal void Apply(Action<IReadOnlyList<IShape>> select)
     {
-        if (!_document.Guides.Contains(_guide) || _guide.Symmetry is not { } previous) return;
+        if (_guide != null && (!_document.Guides.Contains(_guide) || _guide.Symmetry == null)) return;
+        var previous = _guide?.Symmetry;
+        var prior = _document.Guides.FirstOrDefault(g => g.IsActive);
+        var destination = new CopyDestination(_document);
         var placements = _copies.Select(item =>
         {
             var transform = item.Copy is LinkedCloneShape ? DocumentAffine.Identity :
+                item.Parent.IsEffectivelyLocked ? item.Copy.DocumentTransform :
                 AffineGeometry.ParentTransform(item.Source).Inverse() * item.Copy.DocumentTransform;
             return (item.Parent, item.Source, item.Copy, Transform: transform);
         }).OrderByDescending(item => item.Parent.Index).ToArray();
@@ -103,7 +197,9 @@ internal sealed class GuideDuplication
             {
                 foreach (var item in placements)
                     DocumentHierarchyLocator.Find(_document, item.Copy)?.RemoveAtIndex();
-                _guide.Symmetry = previous;
+                destination.Undo();
+                GuideAxes.Activate(_document.Guides, prior);
+                if (_guide != null) _guide.Symmetry = previous;
                 if (copies.Length != 0) select(originals);
                 _document.NotifyModified();
             },
@@ -114,9 +210,14 @@ internal sealed class GuideDuplication
                     if (item.Copy is LinkedCloneShape && item.Source is GroupShape group)
                         group.AttachCloneSourceGuard(() => LinkedCloneService.ClonesOf(_document, group).Count != 0);
                     item.Copy.DocumentTransform = item.Transform;
-                    item.Parent.Insert(item.Parent.Index + 1, item.Copy);
+                    if (item.Parent.IsEffectivelyLocked) destination.Add(item.Copy);
+                    else item.Parent.Insert(item.Parent.Index + 1, item.Copy);
                 }
-                _guide.Symmetry = _settings;
+                if (_guide != null)
+                {
+                    GuideAxes.Activate(_document.Guides, _guide);
+                    _guide.Symmetry = _settings;
+                }
                 if (copies.Length != 0) select(copies);
                 _document.NotifyModified();
             }));

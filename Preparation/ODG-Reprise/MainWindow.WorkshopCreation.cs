@@ -933,6 +933,7 @@ public partial class MainWindow
                 OfficialTemplateHash: vehicle.Game == "ams2" && entry.Template?.Sha256 is { } templateHash
                     && Ams2Vehicle.Find(vehicle.Id)?.OfficialPsdHash == templateHash ? templateHash : null);
             derived.Livery.Validate();
+            if (!draft.Derive) ShapeEditPolicy.LockInitialArtwork(derived);
             if (design == null && paint == null)
             {
                 var project = derived.Livery;
@@ -987,10 +988,11 @@ public partial class MainWindow
                 * DocumentAffine.Translation(-bounds.CenterX, -bounds.CenterY);
         foreach (var shape in document.Layers.SelectMany(layer => layer.Shapes))
             shape.DocumentTransform = transform * shape.DocumentTransform;
-        foreach(var axis in document.Guides)
-            axis.PositionMm=axis.Orientation==GuideOrientation.Horizontal
-                ? (usesSameGrid?axis.PositionMm+page.MinY-oldPage.MinY:page.CenterY+(axis.PositionMm-bounds.CenterY)*scale)
-                : (usesSameGrid?axis.PositionMm+page.MinX-oldPage.MinX:page.CenterX+(axis.PositionMm-bounds.CenterX)*scale);
+        foreach (var axis in document.Guides)
+        {
+            var point = transform.Apply(axis.Line.Origin);
+            axis.PositionMm = axis.Coordinate(point.X, point.Y);
+        }
     }
 
     private static (ImagePixels Guide, ImagePixels? Paint, ImagePixels? Regions, ImagePixels? Protection,

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System.Linq;
+using OpenDarkLivery.Candidate.Core;
 using Avalonia.Controls;
 using OpenDarkLivery.Candidate.Views;
 
@@ -29,10 +30,16 @@ public partial class MainWindow
         foreach(var action in _shellActions.Where(a=>a.Id is "object.position.edit" or "object.rotation.edit" or "object.mirror.horizontal" or "object.mirror.vertical"))
             Item("TransformContextMenu").Items.Insert(0,new MenuItem { Header=action.Label,Command=action.Command,Icon=new OpenDarkIcon{Key=action.Icon} });
         var menu=CanvasViewport.FindControl<ContextMenu>("ViewportContextMenu")!;
+        ObjectBrowserView.SymmetricCopyMenu = SymmetricCopyMenu;
+        var symmetryIndex = menu.Items.IndexOf(Item("SymmetryContextMenu"));
+        MenuItem? duplicate = null;
         menu.Closed += (_,_) => Avalonia.Threading.Dispatcher.UIThread.Post(() => _smartCutAccessMode = null);
         WindowUx.Localize(menu);
         menu.Opening += (_,_) =>
         {
+            if (duplicate != null) menu.Items.Remove(duplicate);
+            duplicate = SymmetricCopyMenu(_selectionService.GetSelectedShapes().ToArray(), menu);
+            menu.Items.Insert(symmetryIndex, duplicate);
             bool Available(MenuItem item)
             {
                 if(!item.IsVisible)return false;

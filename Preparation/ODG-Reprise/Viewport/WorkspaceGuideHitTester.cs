@@ -27,7 +27,7 @@ public static class WorkspaceGuideHitTester
         foreach (var guide in guides)
         {
             if (!guide.IsVisible) continue;
-            var coordinate = guide.Orientation == GuideOrientation.Horizontal ? world.Y : world.X;
+            var coordinate = guide.Coordinate(world.X, world.Y);
             var distance = Math.Abs(coordinate - guide.PositionMm) * viewport.EffectivePixelsPerMillimeter;
             if (distance <= closestDistance)
             {

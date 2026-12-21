@@ -150,7 +150,7 @@ internal sealed class RasterExportScene
                 transform *= DocumentAffine.Translation(-dx, -dy);
             }
             copy.DocumentTransform = transform;
-            var visual = createVisual(copy) ?? throw new NotSupportedException($"L'objet « {source.Name} » n'a pas de rendu raster pris en charge.");
+            var visual = createVisual(copy) ?? throw new NotSupportedException($"L'objet « {source.Name} » n'a pas de rendu en pixels pris en charge.");
             visual.UseLayoutRounding = false;
             var ink = GroupVisualBounds.Measure(new[] { copy }, _ => visual);
             // GroupVisualBounds deliberately only measures affine image controls in the current canvas contract.

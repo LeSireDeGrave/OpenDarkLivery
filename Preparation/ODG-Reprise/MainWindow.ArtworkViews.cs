@@ -336,7 +336,11 @@ public partial class MainWindow
         if (_studio007 is {Car.Islands: not null} studio && studio.Doc==document)
         {
             if (studio.Settings.Mode==5) return [];
-            if (studio.Settings.Mode==3) visibleLayers=visibleLayers.Where(l=>l.Shapes.OfType<ImageShape>().Any(i=>i.IsLocked && i.Pixels.ContentKey==studio.Car.BaseHash));
+            if (studio.Settings.Mode==3)
+            {
+                var original = studio.Car.Original(document);
+                visibleLayers=visibleLayers.Where(l=>original != null && l.Shapes.Contains(original));
+            }
             if (studio.Settings.Mode==4) visibleLayers=visibleLayers.Where(l=>l.Id!=document.Livery!.ProtectedLayer && l.Id!=document.Livery.GuideLayer);
         }
 #endif
@@ -371,8 +375,7 @@ public partial class MainWindow
             return false;
         if (document.Livery is { } project && DocumentHierarchyLocator.Find(document, shape) is { } rasterLocation
             && (project.IsRasterLayer(rasterLocation.Layer.Id) || ActivePilot(document) is { } pilot && !pilot.Owns(rasterLocation.Layer.Id))) return false;
-        return ArtworkRole(document, shape) == ArtworkLayerRole.Decoration &&
-            (document.Livery == null || !ShapeEditPolicy.IsGloballyLocked(document, shape));
+        return ArtworkRole(document, shape) == ArtworkLayerRole.Decoration;
     }
 
     private static ArtworkLayerRole ArtworkRole(Document document, IShape shape) =>

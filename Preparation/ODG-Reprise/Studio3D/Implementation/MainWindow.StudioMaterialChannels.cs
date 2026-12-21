@@ -48,7 +48,7 @@ public partial class MainWindow
         }));
         body.Children.Add(LiveryRow(LiveryLabel("Nœud source"), input, LiveryLabel("→ Canal de sortie"), output));
         body.Children.Add(LiveryRow(LiveryLabel("Valeur basse"), low, LiveryLabel("Valeur haute"), high, LiveryLabel("Répétitions UV"), repeat));
-        body.Children.Add(LiveryLabel("Les calques raster du canal se composent sur la source. Les cartes sont prévues pour le rendu et l’export glTF."));
+        body.Children.Add(LiveryLabel("Les calques de peinture du canal se composent sur la source. Les cartes sont prévues pour le rendu et l’export glTF."));
         body.Children.Add(LiveryRow(LiveryButton("Enregistrer le nœud", SaveNode),
             LiveryButton("Ajouter un calque de peinture au canal", () =>
             {

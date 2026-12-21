@@ -143,7 +143,7 @@ public partial class MainWindow
         var reconstruction = new ComboBox
         {
             ItemsSource = new[] { "006 · Poisson et panneaux mesurés", "006 · Delaunay et panneaux mesurés", "006 · Poisson et transfert UV contrôlé",
-                "006 · Panneaux UV", "005 · Enveloppe multivue", "007 · Acquisition adaptative et fusion", "007 · Filaire raster déformé",
+                "006 · Panneaux UV", "005 · Enveloppe multivue", "007 · Acquisition adaptative et fusion", "007 · Filaire en pixels déformé",
                 "006 · Ball Pivoting et panneaux mesurés", "008 · Hybride et profondeur IA locale", "009 · Panneaux UV sous contraintes",
                 "010 · Panneaux UV et surfaces non peintes", "011 · Pièces calibrées et cotes automobiles",
                 "012 · Pièces calibrées et courbures locales", "014 · Courbes directrices et panneaux paramétriques",
@@ -454,7 +454,7 @@ public partial class MainWindow
             var loaded = await Task.Run(() => AutoMeshWireSource.Read(path), job!.Token);
             if (loaded.Width != kit!.Target.Width || loaded.Height != kit.Target.Height)
                 throw new InvalidDataException("Le filaire doit conserver les dimensions du template de la session.");
-            if (loaded.Layers.Length == 0) throw new InvalidDataException("Aucun calque raster dans le filaire.");
+            if (loaded.Layers.Length == 0) throw new InvalidDataException("Aucun calque de peinture dans le filaire.");
             var chooser = LiveryDialog("Choisir le calque du filaire UV", out var panel);
             var layers = new ComboBox { ItemsSource = loaded.Layers, SelectedIndex = Array.FindIndex(loaded.Layers,
                 l => l.Name.Contains("wire", StringComparison.OrdinalIgnoreCase) || l.Name.Contains("filaire", StringComparison.OrdinalIgnoreCase)) };
@@ -476,7 +476,7 @@ public partial class MainWindow
                 var evidence = new Dictionary<string, AutoMeshSurfaceInfo> { [flat.Name] = AutoMeshWirePanels.EstimateEvidence("Filaire à plat") };
                 LiveryDelivery.Write(Path.Combine(folder, "filaire-vectorise.svg"), Encoding.UTF8.GetBytes(traced.Svg()));
                 LiveryDelivery.Write(Path.Combine(folder, "panneaux-a-plat.glb"), StudioModel.WriteAutoMesh([flat], provenance: evidence));
-                var identity = WorkshopAsset.Read(path, "Filaire raster").Sha256;
+                var identity = WorkshopAsset.Read(path, "Filaire en pixels").Sha256;
                 WriteDenseReport(Path.Combine(folder, "origine.json"), new { Source = Path.GetFileName(path), Sha256 = identity, Layer = layer.Name,
                     Polarity = traced.Ink, Contrast = contrast, Contours = traced.Faces.Length, traced.OpenEnds, traced.RejectedContours });
                 return (traced, folder, identity);

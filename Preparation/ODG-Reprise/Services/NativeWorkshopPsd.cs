@@ -21,7 +21,7 @@ internal static class NativeWorkshopPsd
     {
         var index = PsdTemplateIndex.Read(path);
         var layer = FindGuide(index, path, vehicle) ?? index.Layers.LastOrDefault(PsdArtworkReader.HasPixels)
-            ?? throw new InvalidDataException("Le PSD ne contient aucun calque raster exploitable.");
+            ?? throw new InvalidDataException("Le PSD ne contient aucun calque de peinture exploitable.");
         using var atlas = Render(path, index, [layer], new(0, 0, index.Width, index.Height), ignoreOpacity: true);
         var scale = Math.Min(520d / atlas.Width, 360d / atlas.Height);
         var size = new SKImageInfo(Math.Max(1, (int)Math.Round(atlas.Width * scale)),
@@ -58,7 +58,7 @@ internal static class NativeWorkshopPsd
         var guide = guideScene.HasValue
             ? index.Layers.SingleOrDefault(layer => layer.Scene == guideScene && PsdArtworkReader.HasPixels(layer))
             : FindGuide(index, path, vehicle);
-        if (guide == null) throw new InvalidDataException("Sélectionnez le calque raster qui sert de guide UV.");
+        if (guide == null) throw new InvalidDataException("Sélectionnez le calque de peinture qui sert de guide UV.");
 
         var nativeLmu = !vehicle.IsPorscheRsr && WorkshopCatalog.IsInstalledLmuTemplate(vehicle, path);
         var folder = CacheDirectory(path, vehicle, guide.Scene, nativeLmu);

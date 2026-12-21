@@ -14,6 +14,8 @@ namespace OpenDarkLivery.Candidate.Views;
 
 public partial class ObjectBrowserControl
 {
+    internal Func<IShape[], ContextMenu, MenuItem>? SymmetricCopyMenu { get; set; }
+
     private ILayer[] SelectedLayers() => (SelectedItems ?? Array.Empty<object>())
         .Cast<object>().SelectMany<object, ILayer>(row => row switch
         {
@@ -52,7 +54,7 @@ public partial class ObjectBrowserControl
         this.FindControl<Button>("RaiseLayerButton")!.IsEnabled = _browser?.CanMoveLayers(selection, true) == true;
         this.FindControl<Button>("LowerLayerButton")!.IsEnabled = _browser?.CanMoveLayers(selection, false) == true;
         this.FindControl<Button>("DuplicateLayerButton")!.IsEnabled = layer != null && !technical;
-        this.FindControl<Button>("DeleteLayerButton")!.IsEnabled = layer != null && !technical;
+        this.FindControl<Button>("DeleteLayerButton")!.IsEnabled = layer is { Layer.IsLocked: false } && !technical;
     }
 
     private void OnShowAll(object? sender, RoutedEventArgs e) => _browser?.SetAllVisible(true);
@@ -217,7 +219,7 @@ public partial class ObjectBrowserControl
             var project = (browser.Document as Document)?.Livery;
             var editable = !browser.IsVehicleLayer(layer);
             Add("Dupliquer", () => Duplicate(layer), editable);
-            Add("Supprimer", () => DeleteLayerRequested?.Invoke(this, new(layer)), editable);
+            Add("Supprimer", () => DeleteLayerRequested?.Invoke(this, new(layer)), editable && !layer.IsLocked);
             Add("Monter la sélection", () => browser.MoveLayers(ExplicitLayerSelection(), true), browser.CanMoveLayers(ExplicitLayerSelection(), true));
             Add("Descendre la sélection", () => browser.MoveLayers(ExplicitLayerSelection(), false), browser.CanMoveLayers(ExplicitLayerSelection(), false));
             Add("Définir comme calque actif", () => browser.SetActiveLayer(layer), editable && ActiveLayerNavigation.IsValidCreationDestination(layer));
@@ -254,6 +256,7 @@ public partial class ObjectBrowserControl
             var objects = (SelectedItems ?? Array.Empty<object>()).OfType<ObjectBrowserShapeRowViewModel>()
                 .Select(item => item.Shape).Distinct().ToArray();
             Add("Dupliquer", () => EditSelectedObjects?.Invoke(true), !shape.IsVehicleResource);
+            if (!shape.IsVehicleResource && SymmetricCopyMenu != null) menu.Items.Add(SymmetricCopyMenu(objects, menu));
             Add("Supprimer", () => EditSelectedObjects?.Invoke(false), !shape.IsVehicleResource);
             Add(shape.Shape.IsVisible ? "Masquer l’objet" : "Afficher l’objet", () => browser.ToggleVisibility(shape.Shape));
             Add(shape.Shape.IsLocked ? "Déverrouiller" : "Verrouiller", () => browser.ToggleLocked(shape.Shape), shape.CanChangeLock);

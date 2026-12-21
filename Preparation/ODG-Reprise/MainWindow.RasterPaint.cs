@@ -48,6 +48,8 @@ public partial class MainWindow
     private Button? _rasterUvHelp;
     private TextBlock? _rasterLimitLabel;
     private readonly List<Control> _rasterVerticalHeadings = [];
+    private CompactColorPickerControl? _horizontalInk;
+    private readonly List<Control> _paintZone = [];
     private readonly List<Grid> _rasterInputRows = [];
     private RasterGesture? _queuedRasterPreview;
     private int _rasterTolerance = 24, _rasterEdgeRadius = 5;
@@ -96,7 +98,7 @@ public partial class MainWindow
         RasterTool.Smudge => "Estompe",
         RasterTool.Eraser => "Gomme",
         RasterTool.Bucket => "Pot de peinture",
-        RasterTool.Gradient => "Dégradé raster",
+        RasterTool.Gradient => "Dégradé",
         RasterTool.Rectangle => "Sélection rectangulaire",
         RasterTool.Ellipse => "Sélection elliptique",
         RasterTool.Lasso => "Lasso libre",
@@ -110,7 +112,7 @@ public partial class MainWindow
 
     private Button CreateRasterSelectionMenu()
     {
-        var button = OpenDarkIcons.Button("raster-selection", "Sélections raster");
+        var button = OpenDarkIcons.Button("raster-selection", "Sélections de pixels");
         button.Width = 36;
         button.Height = 33;
         var menu = new MenuFlyout();
@@ -231,6 +233,8 @@ public partial class MainWindow
         _rasterOpacity = null;
         _rasterOpacitySample = null;
         _rasterVerticalHeadings.Clear();
+        _paintZone.Clear();
+        _horizontalInk = null;
         _rasterInputRows.Clear();
         _rasterLimitLabel = null;
         var title = WorkshopHeading(RasterToolName(_rasterTool), 13);
@@ -239,7 +243,8 @@ public partial class MainWindow
         panel.Children.Add(title);
 
         var edit = new MenuFlyout();
-        panel.Children.Add(new Button { Content = "Sélection raster", Flyout = edit, Margin = new Thickness(0, 0, 6, 4) });
+        if (!RasterSelectionTool) AddVerticalHeading("Zone de peinture");
+        panel.Children.Add(new Button { Content = "Sélection de pixels", Flyout = edit, Margin = new Thickness(0, 0, 6, 4) });
         panel.Children.Add(CreateUvProfileButton());
         if (_rasterTool == RasterTool.Island)
             ToolTip.SetTip(title, "Clic pour sélectionner · Maj pour ajouter · Alt pour retirer.");
@@ -254,7 +259,7 @@ public partial class MainWindow
         else
         {
             _rasterScopeChoice = new ComboBox { ItemsSource = new[] { "Libre", "UV uniquement", "Sélection uniquement" }, SelectedIndex = (int)_rasterScope };
-            AutomationProperties.SetName(_rasterScopeChoice, "Limite de peinture");
+            AutomationProperties.SetName(_rasterScopeChoice, "Zone de peinture");
             _rasterScopeChoice.SelectionChanged += (_, _) =>
             {
                 if (_rasterScopeChoice.SelectedIndex < 0) return;
@@ -280,23 +285,30 @@ public partial class MainWindow
                 }
             };
             panel.Children.Add(limit);
-            if (_rasterTool is not (RasterTool.Eraser or RasterTool.Smudge)) AddColor("Couleur raster", false);
+            _paintZone.AddRange(panel.Children.Skip(1));
+            if (_rasterTool is not (RasterTool.Eraser or RasterTool.Smudge))
+            {
+                AddVerticalHeading("Couleur active");
+                AddColor("Couleur active", false);
+            }
             if (_rasterTool == RasterTool.Gradient) AddColor("Couleur de fin", true);
-            AddVerticalHeading("Réglages de peinture");
-            if (RasterDabTool) AddInput("Diamètre (px)", _rasterBrush.Diameter, 1, 1024, value => _rasterBrush = _rasterBrush with { Diameter = value });
+            AddVerticalHeading("Réglages du pinceau");
+            if (RasterDabTool) AddInput("Taille (px)", _rasterBrush.Diameter, 1, 1024, value => _rasterBrush = _rasterBrush with { Diameter = value });
             _rasterOpacity = new OpacityControl { BeginEdit = BeginRasterOpacity };
             _rasterOpacity.SetCaption("Opacité de l’outil de peinture");
             _rasterOpacity.SetValue(_rasterBrush.Opacity);
             _rasterOpacitySample = new Border { Width = 14, Height = 14, CornerRadius = new(7), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
             RefreshRasterOpacitySample();
-            panel.Children.Add(new StackPanel { Width = 160, Spacing = 2,
-                Children = { LiveryRow(WorkshopSecondary("Opacité"), _rasterOpacitySample), _rasterOpacity } });
+            var opacityRow = new StackPanel { Width = 160, Spacing = 2,
+                Children = { LiveryRow(WorkshopSecondary("Opacité"), _rasterOpacitySample), _rasterOpacity } };
+            panel.Children.Add(opacityRow);
             if (RasterDabTool)
             {
                 AddInput("Dureté (%)", _rasterBrush.Hardness * 100, 0, 100, value => _rasterBrush = _rasterBrush with { Hardness = value / 100 });
                 AddInput("Débit (%)", _rasterBrush.Flow * 100, 1, 100, value => _rasterBrush = _rasterBrush with { Flow = value / 100 });
                 AddInput("Espacement (%)", _rasterBrush.Spacing * 100, 5, 150, value => _rasterBrush = _rasterBrush with { Spacing = value / 100 });
-                var pressure = new CheckBox { Content = "Pression stylet", IsChecked = _rasterBrush.Pressure };
+                AddVerticalHeading("Tablette graphique");
+                var pressure = new CheckBox { Content = "Pression du stylet", IsChecked = _rasterBrush.Pressure };
                 pressure.IsCheckedChanged += (_, _) => _rasterBrush = _rasterBrush with { Pressure = pressure.IsChecked == true };
                 panel.Children.Add(pressure);
             }
@@ -391,7 +403,44 @@ public partial class MainWindow
                 if (secondary) _rasterOtherInk = color;
                 else { _rasterInk = color; RefreshRasterOpacitySample(); }
             };
-            panel.Children.Add(picker);
+            if (secondary) { panel.Children.Add(picker); return; }
+            var dropper = OpenDarkIcons.Button("eyedropper", "Pipette");
+            dropper.Click += async (_, _) =>
+            {
+                var tool = _rasterTool;
+                var document = _viewModel?.Document;
+                StartColorTool(ColorTool.Eyedropper);
+                if (_colorTool != ColorTool.Eyedropper) return;
+                _sampleFill = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                var sample = await _sampleFill.Task;
+                if (document != _viewModel?.Document || _rasterTool != RasterTool.None || !IsVisible) return;
+                if (sample is { } color) KeepSample(color);
+                SetRasterTool(tool);
+            };
+            var swatch = new Border { Width = 62, Height = 28, CornerRadius = new(4), Background = new SolidColorBrush(Color.Parse(picker.ColorHex!)) };
+            picker.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == CompactColorPickerControl.ColorHexProperty && Color.TryParse(picker.ColorHex, out var color))
+                    swatch.Background = new SolidColorBrush(color);
+            };
+            var premium = new Button { Content = swatch, Padding = new Thickness(3), Name = "BrushColor" };
+            AutomationProperties.SetName(premium, label);
+            ToolTip.SetTip(premium, "Choisir la couleur du pinceau");
+            premium.Click += async (_, _) =>
+            {
+                if (_colorEditor != null) return;
+                var tool = _rasterTool;
+                var document = _viewModel?.Document;
+                var initial = _rasterInk;
+                var selected = await ChooseColor(label, initial, c => picker.ColorHex = c.ToHex());
+                if (document != _viewModel?.Document) return;
+                picker.ColorHex = (selected ?? initial).ToHex();
+                if (_rasterTool == RasterTool.None && IsVisible) SetRasterTool(tool);
+            };
+            _horizontalInk = picker;
+            _rasterVerticalHeadings.Add(premium);
+            _rasterVerticalHeadings.Add(dropper);
+            panel.Children.Add(LiveryRow(premium, picker, dropper));
         }
 
         void AddInput(string label, double value, int min, int max, Action<double> changed, MenuFlyout? menu = null)
@@ -401,12 +450,23 @@ public partial class MainWindow
             AutomationProperties.SetName(entry, label);
             ToolTip.SetTip(entry, label);
             entry.SetFieldAccessibility(label);
+            var slider = new Slider { Minimum = min, Maximum = max, Value = value, TickFrequency = 1,
+                SmallChange = 1, IsSnapToTickEnabled = true };
+            AutomationProperties.SetName(slider, label);
+            var syncing = false;
+            slider.ValueChanged += (_, _) =>
+            {
+                if (!syncing) entry.Text = slider.Value.ToString("0", entry.Culture);
+            };
             entry.PropertyChanged += (_, change) =>
             {
                 if (change.Property != NumericStepperControl.TextProperty
                     || !double.TryParse(entry.Text, System.Globalization.NumberStyles.Integer, entry.Culture, out var next))
                     return;
-                changed(Math.Clamp(next, min, max));
+                syncing = true;
+                slider.Value = Math.Clamp(next, min, max);
+                syncing = false;
+                changed(slider.Value);
                 CanvasViewport.RefreshPaintOverlay();
             };
             var caption = WorkshopSecondary(label);
@@ -416,9 +476,13 @@ public partial class MainWindow
                 menu.Items.Add(LiveryRow(caption, entry));
                 return;
             }
-            var row = new Grid { ColumnDefinitions = new("Auto,114"), ColumnSpacing = 6,
+            var row = new Grid { ColumnDefinitions = new("Auto,114"), RowDefinitions = new("Auto,Auto"), ColumnSpacing = 6,
                 Margin = new Thickness(0, 0, 8, 4), Children = { caption, entry } };
             Grid.SetColumn(entry, 1);
+            Grid.SetRow(slider, 1);
+            Grid.SetColumnSpan(slider, 2);
+            row.Children.Add(slider);
+            _rasterVerticalHeadings.Add(slider);
             _rasterInputRows.Add(row);
             panel.Children.Add(row);
         }
@@ -455,14 +519,29 @@ public partial class MainWindow
     {
         if (_rasterContext == null) return;
         _rasterContext.Orientation = vertical ? Avalonia.Layout.Orientation.Vertical : Avalonia.Layout.Orientation.Horizontal;
+        _rasterContext.Margin = vertical ? new Thickness(12, 8, 8, 12) : new Thickness(6, 2, 2, 0);
+        if (vertical) _rasterContext.Bind(Panel.BackgroundProperty,
+            new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("PanelBackground"));
+        else _rasterContext.ClearValue(Panel.BackgroundProperty);
+        var children = _rasterContext.Children;
+        if (_paintZone.Count > 0)
+        {
+            foreach (var control in _paintZone) children.Remove(control);
+            var index = vertical ? children.IndexOf(_rasterStatus!) : 1;
+            var tablet = children.OfType<CheckBox>().FirstOrDefault();
+            if (vertical && tablet != null) index = children.IndexOf(tablet) - 1;
+            foreach (var control in _paintZone) children.Insert(index++, control);
+        }
+        if (_rasterOpacity?.Parent is StackPanel opacity) opacity.Width = vertical ? 268 : 160;
+        if (_horizontalInk != null) _horizontalInk.IsVisible = !vertical;
         foreach (var heading in _rasterVerticalHeadings) heading.IsVisible = vertical;
         foreach (var row in _rasterInputRows)
         {
-            row.Width = vertical ? 216 : double.NaN;
+            row.Width = vertical ? 268 : double.NaN;
             row.ColumnDefinitions[0].Width = vertical ? GridLength.Star : GridLength.Auto;
         }
-        if (_rasterStatus != null) _rasterStatus.MaxWidth = vertical ? 210 : 450;
-        if (_rasterLimitLabel != null) _rasterLimitLabel.MaxWidth = vertical ? 182 : double.PositiveInfinity;
+        if (_rasterStatus != null) _rasterStatus.MaxWidth = vertical ? 268 : 450;
+        if (_rasterLimitLabel != null) _rasterLimitLabel.MaxWidth = vertical ? 230 : double.PositiveInfinity;
     }
 
     private void RasterStatus(string text, bool resolveUv = false)
@@ -483,7 +562,7 @@ public partial class MainWindow
             else RasterStatus("");
         }
         else if (_rasterScope == RasterPaintScope.Selection && _pixelSelection is not { IsEmpty: false })
-            RasterStatus("Créez une sélection raster avant de peindre dans ce mode.");
+            RasterStatus("Créez une sélection de pixels avant de peindre dans ce mode.");
         else RasterStatus("");
     }
 
@@ -539,8 +618,8 @@ public partial class MainWindow
     private static Layer NewRasterLayer(Document document)
     {
         var count = 1;
-        while (document.Layers.Any(layer => layer.Name == $"Peinture raster {count}")) count++;
-        return new($"Peinture raster {count}", "#DD805C");
+        while (document.Layers.Any(layer => layer.Name == $"Peinture {count}")) count++;
+        return new($"Peinture {count}", "#DD805C");
     }
 
     private static LiveryProject WithRasterSettings(LiveryProject project, LiveryLayerSettings settings) =>
@@ -556,7 +635,7 @@ public partial class MainWindow
         var size = RasterSize(project);
         var settings = new LiveryLayerSettings(layer.Id, Raster: new(size.Width, size.Height), StudioChannel: channel);
         var updated = WithRasterSettings(project, settings);
-        document.History.Push(new LiveryEdit("Créer un calque raster", () =>
+        document.History.Push(new LiveryEdit("Créer un calque de peinture", () =>
         {
             using var rows = _objectBrowser?.DeferRefresh();
             using var batch = document.DeferStateChanges();
@@ -595,7 +674,7 @@ public partial class MainWindow
     private void EditRasterLayerPresence(Document document, LiveryProject project, ILayer layer, int index,
         LiveryProject updated, bool create)
     {
-        document.History.Push(new LiveryEdit(create ? "Dupliquer un calque raster" : "Supprimer un calque raster",
+        document.History.Push(new LiveryEdit(create ? "Dupliquer un calque de peinture" : "Supprimer un calque de peinture",
             () => Apply(create, updated), () => Apply(!create, project)));
 
         void Apply(bool present, LiveryProject metadata)
@@ -689,7 +768,7 @@ public partial class MainWindow
             {
                 if (_pixelSelection is not { } selection || (selection.Width, selection.Height) != (raster.Width, raster.Height))
                 {
-                    CreationHint("Créez une sélection raster pour définir le masque du calque.");
+                    CreationHint("Créez une sélection de pixels pour définir le masque du calque.");
                     return;
                 }
                 coverage = selection.Coverage;
@@ -711,7 +790,7 @@ public partial class MainWindow
                 Anchor=mask==null?null:effect.Anchor,AnchorFrame=mask==null?null:effect.AnchorFrame},MaskDisabled=false};
             afterProject=beforeProject with {LayerSettings=(beforeProject.LayerSettings??[]).Where(s=>s.Layer!=layer.Id).Append(next).ToArray()};
         }
-        document.History.Push(new LiveryEdit(remove ? "Retirer le masque raster" : "Masquer le raster par la sélection",
+        document.History.Push(new LiveryEdit(remove ? "Retirer le masque de pixels" : "Masquer la peinture par la sélection",
             () => Apply(prior, mask), () => Apply(mask, prior)));
         RedrawShapes();
         void Apply(ImageShape? before, ImageShape? after)

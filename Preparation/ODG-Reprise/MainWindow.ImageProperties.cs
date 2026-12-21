@@ -37,7 +37,7 @@ public partial class MainWindow
         var files=await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title="Retrouver le fichier image",AllowMultiple=false,
-            FileTypeFilter=new[]{new FilePickerFileType("Images raster"){Patterns=new[]{"*.png","*.jpg","*.jpeg","*.webp","*.dds","*.bmp"}}}
+            FileTypeFilter=new[]{new FilePickerFileType("Images"){Patterns=new[]{"*.png","*.jpg","*.jpeg","*.webp","*.dds","*.bmp"}}}
         });
         return files.Count==1?files[0].TryGetLocalPath():null;
     }

@@ -26,7 +26,7 @@ internal static class AutoMeshWirePanels
     {
         var uvs = wire.Uvs();
         var points = uvs.Select(uv => new Vector3(uv.X, -uv.Y * wire.Height / wire.Width, 0)).ToArray();
-        return new("Panneaux plats du filaire raster", 0, points, Enumerable.Repeat(-Vector3.UnitZ, uvs.Length).ToArray(),
+        return new("Panneaux plats du filaire en pixels", 0, points, Enumerable.Repeat(-Vector3.UnitZ, uvs.Length).ToArray(),
             uvs, wire.Faces.SelectMany(x => x.Triangles).Select(i => (uint)i).ToArray());
     }
 

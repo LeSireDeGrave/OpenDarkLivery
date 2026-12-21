@@ -495,7 +495,7 @@ Dimensioni e coordinate degli oggetti non cambiano. La vista includerà il diseg
     <x:String x:Key="Boolean.Menu">Operazioni booleane</x:String>
     <x:String x:Key="SmartCut.ShapeHint">Seleziona esattamente due forme chiuse.</x:String>
     <x:String x:Key="SmartCut.Scissors">Forbici</x:String>
-    <x:String x:Key="SmartCut.RasterSessionReady">Sessione raster: {0} tracciato/i. Continua a tagliare; Invio applica tutto, Esc annulla tutto, Backspace rimuove l’ultimo tracciato.</x:String>
+    <x:String x:Key="SmartCut.RasterSessionReady">Sessione immagine: {0} tracciato/i. Continua a tagliare; Invio applica tutto, Esc annulla tutto, Backspace rimuove l’ultimo tracciato.</x:String>
     <x:String x:Key="SmartCut.RasterSessionTarget">Questa sessione usa una sola immagine. Terminala o annullala prima di tagliare un’altra immagine.</x:String>
     <x:String x:Key="Image.Title">Immagine</x:String>
     <x:String x:Key="Image.Crop">Ritaglia</x:String>
@@ -555,7 +555,7 @@ Dimensioni e coordinate degli oggetti non cambiano. La vista includerà il diseg
     <x:String x:Key="Vectorize.AdvancedContract">Risoluzione 100% · 5 colori imposti · soglia alfa 128, senza sfondo · curve Bézier con deviazione massima di 0,9 pixel sorgente. Filtro, raggruppamento, levigatura, area e tolleranza storici inattivi.</x:String>
     <x:String x:Key="Vectorize.HistoricalSettingsKept">Le impostazioni storiche vengono conservate; non sono trasferite ad Advanced.</x:String>
     <x:String x:Key="Vectorize.AdvancedStats">{0} oggetti · {1} contorni · {2} nodi ODG. {3} primitive Core, di cui {4} cubiche.</x:String>
-    <x:String x:Key="Vectorize.AdvancedEvidence">La prova copre il grafo raster calcolato. I Paths ODG restano modificabili; proiezione e modifiche non sono certificate.</x:String>
+    <x:String x:Key="Vectorize.AdvancedEvidence">La prova copre il grafo di pixel calcolato. I Paths ODG restano modificabili; proiezione e modifiche non sono certificate.</x:String>
     <x:String x:Key="Vectorize.Settings">Rilevamento</x:String>
     <x:String x:Key="Vectorize.Threshold">Soglia</x:String>
     <x:String x:Key="Vectorize.Invert">Inverti bianco / nero</x:String>
@@ -584,7 +584,7 @@ Dimensioni e coordinate degli oggetti non cambiano. La vista includerà il diseg
   <x:String x:Key="Vectorize.EmptyThreshold">Luminanza visibile {0}…{1}, soglia {2}. Regolare soglia o inversione.</x:String>
   <x:String x:Key="Vectorize.EmptyFiltered">Tutte le regioni sono state filtrate. Ridurre l’area minima delle regioni.</x:String>
     <x:String x:Key="Vectorize.Preparation">Preparazione avanzata</x:String>
-    <x:String x:Key="Vectorize.Denoise">Filtro raster (passaggi)</x:String>
+    <x:String x:Key="Vectorize.Denoise">Filtro pixel (passaggi)</x:String>
     <x:String x:Key="Vectorize.Merge">Raggruppamento piccole regioni (pixel di lavoro)</x:String>
     <x:String x:Key="Vectorize.Resolution">Risoluzione di lavoro (%)</x:String>
     <x:String x:Key="Vectorize.DenoiseHint">0: disattivato. Fino a 3 passaggi bilaterali; bordi forti e alfa sono preservati.</x:String>
@@ -766,7 +766,7 @@ Lavoro utile: {4} × {5} px · superficie occupata: {6:0.##} mm².</x:String>
     <x:String x:Key="Vectorize.GenericHideSourceTip">L’immagine resta nel documento e il file non cambia. Annulla ne ripristina la visibilità.</x:String>
   <x:String x:Key="Vectorize.GenericStructuralNotice">Auto: {0} colori proposti inizialmente → {1} colori strutturali osservati. Le sfumature intermedie dei bordi sono raggruppate; quelle deboli possono andare perse.</x:String>
   <x:String x:Key="Vectorize.GenericEdgeCoverageNotice">Auto: bordo alfa sottile ({0}/{1} pixel), copertura {2}; {3} pixel parziali diventano trasparenti. I dettagli molto tenui possono scomparire. Composizione resta disponibile.</x:String>
-  <x:String x:Key="Vectorize.GenericAdaptiveNotice">Dettaglio Auto: {0} colori iniziali → {1} mantenuti; griglia al {2} %, {3} tentativi. Limite di adattamento su questa griglia: {4} pixel sorgente; le texture fini possono andare perse. Rumore: {5} passaggi di filtro; {7} pixel raggruppati in regioni con meno di {6} pixel, distanza colore massima {8}. Il limite di adattamento riguarda il raster preparato ed esclude queste modifiche.</x:String>
+  <x:String x:Key="Vectorize.GenericAdaptiveNotice">Dettaglio Auto: {0} colori iniziali → {1} mantenuti; griglia al {2} %, {3} tentativi. Limite di adattamento su questa griglia: {4} pixel sorgente; le texture fini possono andare perse. Rumore: {5} passaggi di filtro; {7} pixel raggruppati in regioni con meno di {6} pixel, distanza colore massima {8}. Il limite di adattamento riguarda il reticolo preparato ed esclude queste modifiche.</x:String>
   <x:String x:Key="Vectorize.AdvancedDeviation">Deviazione massima (pixel di lavoro)</x:String>
   <x:String x:Key="Vectorize.GenericDetailRefusedNotice">Auto: alcune proposte di raggruppamento non sono state certificate. Il risultato completo visualizzato conserva più texture e può restare frammentato.</x:String>
 

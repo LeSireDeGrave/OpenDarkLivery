@@ -378,7 +378,7 @@ internal static class RasterVectorization
                 do
                 {
                     token.ThrowIfCancellationRequested();
-                    if(!visited.Add((a,b)))throw new VectorizationException("Contour raster ambigu. Aucun résultat n'a été ajouté.");
+                    if(!visited.Add((a,b)))throw new VectorizationException("Contour de pixels ambigu. Aucun résultat n'a été ajouté.");
                     ring.Add(a);var direction=Direction(a,b);var candidates=next[b];
                     // Right-turn first preserves 4-connected components at diagonal saddle points.
                     var c=candidates.OrderBy(n=>((Direction(b,n)-direction+4)%4) switch {1=>0,0=>1,3=>2,_=>3}).First();

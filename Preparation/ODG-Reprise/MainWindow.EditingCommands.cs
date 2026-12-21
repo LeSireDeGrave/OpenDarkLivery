@@ -78,7 +78,7 @@ public partial class MainWindow
             (_pathNodeEditing != null ? CanDeletePathNodes && _pathNodeEditing.SelectedNodeIds.Count > 0 && CanEditSelection(ShapeEditingLocks.Geometry | ShapeEditingLocks.Dimensions | ShapeEditingLocks.Position) :
                 _selectionService.GetSelectedShapes().Any(s => CanEditShape(s, ShapeEditingLocks.None))));
         ((UiCommand)UiCommands.DuplicateSelection).SetContext(null, () => EditingCommandContext() && _selectionService.GetSelectedShapes().Any(s =>
-            AffineGeometry.Parent(s) is not DynamicArrayShape && DocumentHierarchyLocator.Find(_viewModel!.Document, s) is { IsEffectivelyLocked: false }));
+            AffineGeometry.Parent(s) is not DynamicArrayShape && ShapeEditPolicy.CanCopy(_viewModel!.Document, s)));
         void Add(string id, string label, Action run, Func<bool>? available = null)
         {
             var command = new UiCommand(run, () => EditingCommandContext() && (available?.Invoke() ?? true));

@@ -353,6 +353,7 @@
                 </MenuItem>
                 <MenuItem x:Name="MeasurementMenu" Header="Mesure" />
                 <MenuItem x:Name="MeasurementGridMenu" Header="Magnétisme grille" ToggleType="CheckBox" Click="OnMeasurementGridClick" />
+                <MenuItem x:Name="AxesMenu" Header="Axes de symétrie" />
                 <MenuItem x:Name="ShowGuidesMenuItem" Header="Afficher les guides" ToggleType="CheckBox"
                           IsChecked="True" Click="OnShowGuidesClick" />
                 <MenuItem Header="Verrouiller tous les guides" Click="OnLockAllGuidesClick" />

@@ -405,7 +405,7 @@ Objectafmetingen en coördinaten blijven gelijk. De weergave omvat de tekening, 
     <x:String x:Key="DynamicArray.Help">De instanties delen één bron. Dubbelklik om deze te bewerken; Escape om terug te keren naar de herhaling.</x:String>
     <x:String x:Key="DynamicArray.TooComplex">Deze herhaling zou te complex zijn om correct weer te geven. Verminder het aantal instanties of vereenvoudig de bron.</x:String>
     <x:String x:Key="DynamicArray.Mode">Type</x:String>
-    <x:String x:Key="DynamicArray.Grid">Raster</x:String>
+    <x:String x:Key="DynamicArray.Grid">Rooster</x:String>
     <x:String x:Key="DynamicArray.Circular">Cirkelvormig</x:String>
     <x:String x:Key="DynamicArray.InstanceCount">Aantal instanties</x:String>
     <x:String x:Key="DynamicArray.Radius">Straal</x:String>
@@ -589,7 +589,7 @@ Objectafmetingen en coördinaten blijven gelijk. De weergave omvat de tekening, 
     <x:String x:Key="Vectorize.Resolution">Werkresolutie (%)</x:String>
     <x:String x:Key="Vectorize.DenoiseHint">0: uit. Maximaal 3 bilaterale rondes; sterke randen en alfa blijven behouden.</x:String>
     <x:String x:Key="Vectorize.MergeHint">Alleen kleur. Kleine gebieden samenvoegen met een vergelijkbare buur: gekwantiseerde RGB-afstand ≤ 64 en zwakke rand. Kleine vergelijkbare details kunnen verdwijnen.</x:String>
-    <x:String x:Key="Vectorize.ResolutionHint">100% behoudt het originele raster. Lagere waarden verminderen expliciet het geanalyseerde detail; origineel en documentafmetingen blijven gelijk.</x:String>
+    <x:String x:Key="Vectorize.ResolutionHint">100% behoudt het originele rooster. Lagere waarden verminderen expliciet het geanalyseerde detail; origineel en documentafmetingen blijven gelijk.</x:String>
     <x:String x:Key="Vectorize.WorkingSize">Werk: {0} × {1} pixels ({2}%) · origineel: {3} × {4}.</x:String>
     <x:String x:Key="Vectorize.PreparationStats">{0} samenvoegingen · {1} pixelwijzigingen tijdens filtering.</x:String>
     <x:String x:Key="Vectorize.GroupingLimited">Groepering begrensd door rekenbudget; overige gebieden blijven behouden.</x:String>
@@ -766,7 +766,7 @@ Werkgebied: {4} × {5} px · bezet oppervlak: {6:0.##} mm².</x:String>
     <x:String x:Key="Vectorize.GenericHideSourceTip">De afbeelding blijft in het document en het bestand blijft ongewijzigd. Ongedaan maken herstelt de zichtbaarheid.</x:String>
   <x:String x:Key="Vectorize.GenericStructuralNotice">Auto: eerst {0} voorgestelde kleuren → {1} waargenomen structuurkleuren. Tussenkleuren aan randen worden gegroepeerd; lichte tinten kunnen verloren gaan.</x:String>
   <x:String x:Key="Vectorize.GenericEdgeCoverageNotice">Auto: dunne alfarand ({0}/{1} pixels), dekking {2}; {3} gedeeltelijke pixels worden transparant. Zeer lichte details kunnen verdwijnen. Compositie blijft beschikbaar.</x:String>
-  <x:String x:Key="Vectorize.GenericAdaptiveNotice">Auto-detail: eerst {0} kleuren → {1} behouden; werkraster {2} %, {3} pogingen. Fittinggrens op dit raster: {4} bronpixels; fijne texturen kunnen verloren gaan. Ruis: {5} filterrondes; {7} pixels gegroepeerd in gebieden kleiner dan {6} pixels, maximale kleurafstand {8}. De fittinggrens geldt voor het voorbereide raster, zonder deze wijzigingen.</x:String>
+  <x:String x:Key="Vectorize.GenericAdaptiveNotice">Auto-detail: eerst {0} kleuren → {1} behouden; werkraster {2} %, {3} pogingen. Fittinggrens op dit rooster: {4} bronpixels; fijne texturen kunnen verloren gaan. Ruis: {5} filterrondes; {7} pixels gegroepeerd in gebieden kleiner dan {6} pixels, maximale kleurafstand {8}. De fittinggrens geldt voor het voorbereide rooster, zonder deze wijzigingen.</x:String>
   <x:String x:Key="Vectorize.AdvancedDeviation">Maximale afwijking (werkpixel)</x:String>
   <x:String x:Key="Vectorize.GenericDetailRefusedNotice">Auto: sommige groeperingsvarianten zijn niet gecertificeerd. Het volledig getoonde resultaat behoudt meer textuur en kan gefragmenteerd blijven.</x:String>
 

@@ -49,17 +49,20 @@ public static class PersistenceValidation
         if (data.Guides.Count > ProjectPersistenceLimits.MaxGuides)
             throw ImportDiagnostics.WithKind(new InvalidDataException($"Le projet dépasse la limite de {ProjectPersistenceLimits.MaxGuides} guides."), ImportDiagnosticKind.Limit);
         var guideIds = new HashSet<Guid>();
-        var hasSymmetryAxis = false;
+        var axes = new HashSet<Guid>();
+        var activeAxis = false;
         foreach (var guide in data.Guides)
         {
             if (guide == null || guide.Id == Guid.Empty || !guideIds.Add(guide.Id) ||
-                !Enum.IsDefined(guide.Orientation) || guide.Name?.Length > GeometryConstants.MaxShapeNameLength)
+                !Enum.IsDefined(guide.Orientation) || !double.IsFinite(guide.Angle) || Math.Abs(guide.Angle) > 360 ||
+                guide.IsActive && (activeAxis || guide.Symmetry == null) || guide.Name?.Length > GeometryConstants.MaxShapeNameLength)
                 throw new InvalidDataException("Un guide persistant est invalide.");
             if (guide.Symmetry is { } symmetry)
             {
-                if (hasSymmetryAxis || !Enum.IsDefined(symmetry.SourceSide) || !Enum.IsDefined(symmetry.ContentOrientation))
+                if (!Enum.IsDefined(symmetry.SourceSide) || !Enum.IsDefined(symmetry.ContentOrientation))
                     throw new InvalidDataException("Les paramètres de symétrie des guides sont invalides.");
-                hasSymmetryAxis = true;
+                axes.Add(guide.Id);
+                activeAxis |= guide.IsActive;
             }
             ValidateCoordinate(guide.PositionMm, nameof(guide.PositionMm));
         }
@@ -164,7 +167,9 @@ public static class PersistenceValidation
             !DescendantNodes(n).Any(c => c.Clone != null || c!=n && c.Group?.Array != null)))
             .Select(n => n.Shape?.Id ?? n.Path?.Id ?? n.Text?.Id ?? n.Image?.Geometry?.Id ?? n.VectorMaster?.Geometry?.Id ?? n.Group?.Id ?? Guid.Empty).ToHashSet();
         foreach (var clone in documentNodes.Where(n => n.Clone != null).Select(n => n.Clone!))
-            if (!sources.Contains(clone.SourceId) || clone.Id == clone.SourceId)
+            if (clone.Transform.GuidePlacement?.GuideId is { } id && !axes.Contains(id))
+                throw new InvalidDataException("Axe de symétrie du clone absent.");
+            else if (!sources.Contains(clone.SourceId) || clone.Id == clone.SourceId)
                 throw new InvalidDataException($"La source du clone {clone.Name} est absente ou n’est pas une source racine valide.");
         if (formatVersion >= 20 && data.Layers.Count > 0 && !layerIds.Contains(data.ActiveLayerId))
             throw new InvalidDataException("Le calque actif v20 est invalide.");

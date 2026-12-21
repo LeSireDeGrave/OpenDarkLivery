@@ -262,7 +262,7 @@ internal sealed class XcfArtworkReader(Stream input)
                 entry.Effects.Add(effect);
             }
             if (entry.Effects.Count != 0 && (entry.Group || entry.Hierarchy == 0))
-                entry.Notes.Add("effets GEGL sans calque raster non transposés.");
+                entry.Notes.Add("effets GEGL sans calque de peinture non transposés.");
         }
         if (!entry.Group && entry.Hierarchy == 0) entry.Notes.Add("calque sans pixels exploitables.");
         return entry;
@@ -291,7 +291,7 @@ internal sealed class XcfArtworkReader(Stream input)
                 var plane = new byte[width * height];
                 Decode(Pointer(), width, height, 1, plane, -1);
                 LayeredArtwork.ApplyMask(rgba, entry.Width, entry.Height, plane, width, height, 0, 0, 0, false);
-                entry.Notes.Add("masque raster intégré à la transparence.");
+                entry.Notes.Add("masque de pixels intégré à la transparence.");
             }
             else entry.Notes.Add("masque désactivé, non importé.");
         }

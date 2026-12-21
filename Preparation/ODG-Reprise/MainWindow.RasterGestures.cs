@@ -36,8 +36,8 @@ public partial class MainWindow
 
     private static RasterSymmetry? ActiveRasterSymmetry(Document document, (int Width, int Height) size)
     {
-        var axis = document.Guides.FirstOrDefault(guide => guide.Symmetry?.IsLive == true);
-        if (axis?.Symmetry is not { } settings) return null;
+        var axis = GuideAxes.Current(document.Guides);
+        if (axis?.Symmetry is not { IsLive: true } settings || axis.Orientation == GuideOrientation.Inclined) return null;
         var page = document.PageBounds;
         var position = axis.Orientation == GuideOrientation.Horizontal
             ? (axis.PositionMm - page.MinY) / page.Height * size.Height
@@ -201,7 +201,7 @@ public partial class MainWindow
             }
             if (_pixelSelection is not { } selected || selected.IsEmpty)
             {
-                RasterStatus("Créez une sélection raster, ou choisissez Libre.");
+                RasterStatus("Créez une sélection de pixels, ou choisissez Libre.");
                 return false;
             }
             coverage = selected.Coverage;
@@ -230,12 +230,12 @@ public partial class MainWindow
             ? target : null;
         if (originalLayer is { IsLocked: true } or { IsVisible: false })
         {
-            RasterStatus("Affichez et déverrouillez le calque raster sélectionné.");
+            RasterStatus("Affichez et déverrouillez le calque de peinture sélectionné.");
             return false;
         }
         if (originalLayer == null && _rasterTool is RasterTool.Eraser or RasterTool.Smudge)
         {
-            RasterStatus("Sélectionnez un calque raster contenant de la peinture.");
+            RasterStatus("Sélectionnez un calque de peinture contenant de la peinture.");
             return false;
         }
         _rasterGesture = CreateRasterGesture(document, project, size, originalLayer, coverage,
@@ -254,7 +254,7 @@ public partial class MainWindow
         var settings = originalLayer == null ? new LiveryLayerSettings(layer.Id, Raster: new(size.Width, size.Height)) : project.Settings(layer);
         if (settings.Raster is not { } raster || (raster.Width, raster.Height) != size)
         {
-            RasterStatus("Ce calque raster a une autre résolution. Créez un calque pour la résolution actuelle.");
+            RasterStatus("Ce calque de peinture a une autre résolution. Créez un calque pour la résolution actuelle.");
             return null;
         }
         var tiles = RasterPaintLayers.Read(document, layer.Shapes, size.Width, size.Height);

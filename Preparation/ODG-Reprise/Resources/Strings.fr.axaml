@@ -506,7 +506,7 @@ Les dimensions et coordonnées des objets restent inchangées. La vue sera cadr�
     <x:String x:Key="Boolean.Menu">Booléens</x:String>
     <x:String x:Key="SmartCut.ShapeHint">Sélectionnez exactement deux formes fermées.</x:String>
     <x:String x:Key="SmartCut.Scissors">Ciseaux</x:String>
-    <x:String x:Key="SmartCut.RasterSessionReady">Session raster : {0} tracé(s). Continuez à découper ; Entrée applique tout, Échap annule tout, Retour arrière retire le dernier tracé.</x:String>
+    <x:String x:Key="SmartCut.RasterSessionReady">Session de découpe d’image : {0} tracé(s). Continuez à découper ; Entrée applique tout, Échap annule tout, Retour arrière retire le dernier tracé.</x:String>
     <x:String x:Key="SmartCut.RasterSessionTarget">Cette session concerne une seule image. Terminez-la ou annulez-la avant de découper une autre image.</x:String>
     <x:String x:Key="Image.Title">Image</x:String>
     <x:String x:Key="Image.Crop">Recadrer</x:String>
@@ -566,7 +566,7 @@ Les dimensions et coordonnées des objets restent inchangées. La vue sera cadr�
     <x:String x:Key="Vectorize.AdvancedContract">Résolution 100 % · 5 couleurs imposées · alpha au seuil 128, sans fond · courbes Bézier avec écart maximal de 0,9 pixel source. Filtre, regroupement, lissage, aire et tolérance historiques inactifs.</x:String>
     <x:String x:Key="Vectorize.HistoricalSettingsKept">Les réglages historiques sont conservés ; ils ne sont pas transférés à Advanced.</x:String>
     <x:String x:Key="Vectorize.AdvancedStats">{0} objets · {1} contours · {2} nœuds ODG. {3} primitives Core, dont {4} cubiques.</x:String>
-    <x:String x:Key="Vectorize.AdvancedEvidence">La preuve porte sur le graphe raster calculé. Les Paths ODG restent éditables ; leur projection et leurs modifications ne sont pas certifiées.</x:String>
+    <x:String x:Key="Vectorize.AdvancedEvidence">La preuve porte sur le graphe de pixels calculé. Les Paths ODG restent éditables ; leur projection et leurs modifications ne sont pas certifiées.</x:String>
     <x:String x:Key="Vectorize.Settings">Détection</x:String>
     <x:String x:Key="Vectorize.Threshold">Seuil</x:String>
     <x:String x:Key="Vectorize.Invert">Inverser noir / blanc</x:String>
@@ -595,7 +595,7 @@ Les dimensions et coordonnées des objets restent inchangées. La vue sera cadr�
   <x:String x:Key="Vectorize.EmptyThreshold">Luminance visible {0}…{1}, seuil {2}. Ajustez le seuil ou l’inversion.</x:String>
   <x:String x:Key="Vectorize.EmptyFiltered">Toutes les régions ont été filtrées. Réduisez l’aire minimale des régions.</x:String>
     <x:String x:Key="Vectorize.Preparation">Préparation avancée</x:String>
-    <x:String x:Key="Vectorize.Denoise">Filtrage raster (passes)</x:String>
+    <x:String x:Key="Vectorize.Denoise">Filtrage des pixels (passes)</x:String>
     <x:String x:Key="Vectorize.Merge">Regroupement des petites régions (pixels de travail)</x:String>
     <x:String x:Key="Vectorize.Resolution">Résolution de travail (%)</x:String>
     <x:String x:Key="Vectorize.DenoiseHint">0 : désactivé. Jusqu’à 3 passes bilatérales ; contours à fort contraste et alpha conservés.</x:String>
@@ -771,7 +771,7 @@ Travail utile : {4} × {5} px · surface occupée : {6:0.##} mm².</x:String>
     <x:String x:Key="Vectorize.AdvancedColors">Nombre de couleurs cible</x:String>
     <x:String x:Key="Vectorize.AdvancedDeviation">Déviation maximale (pixel de travail)</x:String>
     <x:String x:Key="Vectorize.PreserveSharpCorners">Préserver les angles nets</x:String>
-    <x:String x:Key="Vectorize.PreserveSharpCornersTip">Profil expérimental Angles préservés /1 : conserve les sommets classés comme angles nets et utilise le même fitting Bézier. L’interprétation du raster peut rester ambiguë ; la déviation et les limites de sécurité restent inchangées.</x:String>
+    <x:String x:Key="Vectorize.PreserveSharpCornersTip">Profil expérimental Angles préservés /1 : conserve les sommets classés comme angles nets et utilise le même fitting Bézier. L’interprétation des pixels peut rester ambiguë ; la déviation et les limites de sécurité restent inchangées.</x:String>
     <x:String x:Key="Vectorize.CornerCertificationFailed">Le profil « Angles préservés /1 » ne peut pas certifier ce contour. Aucun résultat n’a été créé. Vous pouvez décocher « Préserver les angles nets » pour comparer explicitement avec le profil habituel.</x:String>
     <x:String x:Key="Vectorize.CornerBudgetExceeded">La complexité de l’image dépasse le budget du profil « Angles préservés /1 ». Aucun résultat n’a été créé. Vous pouvez décocher « Préserver les angles nets » pour comparer explicitement avec le profil habituel.</x:String>
     <x:String x:Key="Vectorize.AdvancedCoverage">Seuil de couverture alpha</x:String>
@@ -804,7 +804,7 @@ Travail utile : {4} × {5} px · surface occupée : {6:0.##} mm².</x:String>
     <x:String x:Key="Vectorize.GenericHideSourceTip">L’image reste dans le document et son fichier est inchangé. Undo rétablit sa visibilité.</x:String>
   <x:String x:Key="Vectorize.GenericStructuralNotice">Auto : {0} couleurs proposées initialement → {1} couleurs structurelles observées. Les nuances intermédiaires de bord sont regroupées ; des nuances faibles peuvent être perdues.</x:String>
   <x:String x:Key="Vectorize.GenericEdgeCoverageNotice">Auto : alpha de bord fin ({0}/{1} pixels), couverture {2} ; {3} pixels partiels deviennent transparents. Des détails très pâles peuvent disparaître. Composition reste disponible.</x:String>
-  <x:String x:Key="Vectorize.GenericAdaptiveNotice">Détail Auto : {0} couleurs proposées initialement → {1} retenues ; grille à {2} %, {3} tentatives. Borne du fitting sur cette grille : {4} pixels source ; textures fines susceptibles d’être perdues. Bruit : {5} passe(s) de filtrage ; {7} pixels regroupés dans les régions de moins de {6} pixels, écart couleur maximal {8}. La borne du fitting porte sur le raster préparé et exclut ces changements.</x:String>
+  <x:String x:Key="Vectorize.GenericAdaptiveNotice">Détail Auto : {0} couleurs proposées initialement → {1} retenues ; grille à {2} %, {3} tentatives. Borne du fitting sur cette grille : {4} pixels source ; textures fines susceptibles d’être perdues. Bruit : {5} passe(s) de filtrage ; {7} pixels regroupés dans les régions de moins de {6} pixels, écart couleur maximal {8}. La borne du fitting porte sur les pixels préparés et exclut ces changements.</x:String>
   <x:String x:Key="Vectorize.GenericDetailRefusedNotice">Auto : certains regroupements n’ont pas été certifiés. Le résultat complet affiché conserve davantage de texture et peut rester fragmenté.</x:String>
 
     <!-- Contextual operation host -->

@@ -61,11 +61,14 @@ public sealed class ObjectClipboard
         }
         if (copy is TextShape { PathBinding.InternalPath: null } text) TextPathService.Detach(text);
         copy.IsSelected = false; copy.Tag = null;
+        copy.IsLocked = false; copy.EditingLocks = ShapeEditingLocks.None;
     }
     public IReadOnlyList<IShape> Paste(IDocument document, Action<IReadOnlyList<IShape>>? select = null)
     {
         var layer = document.ActiveLayer;
-        if (!HasContent || !ActiveLayerNavigation.IsValidCreationDestination(layer)) return Array.Empty<IShape>();
+        if (!HasContent) return Array.Empty<IShape>();
+        if (!ActiveLayerNavigation.IsValidCreationDestination(document, layer))
+            return ClipboardContent.InsertPrepared(document, _content.Select(DetachedCopy).ToArray(), DocumentAffine.Identity, [], select ?? (_ => { }), "Coller");
         var copies = _content.Select(s => s.Clone()).ToArray();
         var destination=document as Document;
         var before=destination?.GlobalColors;

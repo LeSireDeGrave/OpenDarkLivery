@@ -152,7 +152,7 @@ public partial class MainWindow : Window
         InitializeContourTools();
         InitializeSmartCut();
         InitializeSymmetry();
-        CanvasViewport.GuideSymmetryRequested += guide => _ = ShowGuideDuplication(guide);
+        InitializeAxes();
 
         CanvasViewport.ZoomChanged += OnViewportZoomChanged;
         UpdateZoomText();
@@ -381,14 +381,16 @@ public partial class MainWindow : Window
     private void OnLockAllGuidesClick(object? sender, RoutedEventArgs e)
     {
         if (IsFinalArtworkPreview || _viewModel == null) return;
-        foreach (var guide in _viewModel.Document.Guides) guide.IsLocked = true;
+        var guides = _viewModel.Document.Guides.Where(g => !g.IsLocked).ToArray();
+        if (guides.Length != 0) _viewModel.Document.History.Push(new UndoableAction("Verrouiller les guides",
+            () => Array.ForEach(guides, g => g.IsLocked = false), () => Array.ForEach(guides, g => g.IsLocked = true)));
         CanvasViewport.RefreshViewportDecorations();
     }
 
     private void OnDeleteAllGuidesClick(object? sender, RoutedEventArgs e)
     {
         if (IsFinalArtworkPreview || _viewModel == null) return;
-        _viewModel.Document.Guides.Clear();
+        _ = RemoveAxes(_viewModel.Document, _viewModel.Document.Guides.Where(g => !g.IsLocked).ToArray(), false);
     }
 
     private void OnSnapEnabledClick(object? sender, RoutedEventArgs e)
@@ -746,6 +748,7 @@ public partial class MainWindow : Window
     private async void OnDeleteLayerRequested(object? sender, LayerRequestedEventArgs e)
     {
         if (_objectBrowser == null || _viewModel == null) return;
+        if (e.Layer.IsLocked || e.Layer.Shapes.SelectMany(GroupHierarchy.Nodes).Any(node => node.IsLocked && ShapeEditPolicy.CanCopy(_viewModel.Document, node))) return;
         if (_viewModel.Document.Layers.Count <= 1)
         {
             await ShowMessage("Suppression impossible", "Le document doit conserver au moins un calque."); return;
@@ -1717,7 +1720,7 @@ public partial class MainWindow : Window
 
                 _selectedShapes.Clear();
                 _selectedShapes.AddRange(_selectionService.GetSelectedShapes());
-                if (_selectionService.IsSelected(clickedShape) && (_pendingSingleSelection || CanEditSelection(ShapeEditingLocks.Position)))
+                if (_selectionService.IsSelected(clickedShape) && CanEditSelection(ShapeEditingLocks.Position))
                 {
                     _pendingTransformToggle = toggleTransformMode;
                     _pendingDragShape = clickedShape;
@@ -2132,9 +2135,15 @@ public partial class MainWindow : Window
         var world = new Point(position.X, position.Y);
         var area = new ShapeBounds(world.X-worldTolerance, world.Y-worldTolerance,
             world.X+worldTolerance, world.Y+worldTolerance);
+        IShape? protectedHit = null;
         foreach (var candidate in _pointerLeaves.Query(area).OrderByDescending(entry => entry.Order))
-            if (HitPointerCandidate(candidate.Shape, world, worldTolerance)) return ResolveGroupSelectionTarget(candidate.Shape);
-        return null;
+        {
+            if (!HitPointerCandidate(candidate.Shape, world, worldTolerance)) continue;
+            var target = ResolveGroupSelectionTarget(candidate.Shape);
+            if (_viewModel.Document is not Document { Livery: not null } || !IsEffectivelyLocked(target)) return target;
+            protectedHit ??= target;
+        }
+        return protectedHit;
     }
 
     private IReadOnlyList<IShape> CurrentLevelShapes()
@@ -2604,6 +2613,7 @@ public partial class MainWindow : Window
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && CanvasViewport.PickDestination != null) { CancelAxisPick(); e.Handled = true; return; }
         if (e.Key == Key.Escape && _libraryPlacementDrag != null)
         {
             CancelLibraryPlacementDrag();

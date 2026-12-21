@@ -143,8 +143,8 @@ public partial class MainWindow
 #if ODL_STUDIO_PRODUCT
             if (_studio007 is {} studio && studio.Doc == document)
             {
-                var original = document.Layers.FirstOrDefault(item => item.Shapes.OfType<ImageShape>()
-                    .Any(image => image.IsLocked && image.AvailablePixels?.ContentKey == studio.Car.BaseHash));
+                var image = studio.Car.Original(document);
+                var original = image == null ? null : document.Layers.FirstOrDefault(item => item.Shapes.Contains(image));
                 if (original != null) bottom = Math.Max(bottom, document.Layers.IndexOf(original) + 1);
             }
 #endif

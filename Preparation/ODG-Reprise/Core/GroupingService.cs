@@ -117,7 +117,7 @@ public sealed class GroupingService
     public IShape Duplicate(ILayer layer, IShape source, double offsetX = 10, double offsetY = 10)
     {
         var container = FindContainer(layer, source) ?? throw new InvalidOperationException("L'élément n'appartient pas au calque.");
-        var duplicate = source.Clone();
+        var duplicate = ShapeEditPolicy.UnlockCopy(source.Clone());
         duplicate.IsSelected = false;
         duplicate.Tag = null;
         duplicate.Translate(offsetX, offsetY);

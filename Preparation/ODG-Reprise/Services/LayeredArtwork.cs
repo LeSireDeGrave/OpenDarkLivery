@@ -125,7 +125,7 @@ internal sealed record LayeredArtwork(int Width, int Height, int Entries, string
     {
         var sizes = surfaces.ToArray();
         var total = sizes.Sum();
-        if (total <= 0) throw new InvalidDataException("Le document ne contient aucun calque raster exploitable.");
+        if (total <= 0) throw new InvalidDataException("Le document ne contient aucun calque de peinture exploitable.");
         if (total > MaxPixels || sizes.Length > 128)
             throw new InvalidDataException($"Le document contient {total:N0} pixels de calques, au-delà du budget de 128 images ou 320 Mpx.");
         return RasterMemoryBudget.Reserve(Math.Min(total * 4, MaxCompressedBytes) + sizes.Max() * 8 + RasterMemoryBudget.WorkspaceBytes);

@@ -127,6 +127,9 @@ internal sealed class StudioProfile
         Protection=Guard.CopyRgba();
         timing?.Mark("uvReady");
     }
+    internal ImageShape? Original(Document doc) => doc.Layers.SelectMany(layer => layer.Shapes)
+        .OfType<ImageShape>().FirstOrDefault(image => image.AvailablePixels?.ContentKey == BaseHash);
+
     internal Document Create()
     {
         var doc=new Document{Title=Label+" · Studio 3D"};
@@ -145,6 +148,7 @@ internal sealed class StudioProfile
         doc.Livery=new("studio3d",Key,entryGame,Label,Size,Height,guide.Id,null,guard.Id,false,[],
             new LiveryModel(Mesh,Sha,Personal==null,0,Islands:Personal==null?null:new IslandSettings(Guid.NewGuid())),[],Guide.ContentKey,null,Guard.ContentKey);
         doc.Livery.Validate();
+        ShapeEditPolicy.LockInitialArtwork(doc);
         return doc;
     }
     internal void Validate(Document doc)
@@ -200,7 +204,11 @@ public partial class MainWindow
         if(!IsLiveryPageAligned(doc,p))throw new InvalidDataException("Rétablissez le cadre UV d’origine");
         var links=doc.CaptureLinks()??[];
         var sources=links.SelectMany(x=>new[]{x.Source}.Concat(x.Limits?.Include??[]).Concat(x.Limits?.Exclude??[])).ToHashSet();
-        return CapturePaintScene(doc,p,null,l=>l.Shapes.Where(s=>!sources.Contains(s.Id) && (car.Personal==null || car.CustomBase || export || LayerComposition.RequiresComposition(p) || !(s is ImageShape image && image.IsLocked && image.Pixels.ContentKey==car.BaseHash))),matchWorkingVisibility:!export);
+        if (car.Personal != null && !car.CustomBase && !export && !LayerComposition.RequiresComposition(p) &&
+            car.Original(doc) is { } original && original.DocumentTransform.IsIdentity &&
+            original.RotationDegrees == 0 && original.Clip == null && original.GetWorldBounds().Equals(doc.PageBounds))
+            sources.Add(original.Id);
+        return CapturePaintScene(doc,p,null,l=>l.Shapes.Where(s=>!sources.Contains(s.Id)),matchWorkingVisibility:!export);
     }
 
     private byte[] StudioPixels(Document doc, StudioProfile car,bool export=false)

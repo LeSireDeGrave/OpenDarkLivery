@@ -4,8 +4,8 @@ using System;
 
 namespace OpenDarkLivery.Candidate.Core;
 
-public enum GuideOrientation { Horizontal, Vertical }
-public enum SymmetryContentOrientation { Preserve, Mirror, Rotate180 }
+public enum GuideOrientation { Horizontal, Vertical, Inclined }
+public enum SymmetryContentOrientation { Preserve, Mirror, Rotate180, Readable, SameOrientation }
 public enum SymmetrySourceSide { Negative, Positive }
 
 public sealed record GuideSymmetry(
@@ -30,7 +30,42 @@ public sealed class WorkspaceGuide
     }
 
     public Guid Id { get; }
-    public GuideOrientation Orientation { get; }
+    public GuideOrientation Orientation { get; private set; }
+    public double Angle { get; private set; }
+    private bool _active;
+    public bool IsActive
+    {
+        get => _active;
+        internal set { if (_active == value) return; _active = value; Changed?.Invoke(this, EventArgs.Empty); }
+    }
+
+    internal void SetGeometry(GuideOrientation orientation, double position, double angle)
+    {
+        if (!Enum.IsDefined(orientation) || !double.IsFinite(angle) || Math.Abs(angle) > 360 ||
+            !double.IsFinite(position) || Math.Abs(position) > GeometryConstants.MaxCoordinate)
+            throw new ArgumentOutOfRangeException(nameof(position));
+        Orientation = orientation;
+        Angle = orientation == GuideOrientation.Inclined ? angle : 0;
+        _positionMm = position;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    internal ReflectionAxis Line => Geometry(Orientation, PositionMm, Angle);
+    internal static ReflectionAxis Geometry(GuideOrientation direction, double position, double angle)
+    {
+        if (direction == GuideOrientation.Vertical) return ReflectionAxis.Vertical(position);
+        if (direction == GuideOrientation.Horizontal) return ReflectionAxis.Horizontal(position);
+        var r = angle * Math.PI / 180;
+        var (sin, cos) = Math.SinCos(r);
+        return new(new(-position * sin, position * cos), new(cos, sin));
+    }
+
+    internal double Coordinate(double x, double y) => Orientation switch
+    {
+        GuideOrientation.Horizontal => y,
+        GuideOrientation.Vertical => x,
+        _ => PositionMm + Line.SignedDistance(new(x, y))
+    };
     public string? Name
     {
         get => _name;
@@ -41,7 +76,7 @@ public sealed class WorkspaceGuide
         get => _symmetry;
         set { if (_symmetry == value) return; _symmetry = value; Changed?.Invoke(this, EventArgs.Empty); }
     }
-    public string DisplayName => Name ?? (Orientation == GuideOrientation.Horizontal ? "Guide horizontal" : "Guide vertical");
+    public string DisplayName => Name ?? (Symmetry != null ? "Axe" : Orientation == GuideOrientation.Horizontal ? "Guide horizontal" : "Guide vertical");
     public double PositionMm
     {
         get => _positionMm;

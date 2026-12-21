@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
-using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Media;
 using OpenDarkLivery.Candidate.Core;
@@ -9,21 +8,20 @@ namespace OpenDarkLivery.Candidate;
 public partial class MainWindow
 {
     private Canvas? _axisDistance;
-    private WorkspaceGuide? PositioningAxis()=>CanvasViewport.AreGuidesVisible && _areSmartGuidesEnabled
-        ? _viewModel?.Document.Guides.FirstOrDefault(g=>g.IsVisible && g.Symmetry!=null) : null;
+    private WorkspaceGuide? PositioningAxis()=>CanvasViewport.AreGuidesVisible && _areSmartGuidesEnabled &&
+        _viewModel != null && GuideAxes.Current(_viewModel.Document.Guides) is { IsVisible: true } g ? g : null;
 
     internal static (double dx,double dy)? OppositeCenter(WorkspaceGuide guide,ShapeBounds box,ShapeBounds[] targets)
     {
-        bool horizontal=guide.Orientation==GuideOrientation.Horizontal;
-        double pos=guide.PositionMm;
+        var line=guide.Line;
         double best=double.PositiveInfinity;
         (double,double)? result=null;
         foreach(var target in targets)
         {
-            double x=target.CenterX,y=target.CenterY;
-            if(horizontal ? (y-pos)*(box.CenterY-pos)>=0 : (x-pos)*(box.CenterX-pos)>=0)continue;
-            if(horizontal)y=2*pos-y;else x=2*pos-x;
-            double dx=x-box.CenterX,dy=y-box.CenterY;
+            var point = new Point(target.CenterX, target.CenterY);
+            if (line.SignedDistance(point) * line.SignedDistance(new(box.CenterX, box.CenterY)) >= 0) continue;
+            var reflected = line.Reflect(point);
+            double dx=reflected.X-box.CenterX,dy=reflected.Y-box.CenterY;
             double error=dx*dx+dy*dy;
             if(error<best){best=error;result=(dx,dy);}
         }
@@ -40,10 +38,10 @@ public partial class MainWindow
             _axisDistance=new Canvas{IsHitTestVisible=false,ZIndex=50,ClipToBounds=true};
             host.Children.Add(_axisDistance);
         }
-        bool horizontal=axis.Orientation==GuideOrientation.Horizontal;
+        var projected=axis.Line.Project(new(box.CenterX,box.CenterY));
         var v=CanvasViewport.ViewportState;
         var c=v.WorldToScreen(new(box.CenterX,box.CenterY));
-        var foot=v.WorldToScreen(new(horizontal?box.CenterX:axis.PositionMm,horizontal?axis.PositionMm:box.CenterY));
+        var foot=v.WorldToScreen(new(projected.X,projected.Y));
         void Line(Avalonia.Point a,Avalonia.Point b)=>_axisDistance.Children.Add(new Avalonia.Controls.Shapes.Line{
             StartPoint=a,EndPoint=b,Stroke=Brushes.DeepSkyBlue,StrokeThickness=1.5});
         void Cross(Avalonia.Point p)
@@ -54,7 +52,7 @@ public partial class MainWindow
         double sx=doc.Livery==null?1:doc.Livery.Width/doc.PageBounds.Width;
         double sy=doc.Livery==null?1:doc.Livery.Height/doc.PageBounds.Height;
         string unit=doc.Livery==null?"mm":"px";
-        var distance=Math.Abs(axis.PositionMm-(horizontal?box.CenterY:box.CenterX))*(horizontal?sy:sx);
+        var distance=Math.Sqrt(Math.Pow((projected.X-box.CenterX)*sx,2)+Math.Pow((projected.Y-box.CenterY)*sy,2));
         var text=$"Axe  {distance:0.##} {unit}";
         if(OppositeCenter(axis,box,_smartGuideTargetBounds) is { } offset)
         {

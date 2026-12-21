@@ -53,7 +53,7 @@ public partial class MainWindow
         var title = WorkshopHeading(layer.Name, 15);
         title.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(nameof(ILayer.Name)) { Source = layer });
         body.Children.Add(title);
-        body.Children.Add(WorkshopSecondary(project?.IsRasterLayer(layer.Id) == true ? "Peinture raster" : ArtworkLayerRoles.Label(role)));
+        body.Children.Add(WorkshopSecondary(project?.IsRasterLayer(layer.Id) == true ? "Peinture" : ArtworkLayerRoles.Label(role)));
         Control? exportOptions = null;
         if (role is ArtworkLayerRole.Decoration or ArtworkLayerRole.BasePaint && project?.IsVariantLayer(layer.Id) != true
             && project?.IsStudioChannel(layer.Id) != true)
@@ -106,12 +106,12 @@ public partial class MainWindow
         {
             _studioRasterBlend = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch,
                 ItemsSource = new[] { "Normal", "Multiplier", "Écran", "Superposition", "Assombrir", "Éclaircir", "Lumière douce", "Lumière dure", "Addition", "Soustraction", "Différence", "Exclusion", "Teinte", "Saturation", "Couleur", "Luminosité" } };
-            Avalonia.Automation.AutomationProperties.SetName(_studioRasterBlend, "Mode de fusion raster");
+            Avalonia.Automation.AutomationProperties.SetName(_studioRasterBlend, "Mode de fusion de la peinture");
             _studioRasterBlend.SelectionChanged += (_, _) =>
             {
                 if (!_refreshingStudioLayer && !layer.IsLocked && _studioRasterBlend?.SelectedIndex is >= 0
                     && document.Livery is { } current && current.Settings(layer) is { Raster: { } raster } settings)
-                    UpdateSettings(current, settings with { Raster = raster with { Blend = (RasterBlend)_studioRasterBlend.SelectedIndex } }, "Fusion du calque raster");
+                    UpdateSettings(current, settings with { Raster = raster with { Blend = (RasterBlend)_studioRasterBlend.SelectedIndex } }, "Fusion du calque de peinture");
             };
             body.Children.Add(WorkshopSecondary("Mode de fusion"));
             body.Children.Add(_studioRasterBlend);

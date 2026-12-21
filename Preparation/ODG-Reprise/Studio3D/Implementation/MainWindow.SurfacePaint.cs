@@ -49,7 +49,7 @@ public partial class MainWindow
             Spacing = 6, Children = { enabled, mode, sizeMode, symmetry, resetPieces, detail }
         });
         actions.Children.Add(paintMenu);
-        ToolTip.SetTip(paintMenu, "Utilise les outils et réglages raster de l’atelier. Maj ajoute une pièce, Alt la retire.");
+        ToolTip.SetTip(paintMenu, "Utilise les outils et réglages de peinture de l’atelier. Maj ajoute une pièce, Alt la retire.");
         if (enabled.IsChecked == true) view.WarmSurfacePicking();
         void DescribePieces() => detail.Text = $"{pieces.Count} pièce(s) sélectionnée(s) · Maj + clic ajoute, Alt + clic retire.";
         void Status(string text) { RasterStatus(text); message.Text = text; }
@@ -59,7 +59,7 @@ public partial class MainWindow
             if (_surfacePaintEnabled) { view.WarmSurfacePicking(); paintMenu.Flyout?.Hide(); }
             else { _cancelSurfaceStroke?.Invoke(); view.SetSurfaceOutline([]); }
             UpdateShellContext();
-            Status(_surfacePaintEnabled ? "Carrosserie · choisissez un outil raster pour peindre." : "Navigation et sélection 3D.");
+            Status(_surfacePaintEnabled ? "Carrosserie · choisissez un outil de peinture pour peindre." : "Navigation et sélection 3D.");
         };
         symmetry.IsCheckedChanged += (_, _) =>
         {

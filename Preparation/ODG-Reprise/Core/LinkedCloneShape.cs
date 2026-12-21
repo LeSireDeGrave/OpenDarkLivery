@@ -54,8 +54,12 @@ internal sealed class ClonePivotConverter : JsonConverter<Point>
 public sealed class LinkedCloneShape : IShape
 {
     private Func<Guid, IShape?> _resolve;
-    internal void AttachDocument(IDocument document) => _resolve = id =>
-        System.Linq.Enumerable.FirstOrDefault(LinkedCloneService.Nodes(document), s => s.Id == id);
+    private Document? _document;
+    internal void AttachDocument(IDocument document)
+    {
+        _document = document as Document;
+        _resolve = id => System.Linq.Enumerable.FirstOrDefault(LinkedCloneService.Nodes(document), s => s.Id == id);
+    }
     private CloneTransform _transform;
     private IShapeStateSnapshot? _sourceState;
     private CloneTransform? _renderTransform;
@@ -222,7 +226,7 @@ public sealed class LinkedCloneShape : IShape
                 DocumentAffine.Around(center, DocumentAffine.Rotation(Transform.Rotation) *
                     DocumentAffine.Scale(Transform.ScaleX, Transform.ScaleY * (Transform.FlipY ? -1 : 1)));
             var outer = parent * DocumentTransform * parent.Inverse();
-            var projection = outer * adjustment * mapping * AffineGeometry.EffectiveTransform(source);
+            var projection = outer * adjustment * guidePlacement.Project(source, _rendered, bounds, _document);
             _rendered.DocumentTransform = projection;
             if (Transform.GuideDimensions != null || Transform.Rotation != 0 ||
                 Transform.ScaleX != 1 || Transform.ScaleY != 1 || Transform.FlipY)
@@ -306,7 +310,7 @@ public sealed class LinkedCloneShape : IShape
         else throw new InvalidOperationException("Source de clone non matérialisable.");
         var result = mapper.FromData(data);
         if (result is ITextShape target && shape is ITextShape original)
-            target.UpdateRenderMetrics(original.Width / original.ScaleX, original.Height / original.ScaleY, original.RenderedFontFamilyName, original.IsFontAvailable);
+            target.UpdateRenderMetrics(original.Width / original.ScaleX, original.Height / original.ScaleY, original.RenderedFontFamilyName, original.IsFontAvailable, original.RenderBounds.VisualBounds);
         return result;
     }
 
@@ -317,6 +321,7 @@ public sealed class LinkedCloneShape : IShape
     public IShape IndependentCopy(bool preserveId = false)
     {
         var copy = CopyProjection(Materialize(), preserveId ? Id : Guid.NewGuid());
+        ShapeEditPolicy.UnlockCopy(copy);
         copy.Name = Name; copy.IsVisible = IsVisible; copy.IsLocked = IsLocked; copy.EditingLocks = EditingLocks;
         copy.IsFlattened = IsFlattened; return copy;
     }

@@ -81,6 +81,10 @@ public sealed class WorkspaceGuideData
 {
     public Guid Id { get; set; }
     public GuideOrientation Orientation { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double Angle { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsActive { get; set; }
     public double PositionMm { get; set; }
     public bool IsLocked { get; set; }
     public bool IsVisible { get; set; } = true;
@@ -91,14 +95,19 @@ public sealed class WorkspaceGuideData
 
     internal static WorkspaceGuideData FromGuide(WorkspaceGuide guide) => new()
     {
-        Id = guide.Id, Orientation = guide.Orientation, PositionMm = guide.PositionMm,
+        Id = guide.Id, Angle = guide.Angle, IsActive = guide.IsActive, Orientation = guide.Orientation, PositionMm = guide.PositionMm,
         IsLocked = guide.IsLocked, IsVisible = guide.IsVisible, Name = guide.Name, Symmetry = guide.Symmetry
     };
 
-    internal WorkspaceGuide ToGuide() => new(Orientation, PositionMm, Id)
+    internal WorkspaceGuide ToGuide()
     {
-        IsLocked = IsLocked, IsVisible = IsVisible, Name = Name, Symmetry = Symmetry
-    };
+        var guide = new WorkspaceGuide(Orientation, PositionMm, Id)
+        {
+            IsLocked = IsLocked, IsVisible = IsVisible, Name = Name, Symmetry = Symmetry, IsActive = IsActive
+        };
+        guide.SetGeometry(Orientation, PositionMm, Angle);
+        return guide;
+    }
 }
 
 /// <summary>

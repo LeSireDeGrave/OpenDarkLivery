@@ -120,7 +120,7 @@ internal static class ImageShapeMapper
             }
             var shape=data.Link is { } reference ? ImageShape.Missing(reference,g.Id,g.Name) : new ImageShape(pixels!,new(0,0),g.Id,g.Name);
             shape.IsVisible=g.IsVisible;shape.IsLocked=g.IsLocked;
-            if(data.SourceFormat is {} format&&!RasterImporter.Supports(format))throw new ArgumentException("Format source raster invalide.");
+            if(data.SourceFormat is {} format&&!RasterImporter.Supports(format))throw new ArgumentException("Format de l’image source invalide.");
             shape.DdsOriginal=data.DdsOriginal;
             shape.SetSourceMetadata(data.SourceName,data.SourceFormat);
             if (data.ArtworkBlend is { Length: > 16 }) throw new ArgumentException("Identifiant de fusion invalide.");

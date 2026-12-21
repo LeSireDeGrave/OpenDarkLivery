@@ -201,9 +201,9 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
     public ILayer DuplicateLayer(ILayer source)
     {
         var copy = new Layer($"{source.Name} copie", source.Color)
-        { Fill = (source as Layer)?.Fill, IsVisible = source.IsVisible, IsLocked = source.IsLocked,
+        { Fill = (source as Layer)?.Fill, IsVisible = source.IsVisible,
             ExportVisibility = source.ExportVisibility, BrowserFolder = source.BrowserFolder };
-        foreach (var shape in source.Shapes) copy.AddShape(shape.Clone());
+        foreach (var shape in source.Shapes) copy.AddShape(ShapeEditPolicy.UnlockCopy(shape.Clone()));
         TextPathService.RemapCopies(source.Shapes.Zip(copy.Shapes).Select(pair => (pair.First, pair.Second)));
         var previousActive = _document.ActiveLayerId; var index = _document.Layers.IndexOf(source) + 1;
         _document.AddLayer(copy); _document.MoveLayer(copy, index); SetActiveLayer(copy);
@@ -605,7 +605,7 @@ public sealed class ObjectBrowserLayerRowViewModel : ObjectBrowserRowViewModel
     private bool CanMove(int direction) => _document != null
         && _document.Layers.IndexOf(Layer) + direction is var index && index >= 0 && index < _document.Layers.Count;
     public string RoleText => _document is Document document && (document.LayeredSource != null || document.Livery != null)
-        ? document.Livery?.IsRasterLayer(Layer.Id) == true ? "Peinture raster" : ArtworkLayerRoles.Label(ArtworkLayerRoles.ForLayer(document, Layer)) : "";
+        ? document.Livery?.IsRasterLayer(Layer.Id) == true ? "Peinture" : ArtworkLayerRoles.Label(ArtworkLayerRoles.ForLayer(document, Layer)) : "";
     public bool HasRole => RoleText.Length != 0;
     public Avalonia.Media.IBrush DropTargetBackground => _isDropTarget
         ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(55, 78, 141, 214))
@@ -650,8 +650,8 @@ public sealed class ObjectBrowserShapeRowViewModel : ObjectBrowserRowViewModel
     public string ArtworkType => _document is Document { LayeredSource: not null }
         ? Shape switch
         {
-            ImageShape { ArtworkMaskBaked: true } => "Raster · masque intégré · texte non éditable",
-            ImageShape => "Raster · texte non éditable",
+            ImageShape { ArtworkMaskBaked: true } => "Image · masque intégré · texte non éditable",
+            ImageShape => "Image · texte non éditable",
             IGroupShape { Children.Count: 0 } => "Aucun contenu compatible",
             IGroupShape => "Groupe",
             _ => "Vecteur éditable"

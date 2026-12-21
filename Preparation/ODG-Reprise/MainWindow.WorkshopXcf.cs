@@ -39,7 +39,7 @@ public partial class MainWindow
         {
             ItemsSource = candidates,
             SelectedItem = candidates.FirstOrDefault(XcfWorkshopTemplate.IsGuide),
-            PlaceholderText = "Choisir le calque raster du guide UV",
+            PlaceholderText = "Choisir le calque de peinture du guide UV",
             ItemTemplate = new FuncDataTemplate<ArtworkLayer>((layer, _) => LiveryLabel(layer?.Name ?? ""))
         };
         panel.Children.Add(guide);

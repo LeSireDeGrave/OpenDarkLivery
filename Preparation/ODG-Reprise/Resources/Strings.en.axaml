@@ -506,7 +506,7 @@ Object dimensions and coordinates stay unchanged. The view will fit the drawing,
     <x:String x:Key="Boolean.Menu">Booleans</x:String>
     <x:String x:Key="SmartCut.ShapeHint">Select exactly two closed shapes.</x:String>
     <x:String x:Key="SmartCut.Scissors">Scissors</x:String>
-    <x:String x:Key="SmartCut.RasterSessionReady">Raster session: {0} stroke(s). Keep cutting; Enter applies all, Escape cancels all, Backspace removes the last stroke.</x:String>
+    <x:String x:Key="SmartCut.RasterSessionReady">Image session: {0} stroke(s). Keep cutting; Enter applies all, Escape cancels all, Backspace removes the last stroke.</x:String>
     <x:String x:Key="SmartCut.RasterSessionTarget">This session uses one image. Finish or cancel it before cutting another image.</x:String>
     <x:String x:Key="Image.Title">Image</x:String>
     <x:String x:Key="Image.Crop">Crop</x:String>
@@ -566,7 +566,7 @@ Object dimensions and coordinates stay unchanged. The view will fit the drawing,
     <x:String x:Key="Vectorize.AdvancedContract">100% resolution · 5 imposed colors · alpha threshold 128, no background · Bézier curves with a maximum deviation of 0.9 source pixel. Historical filter, grouping, smoothing, area and tolerance are inactive.</x:String>
     <x:String x:Key="Vectorize.HistoricalSettingsKept">Historical settings are preserved; they are not transferred to Advanced.</x:String>
     <x:String x:Key="Vectorize.AdvancedStats">{0} objects · {1} contours · {2} ODG nodes. {3} Core primitives, including {4} cubics.</x:String>
-    <x:String x:Key="Vectorize.AdvancedEvidence">The proof covers the calculated raster graph. ODG Paths remain editable; their projection and edits are not certified.</x:String>
+    <x:String x:Key="Vectorize.AdvancedEvidence">The proof covers the calculated pixel graph. ODG Paths remain editable; their projection and edits are not certified.</x:String>
     <x:String x:Key="Vectorize.Settings">Detection</x:String>
     <x:String x:Key="Vectorize.Threshold">Threshold</x:String>
     <x:String x:Key="Vectorize.Invert">Invert black / white</x:String>
@@ -595,7 +595,7 @@ Object dimensions and coordinates stay unchanged. The view will fit the drawing,
   <x:String x:Key="Vectorize.EmptyThreshold">Visible luminance {0}…{1}, threshold {2}. Adjust the threshold or inversion.</x:String>
   <x:String x:Key="Vectorize.EmptyFiltered">All regions were filtered. Reduce the minimum region area.</x:String>
     <x:String x:Key="Vectorize.Preparation">Advanced preparation</x:String>
-    <x:String x:Key="Vectorize.Denoise">Raster filtering (passes)</x:String>
+    <x:String x:Key="Vectorize.Denoise">Pixel filtering (passes)</x:String>
     <x:String x:Key="Vectorize.Merge">Small region grouping (working pixels)</x:String>
     <x:String x:Key="Vectorize.Resolution">Working resolution (%)</x:String>
     <x:String x:Key="Vectorize.DenoiseHint">0: disabled. Up to 3 bilateral passes; strong edges and alpha are preserved.</x:String>
@@ -771,7 +771,7 @@ Useful work: {4} × {5} px · occupied area: {6:0.##} mm².</x:String>
     <x:String x:Key="Vectorize.AdvancedColors">Target color count</x:String>
     <x:String x:Key="Vectorize.AdvancedDeviation">Maximum deviation (working pixel)</x:String>
     <x:String x:Key="Vectorize.PreserveSharpCorners">Preserve sharp corners</x:String>
-    <x:String x:Key="Vectorize.PreserveSharpCornersTip">Experimental Corner preserving /1 profile: retains vertices classified as sharp corners using the same Bézier fitter. Raster interpretation can remain ambiguous; deviation and safety limits are unchanged.</x:String>
+    <x:String x:Key="Vectorize.PreserveSharpCornersTip">Experimental Corner preserving /1 profile: retains vertices classified as sharp corners using the same Bézier fitter. Pixel interpretation can remain ambiguous; deviation and safety limits are unchanged.</x:String>
     <x:String x:Key="Vectorize.CornerCertificationFailed">The Corner preserving /1 profile cannot certify this contour. No result was created. You can uncheck Preserve sharp corners to explicitly compare with the usual profile.</x:String>
     <x:String x:Key="Vectorize.CornerBudgetExceeded">The image complexity exceeds the Corner preserving /1 profile budget. No result was created. You can uncheck Preserve sharp corners to explicitly compare with the usual profile.</x:String>
     <x:String x:Key="Vectorize.AdvancedCoverage">Alpha coverage threshold</x:String>
@@ -804,7 +804,7 @@ Useful work: {4} × {5} px · occupied area: {6:0.##} mm².</x:String>
     <x:String x:Key="Vectorize.GenericHideSourceTip">The image stays in the document and its file is unchanged. Undo restores its visibility.</x:String>
   <x:String x:Key="Vectorize.GenericStructuralNotice">Auto: {0} initially proposed colors → {1} observed structural colors. Intermediate edge shades are grouped; faint shades may be lost.</x:String>
   <x:String x:Key="Vectorize.GenericEdgeCoverageNotice">Auto: thin alpha fringe ({0}/{1} pixels), coverage {2}; {3} partial pixels become transparent. Very faint details may disappear. Composition remains available.</x:String>
-  <x:String x:Key="Vectorize.GenericAdaptiveNotice">Auto detail: {0} initially proposed colors → {1} retained; {2}% working grid, {3} attempts. Fitting bound on this grid: {4} source pixels; fine textures may be lost. Noise: {5} filter pass(es); {7} pixels grouped in regions smaller than {6} pixels, maximum color distance {8}. The fitting bound applies to the prepared raster and excludes these changes.</x:String>
+  <x:String x:Key="Vectorize.GenericAdaptiveNotice">Auto detail: {0} initially proposed colors → {1} retained; {2}% working grid, {3} attempts. Fitting bound on this grid: {4} source pixels; fine textures may be lost. Noise: {5} filter pass(es); {7} pixels grouped in regions smaller than {6} pixels, maximum color distance {8}. The fitting bound applies to the prepared image and excludes these changes.</x:String>
   <x:String x:Key="Vectorize.GenericDetailRefusedNotice">Auto: some grouping candidates were not certified. The complete displayed result retains more texture and may remain fragmented.</x:String>
 
     <!-- Contextual operation host -->
