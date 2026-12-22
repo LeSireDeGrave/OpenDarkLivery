@@ -39,8 +39,9 @@ public partial class MainWindow
         ShowPilotCanvas();
     }
 
-    private static IShape? PilotHit(Document d, LiveryVariant pilot, Point at)
+    private static IShape? PilotHit(Document d, LiveryVariant pilot, Point at, double tolerance, out ShapeBounds bounds)
     {
+        bounds=default;
         var p = d.Livery!;
         var projection = new VariantProjection(pilot.Changes ?? [],pilot.Composition);
         using var scope = new DocumentHierarchyReadScope();
@@ -50,14 +51,29 @@ public partial class MainWindow
             foreach (var root in layer.Shapes.Reverse())
             {
                 if (ArtworkLayerRoles.ForShape(d,layer,root) != ArtworkLayerRole.Decoration) continue;
+                ShapeBounds? textBounds=null;
                 bool Hit(IShape node)
                 {
                     if (!projection.Visible(node)) return false;
                     if (node is IGroupShape group and not DynamicArrayShape) return group.Children.Any(Hit);
-                    var local = projection.Transform(node).Inverse().Apply(at);
-                    return ShapeHitTester.HitTest(node,local,d.PageBounds.Width / 800);
+                    var transform=projection.Transform(node);
+                    if(node is ITextShape)
+                    {
+                        var copy=(ITextShape)node.Clone();
+                        projection.Style(node,copy);
+                        copy.DocumentTransform=transform*AffineGeometry.EffectiveTransform(node);
+                        var text=ResolveVariantText(copy,pilot);
+                        MeasureTextRenderBounds(text);
+                        if(!ShapeHitTester.HitTest(text,at,tolerance))return false;
+                        if(node==root)textBounds=text.GetWorldBounds();
+                        return true;
+                    }
+                    var inverse=transform.Inverse();
+                    return ShapeHitTester.HitTest(node,inverse.Apply(at),tolerance*inverse.MaxScale);
                 }
-                if (Hit(root)) return root;
+                if (!Hit(root)) continue;
+                bounds=textBounds??AffineGeometry.TransformBounds(root.GetWorldBounds(),projection.Transform(root));
+                return root;
             }
         }
         return null;
@@ -172,10 +188,12 @@ public partial class MainWindow
         {
             if (!e.GetCurrentPoint(surface).Properties.IsLeftButtonPressed) return;
             start = At(e);
-            target = PilotHit(d,pilot,start);
+            var scale=Math.Min(frame.Bounds.Width/page.Width,frame.Bounds.Height/page.Height);
+            if(scale<=0)return;
+            target = PilotHit(d,pilot,start,EditingInteractionMetrics.ScreenHitTolerancePx/scale,out bounds);
             if (target == null) return;
-            var matrix = new VariantProjection(pilot.Changes ?? [],pilot.Composition).Transform(target);
-            bounds = AffineGeometry.TransformBounds(target.GetWorldBounds(),matrix);
+            var operation=mode.SelectedIndex switch{1=>ShapeEditingLocks.Dimensions,2=>ShapeEditingLocks.Rotation,_=>ShapeEditingLocks.Position};
+            if(!ShapeEditPolicy.CanEdit(d,target,operation)){target=null;return;}
             Canvas.SetLeft(outline,bounds.MinX-page.MinX);
             Canvas.SetTop(outline,bounds.MinY-page.MinY);
             outline.Width = bounds.Width;

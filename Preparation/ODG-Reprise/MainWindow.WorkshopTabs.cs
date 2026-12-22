@@ -259,6 +259,7 @@ public partial class MainWindow
         if (old == page) { page.RevealTab(); return; }
         if (!_workshops.Pages.Contains(page) || page._closingDocument) return;
         _workshops.Active = page;
+        page._reloadCrew?.Invoke();
         if (old != null)
         {
             old.CanvasViewport.SuspendTabCamera();

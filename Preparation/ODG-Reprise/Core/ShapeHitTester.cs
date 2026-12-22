@@ -49,7 +49,9 @@ public static class ShapeHitTester
         if (shape is IGroupShape group) return group.Children.Any(child => child.IsVisible && HitTest(child, worldPoint, worldTolerance));
         if (shape is LinkedCloneShape clone) return HitTest(clone.Materialize(), worldPoint, worldTolerance);
         var m=AffineGeometry.EffectiveTransform(shape);
-        if(m.IsIdentity)return HitTestNative(shape,worldPoint,worldTolerance);
+        // Straight text places the actual outlines in world space before applying
+        // the screen tolerance. Inverting by MaxScale would stretch that tolerance.
+        if(m.IsIdentity || shape is TextShape { PathBinding: null })return HitTestNative(shape,worldPoint,worldTolerance);
         if(!m.TryInverse(out var inverse))return false;
         return HitTestNative(shape,inverse.Apply(worldPoint),worldTolerance*inverse.MaxScale);
     }
@@ -135,7 +137,7 @@ public static class ShapeHitTester
         if(shape is IGroupShape group)return group.Children.Where(c=>c.IsVisible).Select(c=>DistanceTo(c,position)).DefaultIfEmpty(double.PositiveInfinity).Min();
         if(shape is LinkedCloneShape clone)return DistanceTo(clone.Materialize(),position);
         var m=AffineGeometry.EffectiveTransform(shape);
-        if(m.IsIdentity)return DistanceToNative(shape,position);
+        if(m.IsIdentity || shape is TextShape { PathBinding: null })return DistanceToNative(shape,position);
         return m.TryInverse(out var inverse)?DistanceToNative(shape,inverse.Apply(position))/inverse.MaxScale:double.PositiveInfinity;
     }
     private static double DistanceToNative(IShape shape, Point position)

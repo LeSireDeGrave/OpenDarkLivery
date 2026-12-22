@@ -23,6 +23,7 @@ internal sealed class TextPathLayout : IDisposable
     public Geometry HighlightGeometry { get; }
     public Rect VisualBounds { get; }
     public bool Overflows { get; }
+    public double AdvanceMm { get; }
     public TextPathGeometry Support { get; }
     public TextPathFrame Anchor { get; }
     private readonly Func<double, double, Avalonia.Point> _map;
@@ -47,6 +48,7 @@ internal sealed class TextPathLayout : IDisposable
         var metrics = TextReferenceMetrics.Measure(_layout, typeface, size, default,
             new Size(_layout.WidthIncludingTrailingWhitespace, _layout.Height), unplaced);
         var width = line.WidthIncludingTrailingWhitespace * text.ScaleX;
+        AdvanceMm = Math.Abs(width);
         var anchorFraction = binding.Alignment switch { TextPathAlignment.Center => .5, TextPathAlignment.End => 1, _ => 0 };
         var direction = (support.IsClosed && support.SignedArea < 0 ? -1 : 1) * (binding.Reversed ? -1 : 1);
         var start = binding.PositionMm - direction * width * anchorFraction;

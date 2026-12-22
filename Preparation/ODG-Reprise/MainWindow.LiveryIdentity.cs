@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Linq;
 using System.Diagnostics;
 using System.IO;
 using Avalonia;
@@ -54,6 +55,18 @@ public partial class MainWindow
         var author=Field("Auteur",old?.Author);
         var team=Field("Équipe",old?.Team);
         var number=Field("Numéro de course",old?.Number,12);
+        body.Children.Insert(2,CrewButton("Pilotes et équipes",()=>OpenCrewBook(dialog,
+            useTeam:t=>team.Text=t?.Name??"",
+            useCar:v=>{team.Text=CrewIdentity.Expand("{equipe}",v);number.Text=v.Number;},
+            draft:()=>project with{Identity=new LiveryIdentity(1,name.Text??"",author.Text??"",team.Text??"",number.Text??"","","",null)})));
+        if((ActivePilot(document)??project.Variants.FirstOrDefault()) is {} pilot)
+        {
+            body.Children.Add(WorkshopSecondary("Équipage · "+string.Join(" / ",CrewIdentity.From(pilot).Members.Select(m=>m.Display))));
+            body.Children.Add(CrewButton("Reprendre l’équipe et le numéro de "+pilot.Name,()=>{
+                team.Text=CrewIdentity.Expand("{equipe}",pilot);
+                number.Text=pilot.Number;
+            }));
+        }
         var description=Field("Description",old?.Description,1024);
         var release=Field("Version de la livrée",old?.Release,32);
         var thumbnail=old?.Thumbnail;

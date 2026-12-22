@@ -119,6 +119,7 @@ internal sealed class ImageShape : ShapeBase
     internal LinkedImageSource? Link { get; private set; }
     internal Persistence.OdlAttachment? DdsOriginal { get; set; }
     internal string? ReferencePath { get; set; }
+    internal int CrewFlag { get; set; }
     internal string? SourceName { get; private set; }
     internal DocumentFormat? SourceFormat { get; private set; }
     internal string? ArtworkBlend { get; set; }
@@ -224,6 +225,12 @@ internal sealed class ImageShape : ShapeBase
     }
     public override void Resize(double width,double height)
     {
+        if(CrewFlag>0&&AvailablePixels is {} flag)
+        {
+            double ratio=(double)flag.Width/flag.Height;
+            if(Math.Abs(width-Width)>1e-8)height=width/ratio;
+            else width=height*ratio;
+        }
         if(!double.IsFinite(width)||!double.IsFinite(height)||width<=0||height<=0)
             throw new ArgumentOutOfRangeException(nameof(width));
         var before=CaptureGeometrySnapshot();var rotation=RotationDegrees;
@@ -251,6 +258,7 @@ internal sealed class ImageShape : ShapeBase
     private ImageShape CopyImageState(ImageShape copy)
     {
         copy.RestoreParameters(CaptureParameters());
+        copy.CrewFlag=CrewFlag;
         copy.DdsOriginal = DdsOriginal;
         copy.ArtworkBlend = ArtworkBlend;
         copy.ArtworkMaskBaked = ArtworkMaskBaked;

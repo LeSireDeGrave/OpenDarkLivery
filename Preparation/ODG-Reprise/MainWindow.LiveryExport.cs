@@ -18,7 +18,7 @@ namespace OpenDarkLivery.Candidate;
 
 public partial class MainWindow
 {
-    private static readonly Regex LiveryToken = new(@"\{(pilote|numero|pays|sponsor|categorie)\}", RegexOptions.CultureInvariant);
+    private static readonly Regex LiveryToken = CrewIdentity.Token;
 
     private enum LiveryDeliveryIntent { Preflight, Export, Install }
 
@@ -811,6 +811,7 @@ public partial class MainWindow
         IReadOnlyDictionary<string, byte[]>? materials, string? inlineAms2Root)
     {
         var chooser = LiveryDialog("Export des variantes", out var body);
+        var pattern=LiveryField(body,"Nom du dossier · suffixe unique automatique","{numero} - {pilote}");
         var choices = project.Variants.Select(v => new CheckBox { Content = v.Name + " · " + v.Driver, IsChecked = true }).ToArray();
         body.Children.Add(LiveryLabel("Chaque pilote sera publié dans un nouveau sous-dossier. Aucun fichier existant ne sera remplacé."));
         body.Children.Add(LiveryRow(
@@ -822,6 +823,7 @@ public partial class MainWindow
         if (!await chooser.ShowDialog<bool>(this)) return;
         var pending = project.Variants.Where((_, i) => choices[i].IsChecked == true).ToArray();
         if (pending.Length == 0) return;
+        var naming=pattern.Text?.Trim()??"";
         var parent = await PickLiveryDirectory("Dossier de destination des variantes");
         if (parent == null || !ReferenceEquals(document.Livery, project)) return;
         var completed = new List<string>();
@@ -850,7 +852,7 @@ public partial class MainWindow
                     }
                     try
                     {
-                        var dest = await ExportTeamMember(document, exportProject, profile, v, parent, materials, inlineAms2Root);
+                        var dest = await ExportTeamMember(document, exportProject, profile, v, parent, materials, inlineAms2Root, naming);
                         completed.Add(v.Name + " → " + Path.GetFileName(dest));
                     }
                     catch (Exception ex)
@@ -880,7 +882,7 @@ public partial class MainWindow
     }
 
     private async Task<string> ExportTeamMember(Document document, LiveryProject project, LiveryGameProfile profile,
-        LiveryVariant v, string parent, IReadOnlyDictionary<string, byte[]>? materials, string? ams2Root)
+        LiveryVariant v, string parent, IReadOnlyDictionary<string, byte[]>? materials, string? ams2Root,string? naming=null)
     {
         int position = Array.IndexOf(project.Variants, v);
         if (position < 0) throw new InvalidDataException("Variante étrangère à ce projet.");
@@ -888,6 +890,12 @@ public partial class MainWindow
             out var paint, out var regions, out var bc3);
         if (errors.Count != 0) throw new InvalidDataException(string.Join("\n", errors));
         var label = "Variante-" + (position + 1).ToString("000");
+        if(!string.IsNullOrWhiteSpace(naming))
+        {
+            var value=CrewIdentity.Expand(naming,v);
+            var clean=new string(value.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c).Take(90).ToArray()).Trim(' ','.','-');
+            if(clean.Length>0)label+="-"+clean;
+        }
         var identity = PackageIdentity(document, v);
         (regions,materials)=await FinishOutput(document,project,v,regions,materials);
         return await Task.Run(() =>
@@ -1230,6 +1238,37 @@ public partial class MainWindow
             errors.Add("Des zones déclarées protégées ne sont pas couvertes par des pixels opaques du PNG de protection.");
         else if (overlay == null && project.Zones.Any(z => z.Protected))
             errors.Add("Le PNG de protection est requis pour les zones déclarées protégées.");
+        if(variant!=null)
+        {
+            var projection=VariantProjection.Create(variant);
+            foreach(var shape in LiveryPaintLeaves(document,project,variant))
+            {
+                if(projection?.Visible(shape)==false)continue;
+                var source=shape is LinkedCloneShape link?link.Materialize():shape;
+                foreach(var leaf in GroupHierarchy.VisibleLeaves(source))
+                {
+                    if(leaf is ImageShape {CrewFlag:>0} flag)
+                    {
+                        var member=CrewFlags.Member(variant,flag.CrewFlag);
+                        if(member?.Flag!="none" && CrewFlags.Pixels(member)==null)
+                            errors.Add($"Drapeau du membre {flag.CrewFlag} à renseigner ou à désactiver.");
+                    }
+                    if(leaf is not ITextShape text)continue;
+                    var template=projection?.For(shape)?.Text??projection?.Pose(shape)?.Text??text.Content;
+                    foreach(Match token in LiveryToken.Matches(template))
+                        if(string.IsNullOrWhiteSpace(CrewIdentity.Resolve(variant,token)))
+                            errors.Add($"{variant.Name} · Champ manquant {token.Value}.");
+                    if(text is TextShape {NameFit:"Fixe",ReservedWidth:>0} fixedText && LiveryToken.IsMatch(template))
+                    {
+                        var copy=(TextShape)fixedText.Clone();
+                        copy.Content=CrewIdentity.Expand(template,variant);
+                        MeasureTextRenderBounds(copy);
+                        if((copy.PathVisualState?.AdvanceMm??copy.Width)>fixedText.ReservedWidth+.01 ||
+                            copy.PathVisualState?.Overflows==true)errors.Add($"« {copy.Content} » dépasse la largeur fixe ou le chemin. Ajustez le texte.");
+                    }
+                }
+            }
+        }
         if (checkNative) profile.Check(project, regions, overlay, errors);
         return errors;
     }
@@ -1413,6 +1452,32 @@ public partial class MainWindow
         return LiveryTextures.Composite(artwork, overlay, project.BaseColor, project.Levels);
     }
 
+    // Both the preview and its pointer hit must use the same substituted, fitted text.
+    private static ITextShape ResolveVariantText(ITextShape source,LiveryVariant variant)
+    {
+        if(!LiveryToken.IsMatch(source.Content))return source;
+        var text=(ITextShape)source.Clone();
+        text.DocumentTransform=AffineGeometry.EffectiveTransform(source);
+        text.Content=CrewIdentity.Expand(source.Content,variant);
+        if(text is TextShape {NameFit:"Ajuster" or "Fixe",ReservedWidth:>0} fitted)
+        {
+            MeasureTextRenderBounds(fitted);
+            var advance=fitted.PathVisualState?.AdvanceMm??fitted.Width;
+            if(fitted.NameFit=="Ajuster"&&advance>fitted.ReservedWidth)
+            {
+                fitted.FontSize=Math.Max(TextShape.MinFontSize,fitted.FontSize*fitted.ReservedWidth/advance);
+                MeasureTextRenderBounds(fitted);
+            }
+            if(fitted.PathBinding==null&&fitted.TextAlignment!=TextHorizontalAlignment.Center)
+            {
+                var shift=(fitted.ReservedWidth-fitted.Width)*(fitted.TextAlignment==TextHorizontalAlignment.Left?-.5:.5);
+                var angle=fitted.RotationDegrees*Math.PI/180;
+                fitted.Translate(shift*Math.Cos(angle),shift*Math.Sin(angle));
+            }
+        }
+        return text;
+    }
+
     private RasterExportScene CapturePaintScene(Document document, LiveryProject project, LiveryVariant? variant,
         Func<ILayer,IEnumerable<IShape>>? rootShapes, bool matchWorkingVisibility,
         Func<IShape,DocumentAffine?>? previewTransform = null, RasterDraft? rasterDraft = null, Guid? previewLayer = null)
@@ -1425,24 +1490,28 @@ public partial class MainWindow
                 .SelectMany(l => l.Shapes).SelectMany(GroupHierarchy.Nodes).OfType<ITextShape>())
                 if (text.RenderBounds.VisualBounds == null) MeasureTextRenderBounds(text);
         }
-        ITextShape RenderText(ITextShape source)
+        IShape RenderIdentity(IShape source)
         {
-            if (variant == null || !LiveryToken.IsMatch(source.Content)) return source;
-            var text = (ITextShape)source.Clone();
-            text.DocumentTransform = AffineGeometry.EffectiveTransform(source);
-            text.Content = LiveryToken.Replace(source.Content, token => token.Groups[1].Value switch
+            if(variant==null)return source;
+            if(source is ImageShape {CrewFlag:>0} flag)
             {
-                "pilote" => variant.Driver,
-                "numero" => variant.Number,
-                "pays" => variant.Country,
-                "sponsor" => variant.Sponsor,
-                _ => variant.Category
-            });
-            return text;
+                var image=(ImageShape)flag.Clone();
+                var pixels=CrewFlags.Pixels(CrewFlags.Member(variant,flag.CrewFlag));
+                if(pixels==null)image.VisualStyle.Opacity=0;
+                else
+                {
+                    image.SetEmbedded(pixels);
+                    var ratio=(double)pixels.Width/pixels.Height;
+                    if(Math.Abs(image.Width-image.Height*ratio)>.001)
+                        image.Resize(Math.Min(image.Width,image.Height*ratio),Math.Min(image.Height,image.Width/ratio));
+                }
+                return image;
+            }
+            return source is ITextShape text ? ResolveVariantText(text,variant) : source;
         }
         var paintLayer = BasePaint.Pixels(document, project) != null ? project.Paint?.Layer : null;
         var saved=variant?.Composition?.Layers.ToDictionary(l=>l.Id);
-        return RasterExportScene.Capture(document, RasterExportScope.Document, [], null, copy => CreateShapeControl(copy, RenderText),
+        return RasterExportScene.Capture(document, RasterExportScope.Document, [], null, copy => CreateShapeControl(copy, RenderIdentity),
             effectOverride:saved==null?null:(layer,effect)=>saved.TryGetValue(layer.Id,out var state)
                 ?effect with {Opacity=state.Opacity,Graphics=state.Graphics}:effect,
             includeLayer: layer => saved?.GetValueOrDefault(layer.Id)?.Visible!=false && (matchWorkingVisibility
@@ -1458,6 +1527,7 @@ public partial class MainWindow
 
     private static bool ContainsLiveryToken(IShape shape) => shape switch
     {
+        ImageShape {CrewFlag:>0} => true,
         ITextShape text => LiveryToken.IsMatch(text.Content),
         LinkedCloneShape clone => GroupHierarchy.VisibleLeaves(clone.Materialize()).Any(ContainsLiveryToken),
         _ => false

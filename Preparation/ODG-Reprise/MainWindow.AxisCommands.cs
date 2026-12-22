@@ -95,20 +95,34 @@ public partial class MainWindow
         yield return AxisCommand("Supprimer", () => _ = RemoveAxes(doc, [g], false), !locked);
     }
 
-    private async Task EditAxis(WorkspaceGuide? guide, bool duplicate = false, Action<WorkspaceGuide>? created = null)
+    private static WorkspaceGuide AxisThrough(Core.Point point, double angle, string name, GuideSymmetry settings)
+    {
+        var degrees = (angle % 180 + 180) % 180;
+        var direction = degrees == 0 ? GuideOrientation.Horizontal : degrees == 90 ? GuideOrientation.Vertical : GuideOrientation.Inclined;
+        var position = direction == GuideOrientation.Vertical ? point.X :
+            WorkspaceGuide.Geometry(direction, 0, degrees).SignedDistance(point);
+        var axis = new WorkspaceGuide(direction, position) { Name = name, Symmetry = settings };
+        axis.SetGeometry(direction, position, degrees);
+        return axis;
+    }
+
+    private async Task EditAxis(WorkspaceGuide? guide, bool duplicate = false, Action<WorkspaceGuide>? preview = null)
     {
         if (_viewModel?.Document is not { } doc || IsFinalArtworkPreview) return;
         var page = doc.PageBounds;
         var point = guide?.Line.Project(new(page.CenterX, page.CenterY)) ?? new Core.Point(page.CenterX, page.CenterY);
+        var view = CanvasViewport.ViewportState;
+        var visual = preview != null && view.UsePageDisplayOrigin;
+        var display = visual ? view.DisplayCoordinates(new(point.X,point.Y)) : new Avalonia.Point(point.X,point.Y);
         NumericUpDown Number(double value, double limit) => new()
         {
             Minimum = -(decimal)limit, Maximum = (decimal)limit, Value = (decimal)value,
             FormatString = "0.###", Increment = 1, HorizontalAlignment = HorizontalAlignment.Stretch
         };
-        var x = Number(point.X, GeometryConstants.MaxCoordinate);
-        var y = Number(point.Y, GeometryConstants.MaxCoordinate);
+        var x = Number(display.X, GeometryConstants.MaxCoordinate);
+        var y = Number(display.Y, GeometryConstants.MaxCoordinate);
         var angle = Number(guide?.Line.AngleDegrees ?? 90, 360);
-        var apply = new Button { Content = guide == null || duplicate ? "Créer" : "Appliquer", IsDefault = true };
+        var apply = new Button { Content = preview != null ? "Aperçu" : guide == null || duplicate ? "Créer" : "Appliquer", IsDefault = true };
         var cancel = new Button { Content = "Annuler", IsCancel = true };
         var dialog = new Window
         {
@@ -126,18 +140,20 @@ public partial class MainWindow
         WindowUx.Prepare(dialog);
         if (!await dialog.ShowDialog<bool>(this) || doc != _viewModel?.Document ||
             x.Value == null || y.Value == null || angle.Value == null) return;
-        var degrees = ((double)angle.Value % 180 + 180) % 180;
-        var direction = degrees == 0 ? GuideOrientation.Horizontal : degrees == 90 ? GuideOrientation.Vertical : GuideOrientation.Inclined;
-        var position = direction == GuideOrientation.Vertical ? (double)x.Value :
-            WorkspaceGuide.Geometry(direction, 0, degrees).SignedDistance(new((double)x.Value, (double)y.Value));
-        if (Math.Abs(position) > GeometryConstants.MaxCoordinate) { CreationHint("Axe hors limites."); return; }
-        if (guide != null && !duplicate) { await MoveAxis(guide, direction, position, degrees); return; }
-        var axis = new WorkspaceGuide(direction, position)
-            { Name = GuideAxes.NextName(doc.Guides), Symmetry = guide?.Symmetry ?? new() };
-        axis.SetGeometry(direction, position, degrees);
+        var native = new Avalonia.Point((double)x.Value,(double)y.Value);
+        var degrees = (double)angle.Value;
+        if (visual)
+        {
+            native = view.ScreenToWorld(view.DisplayOrigin + new Vector(native.X,native.Y) * view.EffectivePixelsPerMillimeter);
+            degrees -= 90 * view.QuarterTurns;
+        }
+        WorkspaceGuide axis;
+        try { axis = AxisThrough(new(native.X,native.Y), degrees, GuideAxes.NextName(doc.Guides), guide?.Symmetry ?? new()); }
+        catch (ArgumentOutOfRangeException) { CreationHint("Axe hors limites."); return; }
+        if (guide != null && !duplicate) { await MoveAxis(guide, axis.Orientation, axis.PositionMm, axis.Angle); return; }
+        if (preview != null) { preview(axis); return; }
         doc.History.Push(new UndoableAction("Créer un axe", () => doc.Guides.Remove(axis), () => doc.Guides.Add(axis)));
         CanvasViewport.AreGuidesVisible = ShowGuidesMenuItem.IsChecked = true;
-        created?.Invoke(axis);
     }
 
     private async Task<AxisChange?> AxisDecision(IDocument doc, WorkspaceGuide[] axes, bool remove)

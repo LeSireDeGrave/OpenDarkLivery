@@ -1,0 +1,4 @@
+pilote_id;equipe_id;equipage_id;equipe;equipe_court;variante;mode;numero_voiture;role;ordre;prenom;nom;nom_affichage;pseudo;initiales;pays;numero_favori;sponsor;categorie
+P01;T01;V01;Écurie Horizon;EH;Horizon 07;individuel;07;pilote;1;Élodie;Martin;Élodie Martin;"Lili; 07";EM;FR;11;Horizon;GT
+P02;T01;V02;Écurie Horizon;EH;Horizon 69;individuel;69;pilote;1;Luca;Rossi;Luca Rossi;Luca;LR;IT;21;Horizon;GT
+P03;T01;V03;Écurie Horizon;EH;Horizon 70;individuel;70;pilote;1;Ana;Silva;Ana Silva;Ana;AS;PT;31;Horizon;GT

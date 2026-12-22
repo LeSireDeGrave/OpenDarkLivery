@@ -111,12 +111,14 @@ internal sealed class GuideDuplication
     private readonly IDocument _document;
     private readonly WorkspaceGuide? _guide;
     private readonly GuideSymmetry _settings;
+    private readonly bool _fromSelection;
     private readonly (DocumentNodeLocation Parent, IShape Source, IShape Copy)[] _copies;
 
     internal GuideDuplication(IDocument document, WorkspaceGuide? guide, GuideSymmetry settings, IReadOnlyList<IShape> selection, bool fromSelection = false, Point? destination = null)
     {
         _document = document;
         _guide = guide;
+        _fromSelection = fromSelection;
         _settings = fromSelection ? guide?.Symmetry ?? settings : settings;
         if (guide == null && destination == null) throw new ArgumentNullException(nameof(guide));
         var placement = guide == null
@@ -176,9 +178,12 @@ internal sealed class GuideDuplication
         return copy;
     }
 
-    internal void Apply(Action<IReadOnlyList<IShape>> select)
+    internal void Apply(Action<IReadOnlyList<IShape>> select, bool draftAxis = false)
     {
-        if (_guide != null && (!_document.Guides.Contains(_guide) || _guide.Symmetry == null)) return;
+        if (draftAxis && (!_fromSelection || _guide == null || _document.Guides.Any(g => g.Id == _guide.Id))) return;
+        if (_guide != null && (_guide.Symmetry == null || !draftAxis && !_document.Guides.Contains(_guide))) return;
+        // A linked placement references its axis by ID. Keep both in one undo step.
+        var newAxis = draftAxis && _copies.Any(c => c.Copy is LinkedCloneShape) ? _guide : null;
         var previous = _guide?.Symmetry;
         var prior = _document.Guides.FirstOrDefault(g => g.IsActive);
         var destination = new CopyDestination(_document);
@@ -198,13 +203,18 @@ internal sealed class GuideDuplication
                 foreach (var item in placements)
                     DocumentHierarchyLocator.Find(_document, item.Copy)?.RemoveAtIndex();
                 destination.Undo();
-                GuideAxes.Activate(_document.Guides, prior);
-                if (_guide != null) _guide.Symmetry = previous;
+                if (newAxis != null) _document.Guides.Remove(newAxis);
+                if (!_fromSelection && _guide != null)
+                {
+                    GuideAxes.Activate(_document.Guides, prior);
+                    _guide.Symmetry = previous;
+                }
                 if (copies.Length != 0) select(originals);
                 _document.NotifyModified();
             },
             () =>
             {
+                if (newAxis != null) _document.Guides.Add(newAxis);
                 foreach (var item in placements)
                 {
                     if (item.Copy is LinkedCloneShape && item.Source is GroupShape group)
@@ -213,7 +223,7 @@ internal sealed class GuideDuplication
                     if (item.Parent.IsEffectivelyLocked) destination.Add(item.Copy);
                     else item.Parent.Insert(item.Parent.Index + 1, item.Copy);
                 }
-                if (_guide != null)
+                if (!_fromSelection && _guide != null)
                 {
                     GuideAxes.Activate(_document.Guides, _guide);
                     _guide.Symmetry = _settings;

@@ -198,6 +198,10 @@ public sealed class TextShapeData
     // Le défaut métier des nouveaux TextShape est volontairement indépendant.
     public double FontSize { get; set; } = 8;
     public double TrackingEm { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? NameFit { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public double ReservedWidth { get; set; }
     public double LineHeightFactor { get; set; } = 1;
     public double WordSpacingEm { get; set; }
     public double BaselineShiftEm { get; set; }

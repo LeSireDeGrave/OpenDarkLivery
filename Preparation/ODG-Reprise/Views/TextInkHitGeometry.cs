@@ -19,10 +19,12 @@ internal sealed class TextInkHitGeometry(IEnumerable<Geometry> ink)
     {
         if (_ink.Length == 0) return double.PositiveInfinity;
         var layout = text.RenderBounds.LayoutBounds;
+        var transform = text.PathBinding == null ? AffineGeometry.EffectiveTransform(text) : DocumentAffine.Identity;
         var matrix = Matrix.CreateTranslation(-layout.CenterX, -layout.CenterY) *
             Matrix.CreateScale(text.ScaleX, text.ScaleY * (text.Reflection.FlipY ? -1 : 1)) *
             Matrix.CreateRotation(ReflectionGeometry.VisualRotation(text) * Math.PI / 180) *
-            Matrix.CreateTranslation(text.PositionX, text.PositionY);
+            Matrix.CreateTranslation(text.PositionX, text.PositionY) *
+            new Matrix(transform.A,transform.B,transform.C,transform.D,transform.E,transform.F);
         var world = _ink.Select(geometry =>
         {
             var placed = new GeometryGroup { Transform = new MatrixTransform(matrix) };
@@ -32,7 +34,7 @@ internal sealed class TextInkHitGeometry(IEnumerable<Geometry> ink)
         var p = new Avalonia.Point(point.X, point.Y);
         if (world.Any(geometry => geometry.FillContains(p))) return 0;
         bool Within(double radius) => world.Any(geometry =>
-            geometry.StrokeContains(new Pen(Brushes.Black, radius * 2), p));
+            geometry.StrokeContains(new Pen(Brushes.Black, radius * 2, lineJoin: PenLineJoin.Round), p));
         var hi = 1d;
         while (hi < 1048576 && !Within(hi)) hi *= 2;
         if (!Within(hi)) return double.PositiveInfinity;

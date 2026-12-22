@@ -45,6 +45,7 @@ public partial class MainWindow
 
         Add("Accueil", "globe", ShowWorkshopHome);
         Add("Bibliothèque", "library", ShowWorkshopLibrary);
+        Add("Pilotes et équipes", "finish-flag", ShowCrewHome);
         Add("Récents", "list", ShowWorkshopRecent);
         Add("Véhicules", "vehicle", () => BeginWorkshopCreation(false));
         Add("Gabarits UV", "image", ShowWorkshopResourceLibrary);

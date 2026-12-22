@@ -145,6 +145,7 @@ public sealed class DocumentNodeMapper
         Id = text.Id, Name = text.Name, Content = text.Content,
         IsVisible = text.IsVisible, IsLocked = text.IsLocked,
         FontFamilyName = text.FontFamilyName, FontSize = text.FontSize,
+        NameFit=(text as TextShape)?.NameFit, ReservedWidth=(text as TextShape)?.ReservedWidth??0,
         TrackingEm = text.TrackingEm, LineHeightFactor = text.LineHeightFactor,
         WordSpacingEm = text.WordSpacingEm, BaselineShiftEm = text.BaselineShiftEm,
         PathBinding = text.PathBinding,
@@ -166,6 +167,7 @@ public sealed class DocumentNodeMapper
             data.Id, data.Name, data.RotationDegrees, data.IsUnderline, data.IsStrikethrough,
             data.IsHighlightEnabled, VectorColor.Parse(data.HighlightColor), data.IsOverlineEnabled);
         text.TrackingEm = data.TrackingEm; text.LineHeightFactor = data.LineHeightFactor;
+        text.NameFit=data.NameFit;text.ReservedWidth=data.ReservedWidth;
         text.WordSpacingEm = data.WordSpacingEm; text.BaselineShiftEm = data.BaselineShiftEm;
         text.PathBinding = data.PathBinding is { IsValid: true } binding ? binding : null;
         text.AttachPathResolver(_resolve);

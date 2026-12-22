@@ -241,7 +241,7 @@ public partial class MainWindow
         source.ContextMenu = _pathNodeEditing == null ? visual.Menu : null;
     }
 
-    private bool _showingFillComposite;
+    private bool _showingCanvasComposite;
     private (Document Doc,long Revision,LiveryProject? Project,Control Visual)? _compositionPreview;
     private int _previewLongEdge;
     private int CanvasPixelDemand(ShapeBounds page)
@@ -297,12 +297,12 @@ public partial class MainWindow
         if (_studio007 is { Car.Islands: not null } pane && pane.Doc == _viewModel?.Document
             && pane.Settings.Mode is 3 or 5) showFills = false;
 #endif
-        _showingFillComposite = false;
+        _showingCanvasComposite = false;
         if (_viewModel?.Document is Document composed
             && (showFills || _fillDraft?.Tint != null || LayerComposition.RequiresComposition(project)) && _workshopDisplay == WorkshopDisplay.Composition
             && _artworkView == ArtworkView.Creation)
         {
-            bool reusable = showFills == hasFill && _rasterGesture==null && _layerOpacityPreview==null
+            bool reusable = _inlineEditedText == null && showFills == hasFill && _rasterGesture==null && _layerOpacityPreview==null
                 && !_groupDrag.IsActive && _gradientDrag == null;
             if(reusable && _compositionPreview is {} cached && cached.Doc==composed
                 && cached.Revision==composed.VisualRevision && cached.Project==project)
@@ -311,10 +311,20 @@ public partial class MainWindow
             {
                 var roots = ArtworkViewRoots().Where(root => root.IsVisible && IsArtworkNodeVisible(root))
                     .ToLookup(root => DocumentHierarchyLocator.Find(composed,root)?.Layer);
+                // The composite measures detached copies. Publish the same glyph layout
+                // on the selectable originals before computing the pointer index.
+                foreach (var text in roots.SelectMany(layer => layer).SelectMany(GroupHierarchy.RenderLeaves).OfType<ITextShape>())
+                {
+                    if (!IsArtworkNodeInteractive(text) || ReferenceEquals(text, _inlineEditedText)) continue;
+                    var font = _drawingTextPass!.Resolve(text.FontFamilyName);
+                    var visualText = new VectorTextControl(text, font.Family);
+                    _drawingTextPass.Measure(visualText);
+                    visualText.UpdateDocumentRenderMetrics(font.RenderedFamilyName, font.IsRequestedFamilyAvailable);
+                }
                 var scene = RasterExportScene.Capture(composed,RasterExportScope.Document,[],null,shape=>CreateShapeControl(shape),
                     includeLayer: layer=>roots.Contains(layer) || showFills && layer is Layer { Fill: not null, IsVisible: true }
                         && project?.IsStudioChannel(layer.Id) != true, rootShapes: layer=>roots[layer],
-                    respectLayerVisibility:false, includeShape:(layer,shape)=>IsArtworkNodeVisible(shape),
+                    respectLayerVisibility:false, includeShape:(layer,shape)=>!ReferenceEquals(shape,_inlineEditedText) && IsArtworkNodeVisible(shape),
                     firstLayer:project?.Paint?.Layer, rasterDraft:_rasterGesture?.RasterDraft,
                     fillDraft:_fillDraft, effectOverride:(layer,effect)=>_layerOpacityPreview is {} preview && preview.Layer==layer
                         ? effect with {Opacity=preview.Opacity}:effect);
@@ -344,7 +354,10 @@ public partial class MainWindow
                     }
                 }
             }
-            _showingFillComposite = showFills && desired.Count != 0;
+            _showingCanvasComposite = desired.Count != 0;
+            // Only the live editor owns the caret, word selection and pointer coordinates.
+            if (_inlineEditedText is {} edited && CreateShapeControl(edited) is {} editingVisual)
+                desired.Add(editingVisual);
         }
         else if (project != null && _viewModel?.Document is Document artwork
             && (_rasterGesture != null || _layerOpacityPreview != null

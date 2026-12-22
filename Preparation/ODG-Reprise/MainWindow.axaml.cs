@@ -1667,7 +1667,7 @@ public partial class MainWindow : Window
         }
         var clickedShape = GetShapeAtPosition(position);
         if (clickedShape == null && !_isCtrlPressed && e.ClickCount == 1 && selectedShapes.Count == 1 &&
-            (selectedShapes[0] is IGroupShape || _viewModel?.Document is Document { Livery: not null }) &&
+            (selectedShapes[0] is IGroupShape || selectedShapes[0] is not ITextShape && _viewModel?.Document is Document { Livery: not null }) &&
             IsArtworkNodeInteractive(selectedShapes[0]) && CanEditSelection(ShapeEditingLocks.Position) &&
             CanvasViewport.IsInsideTransformationFrame(screenPoint))clickedShape=selectedShapes[0];
         if (clickedShape != null)clickedShape=ResolveGroupSelectionTarget(clickedShape);
@@ -1709,8 +1709,8 @@ public partial class MainWindow : Window
                 BeginObjectPathEditing(clickedShape);
                 e.Handled = true; return;
             }
-            // A fill composite has one canvas visual. Its editable objects still have document hits.
-            if ((_showingFillComposite && IsArtworkNodeInteractive(clickedShape)) ||
+            // Both fills and graphic effects replace individual canvas controls.
+            if ((_showingCanvasComposite && IsArtworkNodeInteractive(clickedShape)) ||
                 _pointerVisuals.ContainsKey(clickedShape) || clickedShape is IGroupShape group &&
                 GroupHierarchy.RenderLeaves(group).Any(_pointerVisuals.ContainsKey))
             {
@@ -2150,6 +2150,8 @@ public partial class MainWindow : Window
             if (!HitPointerCandidate(candidate.Shape, world, worldTolerance)) continue;
             var target = ResolveGroupSelectionTarget(candidate.Shape);
             if (_viewModel.Document is not Document { Livery: not null } || !IsEffectivelyLocked(target)) return target;
+            // A click on a locked letter must not start a drag on the artwork below.
+            if (candidate.Shape is ITextShape && ShapeHitTester.HitTest(candidate.Shape, world, 0)) return target;
             protectedHit ??= target;
         }
         return protectedHit;
@@ -2588,6 +2590,7 @@ public partial class MainWindow : Window
 
     private void UpdateSelectionInformation(bool refreshCommands)
     {
+        if(refreshCommands)RefreshCrewFields();
         using var geometryReads = new PathGeometryCache.ReadScope();
         using var performance = OpenDarkLivery.Candidate.Core.InteractionPerformance.Measure("MainWindow.axaml.UpdateSelectionUI");
         using var hierarchy = new DocumentHierarchyReadScope();
@@ -3425,13 +3428,13 @@ public partial class MainWindow : Window
 
     private Control? CreateShapeControl(IShape shape) => CreateShapeControl(shape, null);
 
-    private Control? CreateShapeControl(IShape shape, Func<ITextShape, ITextShape>? renderText)
+    private Control? CreateShapeControl(IShape shape, Func<IShape, IShape>? renderText)
         => CreateShapeControl(shape, renderText, null);
 
-    private Control? CreateShapeControl(IShape shape, Func<ITextShape, ITextShape>? renderText,
+    private Control? CreateShapeControl(IShape shape, Func<IShape, IShape>? renderText,
         Func<IShape, bool>? includeChild)
     {
-        if (renderText != null && shape is ITextShape textSource) shape = renderText(textSource);
+        if (renderText != null && shape is ITextShape or ImageShape {CrewFlag:>0}) shape = renderText(shape);
         if (shape is DynamicArrayShape array) return CreateDynamicArrayControl(array, renderText);
         if (shape is IGroupShape group)
         {

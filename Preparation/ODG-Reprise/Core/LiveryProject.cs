@@ -36,7 +36,9 @@ internal sealed record LiveryVariant(string Name, string Driver, string Number, 
     Guid? CustomLayer = null, Guid? VariantId = null, VariantChange[]? Changes = null, bool Detached = false,
     Guid[]? LocalLayers = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    VariantComposition? Composition=null)
+    VariantComposition? Composition=null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    CrewIdentity? Crew=null)
 {
     internal bool Owns(Guid layer) => CustomLayer == layer || LocalLayers?.Contains(layer) == true;
     internal LiveryVariant Set(VariantChange change) => this with
@@ -287,7 +289,7 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
                 || !double.IsFinite(z.U) || !double.IsFinite(z.V) || !double.IsFinite(z.Width) || !double.IsFinite(z.Height)
                 || z.U < 0 || z.V < 0 || z.Width <= 0 || z.Height <= 0 || z.U + z.Width > 1 || z.V + z.Height > 1)
             || Variants.Any(v => v == null || !Text(v.Name) || !Text(v.Driver) || !Text(v.Number)
-                || !Text(v.Country) || !Text(v.Sponsor) || !Text(v.Category)
+                || !Text(v.Country) || !Text(v.Sponsor) || !Text(v.Category) || v.Crew?.Valid==false
                 || (v.CustomLayer is { } layer && (layer == Guid.Empty || IsTechnical(layer))))
             || Variants.Any(v => v.LocalLayers != null && (!v.Detached || v.LocalLayers.Any(id => id == Guid.Empty || IsTechnical(id) || IsPaintLayer(id))))
             || Variants.SelectMany(v => v.CustomLayer is Guid id ? (v.LocalLayers ?? []).Append(id) : v.LocalLayers ?? [])

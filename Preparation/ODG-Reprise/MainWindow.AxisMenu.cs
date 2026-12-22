@@ -59,20 +59,20 @@ public partial class MainWindow
             return menu;
         }
         var axis = GuideAxes.Current(document.Guides);
-        bool resumed = false, applied = false;
+        bool resumed = false, applied = false, draft = false;
+        var view = CanvasViewport.ViewportState;
+        string Caption(WorkspaceGuide guide)
+        {
+            if (document.Guides.Contains(guide)) return AxisLabel(guide);
+            var angle = (guide.Line.AngleDegrees + 90 * view.QuarterTurns + 360) % 180;
+            return $"{guide.DisplayName} · {angle:0.##}°";
+        }
         var mode = SymmetryContentOrientation.Readable;
         var axes = new MenuItem();
-        var orientation = new MenuItem();
         var link = new MenuItem { Header = "Liaison" };
         var options = new[] { ("Côté opposé – lecture conservée", SymmetryContentOrientation.Readable),
             ("Miroir intégral", SymmetryContentOrientation.Mirror), ("Orientation identique", SymmetryContentOrientation.SameOrientation) };
         string Label(SymmetryContentOrientation value) => options.First(pair => pair.Item2 == value).Item1;
-        void Refresh()
-        {
-            axes.Header = "Axe de symétrie · " + (axis == null ? "Choisir…" : AxisLabel(axis));
-            orientation.Header = "Orientation · " + Label(mode);
-            link.IsEnabled = axis != null;
-        }
         void Preview(WorkspaceGuide? g, SymmetryContentOrientation chosen, Core.Point? destination = null)
         {
             ClearAxisPreview();
@@ -90,7 +90,7 @@ public partial class MainWindow
                     outside |= b.MinX < page.MinX || b.MinY < page.MinY || b.MaxX > page.MaxX || b.MaxY > page.MaxY;
                 }
                 DrawingCanvas.Children.Add(_axisGhost);
-                AxisNotice((g == null ? "Placement manuel" : AxisLabel(g) + " · " + Label(chosen)) +
+                AxisNotice((g == null ? "Placement manuel" : Caption(g) + " · " + Label(chosen)) +
                     (outside ? " · Attention, hors du gabarit" : ""));
             }
             catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or NotSupportedException)
@@ -102,38 +102,88 @@ public partial class MainWindow
             applied = true;
             ClearAxisPreview();
             EndInlineTextEditing();
-            if (!Eligible() || destination == null && (axis == null || !document.Guides.Contains(axis))) return;
+            if (!Eligible() || destination == null && (axis?.Symmetry == null || !draft && !document.Guides.Contains(axis))) return;
             try
             {
+                if (draft && axis != null) axis.Symmetry = new(ContentOrientation:mode);
                 var op = new GuideDuplication(document, destination == null ? axis : null,
                     new(ContentOrientation: mode, IsLive: linked), selection, true, destination);
                 foreach (var copy in op.Preview) _ = copy.GetWorldBounds();
-                op.Apply(SelectHistoryShapes);
+                op.Apply(SelectHistoryShapes, draft);
                 RefreshAfterHistory();
             }
             catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or NotSupportedException)
             { CreationHint(ex.Message); }
         }
 
+        MenuItem Orientations()
+        {
+            var choices = new MenuItem { Header = "Orientation · " + Label(mode) };
+            foreach (var (title, value) in options)
+            {
+                var item = AxisCommand(title, () =>
+                {
+                    mode = value;
+                    choices.Header = "Orientation · " + Label(mode);
+                    Preview(axis, mode);
+                });
+                item.StaysOpenOnClick = true;
+                item.PointerEntered += (_, _) => Preview(axis, value);
+                item.PointerExited += (_, _) => { if (choices.IsSubMenuOpen) Preview(axis, mode); };
+                choices.Items.Add(item);
+            }
+            return choices;
+        }
+
         // Let Avalonia finish closing the source menu before resuming the same
         // selection and orientation in the existing copy-choice menu.
-        void Resume(WorkspaceGuide? chosen, Core.Point? destination = null)
+        void Resume(WorkspaceGuide? chosen, Core.Point? destination = null, bool temporary = false)
         {
             if (resumed || !Eligible()) return;
             resumed = true;
+            draft = temporary;
             axis = chosen;
             var confirm = new ContextMenu();
             confirm.Items.Add(new MenuItem { Header = destination != null ? "Placement manuel · ajustable après création" :
-                AxisLabel(axis!) + " · " + Label(mode), IsEnabled = false });
+                Caption(axis!), IsEnabled = false });
+            if (axis != null) confirm.Items.Add(Orientations());
+            confirm.Items.Add(new Separator());
             confirm.Items.Add(AxisCommand("Créer une copie liée", () => Apply(true, destination)));
             confirm.Items.Add(AxisCommand("Créer une copie indépendante", () => Apply(false, destination)));
             confirm.Closed += (_, _) => ClearAxisPreview();
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
-                if (!Eligible() || destination == null && (axis?.Symmetry == null || !document.Guides.Contains(axis))) return;
+                if (!Eligible() || destination == null && (axis?.Symmetry == null || !draft && !document.Guides.Contains(axis))) return;
                 Preview(destination != null ? null : axis, mode, destination);
                 confirm.Open(CanvasViewport.InteractionSurface);
             });
+        }
+
+        void DrawAxis()
+        {
+            CancelAxisPick();
+            CanvasViewport.InteractionSurface.Focus();
+            Core.Point? first = null;
+            AxisNotice("Cliquez sur le premier point de l’axe · Échap pour annuler");
+            CanvasViewport.PickDestination = screen =>
+            {
+                if (!Eligible()) { CancelAxisPick(); return true; }
+                var world = view.ScreenToWorld(screen);
+                var point = new Core.Point(world.X,world.Y);
+                if (first is not {} start)
+                {
+                    first = point;
+                    ClearAxisPreview();
+                    AxisNotice("Cliquez sur le second point de l’axe · Échap pour annuler");
+                    return true;
+                }
+                if (start.DistanceTo(point) * view.EffectivePixelsPerMillimeter < 2) return true;
+                var line = new ReflectionAxis(start,new(point.X-start.X,point.Y-start.Y));
+                CancelAxisPick();
+                try { Resume(AxisThrough(start,line.AngleDegrees,GuideAxes.NextName(document.Guides),new()),temporary:true); }
+                catch (ArgumentOutOfRangeException) { CreationHint("Axe hors limites."); }
+                return true;
+            };
         }
 
         void Pick(bool manual)
@@ -166,23 +216,47 @@ public partial class MainWindow
             item.PointerExited += (_, _) => { if (menu.IsSubMenuOpen) Preview(axis, mode); };
             axes.Items.Add(item);
         }
-        if (axes.Items.Count != 0) axes.Items.Add(AxisCommand("Sélectionner un axe sur le dessin", () => Pick(false)));
-        axes.Items.Add(AxisCommand("Créer un axe…", () => _ = EditAxis(null, created: g => Resume(g))));
-        foreach (var (title, value) in options)
+        MenuItem ActionItem(string title, string icon, Action run)
         {
-            var item = AxisCommand(title, () => { mode = value; Refresh(); Preview(axis, mode); });
-            item.StaysOpenOnClick = true;
-            item.PointerEntered += (_, _) => Preview(axis, value);
-            item.PointerExited += (_, _) => { if (menu.IsSubMenuOpen) Preview(axis, mode); };
-            orientation.Items.Add(item);
+            var item = AxisCommand(title, run);
+            item.Icon = new OpenDarkIcon { Key = icon };
+            return item;
         }
-        link.Items.Add(AxisCommand("Créer une copie liée", () => Apply(true)));
-        link.Items.Add(AxisCommand("Créer une copie indépendante", () => Apply(false)));
-        menu.Items.Add(axes);
-        menu.Items.Add(orientation);
-        menu.Items.Add(link);
-        menu.Items.Add(AxisCommand("Placer dans une autre zone UV…", () => Pick(true)));
-        Refresh();
+        void Custom() => _ = EditAxis(null, preview: g => Resume(g, temporary:true));
+        if (axes.Items.Count == 0)
+        {
+            void Centre(bool vertical)
+            {
+                var page = document.PageBounds;
+                var nativeVertical = vertical != view.SwapsAxes;
+                var proposed = AxisThrough(new(page.CenterX,page.CenterY),nativeVertical ? 90 : 0,
+                    GuideAxes.NextName(document.Guides),new());
+                var item = ActionItem((vertical ? "Axe vertical" : "Axe horizontal") + " — centre du gabarit UV",
+                    vertical ? "mirror-vertical" : "mirror-horizontal", () => Resume(proposed,temporary:true));
+                item.PointerEntered += (_, _) => Preview(proposed,mode);
+                item.PointerExited += (_, _) => { if (!resumed) ClearAxisPreview(); };
+                menu.Items.Add(item);
+            }
+            Centre(true);
+            Centre(false);
+            menu.Items.Add(new Separator());
+            menu.Items.Add(ActionItem("Définir un axe sur le dessin", "select", DrawAxis));
+            menu.Items.Add(ActionItem("Créer un axe personnalisé…", "plus", Custom));
+            menu.Items.Add(new Separator());
+        }
+        else
+        {
+            axes.Items.Add(AxisCommand("Sélectionner un axe sur le dessin", () => Pick(false)));
+            axes.Items.Add(AxisCommand("Créer un axe…", Custom));
+            axes.Header = "Axe de symétrie · " + (axis == null ? "Choisir…" : AxisLabel(axis));
+            link.IsEnabled = axis != null;
+            link.Items.Add(AxisCommand("Créer une copie liée", () => Apply(true)));
+            link.Items.Add(AxisCommand("Créer une copie indépendante", () => Apply(false)));
+            menu.Items.Add(axes);
+            menu.Items.Add(Orientations());
+            menu.Items.Add(link);
+        }
+        menu.Items.Add(ActionItem("Placer dans une autre zone UV…", "move", () => Pick(true)));
         menu.PropertyChanged += (_, e) =>
         {
             if (e.Property != MenuItem.IsSubMenuOpenProperty) return;

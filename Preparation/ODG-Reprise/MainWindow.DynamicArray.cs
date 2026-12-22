@@ -210,7 +210,7 @@ public partial class MainWindow
             () => { DocumentHierarchyLocator.Find(_viewModel.Document, array)?.RemoveAtIndex(); for (var i = 0; i < objects.Length; i++) location.Insert(location.Index + i, objects[i]); SelectHistoryShapes(objects); }));
         RedrawShapes(); UpdateSelectionUI();
     }
-    private Control? CreateDynamicArrayControl(DynamicArrayShape array, Func<ITextShape, ITextShape>? renderText)
+    private Control? CreateDynamicArrayControl(DynamicArrayShape array, Func<IShape, IShape>? renderText)
     {
         if (array.Children.Count != 1) return null;
         DynamicArrayPolicy.Require(array.Source, array.Parameters);

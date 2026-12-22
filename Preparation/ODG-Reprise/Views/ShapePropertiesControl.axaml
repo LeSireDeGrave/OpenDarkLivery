@@ -16,11 +16,11 @@
     </UserControl.Styles>
     <Grid RowDefinitions="Auto,Auto,*" Margin="10">
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
-            <StackPanel Orientation="Horizontal" Spacing="8" Margin="5,0,0,0" VerticalAlignment="Center">
+            <Grid ColumnDefinitions="20,*" ColumnSpacing="6" MinHeight="30" ClipToBounds="True">
                 <views:OpenDarkIcon Key="settings" Width="16" Height="16" />
-                <TextBlock Text="Propriétés" FontSize="17" FontWeight="SemiBold"
+                <TextBlock Grid.Column="1" Text="Propriétés" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" FontSize="15" FontWeight="SemiBold"
                            VerticalAlignment="Center" Foreground="{DynamicResource PrimaryTextBrush}" />
-            </StackPanel>
+            </Grid>
             <Button x:Name="HidePropertiesButton" Grid.Column="1"
                     Content="Masquer" Classes="od-navigation"
                     Click="OnHideClick" />
@@ -434,6 +434,7 @@
                         <TextBlock Text="Contenu" Foreground="{DynamicResource SecondaryTextBrush}" />
                         <TextBox x:Name="TextContentEditor" Text="{Binding TextContent, Mode=TwoWay}" AcceptsReturn="True"
                                  MinHeight="58" TextWrapping="Wrap" />
+                        <StackPanel x:Name="CrewFields" Spacing="5" />
                         <TextBlock Text="Police" Foreground="{DynamicResource SecondaryTextBrush}" />
                         <views:TextFontPickerControl x:Name="TextFontPicker"
                                                      PreviewBold="{Binding TextBold}" PreviewItalic="{Binding TextItalic}"

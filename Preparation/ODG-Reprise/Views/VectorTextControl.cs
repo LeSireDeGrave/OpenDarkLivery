@@ -359,7 +359,7 @@ internal sealed class VectorTextControl : Control
         _decorationSegments = Array.Empty<TextDecorationSegment>();
         var bounds = _pathLayout.VisualBounds;
         text.PathVisualState = new(new ShapeBounds(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom),
-            _pathLayout.Anchor.Position, _pathLayout.Anchor.Tangent, _pathLayout.DistanceToInk, _pathLayout.Overflows);
+            _pathLayout.Anchor.Position, _pathLayout.Anchor.Tangent, _pathLayout.DistanceToInk, _pathLayout.Overflows, _pathLayout.AdvanceMm);
     }
 
     private IReadOnlyList<TextDecorationSegment> BuildDecorationSegments(Typeface typeface, double fontSize, Avalonia.Point origin)
