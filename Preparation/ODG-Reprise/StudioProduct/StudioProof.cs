@@ -1379,7 +1379,18 @@ if(Environment.GetEnvironmentVariable("ODL_DEMO") is string demoKey){
                 frame.Closed+=(_,_)=>Note("Cadre fermé");
                 foreach(var editor in _workshops.Pages)
                     editor.Closed+=(_,_)=>Note("Éditeur fermé");
-                frame.Close();
+                if(Environment.GetEnvironmentVariable("ODL_026_CLOSE")=="1")
+                {
+                    SetOdlBusy(true);
+                    try
+                    {
+                        frame.Close();
+                        await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(()=>{},Avalonia.Threading.DispatcherPriority.Background);
+                        Note("Fermeture différée pendant E/S · "+frame.ClosePending);
+                    }
+                    finally{SetOdlBusy(false);}
+                }
+                else frame.Close();
             }
             else if(Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {

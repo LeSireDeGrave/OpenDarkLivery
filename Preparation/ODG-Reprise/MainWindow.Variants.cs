@@ -15,7 +15,8 @@ public partial class MainWindow
     private static bool HasTeamChanges(LiveryProject project, IEnumerable<IShape> roots)
     {
         var ids = roots.SelectMany(GroupHierarchy.Nodes).Select(s => s.Id).ToHashSet();
-        return project.Variants.Any(v => v.Changes?.Any(c => ids.Contains(c.Shape)) == true);
+        return project.Variants.Any(v => v.Changes?.Any(c => ids.Contains(c.Shape)) == true
+            ||v.Composition?.Poses?.Keys.Any(ids.Contains)==true);
     }
 
     private static IEnumerable<IShape> VariantObjects(Document document, LiveryProject project) =>
@@ -30,6 +31,7 @@ public partial class MainWindow
         dialog.Height = 340;
         panel.Children.Add(LiveryLabel(action switch
         {
+            "Supprimer l’instantané" => "Supprimer uniquement cette copie ODL de la bibliothèque ? Le projet ouvert reste intact.",
             "Dissocier" => "Figer la décoration et les objets personnels. La base du véhicule et ses protections restent communes. Les modifications de la décoration maître ne se propageront plus.",
             "Réinitialiser" => "Effacer les champs pilote, les écarts et les objets personnels et rétablir le lien au maître. Le nom est conservé.",
             _ => "Supprimer la variante avec ses objets personnels et ses personnalisations."
@@ -211,10 +213,11 @@ public partial class MainWindow
         var removed = retire.Select(l => (Layer: l, Index: document.Layers.IndexOf(l))).ToArray();
         var settings = (project.LayerSettings ?? []).Where(s => !retire.Any(l => l.Id == s.Layer)).ToList();
         var layers = new List<ILayer>();
+        var remap=new Dictionary<Guid,Guid>();
         if (duplicate || detach)
         {
             if (detach && v.Detached) throw new InvalidOperationException("Variante déjà dissociée.");
-            var projection = new VariantProjection(detach ? v.Changes ?? [] : []);
+            var projection = new VariantProjection(detach ? v.Changes ?? [] : [],detach?v.Composition:null);
             var ids = VariantObjects(document, project).Select(s => s.Id).ToHashSet();
             if (detach && v.Changes?.Any(c => !ids.Contains(c.Shape)) == true)
                 throw new InvalidOperationException("Restaurez les objets manquants ou résolvez les conflits.");
@@ -241,8 +244,8 @@ public partial class MainWindow
                     var actual = s is LinkedCloneShape clone ? clone.Materialize() : s;
                     copy.DocumentTransform = projection.Transform(s) * AffineGeometry.EffectiveTransform(actual);
                 }
-                copy.IsVisible = change?.Visible ?? s.IsVisible;
-                change?.Style(copy);
+                copy.IsVisible = projection.Visible(s);
+                projection.Style(s,copy);
                 return copy;
             }
             string label = v.Name;
@@ -262,13 +265,17 @@ public partial class MainWindow
                 copied.Clear();
                 foreach (var s in source.Shapes)
                     if (!raster && s is not LinkedCloneShape && LinkedCloneService.SupportsSource(s)
-                        && GroupHierarchy.Nodes(s).All(n => projection.For(n) == null))
+                        && GroupHierarchy.Nodes(s).All(n => projection.For(n) == null&&projection.Pose(n)==null))
                         copied.Add(s.Id, s.Clone());
                 foreach (var s in source.Shapes)
                 {
-                    if (!raster && ArtworkLayerRoles.ForShape(document, source, s) != ArtworkLayerRole.Decoration) continue;
-                    layer.AddShape(copied.GetValueOrDefault(s.Id) ?? (raster ? s.Clone() : Freeze(s)));
+                    bool mask=project.Settings(source).Composition?.Mask==s.Id;
+                    if (!mask&&!raster && ArtworkLayerRoles.ForShape(document, source, s) != ArtworkLayerRole.Decoration) continue;
+                    var clone=copied.GetValueOrDefault(s.Id) ?? (raster||mask ? s.Clone() : Freeze(s));
+                    layer.AddShape(clone);
+                    foreach(var (from,to) in GroupHierarchy.Nodes(s).Zip(GroupHierarchy.Nodes(clone)))remap[from.Id]=to.Id;
                 }
+                remap[source.Id]=layer.Id;
                 if (project.LayerSettings?.FirstOrDefault(x => x.Layer == source.Id) is { } config)
                     settings.Add(config with { Layer = layer.Id, Export = true });
                 layers.Add(layer);
@@ -281,6 +288,7 @@ public partial class MainWindow
             var local = layers.Where(l => l != personal).Select(l => l.Id).ToArray();
             var next = v with { Name = label, VariantId = duplicate ? Guid.NewGuid() : v.VariantId,
                 Detached = detach || v.Detached, Changes = detach ? null : v.Changes,
+                Composition=v.Composition?.Remap(remap,detach),
                 CustomLayer = personal.Id, LocalLayers = local.Length == 0 ? null : local };
             if (duplicate) entries.Add(next);
             else entries[index] = next;
@@ -290,7 +298,15 @@ public partial class MainWindow
             entries[index] = new(v.Name, "", "", "", "", "", VariantId: v.VariantId);
         else throw new ArgumentException(nameof(operation));
 
-        var updated = project with { Variants = entries.ToArray(), LayerSettings = settings.ToArray() };
+        Guid? Map(Guid? id)=>id is Guid key?remap.GetValueOrDefault(key,key):null;
+        var newLayers=layers.Select(l=>l.Id).ToHashSet();
+        var graphics=project.ObjectGraphics?.ToDictionary();
+        if(graphics!=null)
+            foreach(var (from,to) in remap)
+                if(graphics.TryGetValue(from,out var stack))graphics[to]=stack;
+        var updated = project with { Variants = entries.ToArray(),ObjectGraphics=graphics,
+            LayerSettings = settings.Select(s=>newLayers.Contains(s.Layer)&&s.Composition is {} c?
+                s with {Composition=c with {Mask=Map(c.Mask),Anchor=Map(c.Anchor),ClipLayer=Map(c.ClipLayer)}}:s).ToArray() };
         updated.Validate();
         document.History.Push(new LiveryEdit(operation + " · " + v.Name, () =>
         {

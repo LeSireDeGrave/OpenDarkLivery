@@ -160,6 +160,12 @@ internal sealed partial class StudioModel
     }
 
     internal LiveryObjMesh Mesh(int uvSet, int? material, bool enablePainting = true)
+        => BuildMesh(uvSet,material,enablePainting,0);
+
+    // Studio catalogue profiles address a repeated vertical tile in glTF coordinates.
+    internal LiveryObjMesh CatalogMesh(int material,int tile) => BuildMesh(0,material,true,tile);
+
+    private LiveryObjMesh BuildMesh(int uvSet,int? material,bool enablePainting,int tile)
     {
         var positions = new List<Vector3>();
         var byPosition = new Dictionary<(string, Vector3), int>();
@@ -167,7 +173,8 @@ internal sealed partial class StudioModel
         var uvMapping = new int[_uvs.Count];
         for (var i = 1; i < _uvs.Count; i++)
         {
-            if (!uvIndices.TryGetValue(_uvs[i], out var mapped)) uvIndices.Add(_uvs[i], mapped = uvIndices.Count);
+            var uv=_uvs[i]+new Vector2(0,tile);
+            if (!uvIndices.TryGetValue(uv, out var mapped)) uvIndices.Add(uv, mapped = uvIndices.Count);
             uvMapping[i] = mapped;
         }
         var faces = new List<MeshFace>(_triangles.Count);
@@ -182,7 +189,7 @@ internal sealed partial class StudioModel
             var b = Corner(triangle.B);
             var c = Corner(triangle.C);
             var active = enablePainting && (material == null || material == triangle.Material)
-                && UsableUvTriangle(triangle, uvSet);
+                && UsableUvTriangle(triangle, uvSet,tile);
             var surface = uvSet == triangle.GeneratedUv ? triangle.GeneratedRegion ?? triangle.Surface : triangle.Surface;
             faces.Add(new(a, b, c, surface, triangle.Material, active, index,
                 active && uvSet == triangle.GeneratedUv ? triangle.GeneratedPanel : null));
@@ -212,7 +219,7 @@ internal sealed partial class StudioModel
     internal bool HasUsableAtlas(int set, int material) =>
         _triangles.Any(triangle => triangle.Material == material && UsableUvTriangle(triangle, set));
 
-    private bool UsableUvTriangle(ModelTriangle triangle, int uvSet)
+    private bool UsableUvTriangle(ModelTriangle triangle, int uvSet,int tile=0)
     {
         var a = Map(triangle.A, uvSet);
         var b = Map(triangle.B, uvSet);
@@ -220,7 +227,7 @@ internal sealed partial class StudioModel
         return a != 0 && b != 0 && c != 0 && InTile(_uvs[a]) && InTile(_uvs[b]) && InTile(_uvs[c])
             && Math.Abs(Cross(_uvs[a], _uvs[b], _uvs[c])) > 1e-12f;
 
-        static bool InTile(Vector2 uv) => uv.X is >= 0 and <= 1 && uv.Y is >= 0 and <= 1;
+        bool InTile(Vector2 uv) => uv.X is >= 0 and <= 1 && uv.Y+tile is >= 0 and <= 1;
     }
 
     internal Vector3 Normal(int index) => _normals[index];

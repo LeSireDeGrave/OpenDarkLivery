@@ -16,6 +16,7 @@ internal sealed class StudioProfile
     internal readonly string Key, Label, Mesh, Sha, Atlas, Mask, Material, Codec, FileName, BaseHash;
     private readonly string entryGame;
     internal readonly int Triangles;
+    internal readonly int Tile;
     internal int Size {get;private set;}
     internal int Height {get;private set;}
     internal IslandMap? Islands;
@@ -88,6 +89,7 @@ internal sealed class StudioProfile
         Size=Height=p.GetProperty("size").GetInt32();
         Mesh=entry.Asset(Field("mesh"));Sha=Field("sha");Atlas=Field("atlas");Material=Field("material");Codec=Field("export");FileName=Field("filename");
         Triangles=catalog.GetProperty("triangles").GetInt32();
+        Tile=p.GetProperty("tile").GetInt32();
         Mask=catalog.GetProperty("mask").GetString()!;
         BaseHash=catalog.GetProperty("pixels").GetString()!;
         string FileHash(string resource)

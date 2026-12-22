@@ -7,13 +7,20 @@ namespace OpenDarkLivery.Candidate.Core;
 
 internal sealed record LayerComposition(RasterBlend Blend = RasterBlend.Normal, double Opacity = 1,
     Guid? Mask = null, bool Disabled = false, Guid? Anchor = null, DocumentAffine? AnchorFrame = null,
-    DocumentAffine? MaskTransform = null)
+    DocumentAffine? MaskTransform = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    Guid? ClipLayer = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    double? MaskDensity = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    GraphicStack? Graphics = null)
 {
     internal bool IsValid => Enum.IsDefined(Blend) && double.IsFinite(Opacity) && Opacity is >= 0 and <= 1
         && (Mask == null || Mask != Guid.Empty) && (Anchor == null || Anchor != Guid.Empty)
         && (AnchorFrame == null || AnchorFrame.Value.TryInverse(out _))
+        && ClipLayer != Guid.Empty && MaskDensity is null or >= 0 and <= 1 && Graphics is not {Valid:false}
         && (MaskTransform == null || MaskTransform.Value.TryInverse(out _));
-    internal bool Active => Blend != RasterBlend.Normal || Opacity != 1 || Mask != null && !Disabled;
+    internal bool Active => Blend != RasterBlend.Normal || Opacity != 1 || Mask != null && !Disabled || ClipLayer != null || Graphics!=null;
 
     internal static DocumentAffine Frame(IShape shape)
     {
@@ -42,7 +49,7 @@ internal sealed record LayerComposition(RasterBlend Blend = RasterBlend.Normal, 
     }
 
     internal static bool RequiresComposition(LiveryProject? project) => project != null &&
-        (project.LayerSettings?.Any(settings => settings.Composition is { Active: true }) == true ||
+        (project.ObjectGraphics is { Count:>0 } || project.LayerSettings?.Any(settings => settings.Composition is { Active: true }) == true ||
          project.FolderCompositions?.Any(folder => folder.Effect.Active) == true);
 }
 

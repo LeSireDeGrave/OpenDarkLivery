@@ -15,6 +15,14 @@ namespace OpenDarkLivery.Candidate.Views;
 public partial class ObjectBrowserControl
 {
     internal Func<IShape[], ContextMenu, MenuItem>? SymmetricCopyMenu { get; set; }
+    internal Action<ILayer[],string>? Batch {get;set;}
+    internal Action? Snapshots {get;set;}
+    internal Action<IShape[],string>? ObjectTools {get;set;}
+    private void OnEditGraphicEffects(object? sender,Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if(sender is Button {DataContext:ObjectBrowserShapeRowViewModel row})ObjectTools?.Invoke([row.Shape],"edit");
+        e.Handled=true;
+    }
 
     private ILayer[] SelectedLayers() => (SelectedItems ?? Array.Empty<object>())
         .Cast<object>().SelectMany<object, ILayer>(row => row switch
@@ -219,6 +227,23 @@ public partial class ObjectBrowserControl
             var project = (browser.Document as Document)?.Livery;
             var editable = !browser.IsVehicleLayer(layer);
             Add("Dupliquer", () => Duplicate(layer), editable);
+            if(editable)
+            {
+                var targets=ExplicitLayerSelection();
+                Add("Renommer les calques…",()=>Batch?.Invoke(targets,"rename"));
+                Add("Retirer les calques vides sélectionnés…",()=>Batch?.Invoke(targets,"empty"));
+                var labels=new MenuItem{Header="Étiquette de couleur"};
+                foreach(var color in new[]{"#E25555","#4E8DD6","#55A868","#C77CDA","#D89B3C","#45A9A5"})
+                {
+                    var tag=new MenuItem{Header=color,Foreground=new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(color))};
+                    tag.Click+=(_,_)=>{foreach(var target in targets.Where(l=>!l.IsLocked&&!browser.IsVehicleLayer(l)))browser.SetLayerColor(target,color);};
+                    labels.Items.Add(tag);
+                }
+                menu.Items.Add(labels);
+                Add("Coller les effets",()=>Batch?.Invoke(targets,"style"));
+                Add("Exporter les calques en PNG…",()=>Batch?.Invoke(targets,"export"));
+                Add("Instantanés du projet…",()=>Snapshots?.Invoke());
+            }
             Add("Supprimer", () => DeleteLayerRequested?.Invoke(this, new(layer)), editable && !layer.IsLocked);
             Add("Monter la sélection", () => browser.MoveLayers(ExplicitLayerSelection(), true), browser.CanMoveLayers(ExplicitLayerSelection(), true));
             Add("Descendre la sélection", () => browser.MoveLayers(ExplicitLayerSelection(), false), browser.CanMoveLayers(ExplicitLayerSelection(), false));
@@ -256,6 +281,17 @@ public partial class ObjectBrowserControl
             var objects = (SelectedItems ?? Array.Empty<object>()).OfType<ObjectBrowserShapeRowViewModel>()
                 .Select(item => item.Shape).Distinct().ToArray();
             Add("Dupliquer", () => EditSelectedObjects?.Invoke(true), !shape.IsVehicleResource);
+            if(!shape.IsVehicleResource)
+            {
+                Add("Effets et réglages…",()=>ObjectTools?.Invoke(objects,"edit"));
+                Add("Copier les propriétés",()=>ObjectTools?.Invoke(objects,"copy"),objects.Length==1);
+                Add("Coller les propriétés",()=>ObjectTools?.Invoke(objects,"paste"));
+                Add("Copier les effets",()=>ObjectTools?.Invoke(objects,"copyStyle"),objects.Length==1);
+                Add("Coller les effets",()=>ObjectTools?.Invoke(objects,"pasteStyle"));
+                Add("Ajouter les réglages et effets copiés",()=>ObjectTools?.Invoke(objects,"appendStyle"));
+                Add("Extraire vers un nouveau calque",()=>ObjectTools?.Invoke(objects,"extract"));
+                Add("Exporter en PNG…",()=>ObjectTools?.Invoke(objects,"export"));
+            }
             if (!shape.IsVehicleResource && SymmetricCopyMenu != null) menu.Items.Add(SymmetricCopyMenu(objects, menu));
             Add("Supprimer", () => EditSelectedObjects?.Invoke(false), !shape.IsVehicleResource);
             Add(shape.Shape.IsVisible ? "Masquer l’objet" : "Afficher l’objet", () => browser.ToggleVisibility(shape.Shape));

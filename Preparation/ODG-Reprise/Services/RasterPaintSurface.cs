@@ -128,6 +128,8 @@ internal sealed class RasterPaintStroke(int width, int height, IReadOnlyDictiona
     Func<SKPoint, (int X, int Y)?>? projectCenter = null, RasterSymmetry? symmetry = null)
 {
     private readonly Dictionary<PaintTile, byte[]> _original = new();
+    internal Func<int,int,VectorColor>? StampSource { get; set; }
+    internal bool PreserveAlpha { get; set; }
     private readonly Dictionary<PaintTile, byte[]> _changed = new();
     private readonly HashSet<PaintTile> _dirty = new();
     private readonly Random _random = new();
@@ -327,7 +329,7 @@ internal sealed class RasterPaintStroke(int width, int height, IReadOnlyDictiona
             // Modified port of the cubic brush mask from ArmorPaint paint/sources/render/make_paint.c
             // (zlib, f6b4bbe6fe6526a24308961884adb684a33f868f). Keep ODL's texel antialias margin.
             if (project != null) falloff *= falloff * (3 - 2 * falloff);
-            PaintWithSymmetry(x, y, ink, amount * falloff);
+            PaintWithSymmetry(x, y, StampSource?.Invoke(x,y)??ink, amount * falloff);
         }
     }
 
@@ -377,7 +379,7 @@ internal sealed class RasterPaintStroke(int width, int height, IReadOnlyDictiona
                 data[offset + 1] = Byte((ink.G * alpha + data[offset + 1] * retained) / output);
                 data[offset + 2] = Byte((ink.B * alpha + data[offset + 2] * retained) / output);
             }
-            data[offset + 3] = Byte(output * 255);
+            if(!PreserveAlpha)data[offset + 3] = Byte(output * 255);
         }
         _dirty.Add(key);
     }

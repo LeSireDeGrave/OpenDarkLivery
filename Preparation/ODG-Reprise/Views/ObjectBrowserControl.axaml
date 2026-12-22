@@ -183,11 +183,22 @@
         </StackPanel>
         <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,10,0,7"
                 IsVisible="{Binding HasLiverySections}">
+          <StackPanel Spacing="4">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+              <TextBox PlaceholderText="Nom ou #couleur" Text="{Binding SearchText, Mode=TwoWay, Delay=180}" />
+              <ComboBox Grid.Column="1" SelectedIndex="{Binding FilterIndex, Mode=TwoWay}" MinWidth="100">
+                <ComboBoxItem>Tous</ComboBoxItem><ComboBoxItem>Calques</ComboBoxItem>
+                <ComboBoxItem>Images</ComboBoxItem><ComboBoxItem>Textes</ComboBoxItem>
+                <ComboBoxItem>Groupes</ComboBoxItem><ComboBoxItem>Verrouillés</ComboBoxItem>
+                <ComboBoxItem>Masqués</ComboBoxItem><ComboBoxItem>Liés</ComboBoxItem>
+              </ComboBox>
+            </Grid>
             <TabStrip x:Name="LayerTabs" SelectedIndex="0" SelectionChanged="OnLayerTabChanged" HorizontalAlignment="Stretch">
                 <TabStrip.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></TabStrip.ItemsPanel>
                 <TabStripItem Classes="layer-tab" Content="Mes calques" />
                 <TabStripItem Classes="layer-tab" Content="Calques du véhicule" />
             </TabStrip>
+          </StackPanel>
         </Border>
         <ListBox x:Name="ObjectBrowserList" Grid.Row="3" ItemsSource="{Binding Rows}" SelectionMode="Multiple"
                  SelectionChanged="OnSelectionChanged"
@@ -263,6 +274,7 @@
                     </Grid>
                 </DataTemplate>
                 <DataTemplate DataType="{x:Type vm:ObjectBrowserShapeRowViewModel}" x:DataType="vm:ObjectBrowserShapeRowViewModel">
+                    <StackPanel>
                     <Grid ColumnDefinitions="26,26,24,*,26,26" MinHeight="40" Margin="{Binding TreeIndent}" ToolTip.Tip="{Binding ToolTip}">
                         <Button Classes="layer-action" ToolTip.Tip="{Binding ExpansionToolTip}" IsVisible="{Binding HasExpansionAction}" Click="OnGroupToggleClick">
                             <views:OpenDarkIcon Key="{Binding ExpansionIcon}" />
@@ -278,6 +290,8 @@
                                 AutomationProperties.Name="{Binding TransformLinkTip}" ToolTip.Tip="{Binding TransformLinkTip}"
                                 IsEnabled="{Binding CanToggleTransformLink}" Click="OnTransformLinkClick"><views:OpenDarkIcon Key="link" /></Button>
                     </Grid>
+                    <Button Margin="{Binding TreeIndent}" IsVisible="{Binding HasGraphics}" Content="{Binding GraphicNames}" Click="OnEditGraphicEffects" />
+                    </StackPanel>
                 </DataTemplate>
             </ListBox.DataTemplates>
         </ListBox>

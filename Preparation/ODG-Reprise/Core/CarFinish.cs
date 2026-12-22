@@ -32,19 +32,29 @@ internal sealed record CarFinish(FinishKind Kind,int Rough,int Metal,int Coat,in
     }
 }
 
-internal sealed record FinishSet(Dictionary<Guid,CarFinish> Values)
+internal sealed record FinishArea(Guid Id,int Width,int Height,OpenDarkLivery.Candidate.Services.UvProfileMask Mask);
+internal sealed record FinishSet(Dictionary<Guid,CarFinish> Values,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    FinishArea[]? Areas=null)
 {
     internal FinishSet Checked()
     {
         if(Values==null || Values.Count==0 || Values.Values.Any(v=>v==null))throw new InvalidDataException("Matériaux incomplets.");
         foreach(var f in Values.Values)f.Validate();
+        var seen=new HashSet<Guid>();
+        foreach(var area in Areas??[])
+            if(area==null||area.Id==Guid.Empty||!seen.Add(area.Id)||!Values.ContainsKey(area.Id)
+                ||area.Width is <=0 or >32768||area.Height is <=0 or >32768
+                ||area.Mask==null||!area.Mask.Fits(area.Width,area.Height))
+                throw new InvalidDataException("Zone de finition incorrecte.");
         return this;
     }
     internal FinishSet? Active(Document doc)
     {
         var ids=doc.Layers.SelectMany(l=>l.Shapes.SelectMany(GroupHierarchy.Nodes).Select(s=>s.Id).Append(l.Id)).Append(Guid.Empty).ToHashSet();
+        foreach(var area in Areas??[])ids.Add(area.Id);
         var active=Values.Where(p=>ids.Contains(p.Key)).ToDictionary();
-        return active.Count==0?null:new FinishSet(active);
+        return active.Count==0?null:new FinishSet(active,Areas);
     }
     internal CarFinish? Resolve(Document doc,ILayer layer,IShape? shape)
     {

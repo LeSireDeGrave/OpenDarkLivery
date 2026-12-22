@@ -42,7 +42,7 @@ public partial class MainWindow
     private static IShape? PilotHit(Document d, LiveryVariant pilot, Point at)
     {
         var p = d.Livery!;
-        var projection = new VariantProjection(pilot.Changes ?? []);
+        var projection = new VariantProjection(pilot.Changes ?? [],pilot.Composition);
         using var scope = new DocumentHierarchyReadScope();
         foreach (var layer in d.Layers.Reverse())
         {
@@ -52,7 +52,7 @@ public partial class MainWindow
                 if (ArtworkLayerRoles.ForShape(d,layer,root) != ArtworkLayerRole.Decoration) continue;
                 bool Hit(IShape node)
                 {
-                    if (!(projection.For(node)?.Visible ?? node.IsVisible)) return false;
+                    if (!projection.Visible(node)) return false;
                     if (node is IGroupShape group and not DynamicArrayShape) return group.Children.Any(Hit);
                     var local = projection.Transform(node).Inverse().Apply(at);
                     return ShapeHitTester.HitTest(node,local,d.PageBounds.Width / 800);
@@ -174,7 +174,7 @@ public partial class MainWindow
             start = At(e);
             target = PilotHit(d,pilot,start);
             if (target == null) return;
-            var matrix = new VariantProjection(pilot.Changes ?? []).Transform(target);
+            var matrix = new VariantProjection(pilot.Changes ?? [],pilot.Composition).Transform(target);
             bounds = AffineGeometry.TransformBounds(target.GetWorldBounds(),matrix);
             Canvas.SetLeft(outline,bounds.MinX-page.MinX);
             Canvas.SetTop(outline,bounds.MinY-page.MinY);

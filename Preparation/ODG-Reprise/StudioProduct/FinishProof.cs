@@ -56,6 +56,302 @@ public partial class MainWindow
             Check(((Document)_viewModel!.Document).Finishes!=null,"Finitions absentes "+name);
             note("Relu "+name);
         }
+        if(mode=="fin-026-B"&&Environment.GetEnvironmentVariable("ODL_026_REPRISE") is {} root)
+        {
+            await PremiumProof(root,folder,note);
+            return;
+        }
+        if(mode is "fin-026-A" or "fin-026-B" or "fin-026-C")
+        {
+            await CreateStudio007("ac-ks-audi-sport-quattro-rally");
+            var pane=_studio007??throw new IOException("Atelier absent");
+            var doc=pane.Doc;
+            var project=doc.Livery!;
+            var size=RasterSize(project);
+            async Task WaitFor(Func<bool> ready)
+            {
+                for(int n=0;n<400&&!ready();n++){if(pane.Error!=null)throw new IOException(pane.Error);await Task.Delay(60);}
+                Check(ready(),pane.Status());
+            }
+            await WaitFor(()=>pane.Received>0);
+            var layer=new Layer("Témoin");
+            doc.AddLayer(layer);doc.ActiveLayerId=layer.Id;
+            var box=Box(doc,"Rouge","#BF122A",.45,.45,.18,.18);
+            Box(doc,"Autre rouge","#BF122A",.72,.45,.08,.08);
+            doc.NotifyModified();RedrawShapes();
+            await Task.Delay(700);
+            note(mode+" "+size);
+            var zone=PixelSelection.Shape(size.Width,size.Height,RasterTool.Rectangle,
+                [new(size.Width*.35f,size.Height*.35f),new(size.Width*.55f,size.Height*.55f)]);
+            bool engine=Environment.GetEnvironmentVariable("ODL_026_ENGINE")=="1";
+            if(engine&&mode=="fin-026-A")
+            {
+                var coverage=GetUvCoverage(doc,project,size);
+                Check(coverage is {UsesMesh:true,HasPixels:true},"Grille UV vide "+_catalogUvError);
+                for(int y=16;y<size.Height;y+=32)
+                for(int x=16;x<size.Width;x+=32)
+                {
+                    if(!pane.Car.Allowed((x+.5)/size.Width,(y+.5)/size.Height))continue;
+                    var result=FindUvIslands(doc,project,size,x,y);
+                    if(result.Blocked||result.Candidates.Length!=1)continue;
+                    PickUvIsland(doc,project,size,x,y,0);
+                    Check(_chosenUvIslands.Length==1&&_pixelSelection?.Coverage[y*size.Width+x]>0,"Îlot incohérent");
+                    note($"Moteur UV · îlot {x} {y}");goto found;
+                }
+                throw new IOException("Aucune face UV isolable.");
+                found:
+                var picked=_pixelSelection;
+                SetPixelSelection(zone);
+                Check(ReferenceEquals(_lastPixels,picked)&&_lastPixelAtlas==CurrentIslandAtlas(doc,project),"Atlas précédent");
+                var countBefore=doc.Layers.Count;
+                CopyPixelArea(true);
+                Check(doc.Layers.Count==countBefore+1&&_rasterTarget?.Shapes.Count>0,"Copie vers calque");
+                var copied=_rasterTarget!;
+                var beforeMask=doc.Livery!;
+                doc.Livery=WithRasterSettings(beforeMask,beforeMask.Settings(copied) with {Composition=new(MaskDensity:.8)});
+                ApplyRasterLayerMask(doc,copied,false);
+                var originalMask=RasterPaintLayers.Mask(copied)!.Id;
+                Check(doc.Livery.Settings(copied).Composition?.Mask==originalMask,"Masque de départ");
+                DuplicateRasterLayer(doc,doc.Livery,copied);
+                var duplicatedMask=RasterPaintLayers.Mask(_rasterTarget!)!.Id;
+                Check(duplicatedMask!=originalMask&&doc.Livery!.Settings(_rasterTarget!).Composition?.Mask==duplicatedMask,"Masque de copie");
+                doc.History.Undo();
+                doc.History.Undo();
+                doc.History.Undo();
+                Check(doc.Layers.Count==countBefore,"Annuler la copie");
+                RefreshAfterHistory();
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(()=>{},Avalonia.Threading.DispatcherPriority.ApplicationIdle);
+                note($"État après annulation · E/S {_odlIoBusy}, actif {IsEnabled}, dialogues "+string.Join(", ",OwnedWindows.Where(w=>w.IsDialog).Select(w=>w.Title)));
+                Check(!_odlIoBusy&&IsEnabled&&!OwnedWindows.Any(w=>w.IsDialog),"Éditeur indisponible après annulation");
+                note("Copie, masque indépendant et annulations terminées");
+                var stroke=new RasterPaintStroke(64,64,new System.Collections.Generic.Dictionary<PaintTile,ImageShape>(),PixelSelection.Shape(64,64,RasterTool.Rectangle,
+                    [new(0,0),new(32,64)]).Coverage,RasterTool.Brush,_rasterBrush,VectorColor.Parse("#FF0000"));
+                stroke.StampSource=(x,y)=>new((byte)x,(byte)y,211,255);
+                stroke.Move(new(32,32),1);
+                var tile=stroke.Finish(new(0,0))!.CopyRgba();
+                Check(tile[4*(32*64+25)+2]==211&&tile[4*(32*64+34)+3]==0,"Tampon et sélection");
+                foreach(var kind in Enum.GetValues<GraphicKind>())
+                {
+                    using var bitmap=new SkiaSharp.SKBitmap(64,64,SkiaSharp.SKColorType.Rgba8888,SkiaSharp.SKAlphaType.Premul);
+                    bitmap.Erase(SkiaSharp.SKColors.Red);
+                    GraphicRendering.Apply(bitmap,new([new(kind,Grid:new int[18])]),new PixelRect(0,0,64,64),64,64,1);
+                }
+                note("Tampon, limite et exécution des opérations graphiques sur tuile");return;
+            }
+            if(mode=="fin-026-A")
+            {
+                PixelPoint PointAt(double u,double v)=>CanvasViewport.InteractionSurface.PointToScreen(
+                    RasterScreen(new((float)(u*size.Width),(float)(v*size.Height)),doc,size));
+                async Task Gesture(RasterTool tool,double u,double v,double x,double y)
+                {
+                    if(_rasterTool!=tool){SetRasterTool(tool);await Task.Delay(400);}
+                    var a=PointAt(u,v);var b=PointAt(x,y);
+                    await DragWindowPoint(a,b.X-a.X,b.Y-a.Y,tool==RasterTool.Lasso);
+                    await Task.Delay(120);
+                }
+                bool Has(double u,double v)=>_pixelSelection?.Coverage[(int)(size.Height*v)*size.Width+(int)(size.Width*u)]>0;
+                if(Environment.GetEnvironmentVariable("ODL_026_UV_ONLY")!="1")
+                {
+                await Gesture(RasterTool.Rectangle,.3,.3,.5,.5);
+                Check(Has(.4,.4)&&!Has(.56,.4),"Rectangle");note("Rectangle");
+                _pixelSelectionOperation=PixelSelectionOperation.Add;
+                await Gesture(RasterTool.Ellipse,.45,.3,.65,.5);
+                Check(Has(.4,.4)&&Has(.56,.4),"Ellipse +");
+                _pixelSelectionOperation=PixelSelectionOperation.Subtract;
+                await Gesture(RasterTool.Rectangle,.36,.36,.44,.44);
+                Check(!Has(.4,.4)&&Has(.56,.4),"Soustraction");
+                _pixelSelectionOperation=PixelSelectionOperation.Intersect;
+                await Gesture(RasterTool.Rectangle,.5,.34,.6,.46);
+                Check(!Has(.33,.4)&&Has(.56,.4),"Intersection");note("Ellipse et combinaisons");
+                _pixelSelectionOperation=PixelSelectionOperation.Replace;
+                foreach(var tool in new[]{RasterTool.Polygon,RasterTool.UvAssist})
+                {
+                    SetPixelSelection(null);
+                    foreach(var (u,v) in new[]{(.3,.3),(.6,.3),(.45,.6),(.3,.3)})
+                    {
+                        await Gesture(tool,u,v,u,v);
+                        note(tool+" "+string.Join(" ",_rasterPoints)+" "+_rasterStatus?.Text);
+                    }
+                    Check(Has(.45,.4),tool.ToString());note(tool.ToString());
+                }
+                SetPixelSelection(null);
+                await Gesture(RasterTool.Lasso,.3,.3,.6,.6);
+                Check(Has(.5,.4)&&!Has(.4,.5),"Lasso");note("Lasso");
+                await Gesture(RasterTool.Wand,.45,.45,.45,.45);
+                Check(Has(.45,.45)&&!Has(.72,.45),"Baguette");note("Baguette");
+                await Gesture(RasterTool.Color,.45,.45,.45,.45);
+                Check(Has(.45,.45)&&Has(.72,.45),"Couleur");note("Couleur");
+                ChangePixelSelection(p=>p.Smooth(2).Filter(2,SelectionFilter.Feather));
+                AddRasterLayer();
+                var paint=_rasterTarget!;
+                ApplyRasterLayerMask(doc,paint,false);
+                Check(RasterPaintLayers.Mask(paint)!=null,"Masque");
+                await Gesture(RasterTool.Brush,.43,.45,.47,.45);
+                Check(RasterPaintLayers.Read(doc,paint.Shapes,size.Width,size.Height).Count>0,"Pinceau");
+                note("Masque et pinceau");
+                CopyPixelArea(true);
+                Check(_rasterTarget!=paint&&_rasterTarget?.Shapes.Count>0,"Calque depuis sélection");
+                var tiles=_rasterTarget!.Shapes.ToArray();
+                var p=doc.Livery!;
+                byte[] Render()=>CaptureLiveryPaint(doc,doc.Livery!,null,256,256,preserveAlpha:true,applyUvPadding:false);
+                var before=Render();
+                var grid=new int[18];grid[8]=48;
+                var effects=new GraphicStack([new(GraphicKind.Warp,Grid:grid),new(GraphicKind.Shadow),
+                    new(GraphicKind.Blur),new(GraphicKind.Negative)]);
+                var settings=p.Settings(_rasterTarget);
+                doc.Livery=WithRasterSettings(p,settings with {Composition=new(Graphics:effects)});
+                Check(!Render().SequenceEqual(before),"Pile graphique");
+                doc.Livery=p;
+                Check(Render().SequenceEqual(before)&&tiles.SequenceEqual(_rasterTarget.Shapes),"Source intacte");
+                AddAdjustmentLayer(GraphicKind.Negative);
+                Check(!Render().SequenceEqual(before),"Calque de réglage");
+                doc.History.Undo();
+                Check(Render().SequenceEqual(before),"Annulation du réglage");
+                note("Calque, réglage, déformation, effet, filtre et sources");
+                }
+                SetPixelSelection(null);
+                for(int i=2;i<19&&_chosenUvIslands.Length==0;i++)
+                for(int j=2;j<19&&_chosenUvIslands.Length==0;j++)
+                {
+                    var hit=FindUvIslands(doc,doc.Livery!,size,size.Width*i/20,size.Height*j/20);
+                    if(!hit.Blocked&&hit.Candidates.Length==1)
+                    {
+                        await Gesture(RasterTool.Island,i/20d,j/20d,i/20d,j/20d);
+                        if(_chosenUvIslands.Length==1)
+                        {
+                            Check(_chosenUvIslands[0].Id==hit.Candidates[0].Id&&Has(i/20d,j/20d),"Cible UV du clic");
+                            note($"Clic Windows UV {i}/20, {j}/20");
+                            doc.History.Undo();
+                            Check(_chosenUvIslands.Length==0&&_pixelSelection==null,"Annulation îlot");
+                            doc.History.Redo();
+                            Check(Has(i/20d,j/20d),"Rétablissement îlot");
+                        }
+                    }
+                }
+                Check(_chosenUvIslands.Length==1,"Îlot géométrique absent "+_catalogUvError+" "+_uvPaintCache?.Model+" "+_uvPaintCache?.Result?.UsesMesh+" "+_rasterStatus?.Text);note("Îlot");
+                return;
+            }
+            if(mode=="fin-026-B")
+            {
+                ApplyFinish(doc,[layer.Id],CarFinish.Presets[1]);
+                Check(doc.Finishes!.Resolve(doc,layer,box)==CarFinish.Presets[1],"Parent");
+                ApplyFinish(doc,[box.Id],CarFinish.Presets[2]);
+                ApplyFinish(doc,[layer.Id],CarFinish.Presets[0]);
+                Check(doc.Finishes!.Resolve(doc,layer,box)==CarFinish.Presets[2],"Local");
+                ApplyFinish(doc,[box.Id],null);
+                Check(doc.Finishes!.Resolve(doc,layer,box)==CarFinish.Presets[0],"Retour parent");
+                note("Héritage");
+                var referenceBefore=doc.Finishes;
+                SetPixelSelection(zone);await Panel();
+                foreach(var index in new[]{0,2,6})
+                {
+                    var rev=pane.FinishRevision;
+                    if(engine)_finishButtons[index].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    else await Click(index);
+                    Check(doc.Finishes?.Areas?.Length==1,"Destination locale "+index);
+                    await WaitFor(()=>pane.FinishRevision>rev);
+                    var maps=await GenerateFinishes(doc,256,256);
+                    int allowed=0,blocked=0;
+                    for(int y=91;y<140;y++)
+                    for(int x=91;x<140;x++)
+                    {
+                        bool editable=pane.Car.Allowed((x+.5)/256,(y+.5)/256);
+                        if(editable)allowed++;else blocked++;
+                        Check(maps.Surface[4*(y*256+x)]==FinishMaps.Unit(editable?CarFinish.Presets[index].Rough:22),
+                            $"Isolation {index} en {x},{y}, autorisé {editable}, valeur {maps.Surface[4*(y*256+x)]}");
+                    }
+                    Check(allowed>0&&maps.Surface[4*(110*256+180)]==FinishMaps.Unit(22),"Voisin "+index);
+                    note($"Pixels autorisés {allowed}, protégés {blocked}");
+                    note("Studio "+index);
+                }
+                var id=doc.Finishes!.Areas!.Single().Id;
+                var pose=pane.Pose.ToString();
+                var currentFinish=doc.Finishes;
+                var oldRevision=pane.FinishRevision;
+                pane.CompareSurface(true,referenceBefore);
+                await WaitFor(()=>pane.FinishRevision>oldRevision);
+                oldRevision=pane.FinishRevision;
+                pane.CompareSurface(false,null);
+                await WaitFor(()=>pane.FinishRevision>oldRevision);
+                Check(ReferenceEquals(currentFinish,doc.Finishes),"Comparaison sans modification");
+                Check(pose==pane.Pose.ToString(),"Cadrage");
+                doc.History.Undo();Check(doc.Finishes!.Values[id].Kind==FinishKind.Matte,"Annuler");
+                doc.History.Redo();Check(doc.Finishes!.Values[id].Kind==FinishKind.Carbon,"Rétablir");
+                var top=new Layer("Écrêté");doc.AddLayer(top);doc.ActiveLayerId=top.Id;
+                Box(doc,"Bleu","#1144CC",.5,.5,1,1);
+                doc.Livery=WithRasterSettings(project,project.Settings(top) with {Composition=new(ClipLayer:layer.Id)});
+                doc.NotifyModified();RedrawShapes();
+                byte[] Capture(Document d)=>CaptureLiveryPaint(d,d.Livery!,null,256,256,preserveAlpha:true,applyUvPadding:false);
+                var rgb=Capture(doc);
+                Check(rgb[4*(110*256+110)+2]==204&&rgb[4*(110*256+160)+2]!=204,"Écrêtage");
+                note("Écrêtage et historique");
+                var master=Box(doc,"Maître","#F1F1F1",.15,.2,.05,.05);
+                var instance=new LinkedCloneShape(master.Id,id=>id==master.Id?master:null,new CloneTransform(16,12,25));
+                top.AddShape(instance);
+                var placement=instance.Transform;
+                master.VisualStyle.FillColor=VectorColor.Parse("#00FF00");
+                Check(instance.Materialize().VisualStyle.FillColor.G==255&&instance.Transform==placement,"Instance");
+                var style=new GraphicStack([new(GraphicKind.Light,12),new(GraphicKind.Sharpen)]);
+                var styled=doc.Livery!.Settings(top);
+                doc.Livery=WithRasterSettings(doc.Livery,styled with {Composition=styled.Composition! with {Graphics=style}});
+                var duplicate=_objectBrowser!.DuplicateLayer(top);
+                Check(doc.Livery.Settings(duplicate).Composition==doc.Livery.Settings(top).Composition,"Copie du style");
+                doc.History.Undo();
+                Check(!doc.Layers.Contains(duplicate)&&doc.Livery.Settings(duplicate).Composition==null,"Annuler la copie du style");
+                var variant=new LiveryVariant("Endurance","Pilote","68","FR","Sponsor","GT",VariantId:Guid.NewGuid(),
+                    Composition:VariantComposition.Capture(doc,doc.Livery));
+                doc.Livery=doc.Livery with {Variants=[variant]};
+                doc.NotifyModified();
+                var snapshot=TakeSnapshot(doc);
+                var restored=OdlGraphMapper.Restore(snapshot);
+                Check(restored.Livery?.Variants.Single().Composition?.Finishes?.Areas?.Length==1,"Instantané");
+                rgb=Capture(doc);
+                var preset=new ToolPreset(Guid.NewGuid(),"Essai","Styles",true,null,style);
+                var reread=System.Text.Json.JsonSerializer.Deserialize<ToolPreset>(System.Text.Json.JsonSerializer.Serialize(preset));
+                Check(reread?.Style?.Items.Length==2,"Préréglage");
+                note("Maître, instance, variante, instantané et sérialisation du style");
+                await SaveReopen("Zone");
+                var reopened=(Document)_viewModel!.Document;
+                Check(reopened.Finishes!.Areas!.Single().Id==id&&Capture(reopened).SequenceEqual(rgb),"Relecture");
+                return;
+            }
+            foreach(var game in new[]{"ac","ams2","pmr","acevo","acr","lmu"})
+                Check(FinishNotice(game).StartsWith(game is "acr" or "lmu" or "acevo"?"Converti":"Finitions Studio"),game);
+            byte[] Texture()=>CaptureLiveryPaint(doc,project,null,size.Width,size.Height,preserveAlpha:true,applyUvPadding:false);
+            var clean=Texture();SetPixelSelection(zone);
+            Check(clean.SequenceEqual(Texture()),"Repères");
+            var group=new GroupShape([box.Clone(),layer.Shapes.Last().Clone()],name:"Lot");
+            layer.AddShape(group);
+            var original=ExportObjectPng(doc,group,size.Width,size.Height);
+            var changed=project with {ObjectGraphics=new(){[group.Id]=new([new(GraphicKind.Negative)])}};
+            doc.Livery=changed;
+            var saved=VariantComposition.Capture(doc,changed);
+            var variantC=new LiveryVariant("Essai","Pilote","1","FR","","GT",Composition:saved);
+            var png=ExportObjectPng(doc,group,size.Width,size.Height);
+            Check(!original.SequenceEqual(png),"Effet de groupe absent");
+            await File.WriteAllBytesAsync(PathOf("Groupe.png"),png);
+            var groupImage=LiveryTextures.ReadRenderedPng(await File.ReadAllBytesAsync(PathOf("Groupe.png")));
+            Check((groupImage.Width,groupImage.Height)==size,"Dimensions du groupe");
+            doc.Livery=project;
+            var export=CaptureLiveryPaint(doc,project,null,size.Width,size.Height,variantC,preserveAlpha:true,applyUvPadding:false);
+            Check(!export.SequenceEqual(Texture()),"Effets de variante");
+            var bytesVariant=LiveryTextures.EncodePng(size.Width,size.Height,export);
+            await File.WriteAllBytesAsync(PathOf("Variante.png"),bytesVariant);
+            var resultVariant=LiveryTextures.ReadRenderedPng(await File.ReadAllBytesAsync(PathOf("Variante.png")));
+            Check((resultVariant.Width,resultVariant.Height)==size,"Dimensions de variante");
+            note("PNG de groupe et variante, effets et dimensions relus");
+            ApplyFinish(doc,[Guid.Empty],CarFinish.Presets[2]);
+            var output=(await GenerateFinishes(doc,size.Width,size.Height)).Evo(null);
+            Check(output.Count==4,"Cartes EVO");
+            foreach(var (file,bytes) in output)
+            {
+                await File.WriteAllBytesAsync(PathOf(file),bytes);
+                var image=LiveryTextures.ReadRenderedPng(await File.ReadAllBytesAsync(PathOf(file)));
+                Check((image.Width,image.Height)==size,"Résolution "+file);
+            }
+            note("Six profils, repères et quatre cartes EVO relues "+size);
+            return;
+        }
         if(mode=="fin-studio")
         {
             await CreateStudio007("ac-ks-audi-sport-quattro-rally");

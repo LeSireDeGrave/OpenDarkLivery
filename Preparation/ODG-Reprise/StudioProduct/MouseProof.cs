@@ -18,12 +18,14 @@ public partial class MainWindow
         var pt=p.Host.PointToScreen(new Avalonia.Point(p.Location.GetProperty("x").GetDouble()*p.Host.Bounds.Width,p.Location.GetProperty("y").GetDouble()*p.Host.Bounds.Height));
         await DragWindowPoint(pt,dx,dy);
     }
-    private async Task DragWindowPoint(PixelPoint pt,int dx,int dy){
-        var hwnd=DesktopFrame.TryGetPlatformHandle()!.Handle;
+    private async Task DragWindowPoint(PixelPoint pt,int dx,int dy,bool corner=false,Window? target=null){
+        var host=target??DesktopFrame;
+        var hwnd=host.TryGetPlatformHandle()!.Handle;
         if(!GetCursorPos(out var saved)||GetAsyncKeyState(1)<0)throw new InvalidOperationException("Souris occupée");
-        DesktopFrame.Topmost=true;
+        var wasTopmost=host.Topmost;
+        host.Topmost=true;
         try{
-            DesktopFrame.Activate();SetForegroundWindow(hwnd);await Task.Delay(350);
+            host.Activate();SetForegroundWindow(hwnd);await Task.Delay(350);
             if(GetAncestor(WindowFromPoint(pt),2)!=hwnd || !SetCursorPos(pt.X,pt.Y))throw new InvalidOperationException("Fenêtre inactive");
             await Task.Delay(90);
             if(GetAncestor(WindowFromPoint(pt),2)!=hwnd)throw new InvalidOperationException("Fenêtre masquée");
@@ -33,12 +35,12 @@ public partial class MainWindow
                 for(int n=1;n<=20;n++){
                     await Task.Delay(20);
                     if(GetForegroundWindow()!=hwnd)throw new InvalidOperationException("Fenêtre inactive");
-                    SetCursorPos(pt.X+dx*n/20,pt.Y+dy*n/20);
+                    SetCursorPos(pt.X+dx*(corner?Math.Min(20,n*2):n)/20,pt.Y+dy*(corner?Math.Max(0,n*2-20):n)/20);
                 }
                 await Task.Delay(60);
             }finally{mouse_event(4,0,0,0,0);}
             });
             await Task.Delay(180);
-        }finally{SetCursorPos(saved.X,saved.Y);DesktopFrame.Topmost=false;}
+        }finally{SetCursorPos(saved.X,saved.Y);host.Topmost=wasTopmost;}
     }
 }

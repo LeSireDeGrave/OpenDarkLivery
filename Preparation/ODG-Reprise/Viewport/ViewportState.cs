@@ -40,6 +40,16 @@ public sealed class ViewportState
         MidpointRounding.AwayFromZero);
     public double EffectivePixelsPerMillimeter => PixelsPerMillimeter * Zoom;
     public Point ScreenOrigin { get; private set; }
+    internal Rect DisplayPage { get; set; }
+    internal bool UsePageDisplayOrigin { get; set; }
+    internal Point DisplayOrigin => UsePageDisplayOrigin
+        ? WorldToScreenBounds(DisplayPage.TopLeft,DisplayPage.BottomRight).TopLeft : ScreenOrigin;
+    internal Point DisplayCoordinates(Point world)
+    {
+        if(!UsePageDisplayOrigin)return world;
+        var delta=WorldToScreen(world)-DisplayOrigin;
+        return new Point(delta.X/EffectivePixelsPerMillimeter,delta.Y/EffectivePixelsPerMillimeter);
+    }
     internal int QuarterTurns { get; private set; }
     internal readonly record struct Camera(Point Origin, double Zoom, double ReferenceZoom, int QuarterTurns);
     internal Camera CaptureCamera() => new(ScreenOrigin, Zoom, ReferenceZoom, QuarterTurns);

@@ -134,7 +134,7 @@ public sealed partial class ObjectBrowserViewModel
             {
                 if (child.Layer is { } layer) { AddLayerRows(layer, decoration, level); continue; }
                 var path = child.Path!;
-                var expanded = !_collapsedLayerGroups.Contains(path);
+                var expanded = Filtering || !_collapsedLayerGroups.Contains(path);
                 var linkDocument = _document as Document;
                 var linked = linkDocument?.TransformationLinks.Folders.Contains(path) == true;
                 Rows.Add(new ObjectBrowserLayerGroup(child.Name, expanded)
@@ -150,7 +150,7 @@ public sealed partial class ObjectBrowserViewModel
 
     private void AddSystemFolder(string key, string name, ILayer[] members, Action addChildren, int depth = 0)
     {
-        var expanded = !_collapsedLayerGroups.Contains(key);
+        var expanded = Filtering || !_collapsedLayerGroups.Contains(key);
         Rows.Add(new ObjectBrowserLayerGroup(name, expanded) { Key = key, IsSystem = true, Members = members, Depth = depth });
         if (expanded) addChildren();
     }

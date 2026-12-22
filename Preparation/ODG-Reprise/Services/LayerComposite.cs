@@ -26,9 +26,13 @@ internal sealed class LayerComposite
     private readonly ShapeBounds _bounds;
     private readonly Dictionary<Guid, ImageShape> _masks;
     private readonly Dictionary<Guid, SKBitmap> _maskBitmaps = new();
+    private readonly Dictionary<Guid, Node> _layers = new();
+    internal void UseSilhouette(Guid id,RasterExportScene scene)=>_layers[id]=new(new(),scene,[]);
+    private readonly double _nativeWidth;
     internal LayerComposite(Document document, ShapeBounds bounds, IEnumerable<(ILayer Layer, RasterExportScene Scene, LayerComposition Effect)> leaves, bool includeFills = true, ColorDraft? draft = null)
     {
         _document = document;
+        _nativeWidth=document.Livery?.Width??1;
         _bounds = bounds;
         _masks = document.Layers.SelectMany(layer => layer.Shapes).OfType<ImageShape>()
             .Where(image => image.IsLocked && !image.IsVisible).ToDictionary(image => image.Id);
@@ -55,7 +59,9 @@ internal sealed class LayerComposite
                 }
             }
             var preview = draft?.Target == layer ? draft : null;
-            parent.Children.Add(new(effect, scene, [], includeFills ? preview?.Value ?? (layer as Layer)?.Fill : null, preview?.Tint));
+            var leaf = new Node(effect, scene.GraphicNodes==null?scene:null, scene.GraphicNodes??[], includeFills ? preview?.Value ?? (layer as Layer)?.Fill : null, preview?.Tint);
+            parent.Children.Add(leaf);
+            _layers[layer.Id] = leaf;
         }
     }
 
@@ -70,6 +76,12 @@ internal sealed class LayerComposite
             ? "Composite.Native" : width <= 64 && height <= 64 ? "Composite.Thumbnail" : "Composite.Preview");
         // Tile only the intermediate surfaces. Output retains its original resolution.
         var result = new byte[checked(area.Width * area.Height * 4)];
+        double scale=width/_nativeWidth;
+        int Margin(Node node)=>GraphicRendering.Margin(node.Effect.Graphics,scale)
+            +node.Children.Where(c=>c.Effect.Graphics?.Adjustment==true).Sum(Margin)
+            +node.Children.Where(c=>c.Effect.Graphics?.Adjustment!=true).Select(Margin).DefaultIfEmpty().Max();
+        int margin=Margin(_root);
+        if(margin>1024)throw new InvalidOperationException("Réduisez la portée cumulée des filtres avant le rendu.");
         int tileSize = obsolete == null ? 1024 : 512;
         try
         {
@@ -82,10 +94,12 @@ internal sealed class LayerComposite
                     if (obsolete()) throw new OperationCanceledException();
                 }
                 var tile = new PixelRect(area.X+x,area.Y+y,Math.Min(tileSize,area.Width-x),Math.Min(tileSize,area.Height-y));
-                using var bitmap = RenderNode(_root, width, height, tile);
+                int left=Math.Max(0,tile.X-margin),top=Math.Max(0,tile.Y-margin);
+                var expanded=new PixelRect(left,top,Math.Min(width,tile.Right+margin)-left,Math.Min(height,tile.Bottom+margin)-top);
+                using var bitmap = RenderNode(_root, width, height, expanded);
                 using var straight = new SKBitmap(new SKImageInfo(tile.Width,tile.Height,SKColorType.Rgba8888,SKAlphaType.Unpremul));
                 using var pixmap = bitmap.PeekPixels();
-                if (!pixmap.ReadPixels(straight.Info, straight.GetPixels(), straight.RowBytes))
+                if (!pixmap.ReadPixels(straight.Info, straight.GetPixels(), straight.RowBytes,tile.X-left,tile.Y-top))
                     throw new InvalidOperationException("Composition RGBA indisponible.");
                 var bytes = straight.GetPixelSpan();
                 for(int row=0;row<tile.Height;row++)
@@ -125,6 +139,14 @@ internal sealed class LayerComposite
             }
             foreach (var child in node.Children)
             {
+                if(child.Effect.Graphics is {Adjustment:true} adjustment)
+                {
+                    using var before=bitmap.Copy();
+                    using var mask=RenderNode(child,width,height,tile);
+                    GraphicRendering.Apply(bitmap,adjustment,tile,width,height,width/_nativeWidth);
+                    GraphicRendering.Mix(bitmap,before,(int)Math.Round(child.Effect.Opacity*100),mask);
+                    continue;
+                }
                 using var source = RenderNode(child,width,height,tile);
                 using var paint = new SKPaint { Color=SKColors.White.WithAlpha((byte)Math.Round(255*child.Effect.Opacity)),
                     BlendMode=RasterPaintLayers.SkiaBlend(child.Effect.Blend) };
@@ -132,20 +154,36 @@ internal sealed class LayerComposite
                 canvas.DrawBitmap(source,0,0,paint);
             }
 
+            if(node.Effect.Graphics is {Adjustment:false} graphics)
+                GraphicRendering.Apply(bitmap,graphics,tile,width,height,width/_nativeWidth);
+            if(node.Effect.Graphics?.Adjustment==true)canvas.Clear(SKColors.White);
             if (!node.Effect.Disabled && node.Effect.Mask is Guid id)
             {
                 if (!_masks.TryGetValue(id,out var mask) || mask.AvailablePixels is not {} pixels)
                     throw new InvalidOperationException("Le masque de composition est introuvable.");
                 if (!_maskBitmaps.TryGetValue(id,out var maskBitmap))
                     _maskBitmaps.Add(id,maskBitmap=PreviewSceneRenderer.Raster(pixels));
-                ApplyMask(canvas,maskBitmap,node.Effect.ResolveMask(_document),width,height,tile);
+                ApplyMask(canvas,maskBitmap,node.Effect.ResolveMask(_document),width,height,tile,node.Effect.MaskDensity??1);
+            }
+            if (node.Effect.ClipLayer is Guid reference)
+            {
+                // A missing, hidden or chained reference must never reveal the unmasked content.
+                if (!_layers.TryGetValue(reference,out var basis) || basis.Effect.ClipLayer != null)
+                    canvas.Clear(SKColors.Transparent);
+                else
+                {
+                    using var silhouette=RenderNode(basis,width,height,tile);
+                    using var clip=new SKPaint { BlendMode=SKBlendMode.DstIn,
+                        Color=SKColors.White.WithAlpha((byte)Math.Round(255*basis.Effect.Opacity)) };
+                    canvas.DrawBitmap(silhouette,0,0,clip);
+                }
             }
             return bitmap;
         }
         catch { bitmap.Dispose(); throw; }
     }
 
-    private void ApplyMask(SKCanvas canvas,SKBitmap mask,DocumentAffine transform,int width,int height,PixelRect tile)
+    private void ApplyMask(SKCanvas canvas,SKBitmap mask,DocumentAffine transform,int width,int height,PixelRect tile,double density)
     {
         using var alpha = new SKBitmap(new SKImageInfo(tile.Width,tile.Height,SKColorType.Rgba8888,SKAlphaType.Premul));
         using(var target=new SKCanvas(alpha))
@@ -158,6 +196,7 @@ internal sealed class LayerComposite
             target.SetMatrix(new SKMatrix((float)matrix.A,(float)matrix.C,(float)matrix.E,
                 (float)matrix.B,(float)matrix.D,(float)matrix.F,0,0,1));
             target.DrawBitmap(mask,new SKRect(0,0,1,1));
+            if(density<1)target.DrawColor(SKColors.White.WithAlpha((byte)Math.Round(255*(1-density))),SKBlendMode.SrcOver);
         }
         using var paint=new SKPaint{BlendMode=SKBlendMode.DstIn};
         canvas.DrawBitmap(alpha,0,0,paint);

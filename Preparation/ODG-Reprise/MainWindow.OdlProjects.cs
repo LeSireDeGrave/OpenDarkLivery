@@ -23,6 +23,7 @@ public partial class MainWindow
     private void SetOdlBusy(bool busy)
     {
         _odlIoBusy = busy; IsEnabled = !busy;
+        if(!busy)_workshops.Frame?.ResumeClose();
         foreach (var descriptor in UiCommands.Commands)
             if (descriptor.Command is ViewModels.UiCommand command) command.RaiseCanExecuteChanged();
         UpdateWindowTitle();

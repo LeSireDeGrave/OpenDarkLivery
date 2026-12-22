@@ -120,7 +120,18 @@ public partial class MainWindow
                 maps.Items.Add(item);
             }
         }
-        bar.Children.Add(row);
+        if(document?.Livery!=null)
+        {
+            var line=new Grid{ColumnDefinitions=new("*,Auto,Auto"),ColumnSpacing=8};
+            var viewport=new ScrollViewer{Content=row,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled};
+            line.Children.Add(viewport);
+            var divider=new Border{Width=1,Background=Brushes.Gray,Opacity=.5,Margin=new Thickness(0,4)};
+            Grid.SetColumn(divider,1);line.Children.Add(divider);
+            var actions=WorkshopDeliveryActions(document);
+            Grid.SetColumn(actions,2);line.Children.Add(actions);
+            bar.Children.Add(line);
+        }
+        else bar.Children.Add(row);
         bar.Children.Add(_artworkInteractionHint);
         _artworkVariant = document!.Livery is { } project ? LiveryVariantChoice(project) : null;
         if (_artworkVariant != null)

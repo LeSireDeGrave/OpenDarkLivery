@@ -33,8 +33,9 @@ public sealed class AdaptiveGridControl : Control
     internal static void DrawLines(DrawingContext context, Size size, ViewportState viewport,
         IBrush majorBrush, IBrush minorBrush, IBrush originBrush)
     {
-        var verticalLines = GridScaleCalculator.Calculate(size.Width, viewport.EffectivePixelsPerMillimeter, viewport.ScreenOrigin.X);
-        var horizontalLines = GridScaleCalculator.Calculate(size.Height, viewport.EffectivePixelsPerMillimeter, viewport.ScreenOrigin.Y);
+        var origin=viewport.DisplayOrigin;
+        var verticalLines = GridScaleCalculator.Calculate(size.Width, viewport.EffectivePixelsPerMillimeter, origin.X);
+        var horizontalLines = GridScaleCalculator.Calculate(size.Height, viewport.EffectivePixelsPerMillimeter, origin.Y);
         var majorPen = new Pen(majorBrush, 1);
         var minorPen = new Pen(minorBrush, 0.5);
         var originPen = new Pen(originBrush, 1.5);

@@ -1206,6 +1206,12 @@ public partial class MainWindow
             if (changes.Any(c => !ids.Contains(c.Shape)))
                 errors.Add("Objet personnalisé absent. Annulez la suppression ou résolvez le conflit dans Variantes d’équipe.");
         }
+        if(variant?.Composition?.Poses is {} poses)
+        {
+            var present=document.Layers.SelectMany(l=>l.Shapes).SelectMany(GroupHierarchy.Nodes).Select(n=>n.Id).ToHashSet();
+            if(poses.Keys.Any(id=>!present.Contains(id)))
+                errors.Add("Objet de composition absent. Restaurez-le ou mémorisez à nouveau la variante avant l’export.");
+        }
         var guide = LiveryTextures.TechnicalImage(document, project.GuideLayer, project.GuideHash);
         regions = LiveryTextures.TechnicalImage(document, project.RegionLayer, project.RegionHash);
         overlay = LiveryTextures.TechnicalImage(document, project.ProtectedLayer, project.ProtectedHash);
@@ -1435,16 +1441,19 @@ public partial class MainWindow
             return text;
         }
         var paintLayer = BasePaint.Pixels(document, project) != null ? project.Paint?.Layer : null;
+        var saved=variant?.Composition?.Layers.ToDictionary(l=>l.Id);
         return RasterExportScene.Capture(document, RasterExportScope.Document, [], null, copy => CreateShapeControl(copy, RenderText),
-            includeLayer: layer => matchWorkingVisibility
+            effectOverride:saved==null?null:(layer,effect)=>saved.TryGetValue(layer.Id,out var state)
+                ?effect with {Opacity=state.Opacity,Graphics=state.Graphics}:effect,
+            includeLayer: layer => saved?.GetValueOrDefault(layer.Id)?.Visible!=false && (matchWorkingVisibility
                 ? (!previewLayer.HasValue || layer.Id==previewLayer) && layer.IsVisible && !project.IsStudioChannel(layer.Id)
                     && (layer.Id == paintLayer || ArtworkLayerRoles.ForLayer(document, layer) == ArtworkLayerRole.Decoration)
-                : (layer.Id == paintLayer && project.IsExportVisible(layer)) || ArtworkLayerRoles.IncludesPaintLayer(document, project, layer, variant),
+                : (layer.Id == paintLayer && project.IsExportVisible(layer)) || ArtworkLayerRoles.IncludesPaintLayer(document, project, layer, variant)),
             respectLayerVisibility: false, rootShapes: rootShapes,
             includeShape: (layer, shape) => layer.Id == paintLayer || ArtworkLayerRoles.ForShape(document, layer, shape) == ArtworkLayerRole.Decoration,
-            fillDraft: matchWorkingVisibility ? _fillDraft : null,
+            fillDraft: matchWorkingVisibility ? _fillDraft : null,appearance:variant?.Composition,
             firstLayer: paintLayer, previewTransform: previewTransform, rasterDraft: rasterDraft,
-            variant: variant?.Changes is { Length: > 0 } changes ? new VariantProjection(changes) : null);
+            variant: VariantProjection.Create(variant));
     }
 
     private static bool ContainsLiveryToken(IShape shape) => shape switch

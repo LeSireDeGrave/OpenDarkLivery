@@ -34,7 +34,9 @@ internal sealed record IslandSettings(Guid Session,int Mode=0,string Color="#00B
     System.Collections.Generic.Dictionary<int,byte[]>? Materials=null);
 internal sealed record LiveryVariant(string Name, string Driver, string Number, string Country, string Sponsor, string Category,
     Guid? CustomLayer = null, Guid? VariantId = null, VariantChange[]? Changes = null, bool Detached = false,
-    Guid[]? LocalLayers = null)
+    Guid[]? LocalLayers = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    VariantComposition? Composition=null)
 {
     internal bool Owns(Guid layer) => CustomLayer == layer || LocalLayers?.Contains(layer) == true;
     internal LiveryVariant Set(VariantChange change) => this with
@@ -174,7 +176,9 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     LiveryIdentity? Identity = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    FolderComposition[]? FolderCompositions = null)
+    FolderComposition[]? FolderCompositions = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    System.Collections.Generic.Dictionary<Guid,GraphicStack>? ObjectGraphics=null)
 {
     internal bool IsTechnical(Guid id) => id == GuideLayer || id == RegionLayer || id == ProtectedLayer
         || UvCoverage?.Layer == id || TemplateLayers?.Contains(id) == true;
@@ -186,6 +190,27 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
     internal LiveryLayerSettings Settings(ILayer layer) =>
         LayerSettings?.FirstOrDefault(settings => settings.Layer == layer.Id) ?? new(layer.Id);
 
+    internal LiveryProject CopyLayerSettings(ILayer source, ILayer copy)
+    {
+        var ids = source.Shapes.SelectMany(GroupHierarchy.Nodes)
+            .Zip(copy.Shapes.SelectMany(GroupHierarchy.Nodes)).ToDictionary(pair => pair.First.Id, pair => pair.Second.Id);
+        Guid? Remap(Guid? id) => id is Guid key && ids.TryGetValue(key, out var mapped) ? mapped : id;
+        var settings = LayerSettings?.FirstOrDefault(item => item.Layer == source.Id);
+        var updated = this;
+        if (settings != null)
+        {
+            var composition = settings.Composition;
+            if (composition != null)
+                composition = composition with { Mask = Remap(composition.Mask), Anchor = Remap(composition.Anchor) };
+            updated = this with { LayerSettings = [.. LayerSettings!, settings with { Layer = copy.Id, Composition = composition }] };
+        }
+        if (ObjectGraphics == null || !ids.Keys.Any(ObjectGraphics.ContainsKey)) return updated;
+        var graphics = ObjectGraphics.ToDictionary(pair => pair.Key, pair => pair.Value);
+        foreach (var (original, duplicate) in ids)
+            if (ObjectGraphics.TryGetValue(original, out var stack)) graphics[duplicate] = stack;
+        return updated with { ObjectGraphics = graphics };
+    }
+
     internal double LayerOpacity(ILayer layer) => LayerSettings?.FirstOrDefault(settings => settings.Layer == layer.Id)?.Opacity ?? 1;
 
     internal bool IsExportVisible(ILayer layer) =>
@@ -193,11 +218,14 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
 
     internal bool IncludesPaintLayer(ILayer layer, LiveryVariant? variant) =>
         !IsTechnical(layer.Id) && !IsStudioChannel(layer.Id)
-        && (variant?.Owns(layer.Id) == true || (variant?.Detached != true && IsExportVisible(layer) && !IsVariantLayer(layer.Id)));
+        && (variant?.Owns(layer.Id) == true || (variant?.Detached != true && !IsVariantLayer(layer.Id)
+            && (variant?.Composition?.Layers.FirstOrDefault(l=>l.Id==layer.Id)?.Visible??IsExportVisible(layer))));
 
     internal void Validate()
     {
         _ = StudioGraph?.Order();
+        if(ObjectGraphics?.Any(pair=>pair.Key==Guid.Empty||pair.Value is not {Valid:true,Adjustment:false})==true)
+            throw new InvalidDataException("Effets d’objet incorrects.");
         static bool Text(string? value) => value is { Length: <= 256 };
         static bool Hash(string? value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);
         if (OfficialTemplateHash != null && !Hash(OfficialTemplateHash))
@@ -251,6 +279,7 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
                 || routes.Select(r => r.Group).Distinct().Count() != routes.Length))
             || CustomerId < 0 || Zones is not { Length: <= 256 } || Variants == null
             || Variants.Any(v => v == null || v.VariantId == Guid.Empty || v.Detached && (v.CustomLayer == null || v.Changes?.Length > 0)
+                || v.Composition is {Valid:false}
                 || v.Changes != null && (v.Changes.Any(c => c == null || !c.Valid)
                     || v.Changes.Select(c => c.Shape).Distinct().Count() != v.Changes.Length))
             || Variants.Where(v => v.VariantId.HasValue).GroupBy(v => v.VariantId).Any(g => g.Count() > 1)

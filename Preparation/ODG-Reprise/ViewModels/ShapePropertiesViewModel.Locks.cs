@@ -11,6 +11,10 @@ public sealed partial class ShapePropertiesViewModel
     public ICommand? LockSelectionCommand { get; private set; }
     public ICommand? UnlockSelectionCommand { get; private set; }
     public bool ShowsLocks => SelectionCount > 0;
+    public ICommand? ObjectLockCommand => ObjectLockIcon=="locked"?UnlockSelectionCommand:LockSelectionCommand;
+    public string ObjectLockIcon => ShapeEditPolicy.State(_selectionService.GetSelectedShapes())==true?"locked":"unlocked";
+    public string PositionLockLabel => CanChangePosition ? "Déverrouillée" : "Verrouillée";
+    public string ObjectVisibilityIcon => System.Linq.Enumerable.All(_selectionService.GetSelectedShapes(),s=>s.IsVisible)?"visible":"hidden";
     public string LockStateText
     {
         get
@@ -55,6 +59,8 @@ public sealed partial class ShapePropertiesViewModel
     { LockSelectionCommand = lockCommand; UnlockSelectionCommand = unlockCommand; _changeLocks = change; NotifyLockProperties(); }
     private void NotifyLockProperties()
     {
+        RaisePropertyChanged(nameof(PositionLockLabel));RaisePropertyChanged(nameof(ObjectVisibilityIcon));
+        RaisePropertyChanged(nameof(ObjectLockIcon));RaisePropertyChanged(nameof(ObjectLockCommand));
         foreach (var name in new[] { nameof(ShowsLocks), nameof(LockStateText), nameof(CanChangePartialLocks), nameof(PositionLocked), nameof(DimensionsLocked),
             nameof(RotationLocked), nameof(PivotLocked), nameof(GeometryLocked), nameof(CanChangePosition), nameof(CanChangeDimensions), nameof(CanChangeRotation),
             nameof(CanChangePivot), nameof(CanChangeGeometry), nameof(CanChangeAppearance), nameof(CanChangeRadialDimensions), nameof(LockSelectionCommand), nameof(UnlockSelectionCommand) }) RaisePropertyChanged(name);

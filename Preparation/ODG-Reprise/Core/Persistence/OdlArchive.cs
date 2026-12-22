@@ -90,7 +90,7 @@ internal static class OdlArchive
 #endif
             if(preview007B) manifest=manifest with {Format="OpenDarkLivery"};
 #endif
-            Require(manifest.Format == "OpenDarkLivery" && manifest.SchemaVersion is >= 1 and <= 11 && manifest.DocumentId != Guid.Empty, "Format ou version ODL non pris en charge.");
+            Require(manifest.Format == "OpenDarkLivery" && manifest.SchemaVersion is >= 1 and <= 12 && manifest.DocumentId != Guid.Empty, "Format ou version ODL non pris en charge.");
             Require(manifest.SchemaVersion != 1 || input.Length <= LegacyArchiveBytes, "Archive incompatible avec le lecteur historique V1.");
             bool StreamRaw(ZipArchiveEntry e) => manifest.SchemaVersion > 1 && e.FullName.EndsWith(".rgba", StringComparison.Ordinal);
             var raw = new OdlRawBlocks(zip.Entries.Where(StreamRaw));
@@ -142,6 +142,13 @@ internal static class OdlArchive
 
     private static int SceneVersion(OdlScene scene)
     {
+        if (scene.Finishes?.Areas is { Length: > 0 }
+            || scene.Livery?.ObjectGraphics!=null
+            || scene.Livery?.Variants.Any(v=>v.Composition!=null)==true
+            || scene.Livery?.LayerSettings?.Any(s=>s.Composition?.Graphics!=null)==true
+            || scene.Livery?.FolderCompositions?.Any(f=>f.Effect.Graphics!=null)==true
+            || scene.Livery?.LayerSettings?.Any(s=>s.Composition is { ClipLayer: not null } or { MaskDensity: not null })==true
+            || scene.Livery?.FolderCompositions?.Any(f=>f.Effect.MaskDensity!=null)==true) return 12;
         if (scene.Layers.Any(layer => layer.Fill != null)) return 11;
         if(scene.Objects.Any(n=>n.Style?.Pattern!=null||n.Kind=="group"&&n.State.TryGetProperty("array",out var a)&&a.ValueKind==JsonValueKind.Object&&a.TryGetProperty("layout",out _)))return 10;
         if(scene.GlobalColors!=null)return 9;

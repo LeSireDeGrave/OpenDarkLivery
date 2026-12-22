@@ -92,6 +92,32 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
     public event Action? RowsRebuilt;
 
     public ObservableCollection<object> Rows { get; }
+    private string _query="";
+    private int _filter;
+    private bool Filtering => _query.Length>0 || _filter>0;
+    public string SearchText
+    {
+        get=>_query;
+        set { var next=value?.Trim()??""; if(next!=_query){_query=next;RebuildRows();} }
+    }
+    public int FilterIndex
+    {
+        get=>_filter;
+        set { if(value>=0&&value!=_filter){_filter=value;RebuildRows();} }
+    }
+    private bool MatchesRow(ILayer layer,IShape? shape)
+    {
+        if(!Filtering)return true;
+        if(_query.StartsWith('#')?!layer.Color.StartsWith(_query,StringComparison.OrdinalIgnoreCase):
+            !(shape?.Name??layer.Name).Contains(_query,StringComparison.CurrentCultureIgnoreCase))return false;
+        return _filter switch {
+            1=>shape==null,2=>shape is ImageShape,3=>shape is ITextShape,4=>shape is IGroupShape,
+            5=>layer.IsLocked||shape?.IsLocked==true,6=>!layer.IsVisible||shape?.IsVisible==false,
+            7=>shape is LinkedCloneShape||_document is Document doc&&
+                (shape==null?doc.TransformationLinks.Layers.Contains(layer.Id):doc.TransformationLinks.Objects.Contains(shape.Id)),
+            _=>true
+        };
+    }
     public ObservableCollection<ObjectBrowserLayerRowViewModel> CreationLayers { get; } = new();
     internal IDocument Document => _document;
     public bool HasLiverySections => _document is Document { Livery: not null };
@@ -206,6 +232,34 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
         foreach (var shape in source.Shapes) copy.AddShape(ShapeEditPolicy.UnlockCopy(shape.Clone()));
         TextPathService.RemapCopies(source.Shapes.Zip(copy.Shapes).Select(pair => (pair.First, pair.Second)));
         var previousActive = _document.ActiveLayerId; var index = _document.Layers.IndexOf(source) + 1;
+        if (_document is Document { Livery: {} project } document)
+        {
+            var updated = project.CopyLayerSettings(source, copy);
+            if (!ReferenceEquals(updated, project))
+            {
+                void Apply(bool present)
+                {
+                    using var rows = DeferRefresh();
+                    using var changes = document.DeferStateChanges();
+                    if (present)
+                    {
+                        document.AddLayer(copy);
+                        document.MoveLayer(copy, index);
+                        document.Livery = updated;
+                        if (updated.Settings(copy).Composition?.Graphics?.Adjustment != true) SetActiveLayer(copy);
+                    }
+                    else
+                    {
+                        document.Livery = project;
+                        document.RemoveLayer(copy);
+                        RestoreActive(previousActive);
+                    }
+                }
+                Apply(true);
+                document.History.Record(new UndoableAction("Dupliquer un calque", () => Apply(false), () => Apply(true)));
+                return copy;
+            }
+        }
         _document.AddLayer(copy); _document.MoveLayer(copy, index); SetActiveLayer(copy);
         RecordLayerPresence("Dupliquer un calque", copy, index, true, previousActive, copy.Id); return copy;
     }
@@ -388,8 +442,8 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
 
     private void AddLayerRows(ILayer layer, Document? decorationOnly = null, int depth = 0)
     {
-        Rows.Add(new ObjectBrowserLayerRowViewModel(layer, _document, this, depth));
-        if (!LayerIsExpanded(layer)) return;
+        if (MatchesRow(layer,null)) Rows.Add(new ObjectBrowserLayerRowViewModel(layer, _document, this, depth));
+        if (!Filtering && !LayerIsExpanded(layer)) return;
         foreach (var shape in FrontFirst(VisibleChildren(layer))) AddShapeRow(layer, shape, depth, decorationOnly);
     }
 
@@ -403,9 +457,9 @@ public sealed partial class ObjectBrowserViewModel : INotifyPropertyChanged, IDi
         {
             IsSelected = _selectionService.IsSelected(shape)
         };
-        Rows.Add(row);
+        if(MatchesRow(layer,shape)) Rows.Add(row);
         _shapeRows.Add(shape, row);
-        if (shape is not IGroupShape children || _collapsedGroups.Contains(children.Id)) return;
+        if (shape is not IGroupShape children || !Filtering && _collapsedGroups.Contains(children.Id)) return;
         foreach (var child in FrontFirst(children.Children)) AddShapeRow(layer, child, depth + 1, decorationOnly);
     }
 
@@ -645,6 +699,9 @@ public sealed class ObjectBrowserShapeRowViewModel : ObjectBrowserRowViewModel
     }
 
     public override IShape Shape { get; }
+    public string GraphicNames=>_document is Document {Livery.ObjectGraphics:{} effects}&&effects.TryGetValue(Shape.Id,out var stack)
+        ?string.Join("\n",stack.Items.Select(item=>(item.Enabled?"✓ ":"○ ")+item.Title)):"";
+    public bool HasGraphics=>GraphicNames.Length!=0;
     public int Depth { get; }
     public Avalonia.Thickness TreeIndent => new(Math.Min(Depth + 1, 9) * 9, 0, 0, 0);
     public string ArtworkType => _document is Document { LayeredSource: not null }

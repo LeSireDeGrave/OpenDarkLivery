@@ -33,6 +33,9 @@ public partial class MainWindow
     private RasterPaintScope _rasterScope;
     private PixelSelectionOperation _pixelSelectionOperation;
     private PixelSelection? _pixelSelection;
+    private (int Width,int Height,string Atlas,Dictionary<PaintTile,ImagePixels> Tiles)? _pixelClipboard;
+    private bool _stampEnabled, _stampAligned=true;
+    private SKPoint? _stampSource, _stampOffset;
     private StreamGeometry? _pixelOutline;
     private (Guid Document, string Guide, ImagePixels? Source, string? Model, int Width, int Height, RasterUvCoverage? Result)? _uvPaintCache;
     private RasterGesture? _rasterGesture;
@@ -168,6 +171,11 @@ public partial class MainWindow
         {
             _rasterScope = RasterPaintScope.Free;
             _pixelSelection = null;
+            _lastPixels = null;
+            _pixelClipboard = null;
+            _stampEnabled = false;
+            _stampSource = _stampOffset = null;
+            _hidePixelOutline = _lockPaintAlpha = false;
             _chosenUvIslands = [];
             _chosenUvAtlas = null;
             _pixelOutline = null;
@@ -248,7 +256,7 @@ public partial class MainWindow
         panel.Children.Add(CreateUvProfileButton());
         if (_rasterTool == RasterTool.Island)
             ToolTip.SetTip(title, "Clic pour sélectionner · Maj pour ajouter · Alt pour retirer.");
-        else if (RasterSelectionTool)
+        if (RasterSelectionTool)
         {
             var combine = new ComboBox { ItemsSource = new[] { "Remplacer", "Ajouter", "Soustraire", "Intersection" },
                 SelectedIndex = (int)_pixelSelectionOperation };
@@ -319,6 +327,38 @@ public partial class MainWindow
                 AddInput("Densité", _rasterBrush.Density, 1, 96, value => _rasterBrush = _rasterBrush with { Density = (int)value });
             }
         }
+        if (_rasterTool is RasterTool.Rectangle or RasterTool.Ellipse)
+        {
+            var constraint = new CheckBox { Content = _rasterTool == RasterTool.Rectangle ? "Carré" : "Cercle", IsChecked = _equalSides };
+            constraint.IsCheckedChanged += (_, _) => _equalSides = constraint.IsChecked == true;
+            panel.Children.Add(constraint);
+        }
+        if (_rasterTool == RasterTool.UvAssist)
+            AddInput("Accrochage (px écran)", _snapDistance, 1, 16, value => _snapDistance = (int)value);
+        if (_rasterTool==RasterTool.Brush)
+        {
+            var stamp=new CheckBox{Content="Tampon · Alt + clic pour prélever",IsChecked=_stampEnabled};
+            var align=new CheckBox{Content="Aligné",IsChecked=_stampAligned,IsVisible=_stampEnabled};
+            stamp.IsCheckedChanged+=(_,_)=>{_stampEnabled=align.IsVisible=stamp.IsChecked==true;_stampOffset=null;};
+            align.IsCheckedChanged+=(_,_)=>{_stampAligned=align.IsChecked==true;_stampOffset=null;};
+            panel.Children.Add(stamp);panel.Children.Add(align);
+            panel.Children.Add(PresetShelf(true));
+        }
+        if (_rasterTool is RasterTool.Wand or RasterTool.Color or RasterTool.Brush)
+        {
+            var source = new ComboBox { ItemsSource = new[] { "Composite visible", "Calque actif", "Guide UV" }, SelectedIndex = _sampleSource };
+            source.SelectionChanged += (_, _) => _sampleSource = Math.Max(0, source.SelectedIndex);
+            panel.Children.Add(source);
+            var smooth = new CheckBox { Content = "Lissage", IsChecked = _smoothSample };
+            smooth.IsCheckedChanged += (_, _) => _smoothSample = smooth.IsChecked == true;
+            if(_rasterTool!=RasterTool.Brush)panel.Children.Add(smooth);
+        }
+        if (!RasterSelectionTool)
+        {
+            var protect = new CheckBox { Content = "Protéger les pixels transparents", IsChecked = _lockPaintAlpha };
+            protect.IsCheckedChanged += (_, _) => _lockPaintAlpha = protect.IsChecked == true;
+            panel.Children.Add(protect);
+        }
         if (_rasterTool is RasterTool.Bucket or RasterTool.Wand or RasterTool.Color)
             AddInput("Tolérance", _rasterTolerance, 0, 255, value => _rasterTolerance = (int)value);
         AddInput("Rayon du contour (px)", _rasterEdgeRadius, 1, 64, value => _rasterEdgeRadius = (int)value, menu: edit);
@@ -331,7 +371,28 @@ public partial class MainWindow
             }
         });
         AddSelectionCommand("Désélectionner", () => SetPixelSelection(null));
-        AddSelectionCommand("Inverser", () => ChangePixelSelection(selection => selection.Invert()));
+        AddSelectionCommand("Copier la zone visible",()=>CopyPixelArea(false));
+        AddSelectionCommand("Coller la zone sur un calque",()=>PastePixelArea());
+        AddSelectionCommand("Calque depuis la sélection",()=>CopyPixelArea(true));
+        AddSelectionCommand("Restaurer la sélection précédente", () =>
+        {
+            if (_lastPixels is {} last && _viewModel?.Document is Document {Livery:{} p} doc
+                && (last.Width,last.Height)==RasterSize(p)&&_lastPixelAtlas==CurrentIslandAtlas(doc,p))
+            {
+                var atlas = _lastPixelAtlas;
+                SetPixelSelection(last);
+                _chosenUvAtlas = atlas;
+            }
+            else RasterStatus("Aucune sélection précédente sur cet atlas.");
+        });
+        AddSelectionCommand(_hidePixelOutline ? "Afficher le contour" : "Masquer le contour", () =>
+        {
+            _hidePixelOutline = !_hidePixelOutline;
+            CanvasViewport.RefreshPaintOverlay();
+            BuildRasterContext();
+        });
+        AddSelectionCommand("Inverser dans le document", () => ChangePixelSelection(selection => selection.Invert()));
+        AddSelectionCommand("Lisser", () => ChangePixelSelection(selection => selection.Smooth(_rasterEdgeRadius)));
         AddSelectionCommand("Inverser dans les surfaces UV", InvertOnUvSurfaces);
         AddSelectionCommand("Sélectionner les surfaces peinturables", SelectPaintableSurfaces);
         AddSelectionCommand("Dilater", () => ChangePixelSelection(selection => selection.Filter(_rasterEdgeRadius, SelectionFilter.Grow)));
@@ -563,7 +624,7 @@ public partial class MainWindow
         }
         else if (_rasterScope == RasterPaintScope.Selection && _pixelSelection is not { IsEmpty: false })
             RasterStatus("Créez une sélection de pixels avant de peindre dans ce mode.");
-        else RasterStatus("");
+        else RasterStatus(_pixelSelection!=null?"La sélection active limite la peinture.":"");
     }
 
     private byte[]? RasterUvPaintCoverage(Document document, LiveryProject project, (int Width, int Height) size) =>
@@ -580,6 +641,7 @@ public partial class MainWindow
         RasterStatus("Couverture UV indisponible. " + detail, resolveUv: true);
     }
 
+    private string? _catalogUvError;
     private RasterUvCoverage? GetUvCoverage(Document document, LiveryProject project, (int Width, int Height) size)
     {
         var model = project.Model is { UvConfirmed: true } verified && _liveryMesh?.Sha256 == verified.Sha256 ? _liveryMesh : null;
@@ -587,9 +649,32 @@ public partial class MainWindow
         // A linked mesh can supply UV coverage to 2D tools without creating a preview or a renderer.
         var readForUv = !Studio3dEnabled && project.Model is { UvConfirmed: true };
         var modelKey = model?.Sha256 ?? (readForUv ? project.Model!.Sha256 : null);
+#if ODL_STUDIO_PRODUCT
+        var car=_studio007?.Car;
+        var catalog=car is {Personal:null} && _studio007?.Doc==document && project.Vehicle==car.Key &&
+            project.Model is {UvConfirmed:true,UvSet:0} verifiedModel && verifiedModel.Sha256==car.Sha &&
+            project.GuideHash==car.Guide.ContentKey;
+        if(catalog)modelKey=car!.Sha+"/"+car.Material;
+#endif
         if (_uvPaintCache is { } cached && cached.Document == document.OdlId && cached.Guide == project.GuideHash
             && ReferenceEquals(cached.Source, source) && cached.Model == modelKey && (cached.Width, cached.Height) == size)
             return cached.Result;
+#if ODL_STUDIO_PRODUCT
+        if(catalog)
+        {
+            try
+            {
+                var scene=StudioModel.Read(Path.Combine(Studio007Start.Pack,car!.Mesh));
+                var materials=Enumerable.Range(0,scene.Materials.Count).Where(i=>scene.Materials[i].Name==car.Material).ToArray();
+                if(materials.Length==1 && scene.UvSets.Contains(0) && string.Equals(scene.FileSha256,car.Sha,StringComparison.OrdinalIgnoreCase))
+                    model=scene.CatalogMesh(materials[0],car.Tile) with {Sha256=car.Sha};
+            }
+            catch(Exception error) when(error is IOException or InvalidDataException or UnauthorizedAccessException
+                or FormatException or ArgumentException or System.Text.Json.JsonException)
+            { _catalogUvError=error.Message; }
+        }
+        else
+#endif
         if (readForUv)
         {
             try { model = ReadWorkshopMesh(project, document.PortableModel, document.FilePath); }
@@ -651,13 +736,78 @@ public partial class MainWindow
         SelectRasterLayer(layer);
     }
 
+    private void CopyPixelArea(bool paste)
+    {
+        if(_viewModel?.Document is not Document {Livery:{} p} doc || _pixelSelection is not {} selection ||
+           (selection.Width,selection.Height)!=RasterSize(p)||!ActiveUvIslandsMatch(doc,p)||selection.IsEmpty)
+        {RasterStatus("Une sélection sur l’atlas actif est nécessaire.");return;}
+        var (w,h)=RasterSize(p);
+        var cover=ProtectRasterScope(doc,p,(w,h),selection.Coverage);
+        var scene=CapturePaintScene(doc,p,null,null,true);
+        var tiles=new Dictionary<PaintTile,ImagePixels>();
+        for(int y=0;y<h;y+=PaintTile.Size)
+        for(int x=0;x<w;x+=PaintTile.Size)
+        {
+            int tw=Math.Min(w-x,PaintTile.Size),th=Math.Min(h-y,PaintTile.Size);
+            int row=0;
+            while(row<th&&cover.AsSpan((y+row)*w+x,tw).IndexOfAnyExcept((byte)0)<0)row++;
+            if(row==th)continue;
+            var rgba=scene.ReadTextureBytes(w,h,new PixelRect(x,y,tw,th));
+            bool visible=false;
+            for(int j=0;j<th;j++)
+            for(int i=0;i<tw;i++)
+            {
+                int a=(j*tw+i)*4+3;
+                rgba[a]=(byte)((rgba[a]*cover[(y+j)*w+x+i]+127)/255);
+                visible|=rgba[a]!=0;
+            }
+            if(visible)tiles[new(x,y)]=ImagePixels.CompressRgba(tw,th,rgba);
+        }
+        if(tiles.Count==0){RasterStatus("Aucun pixel visible à copier.");return;}
+        _pixelClipboard=(w,h,CurrentIslandAtlas(doc,p),tiles);
+        if(paste)PastePixelArea();else RasterStatus("Zone copiée dans l’atelier.");
+    }
+
+    private void PastePixelArea()
+    {
+        if(_pixelClipboard is not {} data||_viewModel?.Document is not Document {Livery:{} p} doc||
+            (data.Width,data.Height)!=RasterSize(p)||IsFinalArtworkPreview||data.Atlas!=CurrentIslandAtlas(doc,p)
+            ||_pixelSelection is {IsEmpty:true}||!ActiveUvIslandsMatch(doc,p))
+        {RasterStatus("Aucune zone compatible à coller.");return;}
+        var layer=NewRasterLayer(doc);
+        foreach(var (tile,pixels) in data.Tiles)
+        {
+            var paste=pixels;
+            if(_pixelSelection is {} selected)
+            {
+                if((selected.Width,selected.Height)!=(data.Width,data.Height))return;
+                var rgba=pixels.CopyRgba();
+                bool nonempty=false;
+                for(int y=0;y<pixels.Height;y++)
+                for(int x=0;x<pixels.Width;x++)
+                {
+                    int i=(y*pixels.Width+x)*4+3;
+                    rgba[i]=Math.Min(rgba[i],selected.Coverage[(tile.Y+y)*data.Width+tile.X+x]);
+                    nonempty|=rgba[i]>0;
+                }
+                if(!nonempty)continue;
+                paste=ImagePixels.CompressRgba(pixels.Width,pixels.Height,rgba);
+            }
+            layer.AddShape(RasterPaintLayers.MakeTile(doc,data.Width,data.Height,tile,paste,null));
+        }
+        if(layer.Shapes.Count==0){RasterStatus("Les zones ne se recouvrent pas.");return;}
+        EditRasterLayerPresence(doc,p,layer,doc.Layers.Count,
+            WithRasterSettings(p,new(layer.Id,Raster:new(data.Width,data.Height))),true);
+        SelectRasterLayer(layer);
+    }
+
     private void DuplicateRasterLayer(Document document, LiveryProject project, ILayer source)
     {
-        var layer = new Layer(source.Name + " copie", source.Color) { IsVisible = source.IsVisible, IsLocked = source.IsLocked,
+        var layer = new Layer(source.Name + " copie", source.Color) { IsVisible = source.IsVisible, IsLocked = false,
             ExportVisibility = source.ExportVisibility, BrowserFolder = source.BrowserFolder };
         foreach (var shape in source.Shapes) layer.AddShape(shape.Clone());
         EditRasterLayerPresence(document, project, layer, document.Layers.IndexOf(source) + 1,
-            WithRasterSettings(project, project.Settings(source) with { Layer = layer.Id }), create: true);
+            project.CopyLayerSettings(source, layer), create: true);
         SelectRasterLayer(layer);
     }
 

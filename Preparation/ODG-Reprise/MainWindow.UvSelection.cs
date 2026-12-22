@@ -150,6 +150,11 @@ public partial class MainWindow
             SetPixelSelection(null);
         var add = modifiers.HasFlag(KeyModifiers.Shift);
         var remove = modifiers.HasFlag(KeyModifiers.Alt);
+        if (!add && !remove)
+        {
+            add = _pixelSelectionOperation is PixelSelectionOperation.Add or PixelSelectionOperation.Intersect;
+            remove = _pixelSelectionOperation is PixelSelectionOperation.Subtract or PixelSelectionOperation.Intersect;
+        }
         var existing = _chosenUvIslands;
         if (!add && !remove && existing is [var current] && current.Id == candidate.Id) return;
         if (add && !remove && existing.Any(item => item.Id == candidate.Id)) return;
@@ -248,6 +253,7 @@ public partial class MainWindow
             .AppendLine(project.Model is { } model ? $"{model.Sha256}/{model.UvSet}/{model.Material}/{model.UvConfirmed}" : "")
             .AppendLine(RasterUvCoverage.CoverageResource(document, project).Resource?.ContentKey)
             .AppendLine(project.ProtectedHash);
+        if(project.Model?.Islands!=null)binding.AppendLine(project.Vehicle);
         foreach (var entry in (profile?.Entries ?? []).Where(entry => entry.Role != UvEntryRole.Selection).OrderBy(entry => entry.Id))
             binding.AppendLine($"{entry.Id:D}/{entry.Role}/{entry.Mask.X},{entry.Mask.Y},{entry.Mask.Width},{entry.Mask.Height}/"
                 + Convert.ToHexString(SHA256.HashData(entry.Mask.Data)));
@@ -287,9 +293,9 @@ public partial class MainWindow
         if (scaleX <= 0 || scaleY <= 0) return point;
         var guideX = point.X / size.Width * guide.Width;
         var guideY = point.Y / size.Height * guide.Height;
-        var rx = Math.Clamp((int)Math.Ceiling(5 / scaleX), 1, 24);
-        var ry = Math.Clamp((int)Math.Ceiling(5 / scaleY), 1, 24);
-        var closest = 25d;
+        var rx = Math.Clamp((int)Math.Ceiling(_snapDistance / scaleX), 1, 24);
+        var ry = Math.Clamp((int)Math.Ceiling(_snapDistance / scaleY), 1, 24);
+        var closest = (double)_snapDistance * _snapDistance;
         var snapped = point;
         for (var y = Math.Max(0, (int)guideY - ry); y <= Math.Min(guide.Height - 1, (int)guideY + ry); y++)
         for (var x = Math.Max(0, (int)guideX - rx); x <= Math.Min(guide.Width - 1, (int)guideX + rx); x++)

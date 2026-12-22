@@ -22,6 +22,7 @@ internal sealed class RasterExportScene
 {
     private readonly Canvas _world;
     private readonly LayerComposite? _composition;
+    internal List<LayerComposite.Node>? GraphicNodes {get;private set;}
     private RasterExportScene(LayerComposite composition, ShapeBounds bounds, int count) : this(new Canvas(), bounds, count)
         => _composition = composition;
     internal ShapeBounds Bounds { get; }
@@ -36,13 +37,14 @@ internal sealed class RasterExportScene
         Func<ILayer, IEnumerable<IShape>>? rootShapes = null, Func<ILayer, IShape, bool>? includeShape = null,
         Guid? firstLayer = null, Func<IShape, DocumentAffine?>? previewTransform = null, RasterDraft? rasterDraft = null,
         VariantProjection? variant = null, bool neutralLayerEffects = false,
-        Func<ILayer,LayerComposition,LayerComposition>? effectOverride = null, ColorDraft? fillDraft = null)
+        Func<ILayer,LayerComposition,LayerComposition>? effectOverride = null, ColorDraft? fillDraft = null,
+        VariantComposition? appearance=null,HashSet<Guid>? separateGroups=null)
     {
         Dispatcher.UIThread.VerifyAccess();
         if (!Enum.IsDefined(scope)) throw new ArgumentException("Zone d'export invalide.");
         if (scope == RasterExportScope.Layer && !document.Layers.Any(l => l.Id == layerId)) throw new ArgumentException("Choisissez un calque.");
         if (!neutralLayerEffects && document is Document composed &&
-            (fillDraft != null || LayerComposition.RequiresComposition(composed.Livery) ||
+            (fillDraft != null || appearance!=null || LayerComposition.RequiresComposition(composed.Livery) ||
              scope != RasterExportScope.Selection && composed.Layers.Any(layer => layer is Layer { Fill: not null })))
         {
             var frame = frameBounds ?? document.PageBounds;
@@ -62,13 +64,73 @@ internal sealed class RasterExportScene
                 if (setting.Raster != null && effect.Mask == null)
                     effect = effect with { Mask=RasterPaintLayers.Mask(layer)?.Id, Disabled=setting.MaskDisabled };
                 if(effectOverride!=null) effect=effectOverride(layer,effect);
-                var scene = Capture(document, scope, selection, layerId, createVisual, localSelectionOpacity,
+                RasterExportScene Part(Func<ILayer,IEnumerable<IShape>>? roots,HashSet<Guid>? separate=null)=>Capture(document, scope, selection, layerId, createVisual, localSelectionOpacity,
                     substitutions, keepOriginals, frame, candidate => candidate == layer, false,
-                    rootShapes, includeShape, null, previewTransform, rasterDraft?.Layer == layer ? rasterDraft : null,
-                    variant, neutralLayerEffects: true);
+                    roots, includeShape, null, previewTransform, rasterDraft?.Layer == layer ? rasterDraft : null,
+                    variant, neutralLayerEffects: true,separateGroups:separate);
+                RasterExportScene scene;
+                if(setting.Raster==null&&(appearance==null?composed.Livery?.ObjectGraphics:appearance.Objects) is {Count:>0} operations&&
+                    layer.Shapes.SelectMany(GroupHierarchy.Nodes).Any(s=>operations.ContainsKey(s.Id)||s is LinkedCloneShape clone&&operations.ContainsKey(clone.SourceId)))
+                {
+                    int count=0;
+                    var separate=new HashSet<Guid>();
+                    List<LayerComposite.Node> Split(IEnumerable<IShape> roots)
+                    {
+                        var parts=new List<LayerComposite.Node>();
+                        var run=new List<IShape>();
+                        void Flush(GraphicStack? graphics)
+                        {
+                            if(run.Count==0)return;
+                            var piece=Part(_=>run,separate);
+                            if(piece.HasVisuals){parts.Add(new(new(Graphics:graphics),piece,[]));count+=piece.ObjectCount;}
+                            run.Clear();
+                        }
+                        foreach(var root in roots)
+                        {
+                            var graphics=operations.GetValueOrDefault(root.Id)??
+                                (root is LinkedCloneShape linked?operations.GetValueOrDefault(linked.SourceId):null);
+                            if(root is IGroupShape group && root is not DynamicArrayShape &&
+                                group.Children.SelectMany(GroupHierarchy.Nodes).Any(n=>operations.ContainsKey(n.Id)||
+                                    n is LinkedCloneShape c&&operations.ContainsKey(c.SourceId)))
+                            {
+                                if(!(variant?.Visible(root)??root.IsVisible)||includeShape?.Invoke(layer,root)==false)continue;
+                                Flush(null);
+                                separate.Add(root.Id);
+                                var children=Split(group.Children);
+                                separate.Remove(root.Id);
+                                var opacity=localSelectionOpacity&&!selection.Contains(root)?1:variant?.For(root)?.Opacity/100??variant?.Pose(root)?.Style.Opacity??root.VisualStyle.Opacity;
+                                if(children.Count>0)parts.Add(new(new(Graphics:graphics,Opacity:opacity),null,children));
+                                continue;
+                            }
+                            if(graphics!=null)Flush(null);
+                            run.Add(root);
+                            if(graphics!=null)Flush(graphics);
+                        }
+                        Flush(null);
+                        return parts;
+                    }
+                    var nodes=Split(rootShapes?.Invoke(layer)??layer.Shapes);
+                    scene=new RasterExportScene(new Canvas(),frame,count){GraphicNodes=nodes};
+                }
+                else scene=Part(rootShapes);
                 return (layer, scene, effect);
             }).ToArray();
-            return new(new LayerComposite(composed,frame,leavesForComposition,scope != RasterExportScope.Selection,fillDraft),frame,
+            var composition=new LayerComposite(composed,frame,leavesForComposition,scope != RasterExportScope.Selection,fillDraft);
+            foreach(var reference in leavesForComposition.Select(l=>l.effect.ClipLayer).OfType<Guid>().Distinct())
+            {
+                var basis=document.Layers.FirstOrDefault(l=>l.Id==reference);
+                if(basis==null||composed.Livery is not {} p||!ArtworkLayerRoles.IsCreationLayer(composed,basis)||
+                    p.Settings(basis).Composition?.ClipLayer!=null)continue;
+                if(scope==RasterExportScope.Document&&leavesForComposition.Any(l=>l.layer==basis))continue;
+                if(scope!=RasterExportScope.Document&&basis.IsVisible)
+                {
+                    var silhouette=Capture(document,RasterExportScope.Document,[],null,createVisual,
+                        frameBounds:frame,includeLayer:l=>l==basis,respectLayerVisibility:false,variant:variant,
+                        appearance:appearance,effectOverride:effectOverride);
+                    composition.UseSilhouette(reference,silhouette);
+                }
+            }
+            return new(composition,frame,
                 leavesForComposition.Sum(item => item.scene.ObjectCount + (scope != RasterExportScope.Selection && item.layer is Layer { Fill: not null } ? 1 : 0)));
         }
         var selected = selection.SelectMany(GroupHierarchy.RenderLeaves).ToHashSet();
@@ -76,7 +138,7 @@ internal sealed class RasterExportScene
         // in their original containers/order; the canvas factory remains the renderer.
         IEnumerable<(IShape Shape, IShape Context)> Visit(ILayer layer, IShape node, bool original = false)
         {
-            if (!(variant?.For(node)?.Visible ?? node.IsVisible) || includeShape?.Invoke(layer, node) == false) yield break;
+            if (!(variant?.Visible(node) ?? node.IsVisible) || includeShape?.Invoke(layer, node) == false) yield break;
             if (!original && substitutions != null && substitutions.TryGetValue(node, out var image))
             {
                 if (keepOriginals) foreach (var item in Visit(layer, node, true)) yield return item;
@@ -133,7 +195,7 @@ internal sealed class RasterExportScene
             if (variant != null)
             {
                 copy.IsVisible = true;
-                variant.For(source)?.Style(copy);
+                variant.Style(source,copy);
                 transform = variant.Transform(source) * transform;
             }
             if (previewTransform?.Invoke(source) is { } delta) transform = delta * transform;
@@ -175,8 +237,9 @@ internal sealed class RasterExportScene
             var ancestors = DocumentHierarchyLocator.Find(document, context)?.Ancestors ?? Array.Empty<IGroupShape>();
             foreach (var group in localSelectionOpacity ? ancestors.SkipWhile(g => !selection.Contains(g)) : ancestors)
             {
+                if(separateGroups?.Contains(group.Id)==true)continue;
                 // Match the live canvas for imported groups with no group opacity.
-                var opacity = variant?.For(group)?.Opacity / 100 ?? group.VisualStyle.Opacity;
+                var opacity = variant?.For(group)?.Opacity / 100 ?? variant?.Pose(group)?.Style.Opacity ?? group.VisualStyle.Opacity;
                 if (document is Document { LayeredSource: not null } && opacity == 1) continue;
                 if (!groups.TryGetValue(group, out var container))
                 {

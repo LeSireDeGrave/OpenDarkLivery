@@ -24,6 +24,31 @@ public partial class MainWindow
     private sealed class WorkshopFrame : Window
     {
         private readonly WorkshopGroup group;
+        private MainWindow? closeAfterIo;
+        internal bool ClosePending=>closeAfterIo!=null;
+        internal void ResumeClose()
+        {
+            if(closeAfterIo==null||group.Pages.Any(p=>p._odlIoBusy))return;
+            var requested=closeAfterIo;
+            closeAfterIo=null;
+            Dispatcher.UIThread.Post(()=>RequestClose(requested),DispatcherPriority.Background);
+        }
+        private void RequestClose(MainWindow requested)
+        {
+            if(ActiveEditor!=requested||group.ClosingAll||requested._closeConfirmationActive)return;
+            if(group.Pages.Any(p=>p._odlIoBusy)){closeAfterIo=requested;return;}
+            foreach(var page in group.Pages)
+            {
+                if(page.OwnedWindows.FirstOrDefault(w=>w.IsDialog) is {} modal)
+                {
+                    if(page!=requested)requested.SelectTab(page);
+                    modal.Activate();
+                    return;
+                }
+                if(!page.IsEnabled)return;
+            }
+            requested.OnCloseClick(null,new());
+        }
         public MainWindow? ActiveEditor => group.Active;
         private nint Handle => this.TryGetPlatformHandle()?.Handle ?? 0;
         private const int Style = -16, Child = 0x40000000, ClipSiblings = 0x04000000,
@@ -59,11 +84,7 @@ public partial class MainWindow
                 if (group.Pages.Count == 0) return;
                 e.Cancel = true;
                 if (ActiveEditor is { } editor && !group.ClosingAll)
-                    Dispatcher.UIThread.Post(() =>
-                    {
-                        if (ActiveEditor == editor && editor.IsEnabled && !editor.OwnedWindows.Any(w => w.IsDialog))
-                            editor.OnCloseClick(null, new());
-                    });
+                    Dispatcher.UIThread.Post(()=>RequestClose(editor));
             };
         }
 

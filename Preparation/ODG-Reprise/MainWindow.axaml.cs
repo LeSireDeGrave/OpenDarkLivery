@@ -218,6 +218,11 @@ public partial class MainWindow : Window
         UpdateActiveLayerIndicator();
 
         CanvasViewport.InteractionSurface.PointerPressed += OnPointerPressed;
+        CanvasViewport.InteractionSurface.AddHandler(PointerPressedEvent,(_,e)=>
+        {
+            if(_inlineTextEditor!=null && !CanvasViewport.IsPanning &&
+                e.GetCurrentPoint(CanvasViewport.InteractionSurface).Properties.IsLeftButtonPressed)SelectInlineAtPointer(e);
+        },Avalonia.Interactivity.RoutingStrategies.Tunnel);
         CanvasViewport.InteractionSurface.PointerReleased += OnPointerReleased;
         CanvasViewport.InteractionSurface.PointerMoved += OnPointerMovedHandler;
         CanvasViewport.InteractionSurface.PointerExited += OnMouseLeave;
@@ -749,6 +754,8 @@ public partial class MainWindow : Window
     {
         if (_objectBrowser == null || _viewModel == null) return;
         if (e.Layer.IsLocked || e.Layer.Shapes.SelectMany(GroupHierarchy.Nodes).Any(node => node.IsLocked && ShapeEditPolicy.CanCopy(_viewModel.Document, node))) return;
+        if(_viewModel.Document is Document {Livery:{} livery}&&livery.LayerSettings?.Any(s=>s.Composition?.ClipLayer==e.Layer.Id)==true)
+        {await ShowMessage("Calque de référence","Retirez les écrêtages liés avant de supprimer ce calque.");return;}
         if (_viewModel.Document.Layers.Count <= 1)
         {
             await ShowMessage("Suppression impossible", "Le document doit conserver au moins un calque."); return;
@@ -924,7 +931,7 @@ public partial class MainWindow : Window
 
         if (WorkspaceStatusBar != null)
         {
-            WorkspaceStatusBar.CoordinatesText = FormatWorldCoordinates(worldPosition);
+            WorkspaceStatusBar.CoordinatesText = FormatWorldCoordinates(CanvasViewport.ViewportState.DisplayCoordinates(worldPosition));
         }
 
         _pathAlignmentPointerInside = true;
@@ -1692,6 +1699,8 @@ public partial class MainWindow : Window
                 UpdateSelectionUI();
                 RedrawShapes();
                 BeginInlineTextEditing(editableText, selectAll: false);
+                UpdateLayout();
+                SelectInlineAtPointer(e);
                 e.Handled = true;
                 return;
             }
@@ -4692,7 +4701,7 @@ public partial class MainWindow : Window
         };
         editor.Classes.Add("inline-text-editor");
         // Curved caret and character selection are routed through the path layout.
-        editor.IsHitTestVisible = text.PathBinding == null;
+        editor.IsHitTestVisible = false;
         _inlineTextEditor = editor;
         // DrawingSurface normally ignores input so the viewport owns canvas gestures.
         // During text editing it has no background: only the TextPresenter subtree is
@@ -4785,7 +4794,8 @@ public partial class MainWindow : Window
     private void OnInlineTextLostFocus(object? sender, RoutedEventArgs e) =>
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            if (ReferenceEquals(sender, _inlineTextEditor)) EndInlineTextEditing();
+            if (sender is TextBox editor && ReferenceEquals(editor, _inlineTextEditor) && !editor.IsKeyboardFocusWithin)
+                EndInlineTextEditing();
         }, Avalonia.Threading.DispatcherPriority.Input);
 
     private void EndInlineTextEditing()

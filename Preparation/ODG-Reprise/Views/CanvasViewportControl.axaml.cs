@@ -587,6 +587,7 @@ public partial class CanvasViewportControl : UserControl
     public void SetDocumentSize(double widthMm, double heightMm, double originXmm = 0, double originYmm = 0)
     {
         BoundsOverlay.SetDocumentSize(widthMm, heightMm, originXmm, originYmm);
+        ViewportState.DisplayPage=new Rect(originXmm,originYmm,widthMm,heightMm);
         SetNavigationPage(widthMm,heightMm,originXmm,originYmm);
     }
 
@@ -740,11 +741,11 @@ public partial class CanvasViewportControl : UserControl
         DrawHorizontalRuler(RulerScaleCalculator.Calculate(
             InteractionSurface.Bounds.Width,
             ViewportState.EffectivePixelsPerMillimeter,
-            ViewportState.ScreenOrigin.X, ViewportState.QuarterTurns is 1 or 2));
+            ViewportState.DisplayOrigin.X, !ViewportState.UsePageDisplayOrigin && ViewportState.QuarterTurns is (1 or 2)));
         DrawVerticalRuler(RulerScaleCalculator.Calculate(
             InteractionSurface.Bounds.Height,
             ViewportState.EffectivePixelsPerMillimeter,
-            ViewportState.ScreenOrigin.Y, ViewportState.QuarterTurns is 2 or 3));
+            ViewportState.DisplayOrigin.Y, !ViewportState.UsePageDisplayOrigin && ViewportState.QuarterTurns is (2 or 3)));
     }
 
     private void DrawHorizontalRuler(RulerLayout layout)

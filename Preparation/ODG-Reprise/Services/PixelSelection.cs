@@ -116,6 +116,14 @@ internal sealed class PixelSelection(int width, int height, byte[] coverage)
         return new(width, height, result);
     }
 
+    internal PixelSelection Smooth(int radius)
+    {
+        var result = Filter(radius, SelectionFilter.Feather);
+        for (int i = 0; i < result.Coverage.Length; i++)
+            result.Coverage[i] = (byte)Math.Clamp((result.Coverage[i] - 128) * 4 + 128, 0, 255);
+        return result;
+    }
+
     internal PixelSelection Filter(int radius, SelectionFilter filter)
     {
         radius = Math.Clamp(radius, 1, 64);

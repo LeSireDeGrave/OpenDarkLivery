@@ -116,6 +116,27 @@ public partial class MainWindow
             ? (active._freeWorkshopLayout ?? active.DockShell.Layout).Normalize()
             : _workspaceLayoutStore.Load(CreateStartupLayout());
         ObjectBrowserView.CreateRasterLayerRequested = () => { if (!IsFinalArtworkPreview) AddRasterLayer(); };
+        ObjectBrowserView.AddAdjustment = AddAdjustmentLayer;
+        ObjectBrowserView.Batch = BatchLayers;
+        ObjectBrowserView.Snapshots = ShowSnapshots;
+        ObjectBrowserView.ObjectTools = EditObjectTools;
+        if(ShapePropertiesView.FindControl<ContentControl>("EffectsActionHost") is {} properties)
+        {
+            var effects=WorkshopButton("Effets et réglages…",()=>EditObjectTools(_selectionService.GetSelectedShapes().ToArray(),"edit"));
+            effects.Classes.Set("accent",true);
+            effects.HorizontalAlignment=Avalonia.Layout.HorizontalAlignment.Stretch;
+            effects.HorizontalContentAlignment=Avalonia.Layout.HorizontalAlignment.Center;
+            effects.Content=LiveryRow(new OpenDarkIcon{Key="settings",Width=16,Height=16},new TextBlock{Text="Effets et réglages"});
+            properties.Content=effects;
+            void ShowEffects()
+            {
+                var shapes=_selectionService.GetSelectedShapes().ToArray();
+                effects.IsEnabled=_viewModel?.Document is Document {Livery:not null} doc &&
+                    !IsFinalArtworkPreview && shapes.Length>0 && ShapeEditPolicy.CanEdit(doc,shapes,ShapeEditingLocks.None);
+            }
+            _selectionService.SelectionChanged+=_=>ShowEffects();
+            ShowEffects();
+        }
         ObjectBrowserView.CreateBasePaintRequested = CreateStudioBasePaint;
         ObjectBrowserView.EditSolidColorRequested = layer =>
         {

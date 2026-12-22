@@ -193,7 +193,7 @@ public partial class MainWindow
         }
         void Change(LayerComposition effect, string name, ImageShape? old=null, ImageShape? replacement=null, bool editMask=false)
         {
-            if(doc.Livery is not {} before) return;
+            if(doc.Livery is not {} before || layer?.IsLocked==true) return;
             var owner=layer??group!.Members.FirstOrDefault();
             if(owner==null || !doc.Layers.Contains(owner))return;
             var oldOwner=old==null?owner:doc.Layers.FirstOrDefault(l=>l.Shapes.Contains(old))??owner;
@@ -226,6 +226,34 @@ public partial class MainWindow
             }
         }
         var effect=Current();
+        panel.Children.Add(GraphicProperties(effect.Graphics,stack=>Change(Current() with {Graphics=stack},"Effets et réglages")));
+        if(layer!=null)
+        {
+            var bases=doc.Layers.Where(other=>other!=layer && ArtworkLayerRoles.IsCreationLayer(doc,other)
+                && (other.BrowserFolder??doc.Livery.Settings(other).Group)==(layer.BrowserFolder??doc.Livery.Settings(layer).Group)
+                && doc.Livery.Settings(other).Composition?.ClipLayer==null
+                && doc.Livery.Settings(other).Composition?.Graphics?.Adjustment!=true).ToArray();
+            var source=new ComboBox { ItemsSource=bases.Select(b=>b.Name).ToArray(),
+                SelectedIndex=Array.FindIndex(bases,b=>b.Id==effect.ClipLayer) };
+            if(effect.ClipLayer!=null)
+            {
+                panel.Children.Add(WorkshopSecondary("Écrêté par · "+(source.SelectedItem??"référence absente")));
+                panel.Children.Add(WorkshopButton("Retirer l’écrêtage",()=>SetClip(null)));
+            }
+            else if(bases.Length>0 && !doc.Layers.Any(l=>doc.Livery.Settings(l).Composition?.ClipLayer==layer.Id))
+            {
+                panel.Children.Add(WorkshopSecondary("Silhouette du calque de référence"));
+                panel.Children.Add(source);
+                panel.Children.Add(WorkshopButton("Créer un écrêtage",()=>{
+                    if(source.SelectedIndex>=0)SetClip(bases[source.SelectedIndex].Id);
+                }));
+            }
+            void SetClip(Guid? id)
+            {
+                Change(Current() with {ClipLayer=id},"Écrêtage");
+                panel.Children.Clear();panel.Children.Add(CompositionProperties(doc,layer,group));
+            }
+        }
         var blend=new ComboBox {ItemsSource=ImagePaletteViewModel.BlendNames,SelectedIndex=(int)effect.Blend};
         blend.SelectionChanged+=(_,_)=>{if(blend.SelectedIndex>=0 && Current().Blend!=(RasterBlend)blend.SelectedIndex)
             Change(Current() with {Blend=(RasterBlend)blend.SelectedIndex},"Fusion de la composition");};
@@ -267,6 +295,9 @@ public partial class MainWindow
         panel.Children.Add(LiveryRow(preview,edit));
         if(effect.Mask!=null)
         {
+            var density=new NumericUpDown{Minimum=0,Maximum=100,Value=(decimal)((effect.MaskDensity??1)*100)};
+            panel.Children.Add(LiveryRow(WorkshopSecondary("Densité (%)"),density,WorkshopButton("Appliquer",()=>
+                Change(Current() with {MaskDensity=(double)(density.Value??100)/100},"Densité du masque"))));
             panel.Children.Add(WorkshopButton("Activer / désactiver le masque",()=>Change(Current() with {Disabled=!Current().Disabled},"Visibilité du masque")));
             panel.Children.Add(WorkshopButton("Retirer le masque",()=>{
                 var value=Current(); Change(value with {Mask=null,Anchor=null,AnchorFrame=null,MaskTransform=null},"Retirer le masque",FindMask(doc,value.Mask),null,true);
@@ -283,7 +314,8 @@ public partial class MainWindow
         Document doc, ILayer? layer,ObjectBrowserLayerGroup? group,LayerComposition effect,ImageShape? previous)
     {
         var project=doc.Livery!;
-        int w=project.Width,h=project.Height;
+        var (w,h)=RasterSize(project);
+        if(previous?.AvailablePixels is {} native){w=native.Width;h=native.Height;}
         var coverage=new byte[checked(w*h)];
         Array.Fill(coverage,(byte)255);
         if(previous?.AvailablePixels is {} pixels)
@@ -353,6 +385,12 @@ public partial class MainWindow
         page.Children.Add(LiveryRow(WorkshopButton("Noir",()=>{tone.Value=0;}),WorkshopButton("Gris",()=>{tone.Value=128;}),WorkshopButton("Blanc",()=>{tone.Value=255;})));
         page.Children.Add(LiveryRow(WorkshopSecondary("Niveau de gris"),tone,WorkshopSecondary("Rayon (px)"),radius));
         page.Children.Add(gradient);
+        var edge=new NumericUpDown{Minimum=1,Maximum=64,Value=3};
+        page.Children.Add(LiveryRow(WorkshopSecondary("Contour (px)"),edge,
+            WorkshopButton("Lisser",()=>{coverage=new PixelSelection(w,h,coverage).Smooth((int)(edge.Value??3)).Coverage;Refresh();}),
+            WorkshopButton("Progressif",()=>{coverage=new PixelSelection(w,h,coverage).Filter((int)(edge.Value??3),SelectionFilter.Feather).Coverage;Refresh();})));
+        if(_pixelSelection is {} selected && (selected.Width,selected.Height)==(w,h))
+            page.Children.Add(WorkshopButton("Depuis la sélection",()=>{coverage=(byte[])selected.Coverage.Clone();Refresh();}));
         page.Children.Add(LiveryRow(WorkshopButton("Tout blanc",()=>{Array.Fill(coverage,(byte)255);Refresh();}),
             WorkshopButton("Tout noir",()=>{Array.Clear(coverage);Refresh();}),
             WorkshopButton("Inverser",()=>{for(int i=0;i<coverage.Length;i++)coverage[i]=(byte)(255-coverage[i]);Refresh();})));

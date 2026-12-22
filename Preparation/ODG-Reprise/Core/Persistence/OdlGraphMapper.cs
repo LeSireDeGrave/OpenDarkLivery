@@ -492,6 +492,14 @@ internal static class OdlGraphMapper
         s.Livery?.Validate();
         doc.Livery = s.Livery;
         doc.Finishes = s.Finishes?.Checked();
+        if(s.Finishes?.Areas is {} areas)
+        {
+            foreach(var area in areas)
+            {
+                using var reservation=RasterMemoryBudget.Reserve((long)area.Mask.Width*area.Mask.Height,area.Mask.Width,area.Mask.Height);
+                area.Mask.Decode();
+            }
+        }
         LinkedInks.Restore(doc,s.GlobalColors);
 #if ODL_INTEGRATION_007B
         doc.Links007B = s.Studio007B ?? [];
@@ -527,9 +535,9 @@ internal static class OdlGraphMapper
         result.DocumentTransform = p.Transform; result.EditingLocks = p.EditingLocks; result.IsFlattened = p.Flattened;
         return result;
     }
-    private static LineShapeData CaptureStroke(StrokeStyle s) => new() { Width = s.Width, Cap = s.Cap, DashStyle = s.DashStyle,
+    internal static LineShapeData CaptureStroke(StrokeStyle s) => new() { Width = s.Width, Cap = s.Cap, DashStyle = s.DashStyle,
         DashPattern = s.DashPattern.ToArray(), DashOffset = s.DashOffset, StartMarker = s.StartMarker, EndMarker = s.EndMarker, MarkerSize = s.MarkerSize };
-    private static void ApplyStroke(LineShapeData d, StrokeStyle s)
+    internal static void ApplyStroke(LineShapeData d, StrokeStyle s)
     {
         s.Width = d.Width; s.Cap = d.Cap; s.DashStyle = d.DashStyle;
         OdlArchive.Require(d.DashPattern != null, "Motif de trait absent.");

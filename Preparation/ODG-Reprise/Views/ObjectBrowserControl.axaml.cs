@@ -236,6 +236,7 @@ public partial class ObjectBrowserControl : UserControl
     private void OnHideClick(object? sender, RoutedEventArgs e) =>
         HideRequested?.Invoke(this, e);
 
+    internal Action<GraphicKind>? AddAdjustment {get;set;}
     private void OnNewLayerClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Control anchor || _browser == null) return;
@@ -251,6 +252,14 @@ public partial class ObjectBrowserControl : UserControl
         Add("LayerTree.Solid", () => CreateFillLayerRequested?.Invoke(false));
         Add("LayerTree.Gradient", () => CreateFillLayerRequested?.Invoke(true));
         Add("LayerTree.Paint", () => CreateRasterLayerRequested?.Invoke());
+        var adjustments=new MenuItem{Header="Calque de réglage"};
+        foreach(var kind in Enum.GetValues<GraphicKind>().Where(k=>k<=GraphicKind.Map))
+        {
+            var item=new MenuItem{Header=GraphicOperation.Labels[(int)kind]};
+            item.Click+=(_,_)=>{SelectPersonalLayers();AddAdjustment?.Invoke(kind);};
+            adjustments.Items.Add(item);
+        }
+        menu.Items.Add(adjustments);
         Add("LayerTree.Image", () => CreateImageLayerRequested?.Invoke());
         Add("LayerTree.Text", () => CreateTextLayerRequested?.Invoke());
         Add("LayerTree.Group", GroupSelectedRows);

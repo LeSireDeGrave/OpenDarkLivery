@@ -355,6 +355,13 @@ public partial class MainWindow
         private readonly Stopwatch finishClock=new();
         internal double FinishMs;
         internal bool Original;
+        private FinishSet? _surfaceReference;
+        internal void CompareSurface(bool before,FinishSet? initial)
+        {
+            _surfaceReference=before?initial:null;
+            Compare(before&&initial==null);
+            RefreshFinish();
+        }
         internal void Compare(bool original)
         {
             Original=original;
@@ -364,7 +371,8 @@ public partial class MainWindow
         {
             if(!Ready||disposed||Car.Personal!=null)return;
             finishWork?.Cancel();finishWork?.Dispose();finishWork=null;
-            if(Doc.Finishes==null)
+            var displayed=_surfaceReference??Doc.Finishes;
+            if(displayed==null)
             {
                 if(hasFinish)Host.Post(new{op="finish",size=0});
                 masks=null;hasFinish=false;return;
@@ -375,7 +383,7 @@ public partial class MainWindow
             try
             {
                 await Task.Delay(54,token);
-                var set=Doc.Finishes?.Active(Doc);
+                var set=displayed.Active(Doc);
                 if(set==null){Host.Post(new{op="finish",size=0});return;}
                 var keys=set.Values.Keys.ToArray();
                 if(masks==null||maskKeys==null||!keys.SequenceEqual(maskKeys)||dirtyInks.Count>0)

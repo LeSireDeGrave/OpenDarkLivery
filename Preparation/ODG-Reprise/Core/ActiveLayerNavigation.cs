@@ -54,7 +54,8 @@ public static class ActiveLayerNavigation
     internal static bool IsValidCreationDestination(IDocument document, ILayer layer) =>
         IsValidCreationDestination(layer) &&
         (document is not Document { Livery: { } project } || !project.IsTechnical(layer.Id)
-            && !project.IsPaintLayer(layer.Id) && !project.IsRasterLayer(layer.Id));
+            && !project.IsPaintLayer(layer.Id) && !project.IsRasterLayer(layer.Id)
+            && project.Settings(layer).Composition?.Graphics?.Adjustment!=true);
 
     public static bool TryActivate(IDocument document, ILayer layer)
     {

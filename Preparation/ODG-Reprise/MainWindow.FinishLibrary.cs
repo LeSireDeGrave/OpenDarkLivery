@@ -24,6 +24,8 @@ public partial class MainWindow
         var search=new TextBox{PlaceholderText="Nom ou catégorie"};
         var favorites=new CheckBox{Content="Favoris uniquement"};
         var entries=new StackPanel{Spacing=4};
+        var sample=new Image{Height=66,Stretch=Stretch.Uniform};
+        shelf.DetachedFromVisualTree+=(_,_)=>{var old=sample.Source as IDisposable;sample.Source=null;old?.Dispose();};
         var type=new FilePickerFileType("Matériaux ODL"){Patterns=["*.odlmat"]};
         Guid? selected=null;
         var feedback=new TextBlock{TextWrapping=TextWrapping.Wrap};
@@ -38,6 +40,9 @@ public partial class MainWindow
             {
                 var b=WorkshopButton((item.Favorite?"★ ":"")+item.Name,()=>{
                     selected=item.Id;
+                    var old=sample.Source as IDisposable;
+                    sample.Source=FinishSample.Render(item.Material,"#BE5235",220,66);
+                    old?.Dispose();
                     name.Text=item.Name;group.SelectedIndex=Math.Max(0,Array.IndexOf(groups,item.Category));star.IsChecked=item.Favorite;
                     apply(item.Material);List();
                 },item.Id==selected);
@@ -65,9 +70,12 @@ public partial class MainWindow
             selected=id;name.Text=value.Name;Store(all=>[..all,value]);
         }
         search.TextChanged+=(_,_)=>List();favorites.IsCheckedChanged+=(_,_)=>List();
-        shelf.Children.Add(search);shelf.Children.Add(favorites);shelf.Children.Add(entries);
+        shelf.Children.Add(search);shelf.Children.Add(favorites);shelf.Children.Add(sample);shelf.Children.Add(entries);
         shelf.Children.Add(WorkshopSecondary("Enregistrer une copie de la finition active"));
         shelf.Children.Add(name);shelf.Children.Add(group);shelf.Children.Add(star);
+        shelf.Children.Add(WorkshopButton("Renommer, classer ou marquer",()=>{
+            if(selected is {} id)Store(all=>all.Select(i=>i.Id==id?Edit(id) with {Material=i.Material}:i).ToArray());
+        }));
         shelf.Children.Add(LiveryRow(WorkshopButton("Créer",()=>Add(false)),WorkshopButton("Dupliquer",()=>Add(true))));
         shelf.Children.Add(LiveryRow(WorkshopButton("Mettre à jour",()=>{
             if(selected is {} id)Store(all=>all.Select(i=>i.Id==id?Edit(id):i).ToArray());

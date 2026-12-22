@@ -202,6 +202,12 @@ internal sealed class VectorTextControl : Control
             return count == 0 ? null : _formatted.BuildHighlightGeometry(new Avalonia.Point(_padding, _padding), start, count);
         }
     }
+    internal int EditingIndexAt(Avalonia.Point local)
+    {
+        using var layout=CreateEditingLayout();
+        return layout.HitTestPoint(new(local.X-_padding,local.Y-_padding-TextSpacingLayout.BaselineOffset(_text))).TextPosition;
+    }
+
     internal Rect EditingCaretBounds
     {
         get

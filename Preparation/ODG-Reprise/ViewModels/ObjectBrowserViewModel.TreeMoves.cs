@@ -33,7 +33,7 @@ public sealed partial class ObjectBrowserViewModel
         if (layer.IsLocked) return "Le calque de destination est verrouillé.";
         if (_document is Document document &&
             (ArtworkLayerRoles.ForLayer(document, layer) != ArtworkLayerRole.Decoration ||
-             document.Livery?.IsRasterLayer(layer.Id) == true))
+             document.Livery?.IsRasterLayer(layer.Id) == true || document.Livery?.Settings(layer).Composition?.Graphics?.Adjustment==true))
             return "Ce calque est réservé à la peinture ou aux ressources techniques.";
         return null;
     }

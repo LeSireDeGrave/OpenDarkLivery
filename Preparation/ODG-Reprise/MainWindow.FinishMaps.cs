@@ -13,7 +13,7 @@ namespace OpenDarkLivery.Candidate;
 
 public partial class MainWindow
 {
-    private void ApplyFinish(Document doc,IEnumerable<Guid> targets,CarFinish? finish)
+    private void ApplyFinish(Document doc,IEnumerable<Guid> targets,CarFinish? finish,FinishArea? area=null)
     {
         var before=doc.Finishes;
         var values=before?.Values.ToDictionary()??new Dictionary<Guid,CarFinish>();
@@ -24,7 +24,9 @@ public partial class MainWindow
             else if(values.GetValueOrDefault(id)!=finish){values[id]=finish;changed=true;}
         }
         if(!changed)return;
-        var after=values.Count==0?null:new FinishSet(values).Checked();
+        var areas=(before?.Areas??[]).Where(a=>values.ContainsKey(a.Id)).ToList();
+        if(area!=null&&finish!=null&&areas.All(a=>a.Id!=area.Id))areas.Add(area);
+        var after=values.Count==0?null:new FinishSet(values,areas.Count==0?null:areas.ToArray()).Checked();
         void Set(FinishSet? set){doc.Finishes=set;doc.PresentationOnlyChange=true;}
         doc.History.Push(new LiveryEdit("Matériaux et finitions",()=>Set(after),()=>Set(before)));
     }
@@ -33,7 +35,7 @@ public partial class MainWindow
     {
         if(set.Values.Keys.All(k=>k==Guid.Empty))return [];
         var project=doc.Livery;
-        var projection=variant?.Changes is {Length:>0} changes?new VariantProjection(changes):null;
+        var projection=VariantProjection.Create(variant);
         var paint=project?.Paint?.Layer;
         var targets=new Dictionary<Guid,Guid>();
         var excluded=new HashSet<Guid>();
@@ -48,7 +50,7 @@ public partial class MainWindow
         var runs=new List<(Guid Key,List<IShape> Elements)>();
         void Visit(IShape shape,ILayer layer,Guid inherited)
         {
-            if(excluded.Contains(shape.Id)||!(projection?.For(shape)?.Visible??shape.IsVisible)||
+            if(excluded.Contains(shape.Id)||!(projection?.Visible(shape)??shape.IsVisible)||
                ArtworkLayerRoles.ForShape(doc,layer,shape) is not (ArtworkLayerRole.Decoration or ArtworkLayerRole.BasePaint))return;
             var source=shape is LinkedCloneShape clone?clone.SourceId:targets.GetValueOrDefault(shape.Id);
             if(shape is DynamicArrayShape repeat&&set.Values.ContainsKey(repeat.Source.Id))source=repeat.Source.Id;
@@ -64,6 +66,7 @@ public partial class MainWindow
         }
         foreach(var layer in doc.Layers.OrderBy(l=>l.Id!=paint))
         {
+            if(variant?.Composition?.Layers.Any(l=>l.Id==layer.Id&&!l.Visible)==true)continue;
             if(!ArtworkLayerRoles.IsCreationLayer(doc,layer))continue;
             if(live?!layer.IsVisible:project==null?!layer.IsVisibleForExport:
                 !(layer.Id==paint&&project.IsExportVisible(layer)||ArtworkLayerRoles.IncludesPaintLayer(doc,project,layer,variant)))continue;
@@ -80,7 +83,9 @@ public partial class MainWindow
                 continue;
             }
             var scene=RasterExportScene.Capture(doc,RasterExportScope.Selection,items,null,
-                copy=>CreateShapeControl(copy,text=>text),frameBounds:doc.PageBounds,respectLayerVisibility:false,variant:projection);
+                copy=>CreateShapeControl(copy,text=>text),frameBounds:doc.PageBounds,respectLayerVisibility:false,variant:projection,
+                appearance:variant?.Composition,effectOverride:(l,e)=>variant?.Composition?.Layers.FirstOrDefault(s=>s.Id==l.Id) is {} state
+                    ?e with {Opacity=state.Opacity,Graphics=state.Graphics}:e);
             var page=doc.PageBounds;
             // Keep the full UV coordinate system when reading a cropped piece of the render target.
             var bounds=items.Select(s=>s.GetWorldBounds()).ToArray();
@@ -96,19 +101,46 @@ public partial class MainWindow
             for(int i=0;i<alpha.Length;i++)alpha[i]=rgba[4*i+3];
             masks.Add(new(key,area,alpha){Contributors=contributors});
         }
+        foreach(var area in set.Areas??[])
+        {
+            var m=area.Mask;
+            var alpha=m.Decode();
+            if((w,h)==(area.Width,area.Height))
+            {
+                masks.Add(new(area.Id,new PixelRect(m.X,m.Y,m.Width,m.Height),alpha));
+                continue;
+            }
+            int left=m.X*w/area.Width,top=m.Y*h/area.Height;
+            int right=((m.X+m.Width)*w+area.Width-1)/area.Width;
+            int bottom=((m.Y+m.Height)*h+area.Height-1)/area.Height;
+            var rect=new PixelRect(left,top,right-left,bottom-top);
+            var scaled=new byte[checked(rect.Width*rect.Height)];
+            for(int y=top;y<bottom;y++)
+            for(int x=left;x<right;x++)
+            {
+                int sx=(int)((x+.5)*area.Width/w)-m.X,sy=(int)((y+.5)*area.Height/h)-m.Y;
+                if((uint)sx<m.Width&&(uint)sy<m.Height)scaled[(y-top)*rect.Width+x-left]=alpha[sy*m.Width+sx];
+            }
+            masks.Add(new(area.Id,rect,scaled));
+        }
         return masks.ToArray();
     }
 
     private async Task<FinishMaps> GenerateFinishes(Document doc,int w,int h,LiveryVariant? variant=null,CancellationToken cancel=default)
     {
-        var set=doc.Finishes??throw new InvalidOperationException("Choisissez une finition.");
+        var set=(variant?.Composition is {} snapshot?snapshot.Finishes:doc.Finishes)??throw new InvalidOperationException("Choisissez une finition.");
         var masks=CaptureFinishMasks(doc,set,w,h,false,variant);
         var maps=await Task.Run(()=>FinishMaps.Compose(set,masks,w,h,cancel),cancel);
-        if(doc.Finishes!=set)throw new OperationCanceledException("Les matériaux ont changé. Relancez l’export.");
+        if(variant?.Composition==null&&doc.Finishes!=set)throw new OperationCanceledException("Les matériaux ont changé. Relancez l’export.");
         return maps;
     }
 
-    private static string FinishNotice(string? game)=>game switch
+    private static string FinishNotice(string? game)=>(game switch
+    {
+        "acr" or "acevo" or "lmu"=>"Converti selon le profil · rendu en jeu non vérifié. ",
+        "ac" or "ams2" or "pmr"=>"Finitions Studio ODL uniquement · rendu en jeu non vérifié. ",
+        _=>"Compatibilité non vérifiée. "
+    })+(game switch
     {
         "lmu"=>"LMU · Régions générées sur la base noire libre. Réglez la brillance et les flocons sur le noir dans le showroom. Vert pour mat ou satiné, bleu pour chrome ou nacré, blanc pour les logos et rouge pour le carbone. Les régions existantes sont prioritaires.",
         "acr"=>"Rally · Rugosité, métal et vernis. Les cartes fournies restent prioritaires. Flocons et nacre restent dans ODL.",
@@ -116,12 +148,12 @@ public partial class MainWindow
         "acevo"=>"EVO · Rugosité, métal, vernis et rugosité du vernis. Les PNG joints sont prioritaires. Flocons et nacre restent dans ODL.",
         "pmr"=>"PMR · Le paquet conserve les ressources du modèle. Les effets restent dans ODL.",
         _=>"Finitions conservées dans ODL. La texture couleur seule ne contient pas les reflets. Les effets dépendent du matériau du véhicule."
-    };
+    });
 
     private async Task<(ImagePixels? Regions,IReadOnlyDictionary<string,byte[]>? Materials)> FinishOutput(
         Document doc,LiveryProject project,LiveryVariant? variant,ImagePixels? regions,IReadOnlyDictionary<string,byte[]>? materials)
     {
-        if(doc.Finishes?.Active(doc)==null||project.Game is not ("acr" or "lmu" or "acevo"))return (regions,materials);
+        if((variant?.Composition is {} snapshot?snapshot.Finishes:doc.Finishes)?.Active(doc)==null||project.Game is not ("acr" or "lmu" or "acevo"))return (regions,materials);
         var size=LiveryGames.Get(project).OutputSize(project);
         var maps=await GenerateFinishes(doc,size.Width,size.Height,variant);
         if(project.Game=="acr")return (regions,await Task.Run(()=>maps.Rally(materials)));

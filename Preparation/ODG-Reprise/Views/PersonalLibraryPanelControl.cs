@@ -48,6 +48,7 @@ public sealed class PersonalLibraryPanelControl : UserControl
     internal event Action<PointerEventArgs>? DragReleased;
     internal event Action? DragCancelled;
     internal Func<Task>? ImportGraphic { get; set; }
+    internal Action<string>? OpenFamily { get; set; }
     public PersonalLibraryPanelControl()
     {
         var grid = new Grid { RowDefinitions = new("Auto,Auto,*,Auto,Auto"), Margin = new Thickness(8), RowSpacing = 6 };
@@ -67,6 +68,13 @@ public sealed class PersonalLibraryPanelControl : UserControl
         void MenuAction(string key, Func<Task> action)
         { var item = new MenuItem(); item.Bind(MenuItem.HeaderProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("Library." + key)); item.Click += (_, _) => Start(action); more.Items.Add(item); }
         MenuAction("ImportGraphic", () => ImportGraphic?.Invoke() ?? Task.CompletedTask);
+        foreach(var (id,title) in new[]{("colors","Palettes et dégradés"),("patterns","Motifs"),
+            ("tools","Pinceaux, styles et effets"),("finishes","Matériaux et finitions")})
+        {
+            var item=new MenuItem{Header=title};
+            item.Click+=(_,_)=>OpenFamily?.Invoke(id);
+            more.Items.Add(item);
+        }
         MenuAction("NewCategory", AddCategoryAsync);
         MenuAction("Backup", () => ArchiveAsync(false));
         MenuAction("ExportCategory", ExportCategoryAsync);

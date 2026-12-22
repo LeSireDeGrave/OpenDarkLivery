@@ -168,10 +168,9 @@ public partial class MainWindow
 
     private void FitWorkshopPage(Document document)
     {
-        var id = document.OdlId;
         Dispatcher.UIThread.Post(() =>
         {
-            if (!WorkshopStart.IsVisible && document.OdlId == id)
+            if (!WorkshopStart.IsVisible && ReferenceEquals(_viewModel?.Document,document))
                 CanvasViewport.FitWorldBounds(document.PageBounds);
         }, DispatcherPriority.Loaded);
     }
@@ -294,6 +293,13 @@ public partial class MainWindow
         var context = WorkshopHeading(project.Game == "studio3d" ? project.Template : vehicle.Label, 14);
         context.FontWeight = Avalonia.Media.FontWeight.SemiBold;
         context.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+        TextBlock VehicleDetails(string text)
+        {
+            var details=WorkshopSecondary(text);
+            details.VerticalAlignment=Avalonia.Layout.VerticalAlignment.Center;
+            details.Margin=new Avalonia.Thickness(8,0,12,0);
+            return details;
+        }
         var model = Studio3dEnabled && _liveryMesh?.Sha256 == project.Model?.Sha256 && _liveryMesh != null;
 #if ODL_STUDIO_3D
         if (_studio3dView != null) _studio3dView.IsVisible = model;
@@ -303,7 +309,7 @@ public partial class MainWindow
             _workshopModeButtons = [];
             var profile = LiveryGames.Get(project, studioEnabled: false);
             var subtitle = project.Game == "studio3d" ? profile.Name : $"{vehicle.DisplayCategory} · {profile.Name}";
-            toolbar.Children.Add(LiveryRow(context, WorkshopSecondary(subtitle),
+            toolbar.Children.Add(LiveryRow(context, VehicleDetails("│  "+subtitle),
                 WorkshopButton("Cadrer l'UV", () => FitWorkshopPage((Document)_viewModel!.Document)),
                 WorkshopButton("Gabarits UV", () => DockShell.ShowPanel("workshop-resources"))));
             UpdateWorkshopResourcesPanel(project, hasModel: false);
@@ -321,7 +327,7 @@ public partial class MainWindow
         var toggle = new ToggleButton { Content = "Ressources et aperçu 3D", IsChecked = _workshopResourceControlsExpanded };
         toggle.IsCheckedChanged += (_, _) =>
             resources.IsVisible = _workshopResourceControlsExpanded = toggle.IsChecked == true;
-        toolbar.Children.Add(LiveryRow(context, WorkshopSecondary(vehicle.DisplayCategory + " · " + LiveryGames.Get(project.Game).Name),
+        toolbar.Children.Add(LiveryRow(context, VehicleDetails("│  "+vehicle.DisplayCategory + " · " + LiveryGames.Get(project.Game).Name),
             toggle));
         if (project.Model?.FusedReconstruction == true)
             toolbar.Children.Add(WorkshopSecondary(project.Model.ReconstructionVersion >= 6

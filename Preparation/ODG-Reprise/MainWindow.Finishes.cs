@@ -44,7 +44,7 @@ public partial class MainWindow
     {
         var stack=new StackPanel{Spacing=8,Margin=new Thickness(9)};
         var note=new TextBlock{TextWrapping=TextWrapping.Wrap,FontSize=12};
-        var target=new ComboBox{ItemsSource=new[]{"Auto · sélection ou carrosserie","Carrosserie","Calque actif","Sélection"},SelectedIndex=0,HorizontalAlignment=HorizontalAlignment.Stretch};
+        var target=new ComboBox{ItemsSource=new[]{"Auto · sélection ou carrosserie","Carrosserie","Calque actif","Objets / groupes","Sélection pixels / UV"},SelectedIndex=0,HorizontalAlignment=HorizontalAlignment.Stretch};
         var title=new TextBlock{FontWeight=FontWeight.SemiBold,TextWrapping=TextWrapping.Wrap};
         var sample=new Image{Height=90,Stretch=Stretch.UniformToFill};
         var compare=new ToggleButton{Content="Comparer avant / après",HorizontalAlignment=HorizontalAlignment.Stretch};
@@ -55,18 +55,50 @@ public partial class MainWindow
         var current=CarFinish.Presets[0];
         var busy=false;
         Document? Doc()=>_viewModel?.Document as Document;
+        FinishArea? zone=null;
+        byte[]? lastCoverage=null;
+        CarFinish? baseline=null;
+        FinishSet? reference=null;
+        Guid[] lastTargets=[];
         (Guid[] Ids,string Label,CarFinish? Active) Scope(Document doc)
         {
+            if(target.SelectedIndex==4||target.SelectedIndex==0&&_pixelSelection!=null)
+            {
+                if(doc.Livery is not {} project||_pixelSelection is not {} pixels||
+                   RasterSize(project)!=(pixels.Width,pixels.Height)||!ActiveUvIslandsMatch(doc,project))
+                    return ([],"Sélection absente ou atlas incompatible",null);
+                var coverage=ProtectRasterScope(doc,project,RasterSize(project),pixels.Coverage);
+                if(!ReferenceEquals(lastCoverage,coverage))
+                {
+                    zone=null;
+                    if(coverage.AsSpan().IndexOfAnyExcept((byte)0)>=0)
+                    {
+                        var mask=UvProfileMask.From(new(pixels.Width,pixels.Height,coverage));
+                        zone=doc.Finishes?.Areas?.LastOrDefault(a=>a.Width==pixels.Width&&a.Height==pixels.Height&&
+                            a.Mask.X==mask.X&&a.Mask.Y==mask.Y&&a.Mask.Width==mask.Width&&a.Mask.Height==mask.Height&&
+                            a.Mask.Data.AsSpan().SequenceEqual(mask.Data))??new(Guid.NewGuid(),pixels.Width,pixels.Height,mask);
+                    }
+                    lastCoverage=coverage;
+                }
+                if(zone==null)return ([],"Sélection vide ou protégée",null);
+                return ([zone.Id],"Sélection pixels / UV",doc.Finishes?.Values.GetValueOrDefault(zone.Id)
+                    ??doc.Finishes?.Values.GetValueOrDefault(Guid.Empty));
+            }
             var selected=_selectionService.GetSelectedShapes().ToArray();
             if(target.SelectedIndex==2)
             {
                 var layer=doc.ActiveLayer;
+                if(layer.IsLocked)return ([],"Calque verrouillé",null);
                 return (ArtworkLayerRoles.IsCreationLayer(doc,layer)?[layer.Id]:[],"Calque · "+layer.Name,doc.Finishes?.Resolve(doc,layer,null));
             }
+            if(target.SelectedIndex==0&&selected.Length==0&&_rasterScope==RasterPaintScope.Selection)
+                return ([],"Sélection de pixels absente",null);
             if(target.SelectedIndex==1||target.SelectedIndex==0&&selected.Length==0)
                 return ([Guid.Empty],"Carrosserie",doc.Finishes?.Values.GetValueOrDefault(Guid.Empty));
             var items=selected.Where(x=>DocumentHierarchyLocator.Find(doc,x) is {} loc&&ArtworkLayerRoles.IsCreationLayer(doc,loc.Layer)).ToArray();
-            if(items.Length==0)return ([],"Sélectionnez un objet décoratif",null);
+            if(items.Length==0||items.Length!=selected.Length)return ([],"Sélectionnez uniquement des objets décoratifs",null);
+            if(items.Any(x=>x.IsLocked||DocumentHierarchyLocator.Find(doc,x)!.IsEffectivelyLocked))
+                return ([],"Objet ou parent verrouillé",null);
             return (items.Select(i=>i.Id).ToArray(),items.Length==1?items[0].Name:items.Length+" objets",
                 doc.Finishes?.Resolve(doc,DocumentHierarchyLocator.Find(doc,items[0])!.Layer,items[0]));
         }
@@ -85,7 +117,7 @@ public partial class MainWindow
                 var fill=shape.VisualStyle.FillColor;
                 swatch=$"#{fill.R:X2}{fill.G:X2}{fill.B:X2}";
             }
-            sample.Source=FinishSample.Render(original?CarFinish.Presets[3]:current,swatch,360,122);
+            sample.Source=FinishSample.Render(original?baseline??CarFinish.Presets[0]:current,swatch,360,122);
             old?.Dispose();
             compare.Content=original?"Avant · afficher les finitions":"Comparer avant / après";
         }
@@ -98,14 +130,26 @@ public partial class MainWindow
                 int n=read(value);bar.Value=n;label.Text=name+"   "+n+(name=="Orientation"?"°":" %");
             }
             tint.Text=value.Tint;
-            foreach(var (i,b) in _finishButtons)b.Classes.Set("accent",i==(int)value.Kind);
+            int preset=Array.IndexOf(CarFinish.Presets,value);
+            foreach(var (i,b) in _finishButtons)b.Classes.Set("accent",i==(preset<0?(int)FinishKind.Custom:preset));
             Preview();busy=false;
         }
         void Sync()
         {
             if(busy||!host.IsEffectivelyVisible||Doc() is not {} doc)return;
             var t=Scope(doc);
-            title.Text=t.Label+"  ·  "+(t.Active?.Title??"Hérité");
+            if(!lastTargets.SequenceEqual(t.Ids))
+            {
+                lastTargets=t.Ids;
+                reference=doc.Finishes;
+                baseline=t.Active??CarFinish.Presets[0];
+                compare.IsChecked=false;
+                Preview();
+            }
+            var inherited=t.Ids.Count(id=>doc.Finishes?.Values.ContainsKey(id)!=true);
+            string material=t.Active==null?"Brillant":Array.IndexOf(CarFinish.Presets,t.Active)<0?"Personnalisé · "+t.Active.Title:t.Active.Title;
+            title.Text=(target.SelectedIndex==0?"Auto → ":"")+t.Label+(t.Ids.Length==0?"":" · "+
+                (inherited==0?"Local":inherited==t.Ids.Length?"Hérité":"Mixte")+" · "+material);
             if(current!=t.Active&&t.Active!=null)Bind(t.Active);
             if(t.Active==null&&current!=CarFinish.Presets[0])Bind(CarFinish.Presets[0]);
             note.Text=FinishNotice(doc.Livery?.Game);
@@ -118,19 +162,20 @@ public partial class MainWindow
         {
             if(Doc() is not {} doc)return;
             var selection=Scope(doc);
-            if(selection.Ids.Length==0){note.Text="Sélectionnez un objet ou un calque de décoration.";return;}
+            if(selection.Ids.Length==0){note.Text=selection.Label;Bind(current);return;}
             if(compare.IsChecked==true)compare.IsChecked=false;
-            ApplyFinish(doc,selection.Ids,value);
+            ApplyFinish(doc,selection.Ids,value,zone!=null&&selection.Ids.Contains(zone.Id)?zone:null);
             if(value!=null&&value!=current)Bind(value);
             Sync();
         }
         compare.IsCheckedChanged+=(_,_)=>{
 #if ODL_STUDIO_PRODUCT
-            _studio007?.Compare(compare.IsChecked==true);
+            _studio007?.CompareSurface(compare.IsChecked==true,reference);
 #endif
             Preview();
         };
         target.SelectionChanged+=(_,_)=>Sync();
+        host.DetachedFromVisualTree+=(_,_)=>compare.IsChecked=false;
         stack.Children.Add(WorkshopHeading("Matériaux et finitions",17));
         stack.Children.Add(target);stack.Children.Add(title);
         stack.Children.Add(new Border{CornerRadius=new CornerRadius(8),ClipToBounds=true,Child=sample});
