@@ -4,6 +4,7 @@ using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Media;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using OpenDarkLivery.Candidate.Core;
 
 namespace OpenDarkLivery.Candidate;
@@ -12,20 +13,27 @@ public partial class MainWindow
 {
     // One captured pointer drives the same draft as the numeric editors.
     private static Canvas GraphicHandles(int[] indices, Func<int,Avalonia.Point> position,
-        Action<int,double,double> drag, Action<Action> connect)
+        Action<int,double,double> drag, Action<Action> connect,bool curve=false)
     {
-        var board=new Canvas {Name="GraphicHandles",Width=240,Height=240,Background=Brushes.DimGray,ClipToBounds=true};
+        var board=new Canvas {Name="GraphicHandles",Width=240,Height=curve?155:240,ClipToBounds=true};
+        board.Bind(Canvas.BackgroundProperty,new DynamicResourceExtension("PanelBackgroundAlt"));
         int selected=-1;
         void Draw()
         {
             board.Children.Clear();
             foreach(var i in indices)
             {
-                foreach(var j in indices.Where(j=>j>i&&(j%3==i%3||j/3==i/3)&&
+                foreach(var j in indices.Where(j=>curve?j==i+1:j>i&&(j%3==i%3||j/3==i/3)&&
                     (indices.Length==4||j-i is 1 or 3)))
-                    board.Children.Add(new Line{StartPoint=position(i),EndPoint=position(j),Stroke=Brushes.White,StrokeThickness=1,IsHitTestVisible=false});
+                {
+                    var line=new Line{StartPoint=position(i),EndPoint=position(j),StrokeThickness=1.5,IsHitTestVisible=false};
+                    line.Bind(Shape.StrokeProperty,new DynamicResourceExtension("PrimaryTextBrush"));
+                    board.Children.Add(line);
+                }
                 var p=position(i);
-                var handle=new Ellipse{Width=12,Height=12,Fill=i==selected?Brushes.Orange:Brushes.DeepSkyBlue,Stroke=Brushes.Black,IsHitTestVisible=false};
+                var handle=new Ellipse{Width=12,Height=12,IsHitTestVisible=false};
+                handle.Bind(Shape.FillProperty,new DynamicResourceExtension(i==selected?"PrimaryTextBrush":"AccentBrush"));
+                handle.Bind(Shape.StrokeProperty,new DynamicResourceExtension("PrimaryTextBrush"));
                 Canvas.SetLeft(handle,p.X-6);Canvas.SetTop(handle,p.Y-6);board.Children.Add(handle);
             }
         }

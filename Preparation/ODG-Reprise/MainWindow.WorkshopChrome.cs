@@ -456,9 +456,9 @@ public partial class MainWindow
         install.ContextMenu = new ContextMenu { Items = { another } };
         ToolTip.SetTip(install, "Installer la livrée · clic droit pour changer de destination");
         var actions = LiveryRow(
+            WorkshopButton("Identité de la livrée", () => EditLiveryIdentity(document)),
             WorkshopButton("Exporter…", () => UiCommands.TryExecute("livery.export")),
             WorkshopButton("Préflight", () => UiCommands.TryExecute("livery.preflight")), install);
-        actions.Children.Insert(0,WorkshopButton("Identité de la livrée",()=>EditLiveryIdentity(document)));
         ToolTip.SetTip(actions,_workshopFooterContext);
         RefreshWorkshopFooter(document);
         return actions;

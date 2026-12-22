@@ -5,6 +5,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using OpenDarkLivery.Candidate.Core;
 using OpenDarkLivery.Candidate.Core.Persistence;
@@ -171,6 +174,24 @@ public partial class MainWindow
         return scene.EncodeTexture(width,height);
     }
 
+    private sealed class EffectChecker : Control
+    {
+        public EffectChecker()
+        {
+            Opacity=.20;
+            IsHitTestVisible=false;
+        }
+        public override void Render(Avalonia.Media.DrawingContext context)
+        {
+            if(!this.TryFindResource("PrimaryTextBrush",ActualThemeVariant,out var resource)
+                ||resource is not Avalonia.Media.IBrush brush)return;
+            using(context.PushOpacity(.7))context.DrawRectangle(brush,null,new Avalonia.Rect(Bounds.Size));
+            for(int y=0;y<Bounds.Height;y+=12)
+                for(int x=y/12%2*12;x<Bounds.Width;x+=24)
+                    context.DrawRectangle(brush,null,new Avalonia.Rect(x,y,12,12));
+        }
+    }
+
     private async void EditObjectTools(IShape[] shapes,string action)
     {
         if(shapes.Length==0||_viewModel?.Document is not Document {Livery:{} p} doc||IsFinalArtworkPreview)return;
@@ -226,64 +247,139 @@ public partial class MainWindow
             }
             else
             {
-                var dialog=LiveryDialog("Effets et réglages · "+(shapes.Length==1?source.Name:shapes.Length+" objets"),out var panel);
+                var dialog=LiveryDialog("Effets et réglages · "+(shapes.Length==1?source.Name:shapes.Length+" objets"),out _);
                 var original=RasterExportScene.Capture(doc,RasterExportScope.Selection,[source],null,copy=>CreateShapeControl(copy),
                     frameBounds:doc.PageBounds,respectLayerVisibility:false,neutralLayerEffects:true);
                 var bounds=source.GetWorldBounds();var page=doc.PageBounds;
-                var scale=Math.Min(8192/Math.Max(page.Width,page.Height),
-                    Math.Min(720/Math.Max(.01,bounds.Width),320/Math.Max(.01,bounds.Height)));
+                // Only the tile is allocated. A cap on the whole atlas undersampled small lettering.
+                double native=p.Width/page.Width;
+                double scale=Math.Min(native*12,960/Math.Max(.01,Math.Max(bounds.Width,bounds.Height)));
                 int w=Math.Max(1,(int)Math.Round(page.Width*scale)),h=Math.Max(1,(int)Math.Round(page.Height*scale));
-                int left=Math.Clamp((int)Math.Floor((bounds.MinX-page.MinX)*scale)-16,0,w-1);
-                int top=Math.Clamp((int)Math.Floor((bounds.MinY-page.MinY)*scale)-16,0,h-1);
-                int right=Math.Clamp((int)Math.Ceiling((bounds.MaxX-page.MinX)*scale)+16,left+1,w);
-                int bottom=Math.Clamp((int)Math.Ceiling((bounds.MaxY-page.MinY)*scale)+16,top+1,h);
+                int pad=64;
+                int left=Math.Clamp((int)Math.Floor((bounds.MinX-page.MinX)*scale)-pad,0,w-1);
+                int top=Math.Clamp((int)Math.Floor((bounds.MinY-page.MinY)*scale)-pad,0,h-1);
+                int right=Math.Clamp((int)Math.Ceiling((bounds.MaxX-page.MinX)*scale)+pad,left+1,w);
+                int bottom=Math.Clamp((int)Math.Ceiling((bounds.MaxY-page.MinY)*scale)+pad,top+1,h);
                 var area=new Avalonia.PixelRect(left,top,right-left,bottom-top);
                 var preview=new Image{Stretch=Avalonia.Media.Stretch.Uniform};
-                var before=new CheckBox{Content="Afficher l’objet avant les effets"};
+                bool compare=false;
                 var raw=original.ReadTextureBytes(w,h,area);
-                void Preview(GraphicStack? value)
+                var warning=new TextBlock{TextWrapping=Avalonia.Media.TextWrapping.Wrap,IsVisible=false};
+                var commit=WorkshopButton("Appliquer",()=>dialog.Close(true),true);
+                byte[] RenderPreview(GraphicStack? value)
                 {
-                    stack=value;
                     using var bitmap=new SkiaSharp.SKBitmap(area.Width,area.Height,SkiaSharp.SKColorType.Rgba8888,SkiaSharp.SKAlphaType.Premul);
                     using var input=new SkiaSharp.SKBitmap(area.Width,area.Height,SkiaSharp.SKColorType.Rgba8888,SkiaSharp.SKAlphaType.Unpremul);
                     raw.AsSpan().CopyTo(input.GetPixelSpan());
                     using(var canvas=new SkiaSharp.SKCanvas(bitmap)){canvas.Clear();canvas.DrawBitmap(input,0,0);}
-                    if(value!=null&&before.IsChecked!=true)GraphicRendering.Apply(bitmap,value,area,w,h,(double)w/p.Width);
-                    using var backdrop=new SkiaSharp.SKBitmap(area.Width,area.Height);
-                    using(var surface=new SkiaSharp.SKCanvas(backdrop))
-                    using(var shade=new SkiaSharp.SKPaint{Color=new SkiaSharp.SKColor(193,193,193)})
-                    {
-                        surface.Clear(new SkiaSharp.SKColor(225,225,225));
-                        for(int y=0;y<area.Height;y+=8)
-                            for(int x=(y/8%2)*8;x<area.Width;x+=16)surface.DrawRect(x,y,8,8,shade);
-                        surface.DrawBitmap(bitmap,0,0);
-                    }
-                    using var encoded=backdrop.Encode(SkiaSharp.SKEncodedImageFormat.Png,100);
-                    using var stream=encoded.AsStream();
-                    var prior=preview.Source as IDisposable;preview.Source=new Avalonia.Media.Imaging.Bitmap(stream);prior?.Dispose();
+                    if(value!=null)GraphicRendering.Apply(bitmap,value,area,w,h,(double)w/p.Width);
+                    using var encoded=bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png,100);
+                    return encoded.ToArray();
                 }
-                Preview(stack);
+                // Coalesce slider changes. Only the newest request can publish its preview.
+                int revision=0;
+                bool rendering=false,closed=false;
+                async void Preview(GraphicStack? value)
+                {
+                    stack=value;
+                    revision++;
+                    if(rendering||closed)return;
+                    rendering=true;
+                    try
+                    {
+                        while(!closed)
+                        {
+                            int request=revision;
+                            var snapshot=compare?null:stack;
+                            try
+                            {
+                                var bytes=await Task.Run(()=>RenderPreview(snapshot));
+                                if(closed)return;
+                                if(request!=revision)continue;
+                                using var stream=new MemoryStream(bytes);
+                                var prior=preview.Source as IDisposable;
+                                preview.Source=new Avalonia.Media.Imaging.Bitmap(stream);
+                                prior?.Dispose();
+                                if(!compare){commit.IsEnabled=true;warning.IsVisible=false;}
+                            }
+                            catch(Exception error)
+                            {
+                                if(closed)return;
+                                if(request!=revision)continue;
+                                warning.Text=error.Message;
+                                warning.IsVisible=true;
+                                commit.IsEnabled=false;
+                            }
+                            break;
+                        }
+                    }
+                    finally {rendering=false;}
+                }
                 var screen=Screens.ScreenFromWindow(this);
                 var availableWidth=screen==null?Bounds.Width:screen.WorkingArea.Width/screen.Scaling;
                 var availableHeight=screen==null?Bounds.Height:screen.WorkingArea.Height/screen.Scaling;
-                dialog.Width=Math.Min(availableWidth*.92,Math.Clamp(availableWidth*.64,960,1580));
-                dialog.Height=Math.Min(availableHeight*.92,Math.Clamp(availableHeight*.73,620,930));
-                var layout=new Grid{ColumnDefinitions=new("*,*"),RowDefinitions=new("*,Auto"),Margin=new Avalonia.Thickness(16),ColumnSpacing=12};
-                var previewPane=new Grid{RowDefinitions=new("*,Auto"),ClipToBounds=true};
-                var frame=new Grid{ClipToBounds=true,Children={preview}};
-                previewPane.Children.Add(frame);
+                dialog.Width=Math.Min(availableWidth*.95,1120);
+                dialog.Height=Math.Min(availableHeight*.93,820);
+                dialog.MinWidth=Math.Min(820,dialog.Width);
+                dialog.MinHeight=Math.Min(540,dialog.Height);
+                dialog.FontSize=12;
+                dialog.KeyDown+=(_,e)=>{if(e.Key==Key.Escape){e.Handled=true;dialog.Close(false);}};
+                var layout=new Grid{ColumnDefinitions=new("45*,55*"),RowDefinitions=new("Auto,*"),Margin=new Avalonia.Thickness(14),ColumnSpacing=14,RowSpacing=12};
+                var header=new Grid{ColumnDefinitions=new("*,Auto,Auto"),ColumnSpacing=12};
+                var title=new TextBlock{Text=shapes.Length==1?source.Name:shapes.Length+" objets",FontSize=14,
+                    FontWeight=Avalonia.Media.FontWeight.SemiBold,TextTrimming=Avalonia.Media.TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
+                ToolTip.SetTip(title,title.Text);
+                var styles=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};
+                var actions=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Children={WorkshopButton("Annuler",()=>dialog.Close(false)),commit}};
+                Grid.SetColumn(styles,1);Grid.SetColumn(actions,2);
+                header.Children.Add(title);header.Children.Add(styles);header.Children.Add(actions);
+                Grid.SetColumnSpan(header,2);layout.Children.Add(header);
+                var pane=new Grid{RowDefinitions=new("Auto,*,Auto,Auto"),RowSpacing=8};
+                var frame=new Grid{ClipToBounds=true,Children={new EffectChecker(),new Canvas{Children={preview}}}};
+                frame.Bind(Grid.BackgroundProperty,new DynamicResourceExtension("WorkshopSelectionSurface"));
+                Grid.SetRow(frame,1);pane.Children.Add(frame);
+                var before=new Button{Content="Avant"};
+                var after=new Button{Content="Après"};
+                before.Click+=(_,_)=>Compare(true);
+                after.Click+=(_,_)=>Compare(false);
+                void Compare(bool showOriginal)
+                {
+                    compare=showOriginal;
+                    before.Classes.Set("accent",compare);after.Classes.Set("accent",!compare);
+                    Preview(stack);
+                }
+                pane.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,Spacing=5,HorizontalAlignment=HorizontalAlignment.Center,Children={before,after}});
+                var percent=new Button{Content="100 %"};
                 double zoom=1;
-                void Zoom(double factor){zoom=Math.Clamp(factor,.25,8);preview.RenderTransform=new Avalonia.Media.ScaleTransform(zoom,zoom);}
-                before.IsCheckedChanged+=(_,_)=>Preview(stack);
-                var navigation=LiveryRow(before,WorkshopButton("−",()=>Zoom(zoom/1.25)),WorkshopButton("+",()=>Zoom(zoom*1.25)),WorkshopButton("Recentrer",()=>Zoom(1)));
-                Grid.SetRow(navigation,1);previewPane.Children.Add(navigation);layout.Children.Add(previewPane);
-                var options=GraphicProperties(stack,Preview,preview);
-                Grid.SetColumn(options,1);layout.Children.Add(options);
-                var actions=LiveryRow(WorkshopButton("Annuler",()=>dialog.Close(false)),WorkshopButton("Appliquer",()=>dialog.Close(true),true));
-                actions.HorizontalAlignment=Avalonia.Layout.HorizontalAlignment.Right;
-                Grid.SetRow(actions,1);Grid.SetColumnSpan(actions,2);layout.Children.Add(actions);dialog.Content=layout;
-                bool ok=await dialog.ShowDialog<bool>(this);
-                (preview.Source as IDisposable)?.Dispose();
+                bool fit=true;
+                void Zoom(double? requested)
+                {
+                    fit=requested==null;
+                    double pixelScale=dialog.RenderScaling*scale/native;
+                    double auto=Math.Min(frame.Bounds.Width/area.Width,frame.Bounds.Height/area.Height)*pixelScale;
+                    zoom=requested==null?Math.Min(1.75,auto):Math.Clamp(requested.Value,.01,12);
+                    preview.Width=area.Width*zoom/pixelScale;
+                    preview.Height=area.Height*zoom/pixelScale;
+                    Canvas.SetLeft(preview,(frame.Bounds.Width-preview.Width)/2);
+                    Canvas.SetTop(preview,(frame.Bounds.Height-preview.Height)/2);
+                    percent.Content=zoom.ToString("P0");
+                }
+                percent.Click+=(_,_)=>Zoom(1);
+                frame.SizeChanged+=(_,_)=>Zoom(fit?null:zoom);
+                ToolTip.SetTip(percent,"Afficher à 100 %");
+                var navigation=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6,HorizontalAlignment=HorizontalAlignment.Center,
+                    Children={WorkshopButton("−",()=>Zoom(zoom/1.25)),percent,WorkshopButton("+",()=>Zoom(zoom*1.25)),WorkshopButton("Recentrer",()=>Zoom(null))}};
+                Grid.SetRow(navigation,2);pane.Children.Add(navigation);
+                Grid.SetRow(warning,3);pane.Children.Add(warning);
+                Grid.SetRow(pane,1);layout.Children.Add(pane);
+                Compare(false);
+                var options=GraphicProperties(stack,Preview,preview,styles);
+                Grid.SetColumn(options,1);Grid.SetRow(options,1);layout.Children.Add(options);
+                dialog.Bind(Window.BackgroundProperty,new DynamicResourceExtension("WorkshopSelectionSurface"));
+                dialog.Content=layout;
+                bool ok;
+                try { ok=await dialog.ShowDialog<bool>(this); }
+                finally { closed=true;(preview.Source as IDisposable)?.Dispose(); }
                 if(!ok||doc.Livery!=p||!ShapeEditPolicy.CanEdit(doc,shapes,ShapeEditingLocks.None))return;
             }
             if(doc.Livery!=p||!ShapeEditPolicy.CanEdit(doc,shapes,ShapeEditingLocks.None))return;

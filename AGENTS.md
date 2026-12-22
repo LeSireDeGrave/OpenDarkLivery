@@ -41,6 +41,12 @@ Maintenir une hiérarchie visuelle et des espacements cohérents. Garder les cat
 
 Pour toute future fonction, livrer une interface conçue pour les créateurs de livrées. Une interface technique provisoire ne peut servir d’interface définitive. Présenter directement les actions par catégories, boutons visuels, icônes explicites, curseurs, vignettes et aperçus interactifs selon le geste à accomplir. Réserver les listes déroulantes aux choix pour lesquels elles constituent le contrôle le plus pertinent. Dimensionner chaque fenêtre selon son contenu et supprimer les espaces vides inutiles. Respecter les thèmes et l’identité graphique d’ODL. Employer le vocabulaire des créateurs de livrées et remplacer « raster » dans les libellés utilisateur par le terme adapté, par exemple « peinture », « image » ou « pixels ».
 
+### Éditeurs à aperçu et piles de réglages
+
+Garder le nom de la cible et les actions de validation visibles en haut. Donner à l’aperçu, au catalogue, à la pile et aux paramètres des espaces distincts. Limiter le défilement aux zones qui débordent. Une ligne compacte par effet réunit poignée, visibilité, nom et suppression. Prévoir le déplacement au clavier. Sélectionner une ligne ou changer d’onglet doit préserver le contenu. Présenter uniquement les réglages de la cible active. Une validation globale produit une seule entrée d’historique.
+
+Adapter la résolution de l’aperçu à l’objet et à l’écran. Contrôler texte, image et vecteur à taille normale et réduite, valeurs numériques extrêmes comprises. Vérifier les piles vides et longues dans le thème de l’auteur et un second thème. Regrouper les commandes d’une même barre dans le même conteneur dès leur création pour partager leur alignement et leurs marges.
+
 ## ODL-LIVERY-DESIGN-STANDARD-001
 
 Concevoir depuis les volumes du véhicule et les vues en usage. Préparer deux propositions visuelles distinctes, faire valider la direction avant réalisation et documenter les cinq verdicts indépendants. Attribuer une provenance et un état aux données UV. Respecter les zones officielles et les cartes techniques personnalisées. Une décoration doit servir la composition sur une surface visible. Conditionner les fonctions 3D à la qualification du couple véhicule–atlas. [Charte commune ODL et Studio](Docs/ODL-LIVERY-DESIGN-STANDARD-001.md)
