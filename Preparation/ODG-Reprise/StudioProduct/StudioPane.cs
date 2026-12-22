@@ -152,6 +152,7 @@ public partial class MainWindow
         internal readonly ComboBox Camera=new(){ItemsSource=new[]{"Trois-quarts avant","Profil droit","Profil gauche","Dessus","Arrière","Trois-quarts arrière","Avant"},SelectedIndex=0,MinWidth=150};
         private readonly Button project, rebuild, export;
         internal bool Shown=true,Ready,Busy;
+        internal Action<byte[]>? SeamDraft;
         private bool disposed,dirty,syncing;
         internal int Sent,Received;
         internal string? Error,Hash;
@@ -553,6 +554,7 @@ public partial class MainWindow
                     var scene=owner.StudioScene(Doc,Car,false);
                     var rgba=await scene.InteractivePixels(project.Width,project.Height,Obsolete);
                     if(Obsolete())return;
+                    SeamDraft?.Invoke(rgba);
                     var pixels=FinishStudioPixels(project,Car,false,rgba);
                     Car.Timing?.Mark("composite");
                     hash=await Task.Run(()=>StudioProfile.Hash(pixels));

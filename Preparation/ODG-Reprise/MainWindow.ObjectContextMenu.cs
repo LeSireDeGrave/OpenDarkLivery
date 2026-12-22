@@ -32,12 +32,17 @@ public partial class MainWindow
         var menu=CanvasViewport.FindControl<ContextMenu>("ViewportContextMenu")!;
         ObjectBrowserView.SymmetricCopyMenu = SymmetricCopyMenu;
         var symmetryIndex = menu.Items.IndexOf(Item("SymmetryContextMenu"));
+        var extend=new MenuItem{Header="Prolonger vers une autre pièce UV…",Icon=new OpenDarkIcon{Key="move"}};
+        extend.Click+=(_,_)=>ExtendUv();
+        menu.Items.Insert(symmetryIndex,extend);
         MenuItem? duplicate = null;
         menu.Closed += (_,_) => Avalonia.Threading.Dispatcher.UIThread.Post(() => _smartCutAccessMode = null);
         WindowUx.Localize(menu);
         menu.Opening += (_,_) =>
         {
             if (duplicate != null) menu.Items.Remove(duplicate);
+            extend.IsVisible=_viewModel?.Document is Document {Livery:not null};
+            extend.IsEnabled=UvSource()!=null;
             duplicate = SymmetricCopyMenu(_selectionService.GetSelectedShapes().ToArray(), menu);
             menu.Items.Insert(symmetryIndex, duplicate);
             bool Available(MenuItem item)

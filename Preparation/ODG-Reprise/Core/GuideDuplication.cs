@@ -157,7 +157,7 @@ internal sealed class GuideDuplication
             : distance > GeometryConstants.Tolerance;
     }
 
-    private static IShape MakeCopy(IDocument document, IShape source, GuideClonePlacement placement, bool linked)
+    internal static IShape MakeCopy(IDocument document, IShape source, GuideClonePlacement placement, bool linked)
     {
         var prefix = linked ? "Symétrie liée · " : "Copie symétrique · ";
         var name = prefix + source.Name;
