@@ -317,7 +317,7 @@ public partial class MainWindow
 #endif
                     var studioCard=WorkshopChoice(car.Label,"vehicle",false,()=>{_workshopDraft=null;_ = CreateStudio007(studioKey);},
 #if ODL_STUDIO_PRODUCT
-                        StudioRegistry.Caption(studioKey),studioThumbnail:file);
+                        StudioRegistry.Caption(studioKey),studioThumbnail:file, simulatorIds:[car.Game]);
 #else
                         car.Reference?.Car.Manufacturer+" · Assetto Corsa · Édition 3D",studioThumbnail:file);
 #endif
@@ -342,9 +342,9 @@ public partial class MainWindow
                     : files.HasUv ? "Gabarit UV détecté" : "Guide à importer");
                 var thumb = draft.Entries.GetValueOrDefault(car.Key)?.Thumbnail ?? known.GetValueOrDefault(car.Key)?.Thumbnail;
                 var card = WorkshopChoice(car.Label, "vehicle", car.Key == draft.Vehicle?.Key, () => ChooseCar(car),
-                    draft.Destination!=null ? car.DisplayCategory : detail + "\n" + (selectedGame.Id == "acevo" ? AceEvoGarage.CatalogStatus(car.Id, evoCars) : car.ExportStatus), thumb);
+                    draft.Destination!=null ? car.DisplayCategory : detail + "\n" + (selectedGame.Id == "acevo" ? AceEvoGarage.CatalogStatus(car.Id, evoCars) : car.ExportStatus), thumb, simulatorIds:[car.Game]);
 #if ODL_INTEGRATION_007C
-                if(draft.Destination==null && card.Content is StackPanel items)items.Children.Add(WorkshopSecondary(selectedGame.Name+" · "+(files.HasModel?"Aperçu 3D associé":"2D")));
+                if(draft.Destination==null && card.Content is StackPanel items)items.Children.Add(WorkshopSecondary(files.HasModel?"Aperçu 3D associé":"2D"));
 #endif
                 return card;
             }
@@ -537,9 +537,10 @@ public partial class MainWindow
     private static readonly System.Threading.SemaphoreSlim ThumbnailSlots=new(3);
     private static ToggleButton WorkshopChoice(string label, string icon, bool selected, Action choose,
         string? detail = null, WorkshopAsset? thumbnail = null, bool compact = false,string? studioThumbnail=null,
-        bool largePreview=false)
+        bool largePreview=false, System.Collections.Generic.IEnumerable<string>? simulatorIds=null)
     {
         var caption = new StackPanel { Spacing = 3 };
+        if (simulatorIds != null) caption.Children.Add(SimulatorIdentity(simulatorIds, icon == "image"));
         caption.Children.Add(WorkshopHeading(label, compact ? 15 : 17));
         if (detail != null) caption.Children.Add(WorkshopSecondary(detail));
         var pictogram = new OpenDarkIcon
@@ -557,6 +558,19 @@ public partial class MainWindow
             var row = new Grid { ColumnDefinitions = new("28,*"), Children = { pictogram, caption } };
             Grid.SetColumn(caption, 1);
             content = row;
+        }
+        else if (icon == "image" && simulatorIds != null)
+        {
+            caption.Spacing = 6;
+            var face = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 10 };
+            face.Children.Add(caption);
+            if (studioThumbnail != null)
+            {
+                image.Width = image.Height = 76;
+                Grid.SetColumn(image, 1);
+                face.Children.Add(image);
+            }
+            content = face;
         }
         else content = new StackPanel { Spacing = 6, Children = { pictogram, image, caption } };
         var card = new ToggleButton

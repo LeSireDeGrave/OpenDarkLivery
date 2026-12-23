@@ -81,6 +81,44 @@ public partial class MainWindow
             card.PointerEntered += (_,_)=>Highlight(true);
             card.PointerExited += (_,_)=>Highlight(false);
         }
+        register(BindGameLogo(card, game, logo, backing, visible =>
+        {
+            name.IsVisible = delivery || visible;
+            backing.IsVisible = !delivery || visible;
+            fallback.IsVisible = !visible;
+        }));
+        card.Click += (_, _) => choose();
+        AutomationProperties.SetName(card, game.Name);
+        AutomationProperties.SetHelpText(card, game.Status);
+        ToolTip.SetTip(card, delivery ? game.Name : game.Status);
+        return card;
+    }
+
+    private static Control SimulatorIdentity(System.Collections.Generic.IEnumerable<string> ids, bool wide = false)
+    {
+        var matches = ids.ToHashSet(StringComparer.Ordinal);
+        var identities = new StackPanel { Spacing = 3 };
+        foreach (var game in LiveryGames.Profiles.Where(g => matches.Contains(g.Id)))
+        {
+            var logo = new Image { Width = wide ? 152 : 88, Height = wide ? 42 : 30, Stretch = Stretch.Uniform };
+            var backing = new Border { Child = logo, CornerRadius = new CornerRadius(4) };
+            var row = new Grid { ColumnDefinitions = new("Auto,*"), Children = { backing } };
+            var name = WorkshopHeading(game.Name, 14);
+            name.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(name, 1);
+            row.Children.Add(name);
+            BindGameLogo(row, game, logo, backing, visible =>
+            {
+                backing.IsVisible = visible;
+                name.Margin = new Thickness(visible ? 8 : 0, 0, 0, 0);
+            });
+            identities.Children.Add(row);
+        }
+        return identities.Children.Count == 0 ? WorkshopHeading("Simulateur non déterminé", 14) : identities;
+    }
+
+    private static Action BindGameLogo(Control card, LiveryGameProfile game, Image logo, Border backing, Action<bool> update)
+    {
         void Refresh()
         {
             var bitmap = WorkshopGameLogos.Load(game.Id, card.ActualThemeVariant == ThemeVariant.Light);
@@ -94,12 +132,8 @@ public partial class MainWindow
             };
             previous?.Dispose();
             logo.IsVisible = bitmap != null;
-            name.IsVisible = delivery || bitmap != null;
-            if (delivery && bitmap==null) backing.IsVisible=false;
-            fallback.IsVisible = bitmap == null;
+            update(bitmap != null);
         }
-        register(Refresh);
-        card.Click += (_, _) => choose();
         card.ActualThemeVariantChanged += (_, _) => { if (card.IsLoaded) Refresh(); };
         card.AttachedToVisualTree += (_, _) => Refresh();
         card.DetachedFromVisualTree += (_, _) =>
@@ -108,10 +142,7 @@ public partial class MainWindow
             logo.Source = null;
             previous?.Dispose();
         };
-        AutomationProperties.SetName(card, game.Name);
-        AutomationProperties.SetHelpText(card, game.Status);
-        ToolTip.SetTip(card, delivery ? game.Name : game.Status);
-        return card;
+        return Refresh;
     }
 
     private async void ShowWorkshopGameLogos(LiveryGameProfile? current, Action refresh)

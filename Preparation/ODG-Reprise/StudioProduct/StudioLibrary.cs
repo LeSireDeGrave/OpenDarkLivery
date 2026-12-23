@@ -107,9 +107,13 @@ public partial class MainWindow
             foreach(var (entry,index) in items.Select((e,i)=>(e,i)))
             {
                 var own=imports.GetValueOrDefault(entry.Key);
+                var profile=games.FirstOrDefault(g=>g.Id==entry.Game);
+                var provenance=profile!=null && (profile.Name==entry.Simulator || profile.Name.StartsWith(entry.Simulator+" (",StringComparison.Ordinal))
+                    ? null : entry.Simulator;
                 var button=WorkshopChoice(entry.Label,"vehicle",false,()=>OpenVehicleEntry(own,entry,simulator.SelectedIndex>0?games[simulator.SelectedIndex-1].Id:null),
-                    own==null?entry.Simulator:"Essai libre · non vérifié\n"+own.Caption,
-                    studioThumbnail:own==null?StudioRegistry.Thumbnail(entry.Key):Path.Combine(PersonalModel.Folder(own.Key),"thumbnail.png"),largePreview:true);
+                    own==null?provenance:"Essai libre · non vérifié\n"+own.Caption,
+                    studioThumbnail:own==null?StudioRegistry.Thumbnail(entry.Key):Path.Combine(PersonalModel.Folder(own.Key),"thumbnail.png"),largePreview:true,
+                    simulatorIds:own==null?[entry.Game]:own.Links.Where(link=>link.Enabled).Select(link=>link.Game));
                 button.Name="Studio007"+entry.Key;
                 button.HorizontalAlignment=HorizontalAlignment.Stretch;
                 var star=new CheckBox { Content="Favori",IsChecked=saved.Contains(entry.Key) };
