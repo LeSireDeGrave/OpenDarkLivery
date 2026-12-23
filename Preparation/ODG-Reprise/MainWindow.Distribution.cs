@@ -231,6 +231,7 @@ public partial class MainWindow
                         if(p.Game=="ams2")p=p with{Ams2Slot=null,Ams2ObservedSlot=null};
                         if(p.Game=="acevo")p=p with{AceEvo=new(AceEvoGarage.NativeId(p.Vehicle)??throw new IOException("Modèle EVO inconnu"),p.GuideHash,Guid.NewGuid(),"ODL")};
                         var (files,_)=await EncodeTeamMember(doc,p,LiveryGames.Get(p),v,null,null,portable:true,packId:item.Row.Id);
+                        if(v.DisplayName != null) instructions.AppendLine(item.Prefix+" · "+v.LiveryName.ReplaceLineEndings(" "));
                         await Task.Run(()=>{
                             foreach(var (name,bytes) in files)
                             {

@@ -854,7 +854,7 @@ public partial class MainWindow
             content.Children.Clear();
             content.Children.Add(WorkshopHeading("Destination", 18));
             content.Children.Add(DeliveryDestination(target.Destination));
-            if (received == null && document != null) Text(document.LiveryName);
+            if (received == null) page.EditName(document,Variant());
             if (received != null)
             {
                 Text("Livrée reçue · " + received.Item.Name);
@@ -903,6 +903,7 @@ public partial class MainWindow
             if (pending is not { } plan) return;
             var target = plan.Target;
             EnsureCurrent(target);
+            var displayName = page.ReadName();
             var receipt = await CommitAms2Transfer(target.Root, target.Build, car, target.Project, target.Slot.Id,
                 target.Destination, plan.Transfer, plan.Bc3, received, target.Observation);
             _ams2Root = target.Root;
@@ -914,6 +915,8 @@ public partial class MainWindow
                 UpdateLiveryMetadata(document!, target.Project, "Slot de livrée AMS2");
                 source = document!.Livery!;
             }
+            page.RememberName(this,document,displayName);
+            source = document?.Livery ?? source;
             var saved = received == null ? InstallationProgress(document!, target.Project!, target.Root, target.Build, state.Variant, receipt)
                 : new Ams2InstallProgress(Ams2InstallStep.View, target.Root, Slot: target.Slot.Id, Observation: target.Observation,
                     Backup: receipt, Build: target.Build, Artwork: received.Digest);

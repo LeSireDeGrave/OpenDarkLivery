@@ -697,7 +697,7 @@ public partial class MainWindow
                         + UpdateGuideEvidence(document, key, log => log with { Export = new(DateTimeOffset.Now, zipPath) }));
                     return;
                 }
-                var name = AceEvoDelivery.Name(document.OdlId, document.LiveryName);
+                var name = AceEvoDelivery.Name(document.OdlId, SelectedLiveryVariant(project,variant)?.LiveryName ?? document.LiveryName);
                 var file = await StorageProvider.SaveFilePickerAsync(new()
                 {
                     Title = "Exporter un paquet AC EVO",
@@ -721,10 +721,12 @@ public partial class MainWindow
             {
                 var parent = await PickLiveryDirectory("Dossier de destination pour la livrée");
                 if (parent == null) return;
+                var displayName = SelectedLiveryVariant(project,variant)?.LiveryName ?? document.LiveryName;
                 var folder = await RunLiveryIo(() =>
                 {
                     var files = EncodeLivery(profile, exportProject, paint, regions, materials, bc3);
-                    var path = LiveryDelivery.Export(parent, files);
+                    if (profile is AssettoCorsaProfile) AcTexture.Complete(files,displayName,exportProject.Identity);
+                    var path = LiveryDelivery.Export(parent, files,"Livree-"+PackPart(displayName));
                     LiveryDelivery.VerifyExport(path, files);
                     return path;
                 });
@@ -812,7 +814,7 @@ public partial class MainWindow
     {
         var chooser = LiveryDialog("Export des variantes", out var body);
         var pattern=LiveryField(body,"Nom du dossier · suffixe unique automatique","{numero} - {pilote}");
-        var choices = project.Variants.Select(v => new CheckBox { Content = v.Name + " · " + v.Driver, IsChecked = true }).ToArray();
+        var choices = project.Variants.Select(v => new CheckBox { Content = v.LiveryName + " · " + v.Driver, IsChecked = true }).ToArray();
         body.Children.Add(LiveryLabel("Chaque pilote sera publié dans un nouveau sous-dossier. Aucun fichier existant ne sera remplacé."));
         body.Children.Add(LiveryRow(
             LiveryButton("Toutes", () => Array.ForEach(choices, c => c.IsChecked = true)),
@@ -892,6 +894,7 @@ public partial class MainWindow
         if (position < 0) throw new InvalidDataException("Variante étrangère à ce projet.");
         var (files,_) = await EncodeTeamMember(document,project,profile,v,materials,ams2Root);
         var label = "Variante-" + (position + 1).ToString("000");
+        if(v.DisplayName != null) label+="-"+PackPart(v.LiveryName);
         if(!string.IsNullOrWhiteSpace(naming))
         {
             var value=CrewIdentity.Expand(naming,v);
@@ -921,8 +924,14 @@ public partial class MainWindow
         {
             if(profile is PmrProfile)
             {
-                var package=PmrLivery.Create(project.Vehicle,packId??identity,portable?"ODL "+v.Number:v.Name,paint!);
+                var package=PmrLivery.Create(project.Vehicle,packId??identity,portable && v.DisplayName == null ? "ODL "+v.Number : v.LiveryName,paint!);
                 return new Dictionary<string,byte[]>{{package.FileName,package.Bytes}};
+            }
+            if(profile is AssettoCorsaProfile && v.DisplayName != null)
+            {
+                var ac = EncodeLivery(profile,project,paint!,regions,materials,bc3);
+                AcTexture.Complete(ac,v.LiveryName,portable ? null : project.Identity);
+                return ac;
             }
             if(install&&profile is LeMansUltimateProfile)return LmuDirectDelivery.EncodePair(project,paint!,regions);
             return EncodeLivery(profile,project,paint!,regions,materials,bc3);
@@ -1552,7 +1561,7 @@ public partial class MainWindow
 
     private static ComboBox LiveryVariantChoice(LiveryProject project) => new()
     {
-        ItemsSource = new[] { "Livrée maître" }.Concat(project.Variants.Select(v => v.Name)).ToArray(),
+        ItemsSource = new[] { "Livrée maître" }.Concat(project.Variants.Select(v => v.LiveryName)).ToArray(),
         SelectedIndex = 0, IsVisible = project.Variants.Length != 0
     };
 

@@ -251,7 +251,7 @@ public partial class MainWindow
             const string create = "Créer une nouvelle livrée";
             var picker = AcPicker("AcSkin","Destination", new object[] {create}.Concat(matching).ToArray(),(object?)skin ?? create);
             content.Children.Add(picker);
-            title ??= source?.Name ?? Variant()?.Name ?? document!.LiveryName;
+            title = source?.Name ?? Variant()?.LiveryName ?? document!.LiveryName;
             var field = new TextBox { Name = "AcTitle", Text = title, MaxLength = 80, PlaceholderText = "Nom de la livrée" };
             AutomationProperties.SetName(field,"Nom de la nouvelle livrée");
             content.Children.Add(field);
@@ -320,18 +320,31 @@ public partial class MainWindow
             var preview = transfer.Files.GetValueOrDefault("preview.jpg") ?? source?.Preview ?? AcTexture.Preview(skin);
             content.Children.Add(WorkshopHeading(replace ? "Mettre à jour cette livrée ?" : "Installer ma livrée ?",18));
             if(document?.Finishes!=null)content.Children.Add(LiveryLabel(FinishNotice("ac")));
-            content.Children.Add(Ams2Page.Line("car",LiveryLabel($"{label}\n{car}\n{texture}"),Image(preview)));
+            content.Children.Add(Ams2Page.Line("car",LiveryLabel((document == null ? label + "\n" : "") + $"{car}\n{texture}"),Image(preview)));
+            var editName = page.EditName(document,Variant(),skin == null ? title : null);
             var description = transfer.Folder + "\n" + LiveryGuideTransfer.Describe(transfer.Files.Keys,transfer.Before);
             var photo = !replace && !transfer.Files.ContainsKey("preview.jpg");
             if (photo) content.Children.Add(Ams2Page.Caption("Le showroom Kunos créera une vignette de la voiture si le jeu et Content Manager sont fermés."));
             page.Details(LiveryLabel(description));
-            content.Children.Add(DeliveryDestination(transfer.Folder));
+            content.Children.Add(DeliveryDestination(transfer.Folder,replace ? null : editName,
+                value => Path.Combine(car.Skins,AcTexture.Slug(value))));
             content.Children.Add(Ams2Page.Line("shield",LiveryLabel(replace
                 ? "La carrosserie actuelle sera sauvegardée avant son remplacement. Les autres fichiers restent inchangés."
                 : "ODL créera une livrée locale distincte. Les livrées existantes seront conservées.")));
             Confirm(replace ? "Mettre à jour ma livrée" : "Installer ma livrée", async () =>
             {
+                var displayName = page.ReadName();
+                if (document != null && project != null && !replace)
+                {
+                    label = displayName;
+                    files.Remove("ui_skin.json");
+                    AcTexture.Complete(files,label,project.Identity);
+                    transfer = await RunLiveryIo(() => AcDelivery.Prepare(car,null,label,texture,files,null));
+                }
                 var backup = await RunLiveryIo(transfer.Install);
+                page.RememberName(this,document,displayName);
+                project = document?.Livery ?? project;
+                if (key != null && document != null) key = LiveryGuideJournal.Key(document);
                 skin = AcGarage.Skins(car).FirstOrDefault(s => comparer.Equals(s.Folder, transfer.Folder));
                 var details = transfer.Folder + (backup == null ? "" : "\nSauvegarde · " + backup);
                 var warning = document != null && project != null ? RecordGuideInstall(document,project,key,details) : "";

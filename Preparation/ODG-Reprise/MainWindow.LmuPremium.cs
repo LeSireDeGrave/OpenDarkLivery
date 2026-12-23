@@ -57,7 +57,7 @@ public partial class MainWindow
         return switchToManual && project != null ? new(root, Variant()?.Name) : null;
 
         LiveryVariant? Variant() => project == null ? null : SelectedLiveryVariant(project, selector!);
-        string Title() => source?.Name ?? Variant()?.Name ?? document?.LiveryName ?? "Showroom LMU";
+        string Title() => source?.Name ?? Variant()?.LiveryName ?? document?.LiveryName ?? "Showroom LMU";
         string Destination() => Showroom(root ?? throw new IOException("LMU introuvable. Utilisez le mode manuel."));
         void Current()
         {
@@ -234,7 +234,8 @@ public partial class MainWindow
             var replace = before.Values.Any(hash => hash != null);
             content.Children.Add(WorkshopHeading(replace ? "Mettre à jour le showroom ?" : "Installer ma livrée ?",18));
             if(document?.Finishes!=null)content.Children.Add(LiveryLabel(FinishNotice("lmu")));
-            content.Children.Add(Ams2Page.Line("car",LiveryLabel($"{title}\n{selected}"),Image(preview)));
+            content.Children.Add(Ams2Page.Line("car",LiveryLabel(document == null ? $"{title}\n{selected}" : $"{selected}"),Image(preview)));
+            page.EditName(document,Variant());
             var description = destination + "\n" + LiveryGuideTransfer.Describe(Pair,before);
             page.Details(LiveryLabel(description));
             content.Children.Add(DeliveryDestination(destination));
@@ -242,12 +243,16 @@ public partial class MainWindow
             content.Children.Add(LiveryLabel("Installation locale uniquement. La publication en ligne est une démarche distincte dans LMU."));
             Confirm(replace ? "Mettre à jour ma livrée" : "Installer ma livrée", async () =>
             {
+                var displayName = page.ReadName();
                 if (Destination() != destination) throw new IOException("La destination a changé.");
                 var backup = await RunLiveryIo(() =>
                 {
                     package?.Verify(destination);
                     return LmuDirectDelivery.Install(destination, files, LmuDirectDelivery.BackupStore, received: item != null);
                 });
+                page.RememberName(this,document,displayName);
+                project = document?.Livery ?? project;
+                if (key != null && document != null) key = LiveryGuideJournal.Key(document);
                 var details = destination + (backup == null ? "" : "\nSauvegarde ODL · " + backup);
                 var warning = document != null && project != null ? RecordGuideInstall(document,project,key,details) : "";
                 if (document != null && project != null)

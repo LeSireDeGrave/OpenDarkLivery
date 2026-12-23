@@ -89,7 +89,7 @@ public partial class MainWindow
         string? Selected() => project?.Vehicle ?? (vehicles.SelectedItem as RallyCar)?.Id;
         string Vehicle() => Selected() ?? throw new IOException("Choisissez la voiture correspondant au paquet.");
         string Label() => WorkshopCatalog.Resolve("acr", project?.VehicleClass ?? "", Vehicle()).Label;
-        string Title() => Item()?.Name ?? Variant()?.Name ?? document?.LiveryName ?? "Livrée maître";
+        string Title() => Item()?.Name ?? Variant()?.LiveryName ?? document?.LiveryName ?? "Livrée maître";
         string DirectoryForCar() => AssettoCorsaRallyProfile.DestinationFor(root ??
             throw new IOException("Ouvrez Rally une première fois pour initialiser vos livrées."), Vehicle());
 
@@ -293,7 +293,8 @@ public partial class MainWindow
                 var update = target.Files != null;
                 content.Children.Add(WorkshopHeading(update ? "Mettre à jour ma livrée ?" : "Installer ma livrée ?", 18));
             if(document?.Finishes!=null)content.Children.Add(LiveryLabel(FinishNotice("acr")));
-                content.Children.Add(Ams2Page.Line("car", LiveryLabel(Label() + "\n" + Title()), icon));
+                content.Children.Add(Ams2Page.Line("car", LiveryLabel(document == null ? Label() + "\n" + Title() : Label()), icon));
+                page.EditName(document, Variant());
                 var before = target.Files?.Where(pair => pair.Value != null).ToDictionary();
                 var details = target.Path + "\n" + LiveryGuideTransfer.Describe(files.Keys, before);
                 page.Details(LiveryLabel(details));
@@ -304,12 +305,16 @@ public partial class MainWindow
                     : "Une nouvelle livrée sera ajoutée. Vos autres livrées seront conservées.")));
                 Confirm(update ? "Mettre à jour ma livrée" : "Installer ma livrée", async () =>
                 {
+                    var displayName = page.ReadName();
                     CheckDestination(directory);
                     var backup = await RunLiveryIo(() =>
                     {
                         package?.Verify(target.Path);
                         return RallyDelivery.Commit(directory, target, files);
                     });
+                    page.RememberName(this,document,displayName);
+                    project = document?.Livery ?? project;
+                    key = Key();
                     var result = Details(target, backup);
                     var warning = document != null && project != null ? RecordGuideInstall(document, project, key, result) : "";
                     if (document != null && project != null)

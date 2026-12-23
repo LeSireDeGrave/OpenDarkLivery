@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.IO;
+using System.Linq;
+using OpenDarkLivery.Candidate.Core;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -153,8 +156,59 @@ public partial class MainWindow
             }
         }
 
+        private TextBox? nameField;
+        private LiveryVariant? namedVariant;
+
+        internal TextBox? EditName(Document? document, LiveryVariant? variant, string? initial = null)
+        {
+            if (document == null) return null;
+            namedVariant = variant;
+            nameField = new TextBox { Name = "InstallLiveryName", MaxLength = 80,
+                Text = initial ?? variant?.LiveryName ?? document.LiveryName };
+            AutomationProperties.SetName(nameField, "Nom de la livrée");
+            Content.Children.Add(new StackPanel { Spacing = 4,
+                Children = { LiveryLabel("Nom de la livrée"), nameField } });
+            return nameField;
+        }
+
+        internal string ReadName()
+        {
+            var name = nameField?.Text?.Trim() ?? "";
+            if (nameField != null && (name.Length is 0 or > 80 || name.Any(char.IsControl)))
+            {
+                nameField.Focus();
+                throw new IOException("Saisissez un nom de livrée de 1 à 80 caractères.");
+            }
+            return name;
+        }
+
+        internal void RememberName(MainWindow owner, Document? document, string name)
+        {
+            if (document == null || nameField == null) return;
+            var target = document == owner._deliveryCopy ? owner._deliveryOwner : document;
+            if (target?.Livery is not { } p) return;
+            if (namedVariant is { } v)
+            {
+                var index = Array.FindIndex(p.Variants, candidate => v.VariantId is { } id
+                    ? candidate.VariantId == id : candidate.Name == v.Name);
+                if (index < 0 || p.Variants[index].LiveryName == name) return;
+                var variants = p.Variants.ToArray();
+                variants[index] = variants[index] with { DisplayName = name };
+                p = p with { Variants = variants };
+            }
+            else
+            {
+                if (target.LiveryName == name && p.Identity != null) return;
+                var identity = p.Identity ?? new LiveryIdentity(1,name,"","","","","",null);
+                p = p with { Identity = identity with { Name = name } };
+            }
+            UpdateLiveryMetadata(target,p,"Nom de la livrée");
+        }
+
         internal void Step(int current)
         {
+            nameField = null;
+            namedVariant = null;
             Details(null);
             steps.Children.Clear();
             foreach (var title in new[] { "1. Choisir", "2. Installer", "3. Visualiser" })

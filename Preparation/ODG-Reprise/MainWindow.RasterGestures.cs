@@ -541,8 +541,10 @@ public partial class MainWindow
         }
         _pixelSelection = selection;
         _syncFinishes?.Invoke();
+        _islandFill = selection == null || _rasterTool != RasterTool.Island ? null
+            : ReferenceEquals(selection,_uvHoverSelection) ? _hoverFill : new StreamGeometry();
         _pixelOutline = selection == null || selection.IsEmpty ? null
-            : ReferenceEquals(selection, _uvHoverSelection) ? _uvHoverOutline : SelectionOutline(selection);
+            : ReferenceEquals(selection, _uvHoverSelection) ? _uvHoverOutline : SelectionOutline(selection, _islandFill);
         if (selection == null) _uvSelectionOrigin = UvEntryOrigin.UserSelection;
         CanvasViewport.RefreshPaintOverlay();
 #if ODL_STUDIO_3D
@@ -550,7 +552,11 @@ public partial class MainWindow
 #endif
     }
 
-    private static StreamGeometry SelectionOutline(PixelSelection selection)
+    private StreamGeometry? _islandFill, _hoverFill;
+
+    private static StreamGeometry SelectionOutline(PixelSelection selection) => SelectionOutline(selection, null);
+
+    private static StreamGeometry SelectionOutline(PixelSelection selection, StreamGeometry? fill)
     {
         var factor = Math.Max(1, (int)Math.Ceiling(Math.Max(selection.Width, selection.Height) / 1536d));
         var width = (selection.Width + factor - 1) / factor;
@@ -559,6 +565,21 @@ public partial class MainWindow
         foreach (var (x, y) in selection.CoveredPixels())
             flags[y / factor * width + x / factor] |= selection.Coverage[y * selection.Width + x] >= 128;
         bool Inside(int x, int y) => (uint)x < width && (uint)y < height && flags[y * width + x];
+        if (fill != null)
+        {
+            using var shade = fill.Open();
+            for (int row = 0; row < height; row++)
+                Runs(width, col => Inside(col,row), (a,b) =>
+                {
+                    int left = a*factor, right = Math.Min(selection.Width,b*factor);
+                    int top = row*factor, bottom = Math.Min(selection.Height,top+factor);
+                    shade.BeginFigure(new(left,top),true);
+                    shade.LineTo(new(right,top));
+                    shade.LineTo(new(right,bottom));
+                    shade.LineTo(new(left,bottom));
+                    shade.EndFigure(true);
+                });
+        }
         var outline = new StreamGeometry();
         using var drawing = outline.Open();
         for (var y = 0; y <= height; y++)
@@ -594,15 +615,26 @@ public partial class MainWindow
         var overlay = CanvasViewport.InteractionOverlayCanvas;
         var transform = new MatrixTransform(new Matrix(x.X / size.Width, x.Y / size.Width,
             y.X / size.Height, y.Y / size.Height, origin.X, origin.Y));
-        if (_rasterTool == RasterTool.Island && _uvHoverOutline is { } preview && !ReferenceEquals(preview, _pixelOutline))
+        void IslandOverlay(StreamGeometry edge, StreamGeometry? fill, bool hover)
         {
-            preview.Transform = transform;
-            overlay.Children.Add(new Avalonia.Controls.Shapes.Path { Name = "UvHoverOutline", Data = preview, Stroke = Brushes.Black,
+            var color = hover ? Color.FromRgb(0,225,255) : Color.FromRgb(255,143,24);
+            if (fill != null)
+            {
+                fill.Transform = transform;
+                overlay.Children.Add(new Avalonia.Controls.Shapes.Path { Data = fill, Stretch = Stretch.None,
+                    Fill = new SolidColorBrush(color, .16), IsHitTestVisible = false });
+            }
+            edge.Transform = transform;
+            overlay.Children.Add(new Avalonia.Controls.Shapes.Path { Name = hover ? "UvHoverOutline" : "UvSelectionOutline",
+                Data = edge, Stroke = Brushes.Black, StrokeThickness = 4, Stretch = Stretch.None, IsHitTestVisible = false });
+            overlay.Children.Add(new Avalonia.Controls.Shapes.Path { Data = edge, Stroke = new SolidColorBrush(color),
                 StrokeThickness = 2, Stretch = Stretch.None, IsHitTestVisible = false });
-            overlay.Children.Add(new Avalonia.Controls.Shapes.Path { Data = preview, Stroke = Brushes.White,
-                StrokeThickness = 1, StrokeDashArray = [1, 2], Stretch = Stretch.None, IsHitTestVisible = false });
         }
-        if (!_hidePixelOutline && _pixelOutline is { } outline)
+        if (_rasterTool == RasterTool.Island && _uvHoverOutline is { } preview && !ReferenceEquals(preview, _pixelOutline))
+            IslandOverlay(preview, _hoverFill, true);
+        if (!_hidePixelOutline && _pixelOutline is { } active && _islandFill != null)
+            IslandOverlay(active, _islandFill, false);
+        else if (!_hidePixelOutline && _pixelOutline is { } outline)
         {
             outline.Transform = transform;
             overlay.Children.Add(new Avalonia.Controls.Shapes.Path { Data = outline, Stroke = Brushes.Black,

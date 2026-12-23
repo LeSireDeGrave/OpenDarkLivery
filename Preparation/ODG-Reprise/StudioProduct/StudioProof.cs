@@ -82,6 +82,20 @@ public partial class MainWindow
                     fresh.Layers.Move(fresh.Layers.IndexOf(layer),0);
                     fresh.Livery=new(fields[0],fields[2],fields[1],Path.GetFileName(fields[3]),guide.Width,guide.Height,
                         layer.Id,null,null,false,[],null,[],guide.ContentKey,null,null);
+                    if(Environment.GetEnvironmentVariable("ODL_NAME_CHECK")!=null)
+                    {
+                        fresh.Livery=fresh.Livery with {LevelsPrepared=true};
+                        fresh.Title="Essai livrée";
+                        foreach(var (offset,color) in new[]{(.30,"#264079"),(.42,"#B73844")})
+                        {
+                            var bounds=fresh.PageBounds;
+                            var band=new RectangleShape(new Core.Point(bounds.Width*.14,bounds.Height*offset),
+                                bounds.Width*.72,bounds.Height*.1,name:"Bande");
+                            band.VisualStyle.FillEnabled=true;
+                            band.VisualStyle.FillColor=VectorColor.Parse(color);
+                            fresh.ActiveLayer.AddShape(band);
+                        }
+                    }
                     OdlSession.Reset();
                     ((Document)_viewModel!.Document).AdoptOdl(fresh,null);
                     RefreshOpenedDocument();
@@ -111,7 +125,7 @@ public partial class MainWindow
                 Note($"{project.Vehicle} {size} {x},{y} {hit.Label}");
                 Check(!hit.Blocked&&hit.Candidates.Length==1,"Point ambigu ou vide");
                 var point=CanvasViewport.InteractionSurface.PointToScreen(RasterScreen(new(x,y),doc,size));
-                if(fields.Length>1 && GetCursorPos(out var savedCursor) && GetAsyncKeyState(1)>=0)
+                if(GetCursorPos(out var savedCursor) && GetAsyncKeyState(1)>=0)
                 {
                     try
                     {
@@ -130,6 +144,85 @@ public partial class MainWindow
                 Check(_chosenUvIslands.Length==1&&_chosenUvIslands[0].Id==hit.Candidates[0].Id
                     &&_pixelSelection?.Coverage[y*size.Width+x]>0,"Clic sans sélection attendue "+_rasterStatus?.Text);
                 Note($"Clic Windows {_chosenUvIslands[0].Id} {_pixelSelection!.Coverage.Count(v=>v!=0)} pixels");
+                if(Environment.GetEnvironmentVariable("ODL_NAME_CHECK") is {} checkMode)
+                {
+                    var first=_chosenUvIslands[0].Id;
+                    _pixelSelectionOperation=PixelSelectionOperation.Add;
+                    for(int j=2;j<19&&_chosenUvIslands.Length==1;j++)
+                    for(int i=2;i<19&&_chosenUvIslands.Length==1;i++)
+                    {
+                        int px=size.Width*i/20,py=size.Height*j/20;
+                        var other=FindUvIslands(doc,project,size,px,py);
+                        if(other.Blocked||other.Candidates is not [var second]||second.Id==first)continue;
+                        var pt=CanvasViewport.InteractionSurface.PointToScreen(RasterScreen(new(px,py),doc,size));
+                        await DragWindowPoint(pt,0,0);
+                        await Task.Delay(350);
+                    }
+                    Check(_chosenUvIslands.Length==2,"Multisélection");
+                    await Shot("Multiple");
+                    ZoomIn();ZoomIn();await Task.Delay(300);
+                    await Shot("Zoom");
+                    Note("Deux îlots et zoom");
+                    if(checkMode=="rally")
+                    {
+                        CanvasViewport.BoundsOverlay.SetDocumentBackground(DocumentBackgroundMode.Light);
+                        ClearCreationReference();RedrawShapes();
+                        await Shot("Clair");
+                        var profile=new AssettoCorsaRallyProfile();
+                        byte[] Paint()
+                        {
+                            var errors=PrepareLiveryPaint(doc,project,profile,null,out var paint,out _);
+                            Check(errors.Count==0,string.Join(" ",errors));
+                            return System.Security.Cryptography.SHA256.HashData(paint!);
+                        }
+                        var prior=Paint();
+                        SetPixelSelection(null);ClearUvHover();
+                        Check(prior.SequenceEqual(Paint()),"Incrustation dans la texture");
+                        Note("Texture identique avec et sans sélection");
+                        var root=Path.Combine(proof,"Simulation");
+                        var directory=Path.Combine(root,"Liveries",project.Vehicle);
+                        Directory.CreateDirectory(directory);
+                        var id=doc.OdlId;
+                        const string custom="Pilote X - Rallye 68 · Été";
+                        async Task Guide(bool confirm)
+                        {
+                            var task=ShowRallyInstallationGuide(doc,doc.Livery,profile,new(root));
+                            var win=OwnedWindows.Single(w=>w.IsDialog);
+                            T? Find<T>(string name) where T:Control => win.GetVisualDescendants().OfType<T>().FirstOrDefault(c=>c.Name==name);
+                            async Task Until(Func<bool> ready)
+                            {
+                                for(int n=0;n<280&&!ready();n++)await Task.Delay(100);
+                                Check(ready(),string.Join(" ",win.GetVisualDescendants().OfType<TextBlock>().Select(t=>t.Text)));
+                            }
+                            await Until(()=>Find<TextBox>("InstallLiveryName")?.IsEffectivelyEnabled==true);
+                            var field=Find<TextBox>("InstallLiveryName")!;
+                            var button=Find<Button>("RallyGuideNext")!;
+                            Check(field.Text==doc.LiveryName,"Initialisation du nom");
+                            field.Text=confirm?custom:"Annulation";
+                            if(confirm)
+                            {
+                                await CaptureWindow("Assistant",win);
+                                button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                                await Until(()=>doc.LiveryName==custom && button.IsEffectivelyEnabled);
+                            }
+                            win.Close(false);
+                            await task;
+                        }
+                        await Guide(false);
+                        Check(!Directory.EnumerateFileSystemEntries(directory).Any()&&doc.Livery==project,"Annulation");
+                        await Guide(true);
+                        var installed=RallyDelivery.Inspect(directory,id,project.Vehicle);
+                        Check(installed.Files!=null&&Directory.GetDirectories(directory).Length==1,"Installation");
+                        await Guide(false);
+                        var store=new OdlFileStore();
+                        var file=Path.Combine(proof,"Temoin.odl");
+                        await store.SaveAsync(file,TakeSnapshot(doc),null);
+                        var saved=(await store.LoadAsync(file)).Project.Document;
+                        Check(saved.LiveryName==custom&&saved.OdlId==id&&saved.Livery!.Vehicle==project.Vehicle,"Métadonnées");
+                        Note("Annulation, installation, réouverture et identité OK");
+                    }
+                    code=0;return;
+                }
                 if(fields.Length>1)
                 {
                     StoreUvSelection(doc,project,"Contrôle îlot",UvEntryRole.Selection);

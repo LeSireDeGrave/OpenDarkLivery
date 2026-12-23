@@ -40,8 +40,11 @@ internal sealed record LiveryVariant(string Name, string Driver, string Number, 
     [property: System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     CrewIdentity? Crew=null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    System.Collections.Generic.Dictionary<Guid,string>? TeamInks=null)
+    System.Collections.Generic.Dictionary<Guid,string>? TeamInks=null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? DisplayName=null)
 {
+    internal string LiveryName => string.IsNullOrWhiteSpace(DisplayName) ? Name : DisplayName.Trim();
     internal bool Owns(Guid layer) => CustomLayer == layer || LocalLayers?.Contains(layer) == true;
     internal LiveryVariant Set(VariantChange change) => this with
     {
@@ -296,7 +299,7 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
             || Zones.Any(z => z == null || !Text(z.Name) || (z.Surface != null && !Text(z.Surface))
                 || !double.IsFinite(z.U) || !double.IsFinite(z.V) || !double.IsFinite(z.Width) || !double.IsFinite(z.Height)
                 || z.U < 0 || z.V < 0 || z.Width <= 0 || z.Height <= 0 || z.U + z.Width > 1 || z.V + z.Height > 1)
-            || Variants.Any(v => v == null || !Text(v.Name) || !Text(v.Driver) || !Text(v.Number)
+            || Variants.Any(v => v == null || v.DisplayName is {Length: > 256} || !Text(v.Name) || !Text(v.Driver) || !Text(v.Number)
                 || !Text(v.Country) || !Text(v.Sponsor) || !Text(v.Category) || v.Crew?.Valid==false
                 || v.TeamInks?.Any(x=>x.Key==Guid.Empty || x.Value==null || !VectorColor.TryParse(x.Value,out _))==true
                 || (v.CustomLayer is { } layer && (layer == Guid.Empty || IsTechnical(layer))))

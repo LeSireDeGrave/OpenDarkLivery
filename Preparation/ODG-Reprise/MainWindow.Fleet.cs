@@ -83,7 +83,7 @@ public partial class MainWindow
         var crew=row.People(book);
         var driver=crew.Members[0];
         var v=row.VariantName==null?new LiveryVariant("Écurie "+row.Id.ToString("N")[..8],driver.Display,row.Number,
-            driver.Country,book.Cars?.FirstOrDefault(c=>c.Id==row.Crew)?.Sponsor??driver.Sponsor,row.Class,VariantId:row.Id):
+            driver.Country,book.Cars?.FirstOrDefault(c=>c.Id==row.Crew)?.Sponsor??driver.Sponsor,row.Class,VariantId:row.Id,DisplayName:p.Identity?.Name):
             p.Variants.SingleOrDefault(x=>row.Variant!=null?x.VariantId==row.Variant:x.Name==row.VariantName)
             ??throw new IOException("Variante introuvable");
         int index=Array.IndexOf(p.Variants,v);

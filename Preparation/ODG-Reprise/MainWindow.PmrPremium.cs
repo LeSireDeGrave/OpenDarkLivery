@@ -20,9 +20,16 @@ public partial class MainWindow
         var remembered = document == null || project == null ? new GuidedDeliveryChoice() : LiveryGuideJournal.ReadDeliveryChoice(document.OdlId, project);
         var folder = export ? PmrLivery.Mods : remembered.Root ?? PmrLivery.Mods;
         var title = new TextBox { Text = document?.LiveryName ?? "Livrée ODL" };
+        byte[]? preparedPixels = null;
         var variant = project == null ? null : LiveryVariantChoice(project);
         if (variant != null && project != null && remembered.Variant != null)
             variant.SelectedIndex = 1 + Array.FindIndex(project.Variants, item => item.Name == remembered.Variant);
+        if (export && document != null && project != null && variant != null)
+        {
+            void ShowTitle() => title.Text = SelectedLiveryVariant(project!,variant)?.LiveryName ?? document.LiveryName;
+            ShowTitle();
+            variant.SelectionChanged += (_,_) => ShowTitle();
+        }
         var package = received;
         var name = received?.FileName ?? $"PMR1_odl_{document!.OdlId:N}.zip";
         var manual = manualMode;
@@ -80,8 +87,7 @@ public partial class MainWindow
                 string.Join(", ",received.Skins.Select(s => s.Vehicle).Distinct());
             if (received == null)
             {
-                panel.Children.Add(LiveryLabel("Nom de la livrée"));
-                panel.Children.Add(title);
+                if (export) { panel.Children.Add(LiveryLabel("Nom de la livrée")); panel.Children.Add(title); }
                 if (project!.Variants.Length > 0) panel.Children.Add(variant!);
             }
             else panel.Children.Add(LiveryLabel(string.Join("\n",received.Skins.Select(s => s.Name))));
@@ -140,6 +146,7 @@ public partial class MainWindow
                     folder=parent;
                 }
                 if (!export) PmrLivery.CheckMods(folder);
+                if (received == null) name=$"PMR1_odl_{PackageIdentity(document!, SelectedLiveryVariant(project!,variant!)):N}.zip";
                 expected=LiveryDelivery.Inspect(folder,[name]);
                 if (export && expected[name]!=null) throw new IOException("Un ZIP porte déjà ce nom. Choisissez un autre dossier d’export.");
                 if (received==null)
@@ -147,7 +154,8 @@ public partial class MainWindow
                     if (document != DeliveryDocument || project != document!.Livery) throw new IOException("Le projet a changé.");
                     var errors=PrepareLiveryPaint(document,project!,new PmrProfile(),SelectedLiveryVariant(project!,variant!),out var pixels,out _);
                     if (errors.Count>0) throw new IOException(string.Join("\n",errors));
-                    var label=title.Text ?? "";
+                    preparedPixels = pixels;
+                    var label=export ? title.Text ?? "" : SelectedLiveryVariant(project!,variant!)?.LiveryName ?? document.LiveryName;
                     var identity = PackageIdentity(document, SelectedLiveryVariant(project!, variant!));
                     package=await RunLiveryIo(() => PmrLivery.Create(project!.Vehicle,identity,label,pixels!));
                 }
@@ -156,11 +164,12 @@ public partial class MainWindow
                 page.Next.Content=export ? "Exporter le ZIP" : updating ? "Mettre à jour et sauvegarder" : "Installer la livrée";
                 panel.Children.Add(DeliveryDestination(Path.Combine(folder,name)));
                 panel.Children.Add(LiveryLabel(updating ? "La version actuelle sera sauvegardée avant remplacement." : "Nouveau paquet local."));
-                foreach (var skin in package!.Skins)
+                if (!export && document != null) page.EditName(document,SelectedLiveryVariant(project!,variant!));
+                else foreach (var skin in package!.Skins)
                     panel.Children.Add(LiveryLabel(skin.Name+" · "+skin.Vehicle));
                 try
                 {
-                    var png=await RunLiveryIo(() => PmrLivery.Preview(package,package.Skins[0]));
+                    var png=await RunLiveryIo(() => PmrLivery.Preview(package!,package!.Skins[0]));
                     using var stream=new MemoryStream(png,false);
                     bitmap=new Bitmap(stream);
                     panel.Children.Add(new Image {Source=bitmap,Height=120});
@@ -170,6 +179,15 @@ public partial class MainWindow
             }
             if (step!=1 || package==null || expected==null) return;
             if (!export) PmrLivery.CheckMods(folder);
+            var displayName = page.ReadName();
+            if (!export && document != null && project != null && preparedPixels is { } pixelsForName)
+            {
+                if (document != DeliveryDocument || project != document.Livery) throw new IOException("Le projet a changé.");
+                var id = PackageIdentity(document,SelectedLiveryVariant(project,variant!));
+                var vehicle = project.Vehicle;
+                if (package.Skins[0].Name != displayName)
+                    package = await RunLiveryIo(() => PmrLivery.Create(vehicle,id,displayName,pixelsForName));
+            }
             var files=new Dictionary<string,byte[]> { [name]=package.Bytes };
             if (export)
             {
@@ -180,6 +198,8 @@ public partial class MainWindow
             else
             {
                 var backup = await RunLiveryIo(() => LiveryDelivery.Install(folder,files,expected));
+                page.RememberName(this,document,displayName);
+                project = document?.Livery ?? project;
                 if (document != null && project != null)
                     page.Notice.Text = SaveGuidedChoice(document, project, new(folder, SelectedLiveryVariant(project, variant!)?.Name ?? ""));
                 if (document != null && project != null && SelectedLiveryVariant(project,variant!) == null)

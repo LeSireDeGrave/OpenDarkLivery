@@ -12,10 +12,13 @@ using OpenDarkLivery.Candidate.Services;
 namespace OpenDarkLivery.Candidate;
 public partial class MainWindow
 {
-    private Control DeliveryDestination(string destination)
+    private Control DeliveryDestination(string destination, TextBox? name = null, Func<string,string>? preview = null)
     {
         var target = new StackPanel { Spacing = 4 };
-        target.Children.Add(LiveryLabel(destination));
+        var path = LiveryLabel(destination);
+        target.Children.Add(path);
+        if (name != null && preview != null)
+            name.TextChanged += (_,_) => path.Text = destination = preview(name.Text?.Trim() ?? "");
         target.Children.Add(WorkshopButton("Ouvrir le dossier", () =>
         {
             var folder = destination;

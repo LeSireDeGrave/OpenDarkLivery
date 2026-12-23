@@ -64,7 +64,7 @@ public partial class MainWindow
     {
         _uvHoverTimer.Stop();
         _uvHoverLabel = null;
-        _uvHoverOutline = null;
+        _uvHoverOutline = _hoverFill = null;
         _uvHoverSelection = null;
     }
 
@@ -83,7 +83,8 @@ public partial class MainWindow
         if (!ReferenceEquals(selection, _uvHoverSelection))
         {
             _uvHoverSelection = selection;
-            _uvHoverOutline = selection == null ? null : SelectionOutline(selection);
+            _hoverFill = selection == null ? null : new StreamGeometry();
+            _uvHoverOutline = selection == null ? null : SelectionOutline(selection, _hoverFill);
         }
         _uvHoverLabel = selection != null || blocked || candidates.Length > 1 ? label : null;
         CanvasViewport.RefreshPaintOverlay();

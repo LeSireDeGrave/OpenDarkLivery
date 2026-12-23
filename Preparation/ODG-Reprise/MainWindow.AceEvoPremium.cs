@@ -59,7 +59,7 @@ public partial class MainWindow
         if (edit != null) await edit();
         return switchToManual && project != null ? new(selected?.Target(project.GuideHash) ?? preferred, Variant()?.Name, maps) : null;
 
-        string Title() => source?.ToString() ?? document!.LiveryName;
+        string Title() => source?.ToString() ?? Variant()?.LiveryName ?? document!.LiveryName;
         LiveryVariant? Variant() => project == null ? null : SelectedLiveryVariant(project, variant!);
         string Root() => EvoGarageRoot() ?? throw new IOException(AceEvoGarage.SaveHelp);
         static string Label(EvoChoice choice) => AceEvoGarage.Vehicle(choice.Car.Model)?.Label ?? choice.Car.Model;
@@ -311,7 +311,7 @@ public partial class MainWindow
             var target = choice.Target(project?.GuideHash ?? "");
             var key = Key();
             var title = Title();
-            var label = Variant()?.Name ?? title;
+            var label = title;
             var item = source;
             var transfer = project == null ? null : project with { AceEvo = target };
             if (AceEvoDelivery.IsRunning()) throw new IOException("Fermez Assetto Corsa EVO puis cliquez sur Continuer.");
@@ -344,11 +344,13 @@ public partial class MainWindow
                 update ? "Mettre à jour ma livrée ?" : "Installer ma livrée ?", 18));
             if(document?.Finishes!=null)content.Children.Add(LiveryLabel(FinishNotice("acevo")));
             var thumbnail = files.GetValueOrDefault(AceEvoTextures.Thumbnail);
-            content.Children.Add(Ams2Page.Line("car", LiveryLabel($"{label}\n{Label(choice)} · {Identifier(choice)}"), Preview(thumbnail)));
+            content.Children.Add(Ams2Page.Line("car", LiveryLabel((document == null ? label + "\n" : "") + $"{Label(choice)} · {Identifier(choice)}"), Preview(thumbnail)));
+            var editName = page.EditName(document,Variant());
             var description = expected.Destination + "\n" + LiveryGuideTransfer.Describe(
                 files.Keys.Append(AceEvoDelivery.OwnerFile), expected.Files);
             page.Details(LiveryLabel(description));
-            content.Children.Add(DeliveryDestination(expected.Destination));
+            content.Children.Add(DeliveryDestination(expected.Destination,update ? null : editName,
+                value => AceEvoDelivery.Destination(root,expected.Owner.Project,value)));
             content.Children.Add(Ams2Page.Line("shield", LiveryLabel(update ?
                 "La version actuelle sera sauvegardée avant la mise à jour." :
                 "Une nouvelle livrée sera ajoutée. La voiture sauvegardée sera conservée.")));
@@ -358,6 +360,14 @@ public partial class MainWindow
                 content.Children.Add(Ams2Page.Caption("Finition standard détectée. Vérifiez le rendu dans EVO."));
             Confirm(expected.ReplacesExternal ? "Remplacer et sauvegarder" : update ? "Mettre à jour ma livrée" : "Installer ma livrée", async () =>
             {
+                var displayName = page.ReadName();
+                if (!update && document != null && displayName != title)
+                {
+                    var renamed = AceEvoDelivery.Inspect(root,expected.Owner.Project,displayName,expected.Owner.Car);
+                    if (renamed.Files != null) throw new IOException("Destination occupée. Actualisez le garage.");
+                    expected = renamed;
+                    title = displayName;
+                }
                 if (Root() != root) throw new IOException("Le garage a changé. Actualisez les voitures.");
                 var backup = await RunLiveryIo(() =>
                 {
@@ -373,6 +383,9 @@ public partial class MainWindow
                     project = document.Livery;
                     key = Key();
                 }
+                page.RememberName(this,document,displayName);
+                project = document?.Livery ?? project;
+                key = Key();
                 var warning = document != null && project != null ? RecordGuideInstall(document, project, key, result) : "";
                 Finish(choice, "Fichiers installés", result, warning + savedChoice, backup != null, thumbnail, source);
             });
