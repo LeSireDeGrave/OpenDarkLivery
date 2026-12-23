@@ -64,6 +64,26 @@ public partial class MainWindow
         try{
             DesktopFrame.WindowState=WindowState.Maximized;
             await Task.Delay(600);
+            if(Environment.GetEnvironmentVariable("ODL_JOIN_PROOF") is string join)
+            {
+                await JoinProof(join,proof,CaptureWindow,Note);
+                code=0;return;
+            }
+            if(Environment.GetEnvironmentVariable("ODL_DISTRIBUTION_PROOF") is string distribution)
+            {
+                await DistributionProof(distribution,proof,CaptureWindow,Note);
+                code=0;return;
+            }
+            if(Environment.GetEnvironmentVariable("ODL_FLEET_PROOF") is string sampleFleet)
+            {
+                await FleetProof(sampleFleet,proof,CaptureWindow,Note);
+                code=0;return;
+            }
+            if(Environment.GetEnvironmentVariable("ODL_TEAM_PROOF") is string teamSample)
+            {
+                await TeamProof(teamSample,proof,CaptureWindow,Note);
+                code=0;return;
+            }
             if (Environment.GetEnvironmentVariable("ODL_DELIVERY_MODEL") is string model22)
             {
                 await CreateStudio007(model22);

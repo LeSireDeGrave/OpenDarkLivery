@@ -87,10 +87,12 @@ internal sealed record VariantChange(Guid Shape, double? X = null, double? Y = n
     }
 }
 
-internal sealed class VariantProjection(VariantChange[] changes,VariantComposition? composition=null)
+internal sealed class VariantProjection(VariantChange[] changes,VariantComposition? composition=null,
+    Dictionary<Guid,string>? inks=null)
 {
     internal static VariantProjection? Create(LiveryVariant? variant)=>variant!=null&&
-        (variant.Changes is {Length:>0}||variant.Composition?.Poses!=null)?new(variant.Changes??[],variant.Composition):null;
+        (variant.Changes is {Length:>0}||variant.Composition?.Poses!=null||variant.TeamInks?.Count>0)
+        ?new(variant.Changes??[],variant.Composition,variant.TeamInks):null;
     internal VariantPose? Pose(IShape shape)=>composition?.Poses?.GetValueOrDefault(shape.Id);
     internal bool Visible(IShape shape)=>For(shape)?.Visible??Pose(shape)?.Visible??shape.IsVisible;
     internal void Style(IShape shape,IShape copy)
@@ -100,6 +102,10 @@ internal sealed class VariantProjection(VariantChange[] changes,VariantCompositi
             pose.Apply(copy.VisualStyle);
             if(copy is ITextShape text&&pose.Text!=null)text.Content=pose.Text;
         }
+        if(inks is {Count:>0} && copy is not IGroupShape)
+            foreach(var slot in LinkedInks.Slots([copy]))
+                if(slot.Read().Key is {} key && inks.TryGetValue(key.Id,out var hex))
+                    slot.Write((VectorColor.Parse(hex),key));
         For(shape)?.Style(copy);
     }
     private readonly Dictionary<Guid, VariantChange> _changes = changes.ToDictionary(c => c.Shape);

@@ -32,9 +32,18 @@ public partial class MainWindow
         var menu=CanvasViewport.FindControl<ContextMenu>("ViewportContextMenu")!;
         ObjectBrowserView.SymmetricCopyMenu = SymmetricCopyMenu;
         var symmetryIndex = menu.Items.IndexOf(Item("SymmetryContextMenu"));
-        var extend=new MenuItem{Header="Prolonger vers une autre pièce UV…",Icon=new OpenDarkIcon{Key="move"}};
+        var extend=new MenuItem{Header="Raccorder à une autre pièce UV…",Icon=new OpenDarkIcon{Key="move"}};
         extend.Click+=(_,_)=>ExtendUv();
         menu.Items.Insert(symmetryIndex,extend);
+        var adjust=new MenuItem{Header="Modifier le raccord UV…"};
+        var unlink=new MenuItem{Header="Dissocier le raccord UV"};
+        var removeJoin=new MenuItem{Header="Supprimer le raccord UV"};
+        adjust.Click+=(_,_)=>ExtendUv(true);
+        unlink.Click+=(_,_)=>ChangeJoin(false);
+        removeJoin.Click+=(_,_)=>ChangeJoin(true);
+        menu.Items.Insert(symmetryIndex+1,adjust);
+        menu.Items.Insert(symmetryIndex+2,unlink);
+        menu.Items.Insert(symmetryIndex+3,removeJoin);
         MenuItem? duplicate = null;
         menu.Closed += (_,_) => Avalonia.Threading.Dispatcher.UIThread.Post(() => _smartCutAccessMode = null);
         WindowUx.Localize(menu);
@@ -43,6 +52,10 @@ public partial class MainWindow
             if (duplicate != null) menu.Items.Remove(duplicate);
             extend.IsVisible=_viewModel?.Document is Document {Livery:not null};
             extend.IsEnabled=UvSource()!=null;
+            var pair=SelectedJoin();
+            adjust.IsVisible=removeJoin.IsVisible=pair!=null;
+            unlink.IsVisible=pair?.Copy is LinkedCloneShape;
+            extend.IsVisible&=pair==null;
             duplicate = SymmetricCopyMenu(_selectionService.GetSelectedShapes().ToArray(), menu);
             menu.Items.Insert(symmetryIndex, duplicate);
             bool Available(MenuItem item)

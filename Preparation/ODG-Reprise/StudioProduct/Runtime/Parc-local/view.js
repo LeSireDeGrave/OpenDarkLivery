@@ -496,6 +496,38 @@ function pickIsland(x,y,toggle,proof=false){
 }
 
 async function processMessage(q){
+  if(q.op==='teamImage'){
+    let png='',temporary;
+    try{
+      const packed=Uint8Array.fromBase64?Uint8Array.fromBase64(q.data):Uint8Array.from(atob(q.data),c=>c.charCodeAt(0));
+      if(active.decals){
+        const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
+        const rgba=new Uint8Array(await new Response(stream).arrayBuffer());
+        if(rgba.length!==4*q.width*q.height)throw Error('Dimensions UV');
+        temporary=new T.DataTexture(rgba,q.width,q.height);
+      }else{
+        const bitmap=await createImageBitmap(new Blob([packed],{type:'image/png'}));
+        temporary=new T.Texture(bitmap);
+      }
+      temporary.flipY=false;
+      temporary.channel=liveTexture.channel;
+      temporary.wrapS=temporary.wrapT=T.RepeatWrapping;
+      temporary.magFilter=temporary.minFilter=T.LinearFilter;
+      temporary.generateMipmaps=false;
+      temporary.colorSpace=T.SRGBColorSpace;
+      temporary.needsUpdate=true;
+      const saved=liveTexture;
+      try{
+        liveTexture=temporary;repaint();draw();
+        png=renderer.domElement.toDataURL('image/png').split(',')[1];
+      }finally{liveTexture=saved;repaint();draw()}
+    }catch{png=''}
+    finally{
+      temporary?.image?.close?.();temporary?.dispose();
+      send('teamImage',{id:q.id,png});
+    }
+    return;
+  }
   if(q.op==='orbit'){
     camera.position.fromArray(q.eye);controls.target.fromArray(q.aim);controls.update();draw();return;
   }

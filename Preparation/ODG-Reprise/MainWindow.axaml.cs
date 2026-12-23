@@ -3167,6 +3167,7 @@ public partial class MainWindow : Window
             {
                 await _recoveryWrite;
                 await OdlSession.SaveAsync(path, expected);
+                if(_fleetPending!=null)await LinkCreatedEntry(path,(Document)_viewModel!.Document);
             }
             finally { SetOdlBusy(false); }
             UpdateWindowTitle();

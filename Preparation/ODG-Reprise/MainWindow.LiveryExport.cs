@@ -808,7 +808,7 @@ public partial class MainWindow
     }
 
     private async Task ExportLiveryVariants(Document document, LiveryProject project, LiveryProject exportProject, LiveryGameProfile profile,
-        IReadOnlyDictionary<string, byte[]>? materials, string? inlineAms2Root)
+        IReadOnlyDictionary<string, byte[]>? materials, string? inlineAms2Root, HashSet<Guid>? production=null)
     {
         var chooser = LiveryDialog("Export des variantes", out var body);
         var pattern=LiveryField(body,"Nom du dossier · suffixe unique automatique","{numero} - {pilote}");
@@ -819,7 +819,11 @@ public partial class MainWindow
             LiveryButton("Aucune", () => Array.ForEach(choices, c => c.IsChecked = false)),
             LiveryButton("Choisir le dossier…", () => chooser.Close(true)),
             LiveryButton("Annuler", () => chooser.Close(false))));
-        foreach (var choice in choices) body.Children.Add(choice);
+        for(int i=0;i<choices.Length;i++)
+        {
+            choices[i].IsChecked=production==null || production.Contains(project.Variants[i].VariantId.GetValueOrDefault());
+            body.Children.Add(choices[i]);
+        }
         if (!await chooser.ShowDialog<bool>(this)) return;
         var pending = project.Variants.Where((_, i) => choices[i].IsChecked == true).ToArray();
         if (pending.Length == 0) return;
@@ -853,7 +857,7 @@ public partial class MainWindow
                     try
                     {
                         var dest = await ExportTeamMember(document, exportProject, profile, v, parent, materials, inlineAms2Root, naming);
-                        completed.Add(v.Name + " → " + Path.GetFileName(dest));
+                        completed.Add("Exportée · "+v.Number+" "+v.Name + " → " + Path.GetFileName(dest));
                     }
                     catch (Exception ex)
                     {
@@ -886,9 +890,7 @@ public partial class MainWindow
     {
         int position = Array.IndexOf(project.Variants, v);
         if (position < 0) throw new InvalidDataException("Variante étrangère à ce projet.");
-        var errors = PrepareLiveryOutputForTarget(document, project, profile, v, ams2Root,
-            out var paint, out var regions, out var bc3);
-        if (errors.Count != 0) throw new InvalidDataException(string.Join("\n", errors));
+        var (files,_) = await EncodeTeamMember(document,project,profile,v,materials,ams2Root);
         var label = "Variante-" + (position + 1).ToString("000");
         if(!string.IsNullOrWhiteSpace(naming))
         {
@@ -896,21 +898,36 @@ public partial class MainWindow
             var clean=new string(value.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c).Take(90).ToArray()).Trim(' ','.','-');
             if(clean.Length>0)label+="-"+clean;
         }
-        var identity = PackageIdentity(document, v);
-        (regions,materials)=await FinishOutput(document,project,v,regions,materials);
         return await Task.Run(() =>
         {
-            Dictionary<string, byte[]> files;
-            if (profile is PmrProfile)
-            {
-                var package = PmrLivery.Create(project.Vehicle, identity, v.Name, paint!);
-                files = new() { [package.FileName] = package.Bytes };
-            }
-            else files = EncodeLivery(profile, project, paint!, regions, materials, bc3);
             var path = LiveryDelivery.Export(parent, files, label);
             LiveryDelivery.VerifyExport(path, files);
             return path;
         });
+    }
+
+    private async Task<(Dictionary<string,byte[]> Files,Bc3Export? Patch)> EncodeTeamMember(
+        Document document,LiveryProject project,LiveryGameProfile profile,LiveryVariant v,
+        IReadOnlyDictionary<string,byte[]>? materials,string? ams2Root,bool portable=false,bool install=false,Guid? packId=null)
+    {
+        Bc3Export? bc3=null;
+        var errors=portable&&profile is Automobilista2Profile
+            ? PrepareLiveryPaint(document,project,profile,v,out var paint,out var regions)
+            : PrepareLiveryOutputForTarget(document,project,profile,v,ams2Root,out paint,out regions,out bc3);
+        if(errors.Count!=0)throw new InvalidDataException(string.Join("\n",errors));
+        var identity=PackageIdentity(document,v);
+        (regions,materials)=await FinishOutput(document,project,v,regions,materials);
+        var files=await Task.Run(()=>
+        {
+            if(profile is PmrProfile)
+            {
+                var package=PmrLivery.Create(project.Vehicle,packId??identity,portable?"ODL "+v.Number:v.Name,paint!);
+                return new Dictionary<string,byte[]>{{package.FileName,package.Bytes}};
+            }
+            if(install&&profile is LeMansUltimateProfile)return LmuDirectDelivery.EncodePair(project,paint!,regions);
+            return EncodeLivery(profile,project,paint!,regions,materials,bc3);
+        });
+        return (files,bc3);
     }
 
     private static Dictionary<string, byte[]> EncodeLivery(LiveryGameProfile profile, LiveryProject project, byte[] paint,

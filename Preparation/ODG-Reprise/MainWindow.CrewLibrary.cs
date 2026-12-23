@@ -133,6 +133,7 @@ public partial class MainWindow
         var tabs=new WrapPanel();
         var scroll=new ScrollViewer{Content=form};
         Guid? selected=null;
+        bool creatingTeam=false;
         void Store(CrewBook next,bool propagate=false,Guid? saved=null)
         {
             try
@@ -302,6 +303,7 @@ public partial class MainWindow
                     var next=new TeamCard(id,title.Text!.Trim(),shortName.Text??"",primary.ColorHex!,secondary.ColorHex!,sponsors.Text??"",category.Text??"",roster.ToArray(),logo);
                     if(!next.Valid){warning.Text="Vérifiez les couleurs de l’équipe.";return;}
                     Store(book with{Teams=book.Teams.Where(m=>m.Id!=id).Append(next).ToArray()},saved:id);
+                    if(creatingTeam&&book.Teams.Contains(next))Switch(3,id);
                 },true));
             }
             actions.Children.Add(CrewButton("Annuler",Filter));
@@ -330,6 +332,12 @@ public partial class MainWindow
         void Filter()
         {
             chosen.Clear();
+            if(tab==3)
+            {
+                try { general.Content=FleetPage(owner,book,()=>{Switch(1);creatingTeam=true;Edit();},warning,selected); }
+                catch(Exception e){general.Content=LiveryLabel(e.Message);}
+                return;
+            }
             if(tab==-1)
             {
                 general.Content=DriverTable(book,id=>Switch(0,id),chosen,useDriver==null?null:m=>{useDriver(m);owner.Close();});
@@ -418,7 +426,8 @@ public partial class MainWindow
         var page=new Grid{Margin=new Thickness(20),RowDefinitions=new("Auto,Auto,*,Auto"),RowSpacing=10};
         var split=new Grid{ColumnDefinitions=new("2*,5*"),ColumnSpacing=12};
         var list=new ScrollViewer{Content=results};
-        var toolbar=LiveryRow(WorkshopHeading(CrewLibraryTitle,19),
+        WrapPanel toolbar=null!;
+        toolbar=LiveryRow(WorkshopHeading(CrewLibraryTitle,19),
             CrewButton("Importer CSV",()=>OpenCsv(owner,warning,book,next=>Store(next,true),null,null,true)),
             CrewButton("Exporter CSV",ExportCsv),
             CrewButton("Liaison CSV…",()=>OpenCsv(owner,warning,book,next=>Store(next,true),null,null)),
@@ -449,15 +458,17 @@ public partial class MainWindow
         void Switch(int choice,Guid? focus=null)
         {
             tab=choice;
-            split.IsVisible=choice!=-1;
-            general.IsVisible=choice==-1;
+            creatingTeam=false;
+            split.IsVisible=choice is >=0 and <=2;
+            general.IsVisible=!split.IsVisible;
+            foreach(var item in toolbar.Children.Skip(1))item.IsVisible=choice!=3||item==toolbar.Children.Last()&&origin!=null;
             selected=focus;
             search.Text="";
             list.Offset=default;
             tabs.Children.Clear();
-            foreach(var (label,n) in new[]{("Liste générale",-1),("Pilotes",0),("Équipes",1),("Équipages",2)})
+            foreach(var (label,n) in new[]{("Liste générale",-1),("Pilotes",0),("Équipes",1),("Équipages",2),("Écuries",3)})
                 tabs.Children.Add(CrewButton(label,()=>Switch(n),tab==n));
-            if(tab!=-1)tabs.Children.Add(CrewButton("+ Nouvelle fiche",()=>Edit()));
+            if(split.IsVisible)tabs.Children.Add(CrewButton("+ Nouvelle fiche",()=>Edit()));
             if(tab==0&&source!=null)tabs.Children.Add(CrewButton("Depuis le pilote",()=>Edit(source,null,null,true)));
             if(tab==1&&useTeam!=null)tabs.Children.Add(CrewButton("Retirer l’équipe",()=>{useTeam(null);owner.Close();}));
             if(origin!=null)tabs.Children.Add(WorkshopSecondary(origin));

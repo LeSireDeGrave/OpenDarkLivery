@@ -388,10 +388,13 @@ public partial class MainWindow
         {
             Store();
             if(current<0||!Valid())return;
-            var selected=variants[current];
+            await Compare(variants[current],variants.ToArray(),false);
+        });
+        async System.Threading.Tasks.Task Compare(LiveryVariant selected,LiveryVariant[] options,bool batch)
+        {
             var compare=LiveryDialog("Comparaison des variantes",out var panel);
             compare.Width=910;
-            var choice=new ListBox{ItemsSource=rows,SelectedIndex=0,MaxHeight=108};
+            var choice=new ListBox{ItemsSource=options.Select(Label).Prepend("Livrée maître").ToArray(),SelectedIndex=batch?2:0,MaxHeight=108};
             var first=new Image{Width=390,Height=360};
             var second=new Image{Width=390,Height=360};
             var label=LiveryLabel("");
@@ -401,29 +404,64 @@ public partial class MainWindow
                 return (v?.Name??"Livrée maître")+" · "+(set==null?"Finition héritée":
                     string.Join(", ",set.Values.Values.Select(m=>m.Title).Distinct()));
             }
-            void Refresh()
+            var mode=LiveryLabel("Aperçu 2D hors jeu");
+            int revision=0;
+            async void Refresh()
             {
                 if(choice.SelectedIndex<0)return;
-                var other=choice.SelectedIndex==0?null:variants[choice.SelectedIndex-1];
+                int request=++revision;
+                var other=choice.SelectedIndex==0?null:options[choice.SelectedIndex-1];
                 var previous=second.Source as IDisposable;second.Source=null;previous?.Dispose();
                 try
                 {
+                    (first.Source as IDisposable)?.Dispose();
+                    first.Source=VariantThumbnail(document,project,selected);
                     second.Source=VariantThumbnail(document,project,other);
+                    mode.Text="Aperçu 2D hors jeu";
                     label.Text=Summary(selected)+"   /   "+Summary(other);
+#if ODL_STUDIO_PRODUCT
+                    if(_studio007 is { Ready:true,Shown:true } pane && pane.Doc==document && project.Model?.UvConfirmed==true)
+                    {
+                        try
+                        {
+                            var left=await pane.TeamImage(selected);
+                            if(request!=revision)return;
+                            var right=await pane.TeamImage(other);
+                            if(request!=revision)return;
+                            using var a=new System.IO.MemoryStream(left);
+                            using var b=new System.IO.MemoryStream(right);
+                            (first.Source as IDisposable)?.Dispose();(second.Source as IDisposable)?.Dispose();
+                            first.Source=new Avalonia.Media.Imaging.Bitmap(a);
+                            second.Source=new Avalonia.Media.Imaging.Bitmap(b);
+                            mode.Text="Studio 3D · couleurs sous l’éclairage actif · hors jeu";
+                        }
+                        catch(Exception){if(request==revision)mode.Text="Aperçu 2D hors jeu · Studio indisponible";}
+                    }
+#endif
                 }
                 catch(Exception error){label.Text=error.Message;}
             }
             try
             {
-                first.Source=VariantThumbnail(document,project,selected);
-                panel.Children.Add(LiveryLabel("Texture couleur de "+selected.Name+" à gauche. Comparer avec"));
+                panel.Children.Add(LiveryRow(mode,LiveryLabel(selected.Number+" "+selected.Driver+" à gauche. Comparer avec")));
                 panel.Children.Add(choice);panel.Children.Add(LiveryRow(first,second));panel.Children.Add(label);
                 panel.Children.Add(LiveryButton("Fermer",compare.Close));
                 choice.SelectionChanged+=(_,_)=>Refresh();
                 Refresh();await compare.ShowDialog(dialog);
             }
             catch(Exception error){warning.Text=error.Message;}
-            finally{(first.Source as IDisposable)?.Dispose();(second.Source as IDisposable)?.Dispose();}
+            finally{revision++;(first.Source as IDisposable)?.Dispose();(second.Source as IDisposable)?.Dispose();}
+        }
+        HashSet<Guid>? production=null;
+        var produce=LiveryButton("Produire une écurie…",()=>
+        {
+            Store();
+            if(!Valid())return;
+            ShowProduction(dialog,document,project,variants,(v,set)=>Compare(v,set,true),selected=>
+            {
+                production=selected;
+                dialog.Close((true,selected==null?-1:-3,false));
+            },()=>dialog.Content=shell);
         });
         var duplicate = LiveryButton("Dupliquer", () => Manage("Dupliquer"));
         var delete = LiveryButton("Supprimer…", () => Manage("Supprimer"));
@@ -495,7 +533,7 @@ public partial class MainWindow
                 draft:()=>project with{Variants=variants.ToArray()});
         }
         var library=CrewButton("Pilotes et équipes",ChooseLibrary);
-        foreach (var button in new[] { add, duplicate, delete,compareAction,export,csv,library })
+        foreach (var button in new[] { produce, add, duplicate, delete,compareAction,export,csv,library })
         {
             button.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
             button.Margin=new Thickness(0,0,8,0);
@@ -632,7 +670,7 @@ public partial class MainWindow
             if (!project.Variants.SequenceEqual(variants))
                 UpdateLiveryMetadata(document, project with { Variants = variants.ToArray() }, "Variantes d’équipe");
             UpdateTeamContext();
-            if (focus == -3) await ExportLiveryVariants(document, document.Livery!, document.Livery!, LiveryGames.Get(document.Livery!), null, null);
+            if (focus == -3) await ExportLiveryVariants(document, document.Livery!, document.Livery!, LiveryGames.Get(document.Livery!), null, null,production);
             if (_artworkView == ArtworkView.Variant) ShowPilotCanvas();
         }
         else

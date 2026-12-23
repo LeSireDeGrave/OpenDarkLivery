@@ -153,6 +153,7 @@ public partial class MainWindow
         private readonly Button project, rebuild, export;
         internal bool Shown=true,Ready,Busy;
         internal Action<byte[]>? SeamDraft;
+        internal Guid[]? SeamHidden;
         private bool disposed,dirty,syncing;
         internal int Sent,Received;
         internal string? Error,Hash;
@@ -470,10 +471,36 @@ public partial class MainWindow
             timer.Stop();DiscardPreparation();Ready=false;
             Error=message;info.Text=message;status.Text="Studio 3D indisponible · atelier 2D conservé";
         }
+        private readonly Dictionary<string,TaskCompletionSource<string>> teamImages=new();
+        internal async Task<byte[]> TeamImage(LiveryVariant? variant)
+        {
+            if(!Ready||!Shown||disposed||Received==0||Doc.Livery is not {Model.UvConfirmed:true} p)
+                throw new InvalidOperationException("Studio indisponible");
+            Car.Validate(Doc);
+            var scene=owner.StudioScene(Doc,Car,true,variant);
+            var rgba=scene.ReadTextureBytes(p.Width,p.Height,new PixelRect(0,0,p.Width,p.Height));
+            var pixels=FinishStudioPixels(p,Car,true,rgba);
+            var data=await Task.Run(()=>Convert.ToBase64String(EncodeTexture(p.Width,pixels)));
+            var id=Guid.NewGuid().ToString("N");
+            var reply=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            teamImages.Add(id,reply);
+            try
+            {
+                Host.Post(new{op="teamImage",id,data,width=p.Width,height=p.Height});
+                var png=await reply.Task.WaitAsync(TimeSpan.FromSeconds(6));
+                if(png.Length==0)throw new IOException("Vue 3D indisponible");
+                return Convert.FromBase64String(png);
+            }
+            finally{teamImages.Remove(id);}
+        }
         private void Receive(JsonElement q)
         {
             if(disposed)return;
             switch(q.GetProperty("type").GetString()){
+                case "teamImage":
+                    if(teamImages.TryGetValue(q.GetProperty("id").GetString()!,out var reply))
+                        reply.TrySetResult(q.GetProperty("png").GetString()??"");
+                    break;
                 case "orbit": Orbit=q.Clone();break;
                 case "marked": Marked=q.GetProperty("marked").GetInt32();break;
                 case "island": PickFromView(q);break;

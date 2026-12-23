@@ -163,6 +163,7 @@ internal sealed class RasterUvCoverage(int width, int height, byte[] coverage, L
         });
 
     internal bool UsesMesh => mesh != null;
+    internal LiveryObjMesh? ConfirmedMesh => mesh;
 
     internal bool IsShared(int x, int y)
     {

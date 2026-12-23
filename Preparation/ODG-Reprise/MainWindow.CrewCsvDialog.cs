@@ -174,12 +174,36 @@ public partial class MainWindow
             }).ToArray();
             content.Children.Add(LiveryLabel(generate?"Livrée maître · choisissez les identités à créer ou remplacer. Les personnalisations graphiques restent intactes.":"Choisissez un ou plusieurs équipages."));
             content.Children.Add(list);
+            int[]? confirmed=null;
+            var changes=LiveryLabel("");
+            content.Children.Add(changes);
             void Confirm()
             {
-                var selected=list.Selection.SelectedIndexes.Select(i=>items[i]).ToList();
+                var indices=list.Selection.SelectedIndexes.ToArray();
+                var selected=indices.Select(i=>items[i]).ToList();
                 if(!generate){Export(selected);return;}
                 if(selected.Count==0){status.Text="Choisissez au moins un équipage.";return;}
                 var updated=variants!.ToList();
+                if(confirmed==null||!confirmed.SequenceEqual(indices))
+                {
+                    var differences=new List<string>();
+                    foreach(var next in selected)
+                    {
+                        var old=updated.Find(v=>v.VariantId==next.VariantId);
+                        if(old==null)continue;
+                        string Identity(LiveryVariant v)=>string.Join(" · ",v.Name,v.Number,
+                            string.Join(" / ",CrewIdentity.From(v).Members.Select(m=>m.Display+" "+m.Country)),
+                            v.Crew?.Team?.Name,v.Category,v.Sponsor);
+                        if(old!=next)differences.Add(Identity(old)+" → "+Identity(next));
+                    }
+                    if(differences.Count>0)
+                    {
+                        confirmed=indices;
+                        changes.Text="Vérifiez les identités, équipes et sponsors remplacés. Cliquez à nouveau sur Préparer les variantes pour confirmer.\n"+
+                            string.Join("\n",differences);
+                        return;
+                    }
+                }
                 foreach(var v in selected)
                 {
                     int i=updated.FindIndex(old=>old.VariantId==v.VariantId);

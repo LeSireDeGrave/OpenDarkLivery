@@ -38,7 +38,9 @@ internal sealed record LiveryVariant(string Name, string Driver, string Number, 
     [property: System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     VariantComposition? Composition=null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    CrewIdentity? Crew=null)
+    CrewIdentity? Crew=null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    System.Collections.Generic.Dictionary<Guid,string>? TeamInks=null)
 {
     internal bool Owns(Guid layer) => CustomLayer == layer || LocalLayers?.Contains(layer) == true;
     internal LiveryVariant Set(VariantChange change) => this with
@@ -131,6 +133,10 @@ internal sealed record StudioChannelNode(StudioPaintChannel Output, StudioProced
         && Low is >= 0 and <= 1 && High is >= 0 and <= 1 && double.IsFinite(Scale) && Scale > 0;
 }
 
+internal sealed record UvJoin(Guid Source,Guid Copy,Guid OriginalLayer,int Index,double[] Edges,
+    bool Reverse,bool Flip,decimal Angle,decimal X,decimal Y,decimal Scale,decimal Width,decimal Depth,DocumentAffine Map,
+    DocumentAffine? LegacyBase=null);
+
 internal sealed record LiveryLayerSettings(Guid Layer, double Opacity = 1, bool? Export = null, string? Group = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     LiveryRasterLayer? Raster = null,
@@ -139,7 +145,9 @@ internal sealed record LiveryLayerSettings(Guid Layer, double Opacity = 1, bool?
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     bool MaskDisabled = false,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    LayerComposition? Composition = null);
+    LayerComposition? Composition = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    UvJoin? Join = null);
 
 internal sealed record LibreCorsaCredit(string Name, string Author, string License);
 
@@ -290,6 +298,7 @@ internal sealed record LiveryProject(string Game, string Vehicle, string Vehicle
                 || z.U < 0 || z.V < 0 || z.Width <= 0 || z.Height <= 0 || z.U + z.Width > 1 || z.V + z.Height > 1)
             || Variants.Any(v => v == null || !Text(v.Name) || !Text(v.Driver) || !Text(v.Number)
                 || !Text(v.Country) || !Text(v.Sponsor) || !Text(v.Category) || v.Crew?.Valid==false
+                || v.TeamInks?.Any(x=>x.Key==Guid.Empty || x.Value==null || !VectorColor.TryParse(x.Value,out _))==true
                 || (v.CustomLayer is { } layer && (layer == Guid.Empty || IsTechnical(layer))))
             || Variants.Any(v => v.LocalLayers != null && (!v.Detached || v.LocalLayers.Any(id => id == Guid.Empty || IsTechnical(id) || IsPaintLayer(id))))
             || Variants.SelectMany(v => v.CustomLayer is Guid id ? (v.LocalLayers ?? []).Append(id) : v.LocalLayers ?? [])

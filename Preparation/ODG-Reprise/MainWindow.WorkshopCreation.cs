@@ -26,6 +26,7 @@ public partial class MainWindow
     private sealed class WorkshopDraft(bool derive)
     {
         internal bool Derive { get; } = derive;
+        internal Entry? FleetRow { get; init; }
         internal Window? Destination { get; init; }
         internal string? DeliveryIssue { get; set; }
         internal OdlSnapshot? SourceDesign { get; init; }
@@ -950,6 +951,7 @@ public partial class MainWindow
             if (_workshopDraft != draft || draft.Step != step) return;
             OdlSession.Reset();
             current.AdoptOdl(derived, null);
+            _fleetPending=draft.FleetRow is {} row?(row,current.OdlId):null;
             _liveryMesh = mesh;
             _liveryMeshDocument = current.OdlId;
             current.History.InvalidateSavePoint();

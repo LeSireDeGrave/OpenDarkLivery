@@ -200,17 +200,18 @@ internal sealed record ProjectionLimits(Guid[] Include,Guid[] Exclude,double[][]
 
 public partial class MainWindow
 {
-    private RasterExportScene StudioScene(Document doc, StudioProfile car,bool export)
+    private RasterExportScene StudioScene(Document doc, StudioProfile car,bool export,LiveryVariant? variant=null)
     {
         var p=doc.Livery!;
         if(!IsLiveryPageAligned(doc,p))throw new InvalidDataException("Rétablissez le cadre UV d’origine");
         var links=doc.CaptureLinks()??[];
         var sources=links.SelectMany(x=>new[]{x.Source}.Concat(x.Limits?.Include??[]).Concat(x.Limits?.Exclude??[])).ToHashSet();
+        if(!export&&_studio007?.Doc==doc&&_studio007.SeamHidden is {} hidden)sources.UnionWith(hidden);
         if (car.Personal != null && !car.CustomBase && !export && !LayerComposition.RequiresComposition(p) &&
             car.Original(doc) is { } original && original.DocumentTransform.IsIdentity &&
             original.RotationDegrees == 0 && original.Clip == null && original.GetWorldBounds().Equals(doc.PageBounds))
             sources.Add(original.Id);
-        return CapturePaintScene(doc,p,null,l=>l.Shapes.Where(s=>!sources.Contains(s.Id)),matchWorkingVisibility:!export);
+        return CapturePaintScene(doc,p,variant,l=>l.Shapes.Where(s=>!sources.Contains(s.Id)),matchWorkingVisibility:!export);
     }
 
     private byte[] StudioPixels(Document doc, StudioProfile car,bool export=false)
