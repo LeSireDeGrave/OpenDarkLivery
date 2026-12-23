@@ -1,5 +1,13 @@
 # OpenDarkLivery
 
+## Mutualisation avant toute création ou amélioration fonctionnelle
+
+1. Rechercher les mécanismes existants.
+2. Identifier les autres fonctions qui utilisent ces mécanismes.
+3. Mutualiser lorsque cela est pertinent.
+4. Éviter la duplication de code et de services.
+5. Préserver les comportements déjà validés.
+
 ## Règle immuable sur les licences et les composants tiers
 
 - Appliquer les obligations réelles des licences à l’ensemble d’ODL, de ses dépendances et extensions, de ses données et modèles, et de ses futurs développements.

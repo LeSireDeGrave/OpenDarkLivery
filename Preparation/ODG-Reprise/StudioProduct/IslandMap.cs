@@ -59,14 +59,28 @@ internal sealed class IslandMap
             canvas.DrawPath(path,paint);
         }
     }
+    private (int Id, PixelSelection Selection)? recent;
+    internal UvIslandCandidate Candidate(int id) =>
+        new($"personal:{id}", $"Îlot UV {id} · modèle personnel", UvEntryOrigin.ProfileSelection, () =>
+        {
+            if (recent is { } cached && cached.Id == id) return cached.Selection;
+            var selection = new PixelSelection(w,h,RenderMask([id]));
+            recent = (id,selection);
+            return selection;
+        });
+
     internal byte[]? Mask(IslandSettings? settings){
         if(settings?.Clip!=true)return null;
         var ids=settings.Selection??[];
         if(mask!=null&&clipped!=null&&ids.SequenceEqual(clipped))return mask;
+        mask=RenderMask(ids);
+        clipped=ids;
+        return mask;
+    }
+    private byte[] RenderMask(int[] ids){
         using var bmp=new SKBitmap(w,h,SKColorType.Alpha8,SKAlphaType.Premul);
         using var canvas=new SKCanvas(bmp);canvas.Clear(SKColors.Transparent);Paint(canvas,ids.ToHashSet(),SKColors.White);
-        clipped=ids;
-        mask=new byte[checked(w*h)];
+        var mask=new byte[checked(w*h)];
         var data=bmp.GetPixelSpan();
         for(int y=0;y<h;y++)data.Slice(y*bmp.RowBytes,w).CopyTo(mask.AsSpan(y*w,w));
         return mask;

@@ -182,6 +182,7 @@ public partial class MainWindow
             _rasterTarget = null;
             _uvPaintCache = null;
             _uvAssistInk = null;
+            _wireCoverage = null;
             _uvSelectionOrigin = UvEntryOrigin.UserSelection;
             _limitToPaintable = false;
             SetLoadedUvProfile(null, null);
@@ -629,7 +630,8 @@ public partial class MainWindow
 
     private byte[]? RasterUvPaintCoverage(Document document, LiveryProject project, (int Width, int Height) size) =>
         GetUvCoverage(document, project, size) is { HasPixels: true } coverage ? coverage.Pixels
-        : UvProfileCoverage(document, project).Islands is { IsEmpty: false } selection ? selection.Coverage : null;
+        : UvProfileCoverage(document, project).Islands is { IsEmpty: false } selection ? selection.Coverage
+        : WireCoverage(document,project,size) is { HasPixels:true } wire ? wire.Pixels : null;
 
     private void ShowMissingRasterUvCoverage(Document document, LiveryProject project)
     {

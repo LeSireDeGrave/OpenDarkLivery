@@ -195,19 +195,6 @@ public partial class MainWindow
     }
 
     // The outside of a closed wireframe is reachable from the atlas border.
-    // The enclosed faces and their shared lines form a candidate, not a 3D match.
-    private static byte[] WirePieces(ImagePixels guide)
-    {
-        int w=guide.Width,h=guide.Height;
-        var rgba=guide.Rgba;
-        var opaque=GuideHasOpaqueMatte(rgba,w,h);
-        var lines=new byte[w*h];
-        for(int i=0;i<lines.Length;i++)lines[i]=GuideInk(rgba,i*4,opaque);
-        var outside=PixelSelection.Flood(w,h,0,0,(x,y)=>x==0||x==w-1||y==0||y==h-1||lines[y*w+x]<24);
-        for(int i=0;i<lines.Length;i++)lines[i]=outside.Coverage[i]==0?(byte)255:(byte)0;
-        return lines;
-    }
-
     private static bool InsidePiece(PixelSelection part,P point)
     {
         int x=(int)Math.Floor(point.X),y=(int)Math.Floor(point.Y);
@@ -369,7 +356,6 @@ public partial class MainWindow
             var points=new List<P>();
             var polygon=new List<P>();
             PixelSelection? from=null,mask=null;
-            byte[]? enclosed=null;
             P? firstHit=null;
             bool manual=false,assisted=false;
             var firstLabel=WorkshopHeading("",15);var secondLabel=WorkshopHeading("",15);
@@ -624,18 +610,8 @@ public partial class MainWindow
                     int x=(int)pos.X,y=(int)pos.Y;
                     var (found,label,blocked)=FindUvIslands(doc,project,size,x,y);
                     if(!blocked&&found is [var single]){SetMask(single.Mask(),point);return;}
-                    if(!blocked&&found.Length==0&&GetUvCoverage(doc,project,size)==null&&
-                        LiveryTextures.ArtworkGuide(doc,project) is {} image&&(image.Width,image.Height)==size)
-                    {
-                        enclosed??=WirePieces(image);
-                        var piece=PixelSelection.Flood(size.Width,size.Height,x,y,(u,v)=>enclosed[v*size.Width+u]!=0);
-                        if(!piece.IsEmpty&&piece.Coverage.AsSpan().IndexOf((byte)0)>=0)
-                        {
-                            SetMask(piece,point);return;
-                        }
-                    }
                     more.IsExpanded=true;
-                    prompt.Text=(blocked?label:"Contour non identifié.")+" Utilisez la sélection UV ou tracez la pièce.";
+                    prompt.Text=(blocked||found.Length>1?label:"Contour non identifié.")+" Utilisez la sélection UV ou tracez la pièce.";
                 }
                 catch(Exception ex){prompt.Text=ex.Message;}
             }

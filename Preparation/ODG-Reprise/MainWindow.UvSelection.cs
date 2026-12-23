@@ -27,7 +27,38 @@ public partial class MainWindow
     private ContextMenu? _uvIslandMenu;
     private bool _snapUvWireframe = true;
     private (ImagePixels Guide, byte[] Ink)? _uvAssistInk;
+    private (ImagePixels Guide, int Width, int Height, WorkshopUvProfile? Profile,
+        ImagePixels? Protection, RasterUvCoverage Result)? _wireCoverage;
     private KeyModifiers _rasterPolygonModifiers;
+
+    private byte[] AssistInk(ImagePixels guide)
+    {
+        if (_uvAssistInk is not { } cache || !ReferenceEquals(cache.Guide, guide))
+            _uvAssistInk = cache = (guide, RasterUvCoverage.WireInk(guide));
+        return cache.Ink;
+    }
+
+    // Keep inferred outlines out of official paint masks and export padding.
+    private RasterUvCoverage? WireCoverage(Document document, LiveryProject project, (int Width, int Height) size)
+    {
+        if (LiveryTextures.ArtworkGuide(document, project) is not { } guide) return null;
+        var profile = CurrentUvProfile(document, project);
+        var protection = LiveryTextures.TechnicalImage(document, project.ProtectedLayer, project.ProtectedHash);
+        if (_wireCoverage is { } cache && ReferenceEquals(cache.Guide, guide)
+            && (cache.Width, cache.Height) == size && ReferenceEquals(profile, cache.Profile)
+            && ReferenceEquals(protection, cache.Protection)) return cache.Result;
+        var wire = RasterUvCoverage.WirePieces(AssistInk(guide),guide.Width,guide.Height,size.Width,size.Height);
+        var safe = ProtectRasterScope(document,project,size,wire.Pixels);
+        if (!ReferenceEquals(safe,wire.Pixels)) wire = new(size.Width,size.Height,safe,null,true);
+        _wireCoverage = (guide,size.Width,size.Height,profile,protection,wire);
+        return wire;
+    }
+
+#if ODL_STUDIO_PRODUCT
+    private IslandMap? PersonalAtlas(Document document, LiveryProject project) =>
+        _studio007 is {Car.Islands: { } map} pane && pane.Doc == document && pane.Car.Sha == project.Model?.Sha256
+            && pane.Car.Guide.ContentKey == project.GuideHash ? map : null;
+#endif
 
     private void ClearUvHover()
     {
@@ -66,12 +97,21 @@ public partial class MainWindow
         if (resource?.UsesMesh == true)
         {
             var (candidates, selfOverlap) = resource.CandidatesAt(x, y, project);
-            if (selfOverlap && candidates.Length <= 1)
+            if (selfOverlap)
                 return (candidates, "Autochevauchement UV · une même carte recouvre plusieurs faces du même îlot.", true);
-            if (candidates.Length != 0 && project.Game == "studio3d" && resource.PanelsAt(x, y) is { Length: > 0 } panels)
+            if (candidates.Length == 1 && project.Game == "studio3d" && resource.PanelsAt(x, y) is { Length: > 0 } panels)
                 return Describe(panels);
-            if (candidates.Length != 0) return Describe(candidates);
+            return Describe(candidates);
         }
+#if ODL_STUDIO_PRODUCT
+        if (resource?.UsesMesh != true && PersonalAtlas(document,project) is { } map)
+        {
+            double u = (x+.5)/size.Width, v = (y+.5)/size.Height;
+            var ids = map.Query(u,v,u,v);
+            if (ids.Length > 0) return Describe(ids.Select(id => map.Candidate(id)).ToArray());
+            return ([], "Aucun îlot du modèle sous le pointeur.", false);
+        }
+#endif
         if (CurrentUvProfile(document, project) is { } profile)
         {
             var matches = new List<UvIslandCandidate>();
@@ -81,14 +121,17 @@ public partial class MainWindow
                 if (entry.Role == UvEntryRole.Selection || x < area.X || y < area.Y
                     || x >= area.X + area.Width || y >= area.Y + area.Height
                     || !area.Contains(x, y, EntryPixels(entry))) continue;
+                if (entry.Role == UvEntryRole.Protected) return ([], "Zone UV protégée.", true);
                 matches.Add(ProfileIsland(profile, entry));
             }
             if (matches.Count > 0) return Describe(matches.ToArray());
-            if (profile.Entries.Any(entry => entry.Role != UvEntryRole.Selection) && resource == null) return ([], "", false);
         }
-        if (resource == null)
-            return ([], "Îlots non vérifiés · utilisez Contour assisté sur le filaire.", false);
-        return Describe(resource.CandidatesAt(x, y, project).Candidates);
+        if (resource != null) return Describe(resource.CandidatesAt(x,y,project).Candidates);
+        var wire = WireCoverage(document,project,size);
+        if (wire == null) return ([], "Guide UV absent ou désaligné.", true);
+        var pieces = wire.CandidatesAt(x,y,project).Candidates;
+        if (pieces.Length == 0) return ([], "Aucun contour fermé ici ou zone protégée.", true);
+        return Describe(pieces);
 
         static (UvIslandCandidate[], string, bool) Describe(UvIslandCandidate[] candidates)
         {
@@ -271,6 +314,12 @@ public partial class MainWindow
             if (id.StartsWith("profile:", StringComparison.Ordinal) && Guid.TryParse(id.AsSpan(8), out var key)
                 && profile.Entries.FirstOrDefault(entry => entry.Id == key && entry.Role != UvEntryRole.Selection) is { } entry)
                 return ProfileIsland(profile, entry);
+#if ODL_STUDIO_PRODUCT
+            if (id.StartsWith("personal:",StringComparison.Ordinal) && int.TryParse(id.AsSpan(9),out var index)
+                && PersonalAtlas(document,project) is { } map && index > 0 && index <= map.Atlas.Count)
+                return map.Candidate(index);
+#endif
+            if (id.StartsWith("wire:",StringComparison.Ordinal)) resource ??= WireCoverage(document,project,RasterSize(project));
             return resource?.Resolve(id) ?? throw new System.IO.InvalidDataException("Un îlot sauvegardé ne correspond plus aux données disponibles.");
         }).ToArray();
     }
@@ -278,14 +327,7 @@ public partial class MainWindow
     private SKPoint SnapUvVertex(SKPoint point, Document document, LiveryProject project, (int Width, int Height) size)
     {
         if (!_snapUvWireframe || LiveryTextures.ArtworkGuide(document, project) is not { } guide) return point;
-        if (_uvAssistInk is not { } cache || !ReferenceEquals(cache.Guide, guide))
-        {
-            var rgba = guide.Rgba;
-            var ink = new byte[guide.Width * guide.Height];
-            var matte = GuideHasOpaqueMatte(rgba, guide.Width, guide.Height);
-            for (var i = 0; i < ink.Length; i++) ink[i] = GuideInk(rgba, i * 4, matte);
-            _uvAssistInk = cache = (guide, ink);
-        }
+        var ink = AssistInk(guide);
         var origin = RasterScreen(new(0, 0), document, size);
         var opposite = RasterScreen(new(size.Width, size.Height), document, size);
         var scaleX = Math.Abs(opposite.X - origin.X) / guide.Width;
@@ -300,7 +342,7 @@ public partial class MainWindow
         for (var y = Math.Max(0, (int)guideY - ry); y <= Math.Min(guide.Height - 1, (int)guideY + ry); y++)
         for (var x = Math.Max(0, (int)guideX - rx); x <= Math.Min(guide.Width - 1, (int)guideX + rx); x++)
         {
-            var intensity = cache.Ink[y * guide.Width + x];
+            var intensity = ink[y * guide.Width + x];
             if (intensity < 52) continue;
             var dx = (x + .5 - guideX) * scaleX;
             var dy = (y + .5 - guideY) * scaleY;
@@ -318,7 +360,8 @@ public partial class MainWindow
         var size = RasterSize(project);
         var reference = GetUvCoverage(document, project, size) is { } coverage
             ? new PixelSelection(size.Width, size.Height, coverage.Pixels)
-            : UvProfileCoverage(document, project).Islands;
+            : UvProfileCoverage(document, project).Islands ?? (WireCoverage(document,project,size) is { HasPixels:true } wire
+                ? new PixelSelection(size.Width,size.Height,wire.Pixels) : null);
         if (reference == null) { RasterStatus("Identifiez les zones UV avant d’inverser dans leurs limites."); return; }
         SetPixelSelection(_pixelSelection == null ? reference : reference.Combine(_pixelSelection, PixelSelectionOperation.Subtract));
         _uvSelectionOrigin = UvEntryOrigin.UserSelection;

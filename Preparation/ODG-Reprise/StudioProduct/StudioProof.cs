@@ -64,6 +64,83 @@ public partial class MainWindow
         try{
             DesktopFrame.WindowState=WindowState.Maximized;
             await Task.Delay(600);
+            if(Environment.GetEnvironmentVariable("ODL_ISLAND_PROOF") is string islandSample)
+            {
+                var fields=islandSample.Split('|');
+                if(fields.Length==1)
+                {
+                    await CreateStudio007(islandSample);
+                    var pane=_studio007??throw new IOException("Studio absent");
+                    await Wait(pane,()=>pane.Received>0 && pane.Received==pane.Sent,"Studio synchronisé");
+                }
+                else
+                {
+                    var guide=LiveryTextures.ReadPng(fields[3]);
+                    var fresh=new Document {Title=fields[2]};
+                    PlaceWorkshopDesign(fresh,guide,false,null);
+                    var layer=AddTechnicalImage(fresh,guide,"Guide UV",true);
+                    fresh.Layers.Move(fresh.Layers.IndexOf(layer),0);
+                    fresh.Livery=new(fields[0],fields[2],fields[1],Path.GetFileName(fields[3]),guide.Width,guide.Height,
+                        layer.Id,null,null,false,[],null,[],guide.ContentKey,null,null);
+                    OdlSession.Reset();
+                    ((Document)_viewModel!.Document).AdoptOdl(fresh,null);
+                    RefreshOpenedDocument();
+                    CanvasViewport.CancelPendingImportedFit();
+                    RefreshDocumentBackground();
+                }
+                var doc=(Document)_viewModel!.Document;
+                var project=doc.Livery!;
+                var size=RasterSize(project);
+                SetRasterTool(RasterTool.Island);
+                await Task.Delay(600);
+                FitWorkshopPage(doc);
+                await Task.Delay(500);
+                Check(RasterActive,"Outil inactif");
+                var coords=(Environment.GetEnvironmentVariable("ODL_UV_POINT")??"500,500").Split(',');
+                int x=size.Width*int.Parse(coords[0])/1000,y=size.Height*int.Parse(coords[1])/1000;
+                var hit=FindUvIslands(doc,project,size,x,y);
+                if(hit.Blocked||hit.Candidates.Length!=1)
+                {
+                    for(int i=3;i<18&&(hit.Blocked||hit.Candidates.Length!=1);i++)
+                    for(int j=3;j<18&&(hit.Blocked||hit.Candidates.Length!=1);j++)
+                    {
+                        x=size.Width*i/20;y=size.Height*j/20;
+                        hit=FindUvIslands(doc,project,size,x,y);
+                    }
+                }
+                Note($"{project.Vehicle} {size} {x},{y} {hit.Label}");
+                Check(!hit.Blocked&&hit.Candidates.Length==1,"Point ambigu ou vide");
+                var point=CanvasViewport.InteractionSurface.PointToScreen(RasterScreen(new(x,y),doc,size));
+                if(fields.Length>1 && GetCursorPos(out var savedCursor) && GetAsyncKeyState(1)>=0)
+                {
+                    try
+                    {
+                        if(GetAncestor(WindowFromPoint(point),2)!=DesktopFrame.TryGetPlatformHandle()!.Handle)
+                            throw new IOException("Fenêtre masquée");
+                        SetCursorPos(point.X,point.Y);
+                        await Task.Delay(500);
+                        Note("Survol "+(_uvHoverSelection?.Coverage[y*size.Width+x]>0));
+                        await Shot("Survol");
+                    }
+                    finally {SetCursorPos(savedCursor.X,savedCursor.Y);}
+                }
+                await DragWindowPoint(point,0,0);
+                await Task.Delay(550);
+                await Shot("Selection");
+                Check(_chosenUvIslands.Length==1&&_chosenUvIslands[0].Id==hit.Candidates[0].Id
+                    &&_pixelSelection?.Coverage[y*size.Width+x]>0,"Clic sans sélection attendue "+_rasterStatus?.Text);
+                Note($"Clic Windows {_chosenUvIslands[0].Id} {_pixelSelection!.Coverage.Count(v=>v!=0)} pixels");
+                if(fields.Length>1)
+                {
+                    StoreUvSelection(doc,project,"Contrôle îlot",UvEntryRole.Selection);
+                    var saved=CurrentUvProfile(doc,project)!;
+                    SetPixelSelection(null);
+                    RecallUvEntry(doc,project,saved,saved.Entries.Single(e=>e.Name=="Contrôle îlot"));
+                    Check(_pixelSelection?.Coverage[y*size.Width+x]>0,"Rappel");
+                    Note("Rappel profil OK");
+                }
+                code=0;return;
+            }
             if(Environment.GetEnvironmentVariable("ODL_JOIN_PROOF") is string join)
             {
                 await JoinProof(join,proof,CaptureWindow,Note);

@@ -134,26 +134,17 @@ public partial class MainWindow
             return new Bitmap(guide);
         }
         var output = new byte[rgba.Length];
-        var matte = GuideHasOpaqueMatte(rgba, pixels.Width, pixels.Height);
+        var matte = RasterUvCoverage.GuideHasOpaqueMatte(rgba, pixels.Width, pixels.Height);
         var (red, green, blue) = lightInk ? (233, 233, 233) : (30, 82, 110);
         for (var i = 0; i < rgba.Length; i += 4)
         {
             output[i] = (byte)red;
             output[i + 1] = (byte)green;
             output[i + 2] = (byte)blue;
-            output[i + 3] = GuideInk(rgba, i, matte);
+            output[i + 3] = RasterUvCoverage.GuideInk(rgba, i, matte);
         }
         using var stream = new MemoryStream(LiveryTextures.EncodePng(pixels.Width, pixels.Height, output));
         return new Bitmap(stream);
     }
 
-    private static bool GuideHasOpaqueMatte(ReadOnlySpan<byte> rgba, int width, int height) =>
-        rgba[3] >= 240 && rgba[(width - 1) * 4 + 3] >= 240 && rgba[^1] >= 240 && rgba[(height - 1) * width * 4 + 3] >= 240;
-
-    private static byte GuideInk(ReadOnlySpan<byte> rgba, int offset, bool matte)
-    {
-        var contrast = matte ? Math.Max(Math.Abs(rgba[offset] - rgba[0]),
-            Math.Max(Math.Abs(rgba[offset + 1] - rgba[1]), Math.Abs(rgba[offset + 2] - rgba[2]))) : 255;
-        return (byte)(rgba[offset + 3] * contrast / 255);
-    }
 }
