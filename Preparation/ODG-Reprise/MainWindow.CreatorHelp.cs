@@ -15,6 +15,17 @@ namespace OpenDarkLivery.Candidate;
 
 public partial class MainWindow
 {
+    private void OnProductAbout(object? sender, RoutedEventArgs e)
+    {
+        var dialog = LiveryDialog("À propos d'OpenDarkLivery", out var panel);
+        panel.Children.Add(T9("OpenDarkLivery"));
+        panel.Children.Add(WorkshopSecondary("Éditeur : Le Sire de Grave"));
+        panel.Children.Add(WorkshopSecondary(Core.BuildIdentity.Current.DisplayText));
+        panel.Children.Add(WorkshopSecondary("Logiciel libre — GPL-3.0-or-later. Sans garantie.\nDéveloppement avec l'assistance de ChatGPT.\nLes composants tiers conservent leurs licences et crédits dans Notices."));
+        panel.Children.Add(B9("Fermer", () => dialog.Close()));
+        _ = dialog.ShowDialog(this);
+    }
+
     private void OnCreatorHelp(object? sender,RoutedEventArgs e)=>ShowCreatorHelp();
 
     private void ShowCreatorHelp(string term="")

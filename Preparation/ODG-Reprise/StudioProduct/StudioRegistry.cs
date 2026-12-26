@@ -36,7 +36,21 @@ internal static class StudioRegistry
     private static volatile StudioVehicle[]? snapshot;
     private static readonly object Gate=new();
     private static System.Threading.Tasks.Task? refresh;
-    internal static IEnumerable<StudioVehicle> Entries => snapshot ?? BuiltIn;
+    internal static IEnumerable<StudioVehicle> Entries => snapshot ?? BuiltIn.Where(HasBuiltInResources).ToArray();
+
+    // A distribution without personal SDK examples must not advertise missing models.
+    private static bool HasBuiltInResources(StudioVehicle vehicle)
+    {
+        try
+        {
+            var profile=ReadProfile(vehicle);
+            return new[]{"mesh","texture"}.All(field =>
+                profile.TryGetProperty(field,out var value) && value.GetString() is {} name &&
+                IsFileName(name) && File.Exists(Path.Combine(Studio007Start.Pack,name))) &&
+                File.Exists(ImagePath(vehicle,"guide"));
+        }
+        catch(Exception ex) when(Recoverable(ex)){return false;}
+    }
 
     // Historical local aliases point to the exact key of an existing source model.
     // Hide only those duplicate cards, without promoting their simulator or UV compatibility.
@@ -64,7 +78,7 @@ internal static class StudioRegistry
     private static void BuildIndex()
     {
         var timing=WorkshopTiming.Begin("studio-index");
-        var result=new List<StudioVehicle>(BuiltIn);
+        var result=new List<StudioVehicle>(BuiltIn.Where(HasBuiltInResources));
         var path=Path.Combine(Studio007Start.State,"studio-index-v2.json");
         var previous=new Dictionary<string,Cached>();
         var next=new Dictionary<string,Cached>();
@@ -128,7 +142,7 @@ internal static class StudioRegistry
     internal static StudioVehicle? Find(string key)
     {
         if(!IsKey(key) || !File.Exists(Path.Combine(Studio007Start.Pack,"profiles.json")))return null;
-        if(BuiltIn.FirstOrDefault(e=>e.Key==key) is { } known)return known;
+        if(BuiltIn.FirstOrDefault(e=>e.Key==key) is { } known)return HasBuiltInResources(known)?known:null;
         var folder=Path.Combine(Root,key);
         if(!Directory.Exists(folder)||(File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0)return null;
         var record=Read(Path.Combine(folder,"vehicle.json"));

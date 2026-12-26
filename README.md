@@ -1,13 +1,13 @@
 # OpenDarkLivery
 
-**Candidate locale 1.0.0-rc.2.local010** · [Importer des véhicules, afficher les UV et associer plusieurs simulateurs](Docs/ODL-V1-VEHICLE-IMPORT-001.md). Cette version de recette Windows ne constitue pas une Release publique.
+**OpenDarkLivery V1.0.0** · Windows x64. Version interne validée `1.0.0-rc.3.finalisation001`. [Notes de version et installation](Docs/RELEASE-v1.0.0.md) · [Bilan de finalisation](Docs/ODL-V1-FINALISATION-001.md).
 
 OpenDarkLivery est un éditeur de livrées de course sous .NET 10 et Avalonia. La
 [candidate produit](Preparation/ODG-Reprise/OpenDarkLivery.Candidate.csproj) utilise
 le canvas et les outils vectoriels issus d’OpenDarkGrave.
 
-La candidate local010 reprend le checkpoint local009. La dernière Release
-publique reste rc.1. La V1 définitive reste à qualifier.
+Le checkpoint de départ est `549517ee23e3b6cf5ce619f6fd9f3e8d31b10484`.
+Les corrections de perspective, zoom, performance et validation des réglages sont conservées. La validation locale ne vaut pas qualification de tous les véhicules en jeu.
 
 - Atelier 2D et Studio 3D dans une fenêtre principale, disposition mémorisée et mesure du délai de chargement.
 - Bibliothèques UV et modèles personnels GLB/glTF. Un modèle importé peut servir aux essais avant association à un véhicule et à un atlas. Sa présence dans la bibliothèque ne garantit aucune compatibilité en jeu.
@@ -43,6 +43,67 @@ La sélection seule ne modifie aucun fichier du jeu. Avant le remplacement,
 vérifiez la destination proposée et confirmez l’installation. **Restaurer une
 version** propose les sauvegardes compatibles avec les fichiers en place.
 
+## Manuel utilisateur de la référence V1
+
+Ce guide décrit les commandes présentes dans la référence locale. Le centre d'aide hors connexion et son glossaire se trouvent dans **Aide**. Le document Word `ODL_Workflow_Utilisateur_V1.docx` est un cahier des charges historique de novembre 2026 ; ses propositions et sa liste ancienne de jeux ne sont pas un inventaire de fonctions livrées.
+
+### Installation et premiers pas
+
+Sous Windows x64, le binaire actuel requiert le runtime .NET 10 ; le Studio 3D utilise WebView2. Ouvrez le raccourci officiel OpenDarkLivery. Le profil, les bibliothèques et les projets doivent rester séparés des fichiers du programme. Une mise à jour conserve une version validée de secours ; ne supprimez pas la référence avant votre validation. Le parc personnel et les ressources des jeux ne font pas partie d'un paquet public par défaut.
+
+### Choisir le jeu et le véhicule
+
+Dans l'accueil, choisissez le simulateur, la catégorie et la variante exacte. Effacez la recherche avec sa croix ; **Réinitialiser** rétablit les filtres, tandis qu'**Actualiser** relit les ressources. Ouvrez ou associez le gabarit correspondant. Vérifiez le matériau, le canal UV et les dimensions natives : un nom ressemblant ou une image de même taille ne prouve pas une correspondance. Un véhicule sans ressource compatible reste indisponible pour le parcours natif concerné.
+
+### Créer et organiser la décoration
+
+Créez une forme fermée pour un aplat ou un motif ; utilisez les points et poignées pour une courbe. L'outil Texte permet de créer puis de modifier noms et numéros. Importez vos images et logos, gardez leurs proportions et contrôlez leur netteté à la taille de sortie. Les polices et droits des ressources restent à votre charge. Organisez les objets dans **Mes calques**, créez des groupes pour déplacer une composition et contrôlez l'ordre d'empilement. Les **Calques du véhicule** contiennent les éléments techniques à préserver.
+
+### Peindre et sélectionner
+
+Choisissez une couche de peinture modifiable, puis pinceau, aérographe, gomme ou pot de peinture. Réglez taille, dureté, tolérance et opacité selon l'outil. Une sélection limite la zone affectée. La gomme retire la peinture de sa couche ; elle ne supprime pas un objet vectoriel. Un dégradé vectoriel se règle dans le remplissage ; un dégradé peint dépend des pixels de la couche. Vérifiez sélection, verrou, masque et protection de l'alpha lorsqu'un geste semble sans effet.
+
+### Masques couleurs et fusion
+
+Un masque de visibilité blanc montre, noir cache, gris atténue. Un masque lié suit sa cible ; un masque indépendant garde son placement. Ne confondez pas ces masques avec les protections techniques du véhicule. L'opacité agit sur toute la cible. Le sélecteur premium permet d'ajuster une couleur et la pipette d'en prélever une ; une couleur liée suit sa référence nommée. Les seize modes de fusion, leurs différences et leurs limites sont détaillés dans le glossaire embarqué. Une fusion de calques ne crée pas un matériau natif du jeu.
+
+### Motifs répétitions et clones
+
+Sélectionnez une forme fermée déverrouillée puis ouvrez **Répétitions et motifs**. Choisissez le damier ou un autre motif, sa taille, son angle, ses couleurs et son fond. Rouvrez ce panneau pour le modifier. Les répétitions Ligne, Grille, Cercle et Chemin règlent le nombre et l'espacement des instances. Un clone lié suit son maître selon les propriétés liées ; une duplication indépendante ne suit plus ses modifications.
+
+### Transformer et raccorder
+
+Sélectionnez l'objet pour le déplacer, tourner ou cisailler. La perspective se règle dans **Effets et réglages**, par directions, valeurs ou quatre coins. Gardez un quadrilatère convexe et vérifiez les cases intérieures d'un damier, pas seulement son contour. **Appliquer** valide et laisse le panneau ouvert ; **Appliquer et fermer** valide puis ferme ; **Annuler** abandonne le brouillon depuis la dernière application. L'historique du document permet d'annuler une validation antérieure.
+
+Les axes de symétrie opèrent dans le repère choisi. Utilisez les commandes de raccord UV pour ajuster les bords qui se rejoignent sur la carrosserie. Une symétrie de page ne garantit pas une symétrie du véhicule. Contrôlez les deux côtés dans le Studio uniquement si la correspondance modèle–atlas est établie. Le transfert surfacique dépend lui aussi de la qualité et de la couverture de cette correspondance.
+
+### Importer un modèle et ouvrir le showroom
+
+Importez un modèle personnel par la bibliothèque, puis sélectionnez le matériau et les UV exploitables. Le showroom aide à examiner les volumes ; un modèle non calibré ou sans correspondance démontrée ne permet pas de certifier la position en jeu. L'export générique reste distinct de l'installation native. L'édition directe de la décoration et de la peinture sur la carrosserie 3D est une évolution future, hors prérequis V1.
+
+### Enregistrer et récupérer
+
+Enregistrez en `.odl` pour conserver les objets, calques, effets et ressources éditables. Utilisez **Enregistrer sous** pour travailler sur une copie d'un ancien projet ; un ancien lecteur peut refuser un schéma plus récent. Les instantanés du projet complètent cette sauvegarde. Après une interruption, consultez le dernier fichier enregistré et les sauvegardes disponibles. Un export texture seul ne reconstitue pas le projet. L'historique Annuler/Rétablir de la session n'est pas une sauvegarde indépendante.
+
+### Exporter puis installer la livrée
+
+Consultez **Texture finale**, effectuez le préflight et choisissez le profil réel du véhicule. Les guides UV ne sont pas la peinture à livrer. LMU produit `customskin.tga` et `customskin_region.tga`. AMS2 respecte les dimensions du BODY, son format natif et la couverture confirmée ; le parcours BC3/DXT5 conserve l'alpha et les zones protégées. Ne forcez pas une conversion BC3 vers BC1. Les en-têtes DDS DX10 restent refusés par le lecteur DXT5 actuel.
+
+Dans **Installer**, vérifiez destination, véhicule, identifiants, slot et sauvegardes avant de confirmer. L'assistant utilise les conventions du profil ; **Restaurer une version** propose les sauvegardes compatibles. Ne remplacez pas manuellement des fichiers du jeu pour contourner un refus. Le succès de la transaction ou du showroom ne remplace pas l'observation de la bonne livrée sur la bonne voiture dans le jeu.
+
+### Compatibilités et ressources manquantes
+
+Les six parcours actifs sont LMU, AMS2, AC 2014, EVO, Rally et PMR. Les preuves et restrictions exactes figurent dans le [bilan V1](Docs/ODL-V1-FINALISATION-001.md). Les gabarits AMS2 manquants se complètent progressivement ; les slots doivent être confirmés dans le build du jeu. EVO dispose localement de 73 PSD officiels et de 67 associations démontrées : 240Z Tuned, AE86 Tuned, Supra V2 Drift, Ferrari F2004, Ferrari SF-25 et Mercedes-AMG GT2 restent non associés. Les modèles et gabarits personnels ne sont pas distribués avec le logiciel.
+
+### Dépannage courant
+
+- Recherche vide : effacez la saisie puis réinitialisez les filtres. Actualiser conserve leur rôle de filtrage.
+- Objet sans effet visible : contrôlez calque actif, visibilité, opacité, verrouillage, masque et sélection ; ne supprimez pas une protection technique.
+- Export refusé : lisez le préflight, contrôlez identité du véhicule, guide, dimensions, matériau et couverture. Associez une ressource vérifiée au lieu de renommer arbitrairement un fichier.
+- Studio indisponible : vérifiez WebView2, le modèle et ses ressources externes ; utilisez le document 2D et l'export générique lorsque le parcours le permet.
+- Police ou image différente après réouverture : vérifiez les ressources du document et la police du poste, puis rouvrez une copie enregistrée.
+- Livrée absente en jeu : vérifiez le véhicule exact, la destination, le slot ou le mod activé et les instructions de l'assistant. Conservez les sauvegardes jusqu'à confirmation.
+
 ## Historique de la reconstruction 3D
 
 Les essais AutoMesh ont porté sur plusieurs méthodes, de l’enveloppe multivue
@@ -72,7 +133,7 @@ thèmes **Système**, **Clair** Rallye et **Sport** Racing.
 
 Fournir le SDK WebView2 et le runtime Studio via `StudioSdk` et `OdlStudioRuntime`
 selon les [cibles Studio](Preparation/ODG-Reprise/StudioProduct/StudioProduct.targets).
-Passer `-p:Version=1.0.0-rc.2.local010` à la compilation pour reproduire le numéro
+Passer `-p:Version=<version-explicitement-autorisée>` à la compilation pour reproduire le numéro
 de recette. Les ressources privées et les preuves locales sous `artifacts/`
 citées dans les comptes rendus ne sont pas distribuées avec les sources.
 

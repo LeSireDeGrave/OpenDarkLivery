@@ -6,6 +6,9 @@
     <!-- UTC de référence du checkpoint, indépendant de l'horloge de compilation. -->
     <OdlReferenceUtc Condition="'$(OdlReferenceUtc)' == ''">2026-12-14T22:07:25Z</OdlReferenceUtc>
     <AssemblyName>OpenDarkLivery.Candidate</AssemblyName>
+    <Product>OpenDarkLivery</Product>
+    <Company>Le Sire de Grave</Company>
+    <Description>Création et préparation de livrées automobiles</Description>
     <OdlMeshoptDirectory>$(MSBuildProjectDirectory)/Native/Meshoptimizer</OdlMeshoptDirectory>
     <OdlMeshoptBinary>$(BaseIntermediateOutputPath)native/$(Configuration)/OdlMeshNative.dll</OdlMeshoptBinary>
   </PropertyGroup>

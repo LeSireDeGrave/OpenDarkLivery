@@ -1,5 +1,9 @@
 # Registre fonctionnel OpenDarkLivery
 
+## Référence consolidée du 26 décembre 2026
+
+La référence validée est finalisation001. Les [notes de version](RELEASE-v1.0.0.md) complètent le [bilan de finalisation](ODL-V1-FINALISATION-001.md) ; les sections ci-dessous restent les preuves historiques de leurs lots. L'édition directe sur carrosserie 3D est reportée. Les six profils actifs ne constituent pas une qualification exhaustive en jeu.
+
 ## local016 - 20 décembre 2026
 
 Assistant historique restauré pour les six profils actifs, vérifications et assistance communes. Installation LMU transactionnelle avec sauvegarde externe et remplacement EVO explicite, restauration contrôlée. Quatre contrôles techniques ciblés réussis. Recette réelle en jeu ouverte. [Suivi](ODL-V1-INSTALL-UX-CORRECTION-001.md).

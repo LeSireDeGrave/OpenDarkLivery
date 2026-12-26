@@ -1,5 +1,13 @@
 # Historique OpenDarkLivery
 
+## V1.0.0
+
+Le propriétaire a validé le binaire 1.0.0-rc.3.finalisation001. L’installateur FIX2 a été vérifié en isolation. [Notes de version](Docs/RELEASE-v1.0.0.md).
+
+## Préparation V1 du 26 décembre 2026
+
+Documentation et glossaire complétés ; gestion de deux versions validées et d'une candidate temporaire formalisée. La commande À propos est raccordée et l'éditeur identifié comme Le Sire de Grave. Les moteurs, interfaces de réglages et formats d'export sont préservés. État de livraison dans [le bilan](Docs/ODL-V1-FINALISATION-001.md). À cette étape, la publication restait en attente.
+
 ## 1.0.0-rc.2.local018 — 21 décembre 2026
 
 Guides AMS2 en pleine résolution, récupération des associations de la Mercedes GT3 Evo et de la Porsche 963, distinction entre dimensions d’atelier et dimensions BODY du jeu, contrôle des associations entre simulateurs et accès à l’export générique. Candidate installée pour recette utilisateur. [Suivi technique](Docs/ODL-V1-RESOURCE-PIPELINE-001.md).

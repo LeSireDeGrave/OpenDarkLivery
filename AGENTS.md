@@ -1,5 +1,15 @@
 # OpenDarkLivery
 
+## RI-ODL-GESTION-VERSIONS-001 — Gestion des installations et maîtrise du stockage
+
+En fonctionnement courant, conserver uniquement la dernière version validée par l'utilisateur et une version précédente opérationnelle de secours. Pendant un chantier autorisé, une candidate supplémentaire peut temporairement exister.
+
+Après validation utilisateur, la candidate devient la référence et l'ancienne référence devient le secours. Nettoyer ensuite les installations obsolètes, les binaires intermédiaires inutiles, les caches reproductibles inutilisés et les anciens raccourcis inutiles. Ne jamais effectuer ce nettoyage avant validation de la nouvelle version et contrôle du retour arrière.
+
+Préserver systématiquement les sources, l'historique Git, les modifications locales non publiées, la documentation, les preuves utiles, les données utilisateur, profils, préférences, livrées, bibliothèques, gabarits UV, modèles 3D, parc automobile, ressources uniques et partagées et installateurs de référence nécessaires. Conserver le raccourci officiel du Bureau et son icône ; actualiser sa cible en place lorsque le déploiement est autorisé.
+
+Identifier les jonctions et liens symboliques avant toute suppression. Ne jamais supprimer une destination physique partagée par plusieurs installations. Cette règle ne concerne pas les checkpoints Git ni l'historique des sources et ne remplace aucune protection existante.
+
 ## Mutualisation avant toute création ou amélioration fonctionnelle
 
 1. Rechercher les mécanismes existants.
