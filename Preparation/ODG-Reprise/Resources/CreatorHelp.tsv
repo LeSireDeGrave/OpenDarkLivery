@@ -1,0 +1,47 @@
+Projets	Projet ODL	Accueil	Créez ou rouvrez le document de travail pour retrouver les calques et les objets éditables. Enregistrez avant de préparer les textures du simulateur.	Export
+Dessin vectoriel	Forme fermée	Atelier, outils de dessin	Tracez le contour d’une bande et fermez-le pour appliquer un remplissage. Sélectionnez ensuite la forme pour modifier son apparence.	Motif
+Transformations	Perspective	Propriétés graphiques, Perspective	Faites converger les cases d’un damier vers le pare-brise. Déplacez un coin ou choisissez le coin puis réglez X et Y. Conservez un quadrilatère convexe. Appliquez la pile après contrôle de l’aperçu.	Motif
+Transformations	Cisaillement	Transformations	Inclinez les côtés d’une forme pour donner du mouvement à un numéro. Les bords parallèles gardent la même direction.	Perspective
+Couleurs	Couleur liée	Répétitions et motifs	Choisissez une couleur nommée du projet pour que le motif ou son fond suive ses modifications. En mode Indépendante, utilisez le sélecteur. Active → motif copie la couleur active une fois. Fond transparent laisse voir le calque inférieur.	Motif
+Calques et groupes	Groupe	Atelier, sélection	Réunissez plusieurs objets pour déplacer une plaque de numéro avec son texte. Entrez dans le groupe pour ajuster un seul élément.	Maître
+Clones et liaisons	Maître	Clones liés	Créez un clone pour réutiliser un dessin. Modifiez la source pour reporter le changement sur les instances liées.	Groupe
+Motifs et répétitions	Motif	Répétitions et motifs, Motif	Sélectionnez une forme fermée déverrouillée. Choisissez le damier, réglez la taille, l’angle, le motif et le fond. Cliquez sur Appliquer. Rouvrez ce panneau pour modifier le remplissage.	Couleur liée
+Motifs et répétitions	Répétition	Répétitions et motifs	Choisissez Ligne, Grille, Cercle ou Chemin. Réglez le nombre et le pas puis appliquez. Une alternance permet par exemple de retourner un chevron sur deux.	Maître
+Masques	Masque de calque	Composition, Éditer le masque	La couverture détermine quelle part du calque apparaît. Blanc montre tout, gris montre une partie et noir cache tout. Inversez le masque pour échanger les zones visibles et cachées.	Masque lié
+Masques	Masque lié	Éditeur de masque	Liez le masque à sa cible pour que son placement suive la cible. Un masque indépendant conserve son placement propre.	Masque de calque
+Masques	Masque de pixels	Éditeur de masque	La couverture est enregistrée pixel par pixel. Un bord gris produit une transition progressive. La densité règle la force du masque.	Transparence
+Masques	Transparence	Propriétés, opacité	Réduisez l’opacité pour laisser apparaître la peinture inférieure sur toute la cible. Utilisez un masque pour varier cet effet localement.	Masque de calque
+Peinture	Sélection de pixels	Outils de peinture	Délimitez les pixels à modifier. Pour une sélection par couleur, augmentez la tolérance afin d’inclure davantage de nuances voisines.	Protection des pixels transparents
+Peinture	Protection des pixels transparents	Peinture	Activez la protection pour recolorer les marques existantes en préservant les pixels entièrement transparents.	Sélection de pixels
+Peinture	Masque de peinture	Outils de peinture	Limitez les coups de pinceau à la zone autorisée. Vérifiez le masque actif si le pinceau semble sans effet.	Protection UV
+Gabarits UV	Gabarit UV	Accueil, Gabarits UV	Consultez le dépliage de carrosserie associé au véhicule. Repérez le capot avant de placer le damier dans le document.	Îlot UV
+Îlots et raccords	Îlot UV	Gabarit UV et Studio	Un îlot est une portion de surface dépliée. Pour raccorder une bande entre deux îlots, vérifiez le passage de la bande sur le volume lorsque le modèle associé est disponible.	Gabarit UV
+Modèles 3D	Modèle personnel	Accueil, Modèles 3D	Associez le modèle correspondant au véhicule et à son atlas. Utilisez la vue Studio pour examiner le placement sur les volumes.	Îlot UV
+Matériaux	Carte des régions de matériaux	Finitions et cartes techniques	Cette carte attribue les propriétés de matériau selon les régions et les conventions du profil. Vérifiez le profil avant de changer une finition de carrosserie.	Protection UV
+Gabarits UV	Protection UV	Atelier, protections des surfaces	Les limites techniques du véhicule réservent les surfaces autorisées. Vérifiez l’association véhicule–atlas lorsqu’une zone attendue reste protégée.	Masque de calque
+Formats	DDS	Exportation	Texture utilisée par certains profils. Choisissez la sortie proposée pour le véhicule. BC1 et BC3 sont des encodages de texture dont la gestion de l’alpha diffère.	Export
+Formats	TGA	Exportation Le Mans Ultimate	Conservez ensemble les deux textures produites par le profil LMU. Gardez le projet ODL pour modifier ultérieurement le dessin.	Export
+Export et installation	Export	Atelier, exportation	Générez les fichiers du profil choisi. Relisez la sortie puis utilisez l’assistant du simulateur pour le placement. Le contrôle final se fait dans le véhicule en jeu.	Projet ODL
+Dépannage	Recherche vide	Bibliothèques et véhicules	Effacez la saisie avec la croix. Réinitialisez les filtres pour retrouver tout le catalogue. Actualiser relit les ressources avec les critères courants.	Projet ODL
+Fusion	Normal	Composition, mode de fusion	Le dessus recouvre le fond selon son opacité. Posez un numéro opaque.	Transparence
+Fusion	Multiplier	Composition, mode de fusion	Multiplie les composantes. Le blanc conserve le fond, les tons sombres renforcent les ombres d’une prise d’air.	Transparence
+Fusion	Écran	Composition, mode de fusion	Combine les inverses des composantes par multiplication. Le noir conserve le fond. Posez un reflet clair.	Transparence
+Fusion	Superposition	Composition, mode de fusion	Multiplie les zones sombres du fond et éclaircit ses zones claires. Renforcez le relief sous une bande.	Transparence
+Fusion	Assombrir	Composition, mode de fusion	Retient la composante la plus basse de chaque canal. Gardez une patine sombre sur une plaque.	Transparence
+Fusion	Éclaircir	Composition, mode de fusion	Retient la composante la plus élevée de chaque canal. Faites ressortir des éclats de peinture.	Transparence
+Fusion	Lumière douce	Composition, mode de fusion	Éclaircit ou assombrit progressivement selon la couleur du dessus. Modelez doucement un bombé.	Transparence
+Fusion	Lumière dure	Composition, mode de fusion	La couleur du dessus pilote la multiplication ou l’éclaircissement. Accentuez un reflet franc.	Transparence
+Fusion	Addition	Composition, mode de fusion	Additionne les composantes jusqu’au maximum. Superposez deux éclats lumineux.	Transparence
+Fusion	Soustraction	Composition, mode de fusion	Retire la composante du dessus de celle du fond, avec un minimum de zéro. Creusez un détail sombre.	Transparence
+Fusion	Différence	Composition, mode de fusion	Prend la valeur absolue de l’écart par canal. Deux dessins identiques superposés deviennent noirs, ce qui aide à les aligner.	Transparence
+Fusion	Exclusion	Composition, mode de fusion	Combine les couleurs par leur somme moins deux fois leur produit normalisé. Obtenez une inversion plus douce sur un badge.	Transparence
+Fusion	Teinte	Composition, mode de fusion	Reprend la teinte du dessus en préservant saturation et luminosité du fond. Changez la famille de couleur d’une bande.	Transparence
+Fusion	Saturation	Composition, mode de fusion	Reprend la saturation du dessus et conserve teinte et luminosité du fond. Atténuez la couleur d’un panneau.	Transparence
+Fusion	Couleur	Composition, mode de fusion	Reprend teinte et saturation du dessus et conserve la luminosité du fond. Recolorez un relief peint.	Transparence
+Fusion	Luminosité	Composition, mode de fusion	Reprend la luminosité du dessus et conserve teinte et saturation du fond. Transférez le relief d’un panneau.	Transparence
+Simulateurs	Le Mans Ultimate	Accueil, Véhicules	Filtrez le catalogue sur Le Mans Ultimate, choisissez la variante et vérifiez ses ressources UV. Consultez les sorties proposées pour cette entrée avant de préparer une installation.	Export
+Simulateurs	Automobilista 2	Accueil, Véhicules	Filtrez le catalogue sur Automobilista 2, choisissez la variante et vérifiez ses ressources UV. Consultez les sorties proposées pour cette entrée avant de préparer une installation.	Export
+Simulateurs	Assetto Corsa 2014	Accueil, Véhicules	Filtrez le catalogue sur Assetto Corsa 2014, choisissez la variante et vérifiez ses ressources UV. Consultez les sorties proposées pour cette entrée avant de préparer une installation.	Export
+Simulateurs	Assetto Corsa EVO	Accueil, Véhicules	Filtrez le catalogue sur Assetto Corsa EVO, choisissez la variante et vérifiez ses ressources UV. Consultez les sorties proposées pour cette entrée avant de préparer une installation.	Export
+Simulateurs	Assetto Corsa Rally	Accueil, Véhicules	Filtrez le catalogue sur Assetto Corsa Rally, choisissez la variante et vérifiez ses ressources UV. Consultez les sorties proposées pour cette entrée avant de préparer une installation.	Export
+Simulateurs	Project Motor Racing	Accueil, Véhicules	Filtrez le catalogue sur Project Motor Racing, choisissez la variante et vérifiez ses ressources UV. Consultez les sorties proposées pour cette entrée avant de préparer une installation.	Export

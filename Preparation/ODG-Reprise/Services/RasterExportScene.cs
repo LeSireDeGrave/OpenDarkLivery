@@ -82,7 +82,7 @@ internal sealed class RasterExportScene
                         {
                             if(run.Count==0)return;
                             var piece=Part(_=>run,separate);
-                            if(piece.HasVisuals){parts.Add(new(new(Graphics:graphics),piece,[]));count+=piece.ObjectCount;}
+                            if(piece.HasVisuals){parts.Add(new(new(Graphics:graphics),piece,[],ObjectBounds:graphics==null?null:run[0].GetWorldBounds()));count+=piece.ObjectCount;}
                             run.Clear();
                         }
                         foreach(var root in roots)
@@ -99,7 +99,7 @@ internal sealed class RasterExportScene
                                 var children=Split(group.Children);
                                 separate.Remove(root.Id);
                                 var opacity=localSelectionOpacity&&!selection.Contains(root)?1:variant?.For(root)?.Opacity/100??variant?.Pose(root)?.Style.Opacity??root.VisualStyle.Opacity;
-                                if(children.Count>0)parts.Add(new(new(Graphics:graphics,Opacity:opacity),null,children));
+                                if(children.Count>0)parts.Add(new(new(Graphics:graphics,Opacity:opacity),null,children,ObjectBounds:root.GetWorldBounds()));
                                 continue;
                             }
                             if(graphics!=null)Flush(null);
@@ -199,19 +199,7 @@ internal sealed class RasterExportScene
                 transform = variant.Transform(source) * transform;
             }
             if (previewTransform?.Invoke(source) is { } delta) transform = delta * transform;
-            // Avalonia vector shapes use document coordinates inside their local geometry.
-            // Normalize the detached copy's origin so negative-only paths have a valid layout box,
-            // then compensate in its affine transform. The document and world geometry stay unchanged.
-            if (copy is not (ITextShape or ImageShape or IGroupShape))
-            {
-                copy.DocumentTransform = DocumentAffine.Identity;
-                var native = AffineGeometry.NativeBounds(copy);
-                var margin = Math.Max(1, copy.VisualStyle.Stroke.Width);
-                var dx = margin - native.MinX; var dy = margin - native.MinY;
-                copy.MoveTo(copy.PositionX + dx, copy.PositionY + dy);
-                transform *= DocumentAffine.Translation(-dx, -dy);
-            }
-            copy.DocumentTransform = transform;
+            PlaceDetachedShape(copy, transform);
             var visual = createVisual(copy) ?? throw new NotSupportedException($"L'objet « {source.Name} » n'a pas de rendu en pixels pris en charge.");
             visual.UseLayoutRounding = false;
             var ink = GroupVisualBounds.Measure(new[] { copy }, _ => visual);
@@ -268,6 +256,23 @@ internal sealed class RasterExportScene
         DocumentImageControl.Compose(world.Children.ToArray());
         var area = frameBounds ?? (scope == RasterExportScope.Document ? document.PageBounds : bounds ?? throw new ArgumentException("Cette zone ne contient aucun objet visible à exporter."));
         return new(world, area, leaves.Length);
+    }
+
+    // The local origin determines the phase of a tiled brush. Keep the same
+    // layout box for the projected canvas and the detached export controls.
+    internal static void PlaceDetachedShape(IShape copy, DocumentAffine transform)
+    {
+        if (copy is not (ITextShape or ImageShape or IGroupShape))
+        {
+            copy.DocumentTransform = DocumentAffine.Identity;
+            var native = AffineGeometry.NativeBounds(copy);
+            var margin = Math.Max(1, copy.VisualStyle.Stroke.Width);
+            var dx = margin - native.MinX;
+            var dy = margin - native.MinY;
+            copy.MoveTo(copy.PositionX + dx, copy.PositionY + dy);
+            transform *= DocumentAffine.Translation(-dx, -dy);
+        }
+        copy.DocumentTransform = transform;
     }
 
     /// <summary>Small faithful fallback using the same detached canvas as raster export.</summary>

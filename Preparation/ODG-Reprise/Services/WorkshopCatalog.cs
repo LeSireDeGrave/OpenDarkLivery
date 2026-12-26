@@ -168,13 +168,72 @@ internal sealed class WorkshopCatalog
         new(car.Package ?? $"https://downloads.game-automobilista2.com/AMS2/templates/{car.Template}.rar");
 
     internal WorkshopResources? Find(WorkshopVehicle vehicle)
+        => Find(vehicle, Read().Vehicles);
+
+    internal static WorkshopResources? Find(WorkshopVehicle vehicle, IReadOnlyDictionary<string, WorkshopResources> entries)
     {
-        var entries = Read().Vehicles;
         var entry = entries.GetValueOrDefault(vehicle.Key);
         if (entry == null && vehicle.Game == "ams2" && Ams2Vehicle.Find(vehicle.Id) is { } car)
             entry = entries.GetValueOrDefault($"{vehicle.Game}/{vehicle.Category}/{car.CatalogId}");
         if (entry == null || KnownTemplateConflict(vehicle, (entry.Template ?? entry.Guide).Path) != null) return null;
         return entry;
+    }
+
+    // Keep an explicit, intact association. Rebuild a broken one from one source at a time.
+    internal WorkshopResources? ResolveGuide(WorkshopVehicle vehicle, string? installed)
+    {
+        var saved = Find(vehicle);
+        bool Recoverable(Exception ex) => ex is IOException or InvalidDataException or UnauthorizedAccessException
+            or NotSupportedException or ArgumentException or JsonException;
+        try
+        {
+            var entry = NativeResources(vehicle);
+            if (entry != null && entry.Guide.Matches() && entry.Template?.Matches() != false
+                && entry.Protection?.Matches() != false && entry.Regions?.Matches() != false
+                && entry.PsdParts?.All(part => File.Exists(part.Path)) != false
+                && AssociationConflict(vehicle, (entry.Template ?? entry.Guide).Path) == null
+                && LiveryTextures.ReadWorkshopGuide(entry.Guide.Path, vehicle).ContentKey == entry.GuideContentKey)
+                return entry;
+        }
+        catch (Exception ex) when (Recoverable(ex)) { }
+
+        var original = saved?.Template?.Matches() == true ? saved.Template.Path : null;
+        var official = Discover(vehicle, installed, null, includeLibrary: false);
+        var local = Discover(vehicle, null, SearchDirectory);
+        foreach (var path in official.Append(original).Concat(local).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (path != original && vehicle.Game != "acevo" &&
+                !string.Equals(Path.GetFileNameWithoutExtension(path), vehicle.Template, StringComparison.OrdinalIgnoreCase)) continue;
+            try
+            {
+                if (AssociationConflict(vehicle, path) != null) continue;
+                using var guard = File.OpenRead(path);
+                var source = WorkshopAsset.Read(path, "Gabarit associé");
+                PsdTemplateResult? result = null;
+                var format = Path.GetExtension(path).ToLowerInvariant();
+                if (format == ".psd")
+                {
+                    ValidateLmuPsd(vehicle, path);
+                    if (vehicle.Game == "acevo") AceEvoGarage.ValidateTemplate(vehicle.Id, path);
+                    result = NativeWorkshopPsd.Prepare(vehicle, path);
+                }
+                else if (format == ".xcf")
+                {
+                    var art = LayeredArtwork.Read(path);
+                    if (XcfWorkshopTemplate.FindGuide(art) is not { } layer) continue;
+                    result = XcfWorkshopTemplate.Prepare(vehicle, source, art, layer);
+                }
+                else if (format != ".png") continue;
+                var guide = WorkshopAsset.Read(result?.Guide ?? path, $"Guide reconstruit · {Path.GetFileName(path)}");
+                var pixels = LiveryTextures.ReadWorkshopGuide(guide.Path, vehicle);
+                WorkshopAsset? Asset(string? file) => file == null ? null : WorkshopAsset.Read(file, guide.Source);
+                return new(guide, pixels.ContentKey, pixels.Width, pixels.Height, null, Asset(result?.Regions),
+                    Asset(result?.Protection), null, result?.TemplatePrepared == true, result == null ? null : source,
+                    saved?.Thumbnail, saved?.PaintFolder, result?.Parts, result?.Levels);
+            }
+            catch (Exception ex) when (Recoverable(ex)) { }
+        }
+        return null;
     }
 
     internal WorkshopResources? NativeResources(WorkshopVehicle vehicle)
@@ -439,7 +498,9 @@ internal sealed class WorkshopCatalog
     internal static WorkshopVehicle Describe(CatalogVehicle reference)
     {
         var car = reference.Car;
-        return TechnicalVehicle(reference.Snapshot.Game, reference.Class.Name, car.NativeId ?? car.Id, car.Name)
+        var id = car.NativeId ?? car.Id;
+        if (reference.Snapshot.Game == "ams2" && Ams2Vehicle.Find(id) == null) id = car.Id;
+        return TechnicalVehicle(reference.Snapshot.Game, reference.Class.Name, id, car.Name)
             with { Reference = reference, Label = car.Name };
     }
 
@@ -656,11 +717,13 @@ internal sealed class WorkshopCatalog
         using var launched = Process.Start(start) ?? throw new IOException("Steam n’a pas pu être lancé.");
     }
 
-    internal static string[] Discover(WorkshopVehicle vehicle, string? installed, string? userDirectory)
+    internal static string[] Discover(WorkshopVehicle vehicle, string? installed, string? userDirectory, bool includeLibrary = true)
     {
         if (vehicle.Game == "ac") return AcGarage.Current.Templates(vehicle.Id, userDirectory);
         if (vehicle.Template == null) return [];
         var roots = new List<string>();
+        if (vehicle.Game == "ams2" && Ams2Vehicle.Find(vehicle.Id)?.OfficialPsdHash is { } templateHash)
+            roots.Add(Path.Combine(CandidatePaths.DataDirectory, "reiza-templates", templateHash));
         if (vehicle.Game == "pmr" && vehicle.Template != null)
         {
             var guide = Path.Combine(PmrLivery.Resources, "UV-2.4", vehicle.Template + ".png");
@@ -675,7 +738,11 @@ internal sealed class WorkshopCatalog
         if (userDirectory != null) roots.Add(userDirectory);
         var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4,
             IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
-        return roots.Where(Directory.Exists).SelectMany(root => Directory.EnumerateFiles(root, "*", options).Take(10000))
+        var indexed = includeLibrary ? UvLibrary.KnownPaths() : Array.Empty<string>();
+        roots.AddRange(indexed.Where(Directory.Exists));
+        return roots.Distinct(StringComparer.OrdinalIgnoreCase).Where(Directory.Exists)
+            .SelectMany(root => Directory.EnumerateFiles(root, "*", options).Take(10000))
+            .Concat(indexed.Where(File.Exists))
             .Where(file => (vehicle.Game == "acevo" ? AceEvoGarage.MatchesTemplate(vehicle.Id, file)
                 : MatchesTemplate(vehicle, Path.GetFileNameWithoutExtension(file)))
                 && Path.GetExtension(file).ToLowerInvariant() is ".psd" or ".xcf" or ".png")

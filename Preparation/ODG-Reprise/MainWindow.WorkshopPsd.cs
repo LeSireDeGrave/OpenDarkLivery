@@ -33,13 +33,13 @@ public partial class MainWindow
                 throw new InvalidDataException(iRacingConflict);
             WorkshopCatalog.ValidateLmuPsd(vehicle, path);
             var info = NativeWorkshopPsd.Inspect(path, vehicle);
-            return (info, NativeWorkshopPsd.FindGuide(info.Index, path, vehicle),
+            return (info, info.Guide,
                 vehicle.Game == "lmu" ? FindTemplateCompanions(path, discovered, info.Index.Width, info.Index.Height) : []);
         });
         if (_workshopDraft != draft || draft.Step != 3) return;
 
         panel.Children.Clear();
-        var (index, preview) = info;
+        var (index, preview, _) = info;
         panel.Children.Add(WorkshopHeading(Path.GetFileName(path), 20));
         panel.Children.Add(WorkshopSecondary($"Véhicule associé · {vehicle.Label} ({vehicle.DisplayCategory})"));
         var groups = index.Layers.Count(layer => layer.GroupKind is 1 or 2);
@@ -99,7 +99,7 @@ public partial class MainWindow
                     other.Selector.IsChecked = false;
             };
         }
-        var attach = WorkshopButton(draft.Derive ? "Associer le PSD au projet" : "Importer et ouvrir l’atelier", async () => await run(async () =>
+        var attach = WorkshopButton(draft.ResourcesOnly ? "Utiliser ces ressources" : draft.Derive ? "Associer le PSD au projet" : "Importer et ouvrir l’atelier", async () => await run(async () =>
         {
             if (guide.SelectedItem is not PsdTemplateLayer selected) return;
             var (data, confirmed) = await Task.Run(() =>

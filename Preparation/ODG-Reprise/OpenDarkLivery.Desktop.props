@@ -11,6 +11,7 @@
     <OdlXatlasCompiler Condition="'$(OdlXatlasCompiler)' == ''">C:/msys64/ucrt64/bin/g++.exe</OdlXatlasCompiler>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="$(OdlDesktopSources)Resources/CreatorHelp.tsv" LogicalName="ODL.CreatorHelp" />
     <AssemblyMetadata Include="SourceOdgCommit" Value="2dabfe991218a9e9dd4c382f516265d6786faefb" />
     <AssemblyMetadata Include="BuildCommit" Value="local-persistence-002" />
     <InternalsVisibleTo Include="OpenDarkLivery.Candidate.Tests"

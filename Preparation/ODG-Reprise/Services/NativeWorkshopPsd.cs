@@ -11,16 +11,20 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal sealed record PsdTemplatePart(string Name, string Path, int Left, int Top);
 internal sealed record PsdTemplateResult(string Guide, string? Protection, PsdTemplatePart[] Parts, LiveryLevels? Levels,
-    string? Regions = null, bool TemplatePrepared = false, string? LegacyProtection = null);
+    string? Regions = null, bool TemplatePrepared = false, string? LegacyProtection = null)
+{
+    public string? GuideSha256 { get; init; }
+}
 
 internal static class NativeWorkshopPsd
 {
     internal const string BodyPaintMaskName = "Body Paint Mask";
 
-    internal static (PsdTemplateIndex Index, byte[] Preview) Inspect(string path, WorkshopVehicle? vehicle = null)
+    internal static (PsdTemplateIndex Index, byte[] Preview, PsdTemplateLayer? Guide) Inspect(string path, WorkshopVehicle? vehicle = null)
     {
         var index = PsdTemplateIndex.Read(path);
-        var layer = FindGuide(index, path, vehicle) ?? index.Layers.LastOrDefault(PsdArtworkReader.HasPixels)
+        var guide = FindGuide(index, path, vehicle);
+        var layer = guide ?? index.Layers.LastOrDefault(PsdArtworkReader.HasPixels)
             ?? throw new InvalidDataException("Le PSD ne contient aucun calque de peinture exploitable.");
         using var atlas = Render(path, index, [layer], new(0, 0, index.Width, index.Height), ignoreOpacity: true);
         var scale = Math.Min(520d / atlas.Width, 360d / atlas.Height);
@@ -30,21 +34,28 @@ internal static class NativeWorkshopPsd
             ?? throw new IOException("Aperçu du guide PSD indisponible.");
         using var image = SKImage.FromBitmap(preview);
         using var encoded = image.Encode(SKEncodedImageFormat.Png, 90) ?? throw new IOException("Encodage de l’aperçu PSD impossible.");
-        return (index, encoded.ToArray());
+        return (index, encoded.ToArray(), guide);
     }
 
     internal static PsdTemplateLayer? FindGuide(PsdTemplateIndex index, string? path = null, WorkshopVehicle? vehicle = null)
     {
+        bool Valid(PsdTemplateLayer layer, bool anonymous)
+        {
+            if (path == null) return !anonymous;
+            using var input = File.OpenRead(path);
+            return RasterUvCoverage.UsableGuide(PsdArtworkReader.DecodeRaster(input, layer, index.Icc, false), anonymous);
+        }
+        var candidates = index.Layers.Where(PsdArtworkReader.HasPixels).ToArray();
         if (path != null && vehicle?.Game == "ams2"
             && Ams2Vehicle.Find(vehicle.Id) is { OfficialGuideScene: int scene, OfficialPsdHash: { } sha }
             && WorkshopAsset.Read(path, "PSD").Sha256 == sha)
-            return index.Layers.SingleOrDefault(layer => layer.Scene == scene && PsdArtworkReader.HasPixels(layer));
+            return candidates.SingleOrDefault(layer => layer.Scene == scene && Valid(layer, false));
 
-        if (vehicle?.Game == "ac")
-            return index.Layers.FirstOrDefault(layer => PsdArtworkReader.HasPixels(layer)
-                && layer.Name.Trim().ToLowerInvariant() is "wireframe" or "wire" or "body_uv" or "uv" or "uvw" or "uv map");
-        return index.Layers.FirstOrDefault(layer => PsdArtworkReader.HasPixels(layer)
-            && layer.Name is "Wireframe" or "Wire" or "Body_UV" or "UV" or "UVW");
+        var matches = candidates.Where(l => RasterUvCoverage.GuideName(l.Name) && Valid(l, false)).Take(2).ToArray();
+        if (matches.Length == 0)
+            matches = candidates.Where(l => RasterUvCoverage.AnonymousLayer(l.Name)
+                && l.Width >= index.Width * .8 && l.Height >= index.Height * .8 && Valid(l, true)).Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : null;
     }
 
     internal static PsdTemplateResult Prepare(WorkshopVehicle vehicle, string path, int? guideScene = null)
@@ -75,8 +86,13 @@ internal static class NativeWorkshopPsd
         var manifest = Path.Combine(folder, "native.json");
         if (File.Exists(manifest))
         {
-            var cached = JsonSerializer.Deserialize<PsdTemplateResult>(File.ReadAllBytes(manifest));
-            if (cached != null && File.Exists(cached.Guide) && (cached.Protection == null || File.Exists(cached.Protection))
+            PsdTemplateResult? cached;
+            try { cached = JsonSerializer.Deserialize<PsdTemplateResult>(File.ReadAllBytes(manifest)); }
+            catch (JsonException) { cached = null; }
+            if (cached?.Guide != null && cached.Parts != null && cached.GuideSha256 != null
+                && new WorkshopAsset(cached.Guide, cached.GuideSha256, "PSD").Matches()
+                && LiveryTextures.ValidGuide(cached.Guide, vehicle)
+                && (cached.Protection == null || File.Exists(cached.Protection))
                 && (cached.Regions == null || File.Exists(cached.Regions))
                 && cached.Parts.All(part => File.Exists(part.Path))
                 && (cached.LegacyProtection == null || File.Exists(cached.LegacyProtection))) return cached;
@@ -87,6 +103,7 @@ internal static class NativeWorkshopPsd
         {
             guidePath = SavePngReuse(surface, guidePath, OldPath(old?.Guide));
         }
+        LiveryTextures.ReadWorkshopGuide(guidePath, vehicle);
 
         // The Porsche has named PSD groups. Other vehicles keep their previously verified workflows.
         var parts = new List<PsdTemplatePart>();
@@ -155,7 +172,9 @@ internal static class NativeWorkshopPsd
         }
 
         var reiza = vehicle.Game == "ams2" ? Ams2Vehicle.Find(vehicle.Id) : null;
-        var officialBody = reiza?.OfficialGuideScene == guide.Scene && reiza?.OfficialPsdHash != null
+        var officialBody = reiza?.OfficialPsdHash != null
+            && (reiza.OfficialGuideScene == guide.Scene || reiza.OfficialGuideScene == null
+                && FindGuide(index, path, vehicle)?.Scene == guide.Scene)
             && WorkshopAsset.Read(path, "Reiza").Sha256 == reiza.OfficialPsdHash;
         if (officialBody && index.Layers.FirstOrDefault(layer => layer.Name == "MAND" && PsdArtworkReader.HasPixels(layer)) is { } mandatory)
         {
@@ -169,7 +188,8 @@ internal static class NativeWorkshopPsd
             ? PrepareLmuAtlas(vehicle, path, index, folder, parts, levels, old, OldPath)
             : (null, null, false, null);
         var result = new PsdTemplateResult(guidePath, protection ?? nativeProtection, parts.ToArray(), levels,
-            nativeRegions, officialBody || templatePrepared && FindGuide(index, path, vehicle)?.Scene == guide.Scene, legacyProtection);
+            nativeRegions, officialBody || templatePrepared && (!guideScene.HasValue || FindGuide(index, path, vehicle)?.Scene == guide.Scene), legacyProtection)
+            { GuideSha256 = WorkshopAsset.Read(guidePath, "PSD").Sha256 };
         File.WriteAllBytes(manifest, JsonSerializer.SerializeToUtf8Bytes(result));
         return result;
     }
@@ -362,7 +382,7 @@ internal static class NativeWorkshopPsd
             Math.Min(index.Width, layers.Max(layer => checked(layer.Left + layer.Width))),
             Math.Min(index.Height, layers.Max(layer => checked(layer.Top + layer.Height))));
 
-    private static SKBitmap Render(string path, PsdTemplateIndex index, IEnumerable<PsdTemplateLayer> layers, SKRectI bounds,
+    internal static SKBitmap Render(string path, PsdTemplateIndex index, IEnumerable<PsdTemplateLayer> layers, SKRectI bounds,
         bool ignoreOpacity = false)
     {
         if (bounds.Width <= 0 || bounds.Height <= 0) throw new InvalidDataException("Calque PSD hors du canevas.");
@@ -467,7 +487,7 @@ internal static class NativeWorkshopPsd
         var root = Environment.GetEnvironmentVariable("OdlArtifactsRoot")
             ?? (OperatingSystem.IsWindows() && Directory.Exists(@"E:\OpenDarkLivery\Development")
                 ? @"E:\OpenDarkLivery\Development" : CandidatePaths.DataDirectory);
-        var profile = nativeLmu ? $"v{(legacyLmu ? 10 : 11)}-lmu-{vehicle.Id}" : vehicle.Game == "ams2" ? $"v8-body-{vehicle.Id}" : $"v7-{(vehicle.IsPorscheRsr ? "rsr" : vehicle.IsMercedes ? "ams2" : "uv")}";
+        var profile = nativeLmu ? $"v{(legacyLmu ? 10 : 11)}-lmu-{vehicle.Id}" : vehicle.Game == "ams2" ? $"v9-body-{vehicle.Id}" : $"v7-{(vehicle.IsPorscheRsr ? "rsr" : vehicle.IsMercedes ? "ams2" : "uv")}";
         return Path.Combine(root, "workshop-resources", $"native-psd-{profile}-{hash}-{scene}");
     }
 }

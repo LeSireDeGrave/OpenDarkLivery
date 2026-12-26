@@ -80,8 +80,11 @@ public partial class MainWindow
         shelf.Children.Add(LiveryRow(WorkshopButton("Mettre à jour",()=>{
             if(selected is {} id)Store(all=>all.Select(i=>i.Id==id?Edit(id):i).ToArray());
             else feedback.Text="Cliquez sur un matériau enregistré.";
-        }),WorkshopButton("Supprimer",()=>{
-            if(selected is {} id){Store(all=>all.Where(i=>i.Id!=id).ToArray());selected=null;}
+        }),WorkshopButton("Supprimer",async ()=>{
+            if(selected is not {} id||items.FirstOrDefault(i=>i.Id==id) is not {} item)return;
+            if(!await ConfirmAsync("Supprimer la finition", $"Supprimer « {item.Name} » de la bibliothèque de finitions ?"))return;
+            Store(all=>all.Where(i=>i.Id!=id).ToArray());
+            if(!items.Any(i=>i.Id==id))selected=null;
         })));
         shelf.Children.Add(LiveryRow(WorkshopButton("Importer…",async ()=>await FinishTask(async ()=>{
             var input=await StorageProvider.OpenFilePickerAsync(new(){Title="Matériaux ODL",FileTypeFilter=[type]});

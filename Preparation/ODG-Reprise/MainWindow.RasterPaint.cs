@@ -980,6 +980,17 @@ public partial class MainWindow
                 return ImagePixels.CompressRgba(project.Width, project.Height, MaskRgba(mask.Coverage));
             });
             if (document.Livery != project) return;
+            AssociateRasterUvCoverage(document, project, pixels);
+            RasterStatus("Couverture UV associée au guide.");
+            CreationHint("Couverture UV associée au guide.");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        { CreationHint(error.Message); }
+    }
+
+    private void AssociateRasterUvCoverage(Document document, LiveryProject project, ImagePixels pixels)
+    {
+            if (document.Livery != project) throw new InvalidOperationException("La livrée a changé pendant la vérification du masque.");
             var previous = document.Layers.FirstOrDefault(layer => layer.Id == project.UvCoverage?.Layer);
             var layer = new Layer("Couverture UV vérifiée", id: previous?.Id) { IsLocked = true, IsVisible = false };
             var page = document.PageBounds;
@@ -989,8 +1000,6 @@ public partial class MainWindow
             var next = project with { UvCoverage = new(layer.Id, project.GuideHash, pixels.ContentKey) };
             next.Validate();
             document.History.Push(new LiveryEdit("Associer la couverture UV", () => Apply(previous, layer, next), () => Apply(layer, previous, project)));
-            RasterStatus("Couverture UV associée au guide.");
-            CreationHint("Couverture UV associée au guide.");
             void Apply(ILayer? before, ILayer? after, LiveryProject metadata)
             {
                 using var rows = _objectBrowser?.DeferRefresh();
@@ -1000,8 +1009,5 @@ public partial class MainWindow
                 _uvPaintCache = null;
                 document.Livery = metadata;
             }
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
-        { CreationHint(error.Message); }
     }
 }

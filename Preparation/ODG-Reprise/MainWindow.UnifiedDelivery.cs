@@ -86,7 +86,7 @@ public partial class MainWindow
         finally { _workshopDraft=old; }
     }
 
-    private async void StartDelivery(LiveryDeliveryIntent intent,bool change)
+    private async void StartDelivery(LiveryDeliveryIntent intent,bool change,WorkshopVehicle? explicitVehicle=null)
     {
         if (_deliveryBusy || _odlIoBusy || _viewModel?.Document is not Document {Livery:{} source} doc) return;
         _deliveryBusy=true;
@@ -96,7 +96,7 @@ public partial class MainWindow
             EndInlineTextEditing();
             EndImagePreview(true);
 #if ODL_STUDIO_PRODUCT
-            if (source.Game=="studio3d" && intent==LiveryDeliveryIntent.Export && _studio007 is {} pane)
+            if (explicitVehicle==null && source.Game=="studio3d" && intent==LiveryDeliveryIntent.Export && _studio007 is {} pane)
             {
                 if (pane.Car.Personal!=null) ExportVehicle(pane);
                 else pane.ExportFromFooter();
@@ -110,16 +110,25 @@ public partial class MainWindow
             }
             var saved=SavedDestinations(doc);
             var prior=saved.FirstOrDefault();
-            var vehicle=prior!=null ? WorkshopCatalog.Resolve(prior.Game,prior.Category,prior.Vehicle) : NativeVehicle(source);
+            var vehicle=explicitVehicle??(prior!=null ? WorkshopCatalog.Resolve(prior.Game,prior.Category,prior.Vehicle) : NativeVehicle(source));
 #if ODL_STUDIO_PRODUCT
+            if(explicitVehicle==null&&source.Game=="studio3d"&&_studio007 is {} editorPane){
+                if(source.Model?.Islands?.Destination is {} context&&LiveryGames.Profiles.Any(x=>x.Id==context.Game))
+                    vehicle=WorkshopCatalog.Resolve(context.Game,context.Category,context.Vehicle);
+                else if(editorPane.Association is {} associated)
+                    vehicle=PersonalModel.VehicleFor(associated);
+            }
+#endif
+#if ODL_STUDIO_PRODUCT
+            if(source.Game=="studio3d"&&vehicle!=null)await StudioRegistry.EnsureIndex();
             if (source.Game=="studio3d" && vehicle==null && _studio007 is {} active)
             {
                 await StudioRegistry.EnsureIndex();
                 var entry=StudioRegistry.Find(active.Car.Key);
                 var own=active.Car.Personal;
-                var links=own==null ? Array.Empty<ModelTarget>() : PersonalModel.Read(own.Owner??own.Key).Links
-                    .Where(x=>x.Enabled && x.Materials==active.Car.Material && x.Binding?.Key!=null).ToArray();
-                if (links.Length==1) entry=StudioRegistry.Find(links[0].Binding!.Key!);
+                var links=own==null ? Array.Empty<ModelTarget>() : own.Parent.ResolveLinks()
+                    .Where(x=>x.Enabled && x.Materials==active.Car.Material && x.NativeId.Length>0).ToArray();
+                if (links.Length==1) vehicle=PersonalModel.VehicleFor(links[0]);
                 if (entry is {Standalone:false} && LiveryGames.Profiles.Any(x=>x.Id==entry.Game))
                     vehicle=VehicleCatalog.For(entry.Game).Classes.SelectMany(c=>c.Cars
                         .Where(x=>(x.NativeId??x.Id)==entry.NativeId)
@@ -166,8 +175,7 @@ public partial class MainWindow
                     CreationHint("");
                     bool canLink=false;
 #if ODL_STUDIO_PRODUCT
-                    canLink=_studio007?.Car.Personal!=null && StudioKey(vehicle)!=null &&
-                        !ex.Message.StartsWith("Les dimensions",StringComparison.Ordinal);
+                    canLink=_studio007?.Car.Personal!=null;
 #endif
                     var fix=await DeliveryBlock(vehicle,inputs,ex.Message,canLink,attempted);
                     if (fix==DeliveryFix.Back) { select=true;back=true;continue; }
@@ -182,7 +190,8 @@ public partial class MainWindow
 #if ODL_STUDIO_PRODUCT
                     if (fix==DeliveryFix.Material && _studio007?.Car.Personal is {} model)
                     {
-                        await EditVehicle(PersonalModel.Read(model.Owner??model.Key),false,vehicle.Game);
+                        await EditVehicle(model.Parent,false,vehicle.Game,vehicle);
+                        inputs=null;
                         attempted=true;
                         continue;
                     }
@@ -207,13 +216,15 @@ public partial class MainWindow
 
     private WorkshopInputs ResolveDeliveryInputs(WorkshopVehicle car, LiveryProject source, DeliveryBinding? saved, string? picked)
     {
-        WorkshopResources? registered=_workshopCatalog.Find(car);
+        WorkshopResources? registered=_workshopCatalog.ResolveGuide(car,
+            car.Game=="ac"?AcGarage.Current.Root:WorkshopCatalog.InstalledRoot(LiveryGames.Get(car.Game)));
         if (picked==null)
         {
             foreach (var r in new[]{saved?.Resources,registered}.OfType<WorkshopResources>().Distinct())
             {
                 try
                 {
+                    if(car.Game=="ams2"&&Ams2Vehicle.Find(car.Id) is {} expectedBody&&(r.Width,r.Height)!=expectedBody.AtlasSize)continue;
                     if (r.Prepared) return RestoreInputs(r);
                     // The atlas can be identified even when its technical maps are not qualified.
                     if (car.Game=="lmu" && (r.Width!=source.Width || r.Height!=source.Height) &&
@@ -226,8 +237,16 @@ public partial class MainWindow
         }
         var game=LiveryGames.Get(car.Game);
         var root=car.Game=="ac"?AcGarage.Current.Root:WorkshopCatalog.InstalledRoot(game);
+        string? linked=null;
+#if ODL_STUDIO_PRODUCT
+        if(_studio007?.Car.Personal is {} scoped&&source.Game=="studio3d"){
+            var offered=scoped.Parent.ResolveLinks(car.Game).Where(t=>t.Enabled&&t.Game==car.Game&&
+                (t.NativeId==car.Id||t.NativeId==car.InstalledId)&&t.Variant==(source.Model?.Islands?.Destination?.Variant??scoped.ActiveVariant??"")&&File.Exists(t.Template)).Select(t=>t.Template).Distinct().ToArray();
+            if(offered.Length==1)linked=offered[0];
+        }
+#endif
         var candidates=picked!=null ? new[]{picked} :
-            new[]{registered?.Template?.Path,registered?.Guide.Path}.OfType<string>()
+            new[]{linked,registered?.Template?.Path,registered?.Guide.Path}.OfType<string>()
             .Concat(WorkshopCatalog.Discover(car,root,_workshopCatalog.SearchDirectory))
             .Distinct(StringComparer.OrdinalIgnoreCase).Where(File.Exists).ToArray();
         string? reason=null;
@@ -251,7 +270,7 @@ public partial class MainWindow
                     if (car.Game=="acevo") AceEvoGarage.ValidateTemplate(car.Id,path);
                     var prepared=NativeWorkshopPsd.Prepare(car,path,body?.OfficialGuideScene);
                     return new() {Guide=prepared.Guide,Template=path,Source=game.Name,
-                        Prepared=prepared.TemplatePrepared || car.Game is "acevo" or "ac" ||
+                        Prepared=prepared.TemplatePrepared || car.Game is "acevo" or "ac" || car.Game=="ams2"&&body?.OfficialPsdHash!=null&&body.OfficialGuideScene==null ||
                             car.IsPorscheRsr && prepared.Levels!=null,
                         PsdLevels=prepared.Levels,Regions=prepared.Regions,Protection=prepared.Protection};
                 }
@@ -299,6 +318,8 @@ public partial class MainWindow
             _=>"Exporter la texture…"
         };
         page.Next.Click+=(_,_)=>End(action);
+        if(materialPossible&&action!=DeliveryFix.Material)page.Content.Children.Add(WorkshopButton("Configurer la carrosserie",()=>End(DeliveryFix.Material)));
+        if(materialPossible&&action!=DeliveryFix.Export)page.Content.Children.Add(WorkshopButton("Export générique",()=>End(DeliveryFix.Export)));
         page.Manual=()=>End(DeliveryFix.Template);
         if (action==DeliveryFix.Export && atlas)
         {
@@ -314,14 +335,15 @@ public partial class MainWindow
         if (r==null || !r.Guide.Matches() || r.Template?.Matches()==false ||
             r.Regions?.Matches()==false || r.Protection?.Matches()==false)
             throw new InvalidDataException("Gabarit ou carte technique absent ou modifié. Réassociez les fichiers.");
+        LiveryTextures.ReadWorkshopGuide(r.Guide.Path, false);
         return new() {Guide=r.Guide.Path, Template=r.Template?.Path, Regions=r.Regions?.Path,
+            CheckedGuide=r.Guide, PsdParts=r.PsdParts,
             Protection=r.Protection?.Path, Source=r.Guide.Source, Prepared=r.Prepared, PsdLevels=r.PsdLevels};
     }
 
     private static void CheckDeliveryAtlas(LiveryProject source, WorkshopResources entry, bool matched)
     {
-        if (source.Width!=entry.Width || source.Height!=entry.Height ||
-            (!matched && entry.GuideContentKey!=source.GuideHash))
+        if (!matched && (source.Width!=entry.Width || source.Height!=entry.Height || entry.GuideContentKey!=source.GuideHash))
             throw new InvalidDataException($"Atlas UV incompatible ou non vérifié. Création {source.Width} × {source.Height}, destination {entry.Width} × {entry.Height}. Une dimension identique ne prouve pas la correspondance des UV.");
     }
 
@@ -332,9 +354,12 @@ public partial class MainWindow
     {
         if (pane.Car.Personal is not {} own) return (pane.Doc,pane.Car);
         var parent=PersonalModel.Read(own.Owner??own.Key);
-        var links=parent.Links.Where(x=>x.Enabled && x.ModelKey==parent.Key && x.Game==vehicle.Game &&
+        var context=pane.Settings.Destination;
+        var variant=context?.Game==vehicle.Game?context.Variant:own.ActiveVariant;
+        var links=parent.ResolveLinks(vehicle.Game).Where(x=>x.Enabled && x.ModelKey==parent.Key && x.Game==vehicle.Game && (variant==null||x.Variant==variant) &&
             (x.NativeId==vehicle.Id || x.NativeId==vehicle.InstalledId)).ToArray();
-        var materials=links.Select(x=>x.Materials).Distinct().ToArray();
+        var materials=links.Select(x=>x.Materials).Where(x=>x.Length>0).Distinct().ToArray();
+        if(materials.Contains(pane.Car.Material))materials=[pane.Car.Material];
         var siblings=_workshops.Pages.Select(w=>w._studio007).OfType<StudioPane>()
             .Where(s=>s.Car.Sha==pane.Car.Sha && s.Settings.Session==pane.Settings.Session && s!=pane).ToArray();
         var others=pane.Settings.Materials?.Keys.Any(i=>i!=own.Atlas?.Index)==true || siblings.Length!=0;
@@ -378,7 +403,7 @@ public partial class MainWindow
         var atlasProject=source;
         var bodyMaterial=DeliveryMaterial;
 #if ODL_STUDIO_PRODUCT
-        StudioProfile? renderer=null;
+        StudioProfile? renderer=null,transferProfile=null;
         if (source.Game=="studio3d" && _studio007 is {} active && active.Doc==doc)
         {
             (surface,renderer)=DeliverySurface(active,car);
@@ -395,39 +420,44 @@ public partial class MainWindow
         {
             var pane=_studio007 ?? throw new InvalidDataException("Rouvrez le modèle et son matériau dans le Studio.");
             if (pane.Doc!=doc || pane.Car.Sha!=source.Model?.Sha256) throw new InvalidDataException("Modèle actif différent.");
-            if (atlasProject.Width!=guide.Width || atlasProject.Height!=guide.Height)
-                throw new InvalidDataException($"Les dimensions de votre atlas UV ({atlasProject.Width} × {atlasProject.Height}) diffèrent de celles du gabarit ({guide.Width} × {guide.Height}). Aucune adaptation vérifiée ne relie ces deux surfaces. Redimensionner la texture ne suffit pas.");
             var key=StudioKey(car);
             if (renderer==null || renderer.Sha!=atlasProject.Model?.Sha256) throw new InvalidDataException("Matériau indisponible.");
             if (renderer.Personal is {} own)
             {
                 var atlas=own.Atlas;
-                if (atlas is not { Ready:true } || atlas.Current.Missing!=0 || atlas.Current.Channel!=0 ||
+                if (atlas is not { Ready:true } || atlas.Current.Missing!=0 ||
                     atlas.Current.Protected && !File.Exists(own.Data("editable")))
                     throw new InvalidDataException("Vérifiez le canal UV et le matériau modifiable dans la fiche du modèle.");
-                var links=PersonalModel.Read(own.Owner??own.Key).Links.Where(x=>x.Enabled && x.Game==car.Game &&
+                var links=own.Parent.ResolveLinks(car.Game).Where(x=>x.Enabled && x.Game==car.Game &&
                     (x.NativeId==car.Id || x.NativeId==car.InstalledId)).ToArray();
-                var link=links.SingleOrDefault(x=>x.Materials==renderer.Material);
+                var variant=source.Model?.Islands?.Destination is {} destination&&destination.Game==car.Game?destination.Variant:own.ActiveVariant;
+                var matching=links.Where(x=>x.Materials==renderer.Material&&(variant==null||x.Variant==variant)).ToArray();
+                if(matching.Length>1)throw new InvalidDataException("Ouvrez la variante de livrée souhaitée dans la bibliothèque 3D.");
+                var link=matching.SingleOrDefault();
+                if(link==null&&links.Length==0&&source.Model?.Islands?.Destination is {} storedTarget&&storedTarget.Game==car.Game&&
+                    storedTarget.Profile==car.Game&&storedTarget.Vehicle==car.Id&&storedTarget.Body==renderer.Material&&storedTarget.Channel==atlas.Current.Channel)
+                    link=own.Recover(storedTarget);
                 if (link==null && key!=null && StudioRegistry.Find(key) is {Standalone:false} exact &&
                     exact.Game==car.Game && (exact.NativeId==car.Id || exact.NativeId==car.InstalledId))
                 {
                     var candidate=new VehicleChoice(car.Game,exact.NativeId,car.Label,car.Category,exact)
                         .Apply(new(car.Game,exact.NativeId,own.Owner??own.Key,"","","","","",car.Game));
-                    if (candidate.Materials==renderer.Material) link=candidate;
+                    link=candidate with{Materials=renderer.Material};
                 }
                 if (link!=null && (link.ModelKey!=(own.Owner??own.Key) || link.Textures.Length>0 &&
-                    PersonalModel.Digest(link.Textures)!=PersonalModel.Digest(own.Data("original.png"))))
+                    PersonalModel.Digest(StudioArtwork.View(link.Textures,link,false))!=PersonalModel.Digest(own.Data("original.png"))))
                     throw new InvalidDataException("La variante de texture ne correspond plus au modèle associé.");
-                if (link?.Binding?.Key is {} bound && bound==key)
-                {
-                    var verified=await RunLiveryIo(()=>VehicleChoice.Verify(link,own));
-                    matched=verified.Guide.ContentKey==guide.ContentKey;
+                if(link==null||link.Profile!=car.Game)throw new InvalidDataException("Aucune association UV active pour "+renderer.Material+" et "+car.Label+". Configurez la carrosserie.");
+                if(key!=null&&StudioRegistry.Find(key) is {Standalone:false} reference){
+                    var nativeLink=new VehicleChoice(car.Game,reference.NativeId,car.Label,car.Category,reference).Apply(link) with{Materials=renderer.Material};
+                    var verified=await RunLiveryIo(()=>VehicleChoice.Validate(nativeLink,own));
+                    if(verified.Guide.ContentKey==guide.ContentKey){
+                        transferProfile=verified;
+                        matched=true;
+                    }
                 }
-                if (!matched && (own.Template==null || !links.Any(x=>x.Materials==renderer.Material &&
-                    x.Template.Length>0 && PersonalModel.Digest(x.Template)==own.Guide && x.Signature() is {} signature && signature==x.Fingerprint)))
-                    throw new InvalidDataException(key==null
-                        ? "Aucun maillage UV de référence ne permet de vérifier ce matériau pour ce véhicule. Le gabarit seul ne permet pas de transférer la peinture."
-                        : "La correspondance UV doit être vérifiée pour le matériau "+renderer.Material+".");
+                if(!matched)matched=await RunLiveryIo(()=>VehicleChoice.MatchesWire(own,guide));
+                if(!matched)throw new InvalidDataException($"{renderer.Material} · TEXCOORD_{atlas.Current.Channel} · {atlasProject.Width} × {atlasProject.Height}. Le tracé UV ne concorde pas avec le guide {car.Game} {guide.Width} × {guide.Height}. Aucun maillage de référence qualifié pour le transfert. La carrosserie reste éditable et l’export générique disponible.");
             }
             else if (key!=pane.Car.Key) throw new InvalidDataException("Ce véhicule ne correspond pas au maillage du catalogue.");
         }
@@ -437,7 +467,7 @@ public partial class MainWindow
             registered.GuideContentKey!=entry.GuideContentKey))
             throw new InvalidDataException("Gabarit non identifié pour "+car.Label+". Importez sa référence officielle.");
         if (doc!=DeliveryDocument || doc.Livery!=source) throw new InvalidOperationException("Le projet a changé. Relancez la livraison.");
-        var copy=new Document {Title=doc.Title,PageBounds=surface.PageBounds};
+        var copy=new Document {Title=doc.Title,PageBounds=new ShapeBounds(0,0,guide.Width*25.4/ImagePixels.FallbackDpi,guide.Height*25.4/ImagePixels.FallbackDpi)};
         copy.SetOdlMetadata(doc.OdlId,DateTime.Now,DateTime.Now);
         var guideLayer=AddTechnicalImage(copy,guide,"Guide UV",false);
         var regionLayer=regions==null?null:AddTechnicalImage(copy,regions,"Régions de matériaux",false);
@@ -468,6 +498,16 @@ public partial class MainWindow
 #endif
             rgba=CaptureLiveryPaint(doc,source,null,source.Width,source.Height,preserveAlpha:true);
         var pixels=ImagePixels.TakeRgba(atlasProject.Width,atlasProject.Height,rgba,96,96,ImageDpiOrigin.Fallback,ImageDpiOrigin.Fallback,ImageOrientation.Normal);
+#if ODL_STUDIO_PRODUCT
+        if(transferProfile!=null&&renderer?.Personal is {} modelSource){
+            var mapped=await RunLiveryIo(()=>VehicleChoice.Compare(modelSource,transferProfile,LiveryTextures.EncodePng(atlasProject.Width,atlasProject.Height,rgba)));
+            if(mapped!=null){pixels=mapped;CreationHint("Transfert UV par triangles homologues sur la copie de livraison.");}
+        }
+        if(matched&&(pixels.Width!=guide.Width||pixels.Height!=guide.Height)){
+            pixels=LiveryTextures.Reduce(pixels,guide.Width,guide.Height);
+            CreationHint($"Atlas UV vérifié · adaptation à {guide.Width} × {guide.Height} sur la copie de livraison.");
+        }
+#endif
         var layer=AddTechnicalImage(copy,pixels,"Décoration",true);
         ((ImageShape)layer.Shapes[0]).Resize(copy.PageBounds.Width,copy.PageBounds.Height);
         return (copy,new(car.Game,car.Category,car.Id,DeliveryMaterial,entry,size.Width,size.Height,files,evo,bodyMaterial));

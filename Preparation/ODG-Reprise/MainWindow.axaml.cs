@@ -325,8 +325,15 @@ public partial class MainWindow : Window
         if (_compositionPreview is {} cached && cached.Doc == _viewModel?.Document &&
             Math.Min(CanvasPixelDemand(cached.Doc.PageBounds),cached.Project is {} p ? Math.Max(p.Width,p.Height) : int.MaxValue) > _previewLongEdge)
         {
-            _compositionPreview=null;
-            RedrawShapes();
+            if (_refinementScene is {} scene && cached.Project is {} project &&
+                cached.Revision==cached.Doc.VisualRevision && cached.Project==cached.Doc.Livery)
+            {
+                _previewLongEdge=Math.Min(CanvasPixelDemand(cached.Doc.PageBounds),Math.Max(project.Width,project.Height));
+                var scale=(double)_previewLongEdge/Math.Max(project.Width,project.Height);
+                RefineComposition(cached.Doc,scene,cached.Visual,Math.Max(1,(int)Math.Round(project.Width*scale)),
+                    Math.Max(1,(int)Math.Round(project.Height*scale)));
+            }
+            else { _compositionPreview=null; RedrawShapes(); }
         }
         else if (_booleanResult != null || _contourActive || _symmetryActive) RedrawShapes();
     }
@@ -2006,6 +2013,7 @@ public partial class MainWindow : Window
 
     private void ApplyPreviewVisualState(Control control, IShape shape)
     {
+        if(control is ProjectedCanvas)return; // The painted child already carries the object's opacity.
         var isPreview = _selectionPreview.Contains(shape);
         if (control is ShadowPresenter { Child: Control shadowSource } shadowPresenter)
         {
@@ -3171,7 +3179,7 @@ public partial class MainWindow : Window
             }
             finally { SetOdlBusy(false); }
             UpdateWindowTitle();
-            _recentFiles.RecordUsed(path);
+            _recentFiles.RecordUsed(path,opened:false);
             if (OdlSession.Warning is { } warning) await OdlMessage("Enregistrement ODL", warning);
 #if ODL_STUDIO_3D
             await PublishConnectOnSaveAsync();

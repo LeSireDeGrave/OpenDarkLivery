@@ -242,6 +242,8 @@ public partial class MainWindow
     }
 
     private bool _showingCanvasComposite;
+    private bool _independentCanvas;
+    private RasterExportScene? _refinementScene;
     private (Document Doc,long Revision,LiveryProject? Project,Control Visual)? _compositionPreview;
     private int _previewLongEdge;
     private int CanvasPixelDemand(ShapeBounds page)
@@ -252,7 +254,9 @@ public partial class MainWindow
 
     private async void RefineComposition(Document doc, RasterExportScene scene, Control preview, int w, int h)
     {
+        int requestedEdge=_previewLongEdge;
         bool Obsolete() => _compositionPreview is not {} current || current.Visual != preview ||
+            requestedEdge!=_previewLongEdge ||
             current.Revision != doc.VisualRevision || current.Project != doc.Livery ||
             doc != _viewModel?.Document || !DrawingCanvas.Children.Contains(preview);
         try
@@ -272,6 +276,7 @@ public partial class MainWindow
             visual.IsHitTestVisible = false;
             _compositionPreview = (doc,doc.VisualRevision,doc.Livery,visual);
             DrawingCanvas.Children[DrawingCanvas.Children.IndexOf(preview)] = visual;
+            if(doc.Livery is {} project && requestedEdge>=Math.Max(project.Width,project.Height))_refinementScene=null;
         }
         catch (OperationCanceledException) when (Obsolete()) { }
         catch (Exception error) { System.Diagnostics.Trace.TraceWarning("Aperçu natif : {0}",error); }
@@ -298,8 +303,13 @@ public partial class MainWindow
             && pane.Settings.Mode is 3 or 5) showFills = false;
 #endif
         _showingCanvasComposite = false;
+        bool independent=project!=null && _viewModel?.Document is Document retained &&
+            (showFills || LayerComposition.RequiresComposition(project)) &&
+            _workshopDisplay==WorkshopDisplay.Composition && _artworkView==ArtworkView.Creation &&
+            CanDrawIndependentLayers(retained,project);
+        _independentCanvas=independent;
         if (_viewModel?.Document is Document composed
-            && (showFills || _fillDraft?.Tint != null || LayerComposition.RequiresComposition(project)) && _workshopDisplay == WorkshopDisplay.Composition
+            && !independent && (showFills || _fillDraft?.Tint != null || LayerComposition.RequiresComposition(project)) && _workshopDisplay == WorkshopDisplay.Composition
             && _artworkView == ArtworkView.Creation)
         {
             bool reusable = _inlineEditedText == null && showFills == hasFill && _rasterGesture==null && _layerOpacityPreview==null
@@ -342,6 +352,7 @@ public partial class MainWindow
                     visual.IsHitTestVisible=false;
                     desired.Add(visual);
                     _compositionPreview=reusable?(composed,composed.VisualRevision,project,visual):null;
+                    _refinementScene=reusable?scene:null;
                     if (reusable)
                     {
                         // The viewport only needs the pixels it can display. Zooming
@@ -360,14 +371,23 @@ public partial class MainWindow
                 desired.Add(editingVisual);
         }
         else if (project != null && _viewModel?.Document is Document artwork
-            && (_rasterGesture != null || _layerOpacityPreview != null
+            && (independent || _rasterGesture != null || _layerOpacityPreview != null
                 || project.LayerSettings?.Any(settings => settings.Opacity != 1 || settings.Raster != null) == true))
         {
             var rootsByLayer = ArtworkViewRoots().ToLookup(root => DocumentHierarchyLocator.Find(artwork, root)?.Layer);
             var layers = artwork.Layers.OrderBy(layer => layer.Id != project.Paint?.Layer)
-                .Where(layer => rootsByLayer.Contains(layer) || _rasterGesture?.Layer == layer);
+                .Where(layer => rootsByLayer.Contains(layer) || _rasterGesture?.Layer == layer ||
+                    independent && showFills && layer is Layer {Fill:not null,IsVisible:true} && project.IsStudioChannel(layer.Id)!=true);
             foreach (var layer in layers)
             {
+                if(independent && showFills && layer is Layer {Fill:{} fill})
+                {
+                    var page=artwork.PageBounds;
+                    var color=VectorColor.Parse(fill.Stops.OrderBy(stop=>stop.Offset).First().Color);
+                    var background=new Border{Width=page.Width,Height=page.Height,IsHitTestVisible=false,
+                        Background=new SolidColorBrush(Avalonia.Media.Color.FromArgb(color.A,color.R,color.G,color.B))};
+                    Canvas.SetLeft(background,page.MinX);Canvas.SetTop(background,page.MinY);desired.Add(background);
+                }
                 var roots = rootsByLayer[layer];
                 if (_rasterGesture is { } gesture && gesture.Layer == layer)
                 {
@@ -385,7 +405,12 @@ public partial class MainWindow
                 var opacity = settings.Opacity;
                 if (opacity == 1)
                 {
-                    foreach (var root in roots) Add(root, desired, true);
+                    foreach (var root in roots)
+                    {
+                        if(independent && IsArtworkNodeVisible(root) && root.IsVisible && project.ObjectGraphics?.TryGetValue(root.Id,out var stack)==true)
+                            desired.Add(PerspectiveVisual(artwork,root,stack.Items[0]));
+                        else Add(root,desired,true);
+                    }
                     continue;
                 }
                 var visuals = new List<Control>();
@@ -400,7 +425,17 @@ public partial class MainWindow
             if (_rasterGesture is { IsNew: true } draft) desired.Add(draft.Visual);
         }
         else foreach (var root in ArtworkViewRoots()) Add(root, desired, true);
-        if (!showFills && !LayerComposition.RequiresComposition(project)) _compositionPreview=null;
+        if (independent)
+        {
+            _compositionPreview=null;
+            var page=_viewModel!.Document.PageBounds;
+            var clip=new Avalonia.Rect(page.MinX,page.MinY,page.Width,page.Height);
+            if(DrawingCanvas.Clip is not RectangleGeometry geometry || geometry.Rect!=clip)
+                DrawingCanvas.Clip=new RectangleGeometry(clip);
+            _showingCanvasComposite=true;
+        }
+        else if (!showFills && !LayerComposition.RequiresComposition(project)) _compositionPreview=null;
+        if(_compositionPreview==null)_refinementScene=null;
         AddCreationReference(desired);
         void Add(IShape shape, List<Control> target, bool retain)
         {

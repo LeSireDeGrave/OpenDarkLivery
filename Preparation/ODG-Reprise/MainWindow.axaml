@@ -372,6 +372,7 @@
                 </MenuItem>
             </MenuItem>
             <MenuItem x:Name="HelpMenu" Header="{DynamicResource Menu.Help}">
+                <MenuItem Header="Centre d’aide et glossaire" Click="OnCreatorHelp" />
                 <MenuItem Header="A propos" />
                 <MenuItem x:Name="CrashReportMenu" Header="{DynamicResource Crash.Menu}" />
             </MenuItem>

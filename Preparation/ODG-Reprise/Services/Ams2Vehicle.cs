@@ -18,7 +18,8 @@ internal sealed record Ams2Vehicle(string Id, string CatalogId, string Name, str
         BodyHeight: 4096, AcceptObservedSlots: true, OfficialGuideScene: 6, GuideWidth: 4096, GuideHeight: 6144);
     internal static readonly Ams2Vehicle McLaren = new("mclaren_720s_gt3_evo", "mclaren-720s-gt3-evo",
         "McLaren 720S GT3 Evo", "AMS2_mclaren_720s_gt3_evo_template",
-        "5C85DBE45D59AE42F152C1A108B8F086CC79B5B45B027F6C19632CA3BB1D8735");
+        "5C85DBE45D59AE42F152C1A108B8F086CC79B5B45B027F6C19632CA3BB1D8735",
+        BodyHeight:4096, GuideWidth:4096, GuideHeight:6144, AcceptObservedSlots:true);
     internal static readonly Ams2Vehicle Oreca = new("oreca_07", "oreca-07", "Oreca 07",
         "AMS2_oreca_07_template", "9F1763DEF9A460C189781B0A26E75E9E0F0A64F9E9F4DD486B9E17BA141A1FBA",
         BodyHeight: 4096, AcceptObservedSlots: true, OfficialGuideScene: 5,

@@ -250,14 +250,19 @@ public partial class MainWindow
                     package?.Verify(destination);
                     return LmuDirectDelivery.Install(destination, files, LmuDirectDelivery.BackupStore, received: item != null);
                 });
-                page.RememberName(this,document,displayName);
+                timer.Stop();
+                await page.CompleteInstallation(destination, () =>
+                {
+                var nameWarning = Ams2Page.RememberInstallation(() => page.RememberName(this,document,displayName));
                 project = document?.Livery ?? project;
                 if (key != null && document != null) key = LiveryGuideJournal.Key(document);
                 var details = destination + (backup == null ? "" : "\nSauvegarde ODL · " + backup);
-                var warning = document != null && project != null ? RecordGuideInstall(document,project,key,details) : "";
+                var warning = nameWarning + (document != null && project != null ? RecordGuideInstall(document,project,key,details) : "");
                 if (document != null && project != null)
                     warning += SaveGuidedChoice(document, project, new(root, Variant()?.Name ?? ""));
                 Finish("Fichiers installés",details,preview,selected,warning);
+                return Task.CompletedTask;
+                });
             });
         }
 
@@ -313,6 +318,7 @@ public partial class MainWindow
             Page(2);
             next.Content = "Voir ma voiture dans LMU";
             page.Details(LiveryLabel(details));
+            content.Children.Add(DeliveryDestination(details.Split('\n')[0]));
             content.Children.Add(Ams2Page.Line("ok", WorkshopHeading(title,18)));
             if (car != null) content.Children.Add(Ams2Page.Line("car", LiveryLabel($"{Title()}\n{car}"),Image(preview)));
             content.Children.Add(LiveryLabel("Teams → Liveries → Apply to a New Car. Sélectionnez le modèle dans le showroom puis cliquez sur Reload. Vérifiez la peinture et les matériaux."));

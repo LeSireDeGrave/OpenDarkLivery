@@ -34,7 +34,27 @@ internal static class LiveryTextures
     }
     internal static ImagePixels ReadWorkshopGuide(string path, bool ams2)
     {
-        return ReadPng(path);
+        var pixels = ReadPng(path);
+        if (!RasterUvCoverage.UsableGuide(pixels))
+            throw new InvalidDataException("Le guide UV est vide, uniforme ou transparent. Choisissez un autre calque.");
+        return pixels;
+    }
+
+    internal static ImagePixels ReadWorkshopGuide(string path, WorkshopVehicle vehicle)
+    {
+        var guide = ReadWorkshopGuide(path, vehicle.Game == "ams2");
+        if (vehicle.Game == "ams2" && Ams2Vehicle.Find(vehicle.Id) is { } car
+            && (long)guide.Width * car.AtlasSize.Height != (long)guide.Height * car.AtlasSize.Width)
+            throw new InvalidDataException($"Utilisez l'atlas BODY de la {vehicle.Label} ({car.AtlasSize.Width} × {car.AtlasSize.Height} px).");
+        if (vehicle.Width > 0 && vehicle.Game != "ams2" && (guide.Width != vehicle.Width || guide.Height != vehicle.Height))
+            throw new InvalidDataException($"Le guide exact doit mesurer {vehicle.Width} × {vehicle.Height} px.");
+        return guide;
+    }
+
+    internal static bool ValidGuide(string path, WorkshopVehicle vehicle)
+    {
+        try { ReadWorkshopGuide(path, vehicle); return true; }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return false; }
     }
 
     internal static ImagePixels ReadPreviewImage(string path) => ReadImage(path, allowJpeg: true);

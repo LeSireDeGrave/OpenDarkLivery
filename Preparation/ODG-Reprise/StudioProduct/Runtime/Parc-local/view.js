@@ -123,7 +123,11 @@ async function loadVehicle(key){
   const start=performance.now();
   if(!assets.has(key)){
     const personal=/^perso-[a-f0-9]{32}$/.test(key);
-    if(personal)profileMap[key]={mesh:'https://vehicle.odl.local/model.glb',channel:'TEXCOORD_0'};
+    if(personal){
+      const asset=new URLSearchParams(location.search).get('asset')||'model.glb';
+      if(!/^[a-z0-9_-]+[.]glb$/i.test(asset))throw Error('Modèle GLB invalide');
+      profileMap[key]={mesh:'https://vehicle.odl.local/'+asset,channel:'TEXCOORD_0'};
+    }
     if (!profileMap[key]) {
       if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(key)) throw Error('Profil Studio invalide');
       const response=await fetch('https://vehicle.odl.local/profile.json');
@@ -151,6 +155,9 @@ const gltf=await new GLTFLoader().loadAsync(profileMap[key]?.mesh||key+'.glb'),b
         const mat=new T.MeshStandardMaterial({transparent:true,depthWrite:false,polygonOffset:true,
           polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:T.DoubleSide});
         mat.userData.channel=channel;
+        // Isolate the colour channel. Keep the GLTF normal, roughness and metalness maps.
+        obj.material=obj.material.clone();
+        mat.userData.surface=obj.material;
         mat.userData.base=obj.material.map;
         mat.visible=false;decals.push(mat);
         const overlay=new T.Mesh(obj.geometry,mat);
@@ -164,8 +171,12 @@ const gltf=await new GLTFLoader().loadAsync(profileMap[key]?.mesh||key+'.glb'),b
       root.position.copy(box.getCenter(new T.Vector3())).multiplyScalar(-4/span);
       assets.set(key,{root,body,surfaces,decals,meshes});
     }else{
+    const meshes=[];
     gltf.scene.traverse(obj=>{
-      if(!obj.isMesh)return;obj.castShadow=true;obj.receiveShadow=true;
+      if(!obj.isMesh)return;
+      meshes.push(obj);
+      obj.userData.odl={material:gltf.parser.associations.get(obj.material)?.materials??-1};
+      obj.castShadow=true;obj.receiveShadow=true;
       const apply=old=>{
         const skin=old.name===(profileMap[key]?.material??bodyNames[key])&&(!profileMap[key]?.nodes||profileMap[key].nodes.includes(obj.name));
         const slots=skin?painted:converted;
@@ -179,7 +190,7 @@ const gltf=await new GLTFLoader().loadAsync(profileMap[key]?.mesh||key+'.glb'),b
       obj.material=Array.isArray(obj.material)?obj.material.map(apply):apply(obj.material);
     });
     if(!body.length)throw Error('Matériau de carrosserie absent : '+key);
-    assets.set(key,{root:gltf.scene,body,surfaces});
+    assets.set(key,{root:gltf.scene,body,surfaces,meshes});
     }
   }
   if(active){scene.remove(active.root);for(const b of active.body)b.mat.map=b.texture;}
@@ -362,8 +373,56 @@ function hit(h,origin){
   marked=h;marker();send('hit',{h,origin})
 }
 const surf=renderer.domElement;
+let surfaceMode=null,hovered=null,overlays=[],dragged=false;
+const hint=document.createElement('div');
+hint.style.cssText='position:fixed;z-index:10000;pointer-events:none;background:#17191ced;color:white;padding:7px;border-radius:4px;max-width:320px;font:14px sans-serif';
+hint.hidden=true;document.body.appendChild(hint);
+function raySurface(x,y){
+  const caster=new T.Raycaster();
+  caster.setFromCamera(new T.Vector2(x,y),camera);
+  return caster.intersectObjects(active.meshes,false).find(h=>h.object.visible);
+}
+function surfaceUnder(e){
+  const r=surf.getBoundingClientRect();
+  return raySurface((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height)?.object.userData.odl.material;
+}
+function tint(id=null){
+  hovered=id;
+  for(const item of overlays){item.removeFromParent();item.material.dispose()}
+  overlays=[];
+  hint.hidden=id==null;
+  if(surfaceMode)for(const obj of active.meshes){
+    const index=obj.userData.odl.material;
+    const selected=surfaceMode.ids.includes(index);
+    if(!selected&&id!==index)continue;
+    const item=new T.Mesh(obj.geometry,new T.MeshBasicMaterial({color:selected?0xffac1a:0x00bdeb,
+      side:T.DoubleSide,transparent:true,opacity:.54,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+    item.renderOrder=999;item.raycast=()=>{};obj.add(item);overlays.push(item);
+  }
+  draw();
+}
+surf.addEventListener('pointerdown',()=>{dragged=false;if(surfaceMode)tint()});
+surf.addEventListener('pointerleave',()=>{if(surfaceMode)tint()});
+surf.addEventListener('pointermove',e=>{
+  if(!surfaceMode)return;
+  if(e.buttons){if(startPointer&&Math.hypot(e.clientX-startPointer[0],e.clientY-startPointer[1])>=4)dragged=true;return}
+  const id=surfaceUnder(e)??null;
+  if(id!==hovered)tint(id);
+  if(id!=null){
+    hint.textContent=surfaceMode.labels[id]??'Non déterminé';
+    hint.style.left=Math.max(0,Math.min(innerWidth-340,e.clientX+15))+'px';
+    hint.style.top=Math.max(0,Math.min(innerHeight-80,e.clientY+15))+'px';
+  }
+});
 surf.addEventListener('pointerdown',e=>startPointer=e.button===0?[e.clientX,e.clientY]:null);
 surf.addEventListener('click',e=>{
+  if(surfaceMode){
+    if(startPointer&&!dragged&&Math.hypot(e.clientX-startPointer[0],e.clientY-startPointer[1])<4){
+      const material=surfaceUnder(e);
+      if(material!=null)send('surface',{material,toggle:e.ctrlKey||e.metaKey});
+    }
+    return;
+  }
   if(startPointer&&Math.hypot(e.clientX-startPointer[0],e.clientY-startPointer[1])<4)
     send('place',{h:workshop.pick(e.clientX,e.clientY),...(e.shiftKey?{copy:true}:{})})
 });
@@ -478,14 +537,12 @@ function markIslands(q){
 let startPick=null;
 renderer.domElement.addEventListener('pointerdown',e=>{startPick=[e.clientX,e.clientY]},true);
 renderer.domElement.addEventListener('pointerup',e=>{
-  if(!active?.decals||(!islandPicker&&!e.altKey)||!startPick||Math.hypot(startPick[0]-e.clientX,startPick[1]-e.clientY)>5)return;
+  if(surfaceMode||!active?.decals||(!islandPicker&&!e.altKey)||!startPick||Math.hypot(startPick[0]-e.clientX,startPick[1]-e.clientY)>5)return;
   const r=renderer.domElement.getBoundingClientRect();
   pickIsland((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height,e.ctrlKey);
 },true);
 function pickIsland(x,y,toggle,proof=false){
-  const caster=new T.Raycaster();
-  caster.setFromCamera(new T.Vector2(x,y),camera);
-  const hit=caster.intersectObjects(active.meshes,false).find(h=>h.object.visible);
+  const hit=raySurface(x,y);
   if(!hit)return false;
   const data=hit.object.userData.odl;
   if(proof&&!data.labels?.[hit.faceIndex])return false;
@@ -496,7 +553,9 @@ function pickIsland(x,y,toggle,proof=false){
 }
 
 async function processMessage(q){
+  if(q.op==='surfaceMode'){surfaceMode=q.enabled?q:null;tint();return}
   if(q.op==='teamImage'){
+    for(const o of overlays)o.visible=false;
     let png='',temporary;
     try{
       const packed=Uint8Array.fromBase64?Uint8Array.fromBase64(q.data):Uint8Array.from(atob(q.data),c=>c.charCodeAt(0));
@@ -524,7 +583,7 @@ async function processMessage(q){
     }catch{png=''}
     finally{
       temporary?.image?.close?.();temporary?.dispose();
-      send('teamImage',{id:q.id,png});
+      for(const o of overlays)o.visible=true;draw();send('teamImage',{id:q.id,png});
     }
     return;
   }
@@ -580,6 +639,11 @@ async function processMessage(q){
       const packed=Uint8Array.fromBase64?Uint8Array.fromBase64(q.data):Uint8Array.from(atob(q.data),c=>c.charCodeAt(0));
       const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
       const rgba=new Uint8Array(await new Response(stream).arrayBuffer());
+      for(const decal of active.decals){
+        const surface=decal.userData.surface;
+        surface.map=q.sourceVisible===false?null:decal.userData.base;
+        surface.needsUpdate=true;
+      }
       if(rgba.length!==4*q.size*q.height)throw Error('Texture incomplète');
       documentCanvas={width:q.size,height:q.height};
       const old=liveTexture;
@@ -670,8 +734,8 @@ const rendererInfo=gl.getExtension('WEBGL_debug_renderer_info');
 send('ready',{vehicle,loadTimes,renderer:gl.getParameter(rendererInfo?.UNMASKED_RENDERER_WEBGL??gl.RENDERER),
   triangles:active.surfaces.reduce((s,o)=>s+count(o),0),nodes:active.surfaces.map(o=>o.name)});
 
-addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='F11'){e.preventDefault();send('exit')}});
-addEventListener('dblclick',()=>send('exit'));
+addEventListener('keydown',e=>{if(e.key==='Escape'&&surfaceMode){surfaceMode=null;tint();send('surfaceExit');return}if(e.key==='Escape'||e.key==='F11'){e.preventDefault();send('exit')}});
+addEventListener('dblclick',()=>{if(!surfaceMode)send('exit')});
 
 async function studies(){
  const b=new T.Box3().setFromObject(active.root),span=b.getSize(new T.Vector3());

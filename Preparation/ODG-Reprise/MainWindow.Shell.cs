@@ -147,7 +147,7 @@ public partial class MainWindow
             }
             if (_viewModel?.Document is not Document doc || layer.IsLocked ||
                 layer.Shapes.Where(shape=>shape.IsVisible).ToArray() is not [RectangleShape rectangle] ||
-                rectangle.VisualStyle.FillKind!=FillKind.Solid || rectangle.GetWorldBounds()!=doc.PageBounds)
+                !ShapeEditPolicy.CanEdit(doc,rectangle,ShapeEditingLocks.None) || rectangle.VisualStyle.FillKind!=FillKind.Solid || rectangle.GetWorldBounds()!=doc.PageBounds)
                 return false;
             EditSolidLayerColor(doc,rectangle);
             return true;
@@ -169,8 +169,9 @@ public partial class MainWindow
                 if (original != null) bottom = Math.Max(bottom, document.Layers.IndexOf(original) + 1);
             }
 #endif
-            var fill = new LayerFill(gradient ? ArtworkKind.Linear : ArtworkKind.Solid,
-                [new(0, "#FFFFFFFF"), new(1, gradient ? "#FF000000" : "#FFFFFFFF")]);
+            var fill = gradient
+                ? new LayerFill(ArtworkKind.Linear, [new(0, "#FFFFFFFF"), new(1, "#FF000000")])
+                : LayerFill.Solid("#FFFFFFFF");
             using (document.DeferStateChanges())
                 _objectBrowser.CreateLayerAt(bottom, fill, gradient ? "Dégradé" : "Couleur unie");
             RedrawShapes();

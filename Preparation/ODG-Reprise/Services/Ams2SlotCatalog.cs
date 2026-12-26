@@ -72,7 +72,7 @@ internal static class Ams2SlotCatalog
         var distribution = Path.Combine(directory, car.DistributionFile);
         if (!File.Exists(distribution))
             throw new IOException($"Le fichier de distribution AMS2 de la {car.Name} est absent.");
-        if (car.Package != null || car.AtlasOwner == Ams2Vehicle.Oreca || car == Ams2Vehicle.Mercedes || car.AcceptObservedSlots && car.OfficialPsdHash == null) VerifyBodySpec(distribution, car);
+        VerifyBodySpec(distribution, car);
         if (car == Ams2Vehicle.OrecaGen1)
         {
             var crd = Path.Combine(root, "Vehicles", car.AtlasOwner.Id, car.Id + ".crd");

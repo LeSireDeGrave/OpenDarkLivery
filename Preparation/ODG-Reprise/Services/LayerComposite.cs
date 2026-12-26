@@ -16,7 +16,7 @@ internal sealed record ColorDraft(ILayer Target, LayerFill? Value, VectorColor? 
 
 internal sealed class LayerComposite
 {
-    internal sealed record Node(LayerComposition Effect, RasterExportScene? Scene, List<Node> Children, LayerFill? Fill = null, VectorColor? Tint = null);
+    internal sealed record Node(LayerComposition Effect, RasterExportScene? Scene, List<Node> Children, LayerFill? Fill = null, VectorColor? Tint = null, ShapeBounds? ObjectBounds=null);
     private readonly Document _document;
     // At high zoom the canvas and Studio may both need a full-size result.
     // Share one in-flight allocation per document without blocking the UI.
@@ -155,7 +155,8 @@ internal sealed class LayerComposite
             }
 
             if(node.Effect.Graphics is {Adjustment:false} graphics)
-                GraphicRendering.Apply(bitmap,graphics,tile,width,height,width/_nativeWidth);
+                GraphicRendering.Apply(bitmap,graphics,tile,width,height,width/_nativeWidth,
+                    node.ObjectBounds is {} bounds?GraphicRendering.PixelFrame(bounds,_bounds,width,height):null);
             if(node.Effect.Graphics?.Adjustment==true)canvas.Clear(SKColors.White);
             if (!node.Effect.Disabled && node.Effect.Mask is Guid id)
             {

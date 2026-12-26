@@ -121,12 +121,12 @@ public partial class MainWindow
 
     private async void EditSolidLayerColor(Document document,RectangleShape rectangle)
     {
-        if(IsFinalArtworkPreview)return;
+        if(IsFinalArtworkPreview||!ShapeEditPolicy.CanEdit(document,rectangle,ShapeEditingLocks.None))return;
         var original=rectangle.VisualStyle.FillColor;
         var picker=new CompactColorPickerControl{ColorHex=original.ToHex()};
         var dialog=new Window{Title="Couleur du fond",Width=390,Height=220,WindowStartupLocation=WindowStartupLocation.CenterOwner};
         picker.PropertyChanged+=(_,change)=>{
-            if(change.Property==CompactColorPickerControl.ColorHexProperty && VectorColor.TryParse(picker.ColorHex,out var color))
+            if(ShapeEditPolicy.CanEdit(document,rectangle,ShapeEditingLocks.None) && change.Property==CompactColorPickerControl.ColorHexProperty && VectorColor.TryParse(picker.ColorHex,out var color))
             {
                 rectangle.VisualStyle.FillColor=color;
                 document.NotifyModified();RedrawShapes();
@@ -260,7 +260,7 @@ public partial class MainWindow
         if(layer==null || doc.Livery.Settings(layer).Raster==null)
         {
             panel.Children.Add(WorkshopSecondary("Mode de fusion"));
-            panel.Children.Add(blend);
+            panel.Children.Add(Row9(blend,B9("?",()=>ShowCreatorHelp(blend.SelectedItem as string??"Normal"),"Illustrer ce mode de fusion")));
         }
         if(group!=null)
         {
@@ -292,7 +292,7 @@ public partial class MainWindow
                 if(encoded!=null)preview.Source=new Bitmap(new MemoryStream(encoded.ToArray()));
             }
         }
-        panel.Children.Add(LiveryRow(preview,edit));
+        panel.Children.Add(LiveryRow(preview,edit,B9("?",()=>ShowCreatorHelp("Masque de calque"),"Comprendre la couverture du masque")));
         if(effect.Mask!=null)
         {
             var density=new NumericUpDown{Minimum=0,Maximum=100,Value=(decimal)((effect.MaskDensity??1)*100)};

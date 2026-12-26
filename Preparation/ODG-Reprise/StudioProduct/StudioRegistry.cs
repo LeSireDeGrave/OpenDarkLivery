@@ -38,6 +38,15 @@ internal static class StudioRegistry
     private static System.Threading.Tasks.Task? refresh;
     internal static IEnumerable<StudioVehicle> Entries => snapshot ?? BuiltIn;
 
+    // Historical local aliases point to the exact key of an existing source model.
+    // Hide only those duplicate cards, without promoting their simulator or UV compatibility.
+    internal static StudioVehicle[] DistinctSources(IEnumerable<StudioVehicle> entries)
+    {
+        var items = entries.ToArray();
+        var sources = items.Where(e => !e.Standalone).Select(e => e.Key).ToHashSet(StringComparer.Ordinal);
+        return items.Where(e => !e.Standalone || !sources.Contains(e.NativeId)).ToArray();
+    }
+
     // The catalog is only a discovery aid. Never accept its paths or use it to authorize editing.
     internal static System.Threading.Tasks.Task EnsureIndex(bool force=false)
     {

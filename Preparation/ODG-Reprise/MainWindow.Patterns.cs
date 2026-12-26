@@ -125,7 +125,29 @@ public partial class MainWindow
             Field("Taille",20,.1,10000,true);Field("Angle",0,-360,360,true);
             body.Children.Add(_aspect9);Field("Hauteur",20,.1);Field("Épaisseur",45,1,100,true);Field("X");Field("Y");
             body.Children.Add(T9("Motif et fond · HEX ou liaison"));
-            body.Children.Add(Row9(_front9,_inkA9));body.Children.Add(Row9(_back9,_inkB9));
+            Control InkEditor(string label,TextBox field,ComboBox link)
+            {
+                var swatch=new Border{Width=34,Height=20,CornerRadius=new CornerRadius(3)};
+                swatch.Bind(Border.BackgroundProperty,new Avalonia.Data.Binding(nameof(TextBox.Text)){Source=field,
+                    Converter=new Avalonia.Data.Converters.FuncValueConverter<string,IBrush>(hex=>
+                        Avalonia.Media.Color.TryParse(hex,out var color)?new SolidColorBrush(color):Brushes.Transparent)});
+                var picker=new Button{Content=swatch};
+                ToolTip.SetTip(picker,"Choisir la couleur · "+label);
+                picker.Click+=async (_,_)=>{
+                    if(_colorEditor!=null)return;
+                    var original=field.Text;
+                    try{
+                        var selected=await ChooseColor(label,Color.Parse(original??""),color=>field.Text=color.ToHex());
+                        field.Text=selected?.ToHex()??original;
+                    }catch(Exception error){field.Text=original;_hint9.Text=error.Message;}
+                };
+                picker.Bind(IsEnabledProperty,new Avalonia.Data.Binding(nameof(ComboBox.SelectedIndex)){
+                    Source=link,Converter=new Avalonia.Data.Converters.FuncValueConverter<int,bool>(index=>index<=0)});
+                ToolTip.SetTip(link,"Indépendante conserve la couleur choisie. Une couleur nommée suit les modifications de la palette du projet.");
+                return Row9(T9(label),picker,field,link);
+            }
+            body.Children.Add(InkEditor("Motif",_front9,_inkA9));body.Children.Add(InkEditor("Fond",_back9,_inkB9));
+            body.Children.Add(B9("?",()=>ShowCreatorHelp("Couleur liée"),"Comprendre la liaison des couleurs"));
             body.Children.Add(Row9(B9("Active → motif",()=>{_inkA9.SelectedIndex=0;_front9.Text=_colorsPanel!.Ink;}),B9("Fond transparent",()=>{_inkB9.SelectedIndex=0;_back9.Text="#00000000";}),B9("Retirer",()=>Paint9(null))));
         }else{
             Field("Nombre",8,1,10000000);

@@ -8,6 +8,10 @@
 4. Éviter la duplication de code et de services.
 5. Préserver les comportements déjà validés.
 
+## ODL-V1-UX-COMPLETENESS-001
+
+Avant tout développement, inventorier les composants réutilisables et prévoir le cycle de vie complet des objets concernés. Garantir que leurs propriétés restent modifiables après création et réouverture. Vérifier les verrouillages et les dépendances avant toute modification. Mutualiser les mécanismes génériques compatibles et éviter les développements redondants.
+
 ## Règle immuable sur les licences et les composants tiers
 
 - Appliquer les obligations réelles des licences à l’ensemble d’ODL, de ses dépendances et extensions, de ses données et modèles, et de ses futurs développements.

@@ -98,7 +98,10 @@ internal sealed class IslandMap
             for(int y=-radius;y<=radius;y++)for(int x=-radius;x<=radius;x++)canvas.DrawBitmap(image,x,y,paint);
         }
         if(settings.Mode is 1 or 2)Draw("triangles.png",color.WithAlpha(settings.Mode==1?(byte)90:(byte)255),0);
-        if(settings.Mode!=2)Draw("uv.png",color,Math.Clamp(settings.Stroke-1,0,3));
+        if(settings.Mode!=2 && source.Template is string guide){
+            using var official=SKBitmap.Decode(guide);
+            canvas.DrawBitmap(official,0,0);
+        }else if(settings.Mode!=2)Draw("uv.png",color,Math.Clamp(settings.Stroke-1,0,3));
         if(hidden.Count>0){
             using var erase=new SKBitmap(w,h,SKColorType.Alpha8,SKAlphaType.Premul);
             using var ec=new SKCanvas(erase);ec.Clear(SKColors.Transparent);Paint(ec,hidden,SKColors.White);

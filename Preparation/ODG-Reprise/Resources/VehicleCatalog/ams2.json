@@ -8,12 +8,14 @@
   "classes": [
     {
       "id": "arc-camaro",
+          "nativeId": "arc_camaro",
       "name": "ARC Camaro",
       "family": "Tourisme et coupes",
       "source": "https://automobilista.gg/classes/arc-camaro",
       "cars": [
         {
           "id": "arc-camaro",
+          "nativeId": "arc_camaro",
           "name": "ARC Camaro",
           "model": "ARC Camaro"
         }
@@ -21,12 +23,14 @@
     },
     {
       "id": "caterham-620r",
+          "nativeId": "caterham_620r",
       "name": "Caterham 620R",
       "family": "Tourisme et coupes",
       "source": "https://automobilista.gg/classes/caterham-620r",
       "cars": [
         {
           "id": "caterham-620r",
+          "nativeId": "caterham_620r",
           "name": "Caterham 620R",
           "manufacturer": "Caterham",
           "model": "620R"
@@ -35,12 +39,14 @@
     },
     {
       "id": "caterham-academy",
+          "nativeId": "caterham_academy",
       "name": "Caterham Academy",
       "family": "Tourisme et coupes",
       "source": "https://automobilista.gg/classes/caterham-academy",
       "cars": [
         {
           "id": "caterham-academy",
+          "nativeId": "caterham_academy",
           "name": "Caterham Academy",
           "manufacturer": "Caterham",
           "model": "Academy"
@@ -49,12 +55,14 @@
     },
     {
       "id": "caterham-superlight",
+          "nativeId": "caterham_superlight",
       "name": "Caterham Superlight",
       "family": "Tourisme et coupes",
       "source": "https://automobilista.gg/classes/caterham-superlight",
       "cars": [
         {
           "id": "caterham-superlight",
+          "nativeId": "caterham_superlight",
           "name": "Caterham Superlight",
           "manufacturer": "Caterham",
           "model": "Superlight"
@@ -63,12 +71,14 @@
     },
     {
       "id": "caterham-supersport",
+          "nativeId": "caterham_supersport",
       "name": "Caterham Supersport",
       "family": "Tourisme et coupes",
       "source": "https://automobilista.gg/classes/caterham-supersport",
       "cars": [
         {
           "id": "caterham-supersport",
+          "nativeId": "caterham_supersport",
           "name": "Caterham Supersport",
           "manufacturer": "Caterham",
           "model": "Supersport"
@@ -83,12 +93,14 @@
       "cars": [
         {
           "id": "chevrolet-chevette",
+          "nativeId": "chevette",
           "name": "Chevrolet Chevette",
           "manufacturer": "Chevrolet",
           "model": "Chevette"
         },
         {
           "id": "gol-classic-b",
+          "nativeId": "gol_classicb",
           "name": "Gol Classic B",
           "model": "Gol Classic B"
         },
@@ -101,17 +113,20 @@
         },
         {
           "id": "passat-classic-b",
+          "nativeId": "pas_classicb",
           "name": "Passat Classic B",
           "model": "Passat Classic B"
         },
         {
           "id": "puma-gte",
+          "nativeId": "puma_gte",
           "name": "Puma GTE",
           "manufacturer": "Puma",
           "model": "GTE"
         },
         {
           "id": "uno-classic-b",
+          "nativeId": "uno_classicb",
           "name": "Uno Classic B",
           "model": "Uno Classic B"
         }
@@ -125,21 +140,25 @@
       "cars": [
         {
           "id": "fusca-classic-fl",
+          "nativeId": "fusca_classica",
           "name": "Fusca Classic FL",
           "model": "Fusca Classic FL"
         },
         {
           "id": "gol-classic-fl",
+          "nativeId": "gol_classica",
           "name": "Gol Classic FL",
           "model": "Gol Classic FL"
         },
         {
           "id": "passat-classic-fl",
+          "nativeId": "pas_classica",
           "name": "Passat Classic FL",
           "model": "Passat Classic FL"
         },
         {
           "id": "puma-gtb",
+          "nativeId": "puma_gtb",
           "name": "Puma GTB",
           "manufacturer": "Puma",
           "model": "GTB"
@@ -148,12 +167,14 @@
     },
     {
       "id": "copa-fusca",
+          "nativeId": "fusca_copa",
       "name": "Copa Fusca",
       "family": "Tourisme et coupes",
       "source": "https://automobilista.gg/classes/copa-fusca",
       "cars": [
         {
           "id": "copa-fusca",
+          "nativeId": "fusca_copa",
           "name": "Copa Fusca",
           "model": "Copa Fusca"
         }
@@ -161,12 +182,14 @@
     },
     {
       "id": "copa-montana",
+          "nativeId": "montana",
       "name": "Copa Montana",
       "family": "Tourisme et coupes",
       "source": "https://automobilista.gg/classes/copa-montana",
       "cars": [
         {
           "id": "copa-montana",
+          "nativeId": "montana",
           "name": "Copa Montana",
           "model": "Copa Montana"
         }
@@ -180,30 +203,35 @@
       "cars": [
         {
           "id": "iveco-stralis",
+          "nativeId": "ftruck_iveco",
           "name": "Iveco Stralis",
           "manufacturer": "Iveco",
           "model": "Stralis"
         },
         {
           "id": "man-tgx",
+          "nativeId": "ftruck_man",
           "name": "MAN TGX",
           "manufacturer": "MAN",
           "model": "TGX"
         },
         {
           "id": "mercedes-benz-actros",
+          "nativeId": "ftruck_merc",
           "name": "Mercedes-Benz Actros",
           "manufacturer": "Mercedes-Benz",
           "model": "Actros"
         },
         {
           "id": "volkswagen-constellation",
+          "nativeId": "ftruck_vw",
           "name": "Volkswagen Constellation",
           "manufacturer": "Volkswagen",
           "model": "Constellation"
         },
         {
           "id": "vulkan-truck",
+          "nativeId": "ftruck_vulkan",
           "name": "Vulkan Truck",
           "manufacturer": "Vulkan",
           "model": "Truck"
@@ -212,12 +240,14 @@
     },
     {
       "id": "copa-uno",
+          "nativeId": "uno",
       "name": "Copa Uno",
       "family": "Tourisme et coupes",
       "source": "https://automobilista.gg/classes/copa-uno",
       "cars": [
         {
           "id": "copa-uno",
+          "nativeId": "uno",
           "name": "Copa Uno",
           "model": "Copa Uno"
         }
@@ -231,6 +261,7 @@
       "cars": [
         {
           "id": "cadillac-dpi-vr",
+          "nativeId": "cadillac_dpi-vr",
           "name": "Cadillac DPi-VR",
           "manufacturer": "Cadillac",
           "model": "DPi-VR",
@@ -247,6 +278,7 @@
       "cars": [
         {
           "id": "formula-hitech-gen1-model1",
+          "nativeId": "formula_hitech_g1m1",
           "name": "Formula HiTech Gen1 Model1",
           "generation": "Gen1",
           "conditions": "DLC",
@@ -255,6 +287,7 @@
         },
         {
           "id": "formula-hitech-gen1-model2",
+          "nativeId": "formula_hitech_g1m2",
           "name": "Formula HiTech Gen1 Model2",
           "generation": "Gen1",
           "conditions": "DLC",
@@ -263,6 +296,7 @@
         },
         {
           "id": "formula-hitech-gen1-model3",
+          "nativeId": "formula_hitech_g1m3",
           "name": "Formula HiTech Gen1 Model3",
           "generation": "Gen1",
           "conditions": "DLC",
@@ -271,6 +305,7 @@
         },
         {
           "id": "formula-hitech-gen1-model4",
+          "nativeId": "formula_hitech_g1m4",
           "name": "Formula HiTech Gen1 Model4",
           "generation": "Gen1",
           "conditions": "DLC",
@@ -279,6 +314,7 @@
         },
         {
           "id": "mclaren-honda-mp4-7a",
+          "nativeId": "mclaren_mp47",
           "name": "McLaren Honda MP4/7A",
           "manufacturer": "McLaren",
           "model": "Honda MP4/7A",
@@ -295,6 +331,7 @@
       "cars": [
         {
           "id": "formula-hitech-gen2-model1",
+          "nativeId": "formula_hitech_g2m1",
           "name": "Formula HiTech Gen2 Model1",
           "generation": "Gen2",
           "conditions": "DLC",
@@ -303,6 +340,7 @@
         },
         {
           "id": "formula-hitech-gen2-model2",
+          "nativeId": "formula_hitech_g2m2",
           "name": "Formula HiTech Gen2 Model2",
           "generation": "Gen2",
           "conditions": "DLC",
@@ -311,6 +349,7 @@
         },
         {
           "id": "formula-hitech-gen2-model3",
+          "nativeId": "formula_hitech_g2m3",
           "name": "Formula HiTech Gen2 Model3",
           "generation": "Gen2",
           "conditions": "DLC",
@@ -319,6 +358,7 @@
         },
         {
           "id": "mclaren-cosworth-mp4-8",
+          "nativeId": "mclaren_mp48",
           "name": "McLaren Cosworth MP4/8",
           "manufacturer": "McLaren",
           "model": "Cosworth MP4/8",
@@ -335,12 +375,14 @@
       "cars": [
         {
           "id": "dallara-f301",
+          "nativeId": "f301",
           "name": "Dallara F301",
           "manufacturer": "Dallara",
           "model": "F301"
         },
         {
           "id": "dallara-f309",
+          "nativeId": "f309",
           "name": "Dallara F309",
           "manufacturer": "Dallara",
           "model": "F309"
@@ -355,12 +397,14 @@
       "cars": [
         {
           "id": "formula-classic-gen1-model1",
+          "nativeId": "formula_classic_g1m1",
           "name": "Formula Classic Gen1 Model1",
           "generation": "Gen1",
           "model": "Formula Classic Gen1 Model1"
         },
         {
           "id": "formula-classic-gen1-model2",
+          "nativeId": "formula_classic_g1m2",
           "name": "Formula Classic Gen1 Model2",
           "generation": "Gen1",
           "model": "Formula Classic Gen1 Model2"
@@ -383,24 +427,28 @@
       "cars": [
         {
           "id": "formula-classic-gen2-model1",
+          "nativeId": "formula_classic_g2m1",
           "name": "Formula Classic Gen2 Model1",
           "generation": "Gen2",
           "model": "Formula Classic Gen2 Model1"
         },
         {
           "id": "formula-classic-gen2-model2",
+          "nativeId": "formula_classic_g2m2",
           "name": "Formula Classic Gen2 Model2",
           "generation": "Gen2",
           "model": "Formula Classic Gen2 Model2"
         },
         {
           "id": "formula-classic-gen2-model3",
+          "nativeId": "formula_classic_g2m3",
           "name": "Formula Classic Gen2 Model3",
           "generation": "Gen2",
           "model": "Formula Classic Gen2 Model3"
         },
         {
           "id": "mclaren-honda-mp4-4",
+          "nativeId": "mclaren_mp44",
           "name": "McLaren Honda MP4/4",
           "manufacturer": "McLaren",
           "model": "Honda MP4/4",
@@ -417,30 +465,35 @@
       "cars": [
         {
           "id": "formula-classic-gen3-model1",
+          "nativeId": "formula_classic_g3m1",
           "name": "Formula Classic Gen3 Model1",
           "generation": "Gen3",
           "model": "Formula Classic Gen3 Model1"
         },
         {
           "id": "formula-classic-gen3-model2",
+          "nativeId": "formula_classic_g3m2",
           "name": "Formula Classic Gen3 Model2",
           "generation": "Gen3",
           "model": "Formula Classic Gen3 Model2"
         },
         {
           "id": "formula-classic-gen3-model3",
+          "nativeId": "formula_classic_g3m3",
           "name": "Formula Classic Gen3 Model3",
           "generation": "Gen3",
           "model": "Formula Classic Gen3 Model3"
         },
         {
           "id": "formula-classic-gen3-model4",
+          "nativeId": "formula_classic_g3m4",
           "name": "Formula Classic Gen3 Model4",
           "generation": "Gen3",
           "model": "Formula Classic Gen3 Model4"
         },
         {
           "id": "mclaren-honda-mp4-5b",
+          "nativeId": "mclaren_mp45b",
           "name": "McLaren Honda MP4/5B",
           "manufacturer": "McLaren",
           "model": "Honda MP4/5B",
@@ -457,24 +510,28 @@
       "cars": [
         {
           "id": "formula-classic-gen4-model1",
+          "nativeId": "formula_classic_g4m1",
           "name": "Formula Classic Gen4 Model1",
           "generation": "Gen4",
           "model": "Formula Classic Gen4 Model1"
         },
         {
           "id": "formula-classic-gen4-model2",
+          "nativeId": "formula_classic_g4m2",
           "name": "Formula Classic Gen4 Model2",
           "generation": "Gen4",
           "model": "Formula Classic Gen4 Model2"
         },
         {
           "id": "formula-classic-gen4-model3",
+          "nativeId": "formula_classic_g4m3",
           "name": "Formula Classic Gen4 Model3",
           "generation": "Gen4",
           "model": "Formula Classic Gen4 Model3"
         },
         {
           "id": "mclaren-honda-mp4-6",
+          "nativeId": "mclaren_mp46",
           "name": "McLaren Honda MP4/6",
           "manufacturer": "McLaren",
           "model": "Honda MP4/6",
@@ -485,12 +542,14 @@
     },
     {
       "id": "formula-dirt",
+          "nativeId": "formula_dirt",
       "name": "Formula Dirt",
       "family": "Hors-piste",
       "source": "https://automobilista.gg/classes/formula-dirt",
       "cars": [
         {
           "id": "formula-dirt",
+          "nativeId": "formula_dirt",
           "name": "Formula Dirt",
           "conditions": "DLC",
           "store": "https://store.steampowered.com/app/2518750/Automobilista_2__Adrenaline_Pack_Pt1/",
@@ -506,6 +565,7 @@
       "cars": [
         {
           "id": "formula-inter-mg-15",
+          "nativeId": "formula_inter",
           "name": "Formula Inter MG-15",
           "model": "Formula Inter MG-15"
         }
@@ -513,12 +573,14 @@
     },
     {
       "id": "formula-junior",
+          "nativeId": "formula_junior",
       "name": "Formula Junior",
       "family": "Monoplaces",
       "source": "https://automobilista.gg/classes/formula-junior",
       "cars": [
         {
           "id": "formula-junior",
+          "nativeId": "formula_junior",
           "name": "Formula Junior",
           "model": "Formula Junior"
         }
@@ -567,6 +629,7 @@
         },
         {
           "id": "mclaren-m23",
+          "nativeId": "mclaren_m23",
           "name": "McLaren M23",
           "manufacturer": "McLaren",
           "model": "M23"
@@ -623,6 +686,7 @@
         },
         {
           "id": "formula-retro-gen3-dfy",
+          "nativeId": "formula_retro_g3",
           "name": "Formula Retro Gen3 DFY",
           "generation": "Gen3",
           "model": "Formula Retro Gen3 DFY"
@@ -635,6 +699,7 @@
         },
         {
           "id": "mclaren-cosworth-mp4-1c",
+          "nativeId": "mclaren_mp4_1c",
           "name": "McLaren Cosworth MP4/1C",
           "manufacturer": "McLaren",
           "model": "Cosworth MP4/1C"
@@ -643,12 +708,14 @@
     },
     {
       "id": "formula-trainer",
+          "nativeId": "formula_trainer",
       "name": "Formula Trainer",
       "family": "Monoplaces",
       "source": "https://automobilista.gg/classes/formula-trainer",
       "cars": [
         {
           "id": "formula-trainer",
+          "nativeId": "formula_trainer",
           "name": "Formula Trainer",
           "model": "Formula Trainer"
         }
@@ -656,12 +723,14 @@
     },
     {
       "id": "formula-trainer-advanced",
+          "nativeId": "formula_trainer_d",
       "name": "Formula Trainer Advanced",
       "family": "Monoplaces",
       "source": "https://automobilista.gg/classes/formula-trainer-advanced",
       "cars": [
         {
           "id": "formula-trainer-advanced",
+          "nativeId": "formula_trainer_d",
           "name": "Formula Trainer Advanced",
           "model": "Formula Trainer Advanced"
         }
@@ -669,12 +738,14 @@
     },
     {
       "id": "formula-usa-2023",
+          "nativeId": "formula_usa_2023",
       "name": "Formula USA 2023",
       "family": "Monoplaces",
       "source": "https://automobilista.gg/classes/formula-usa-2023",
       "cars": [
         {
           "id": "formula-usa-2023",
+          "nativeId": "formula_usa_2023",
           "name": "Formula USA 2023",
           "year": 2023,
           "conditions": "DLC",
@@ -691,6 +762,7 @@
       "cars": [
         {
           "id": "lola-t95-00-ford-cosworth",
+          "nativeId": "cart_lola_t95_ford",
           "name": "Lola T95/00 Ford-Cosworth",
           "manufacturer": "Lola",
           "model": "T95/00 Ford-Cosworth",
@@ -699,6 +771,7 @@
         },
         {
           "id": "lola-t95-00-mercedes-benz",
+          "nativeId": "cart_lola_t95_mercedes",
           "name": "Lola T95/00 Mercedes-Benz",
           "manufacturer": "Lola",
           "model": "T95/00 Mercedes-Benz",
@@ -707,6 +780,7 @@
         },
         {
           "id": "reynard-95i-ford-cosworth",
+          "nativeId": "cart_reynard_95i_ford",
           "name": "Reynard 95i Ford-Cosworth",
           "manufacturer": "Reynard",
           "model": "95i Ford-Cosworth",
@@ -715,6 +789,7 @@
         },
         {
           "id": "reynard-95i-honda",
+          "nativeId": "cart_reynard_95i_honda",
           "name": "Reynard 95i Honda",
           "manufacturer": "Reynard",
           "model": "95i Honda",
@@ -723,6 +798,7 @@
         },
         {
           "id": "reynard-95i-mercedes-benz",
+          "nativeId": "cart_reynard_95i_mercedes",
           "name": "Reynard 95i Mercedes-Benz",
           "manufacturer": "Reynard",
           "model": "95i Mercedes-Benz",
@@ -739,6 +815,7 @@
       "cars": [
         {
           "id": "lola-t98-00-ford-cosworth",
+          "nativeId": "cart_lola_t98",
           "name": "Lola T98/00 Ford-Cosworth",
           "manufacturer": "Lola",
           "model": "T98/00 Ford-Cosworth",
@@ -747,6 +824,7 @@
         },
         {
           "id": "reynard-98i-ford-cosworth",
+          "nativeId": "cart_reynard_98i_ford",
           "name": "Reynard 98i Ford-Cosworth",
           "manufacturer": "Reynard",
           "model": "98i Ford-Cosworth",
@@ -755,6 +833,7 @@
         },
         {
           "id": "reynard-98i-honda",
+          "nativeId": "cart_reynard_98i_honda",
           "name": "Reynard 98i Honda",
           "manufacturer": "Reynard",
           "model": "98i Honda",
@@ -763,6 +842,7 @@
         },
         {
           "id": "reynard-98i-mercedes-benz",
+          "nativeId": "cart_reynard_98i_mercedes",
           "name": "Reynard 98i Mercedes-Benz",
           "manufacturer": "Reynard",
           "model": "98i Mercedes-Benz",
@@ -771,6 +851,7 @@
         },
         {
           "id": "reynard-98i-toyota",
+          "nativeId": "cart_reynard_98i_toyota",
           "name": "Reynard 98i Toyota",
           "manufacturer": "Reynard",
           "model": "98i Toyota",
@@ -779,6 +860,7 @@
         },
         {
           "id": "swift-009c-ford-cosworth",
+          "nativeId": "cart_swift_009c",
           "name": "Swift 009c Ford-Cosworth",
           "manufacturer": "Swift",
           "model": "009c Ford-Cosworth",
@@ -795,6 +877,7 @@
       "cars": [
         {
           "id": "lola-b2k00-ford-cosworth",
+          "nativeId": "cart_lola_b2k00_ford",
           "name": "Lola B2K00 Ford-Cosworth",
           "manufacturer": "Lola",
           "model": "B2K00 Ford-Cosworth",
@@ -803,6 +886,7 @@
         },
         {
           "id": "lola-b2k00-mercedes-benz",
+          "nativeId": "cart_lola_b2k00_mercedes",
           "name": "Lola B2K00 Mercedes-Benz",
           "manufacturer": "Lola",
           "model": "B2K00 Mercedes-Benz",
@@ -811,6 +895,7 @@
         },
         {
           "id": "lola-b2k00-toyota",
+          "nativeId": "cart_lola_b2k00_toyota",
           "name": "Lola B2K00 Toyota",
           "manufacturer": "Lola",
           "model": "B2K00 Toyota",
@@ -819,6 +904,7 @@
         },
         {
           "id": "reynard-2ki-ford-cosworth",
+          "nativeId": "cart_reynard_2ki_ford",
           "name": "Reynard 2Ki Ford-Cosworth",
           "manufacturer": "Reynard",
           "model": "2Ki Ford-Cosworth",
@@ -827,6 +913,7 @@
         },
         {
           "id": "reynard-2ki-honda",
+          "nativeId": "cart_reynard_2ki_honda",
           "name": "Reynard 2Ki Honda",
           "manufacturer": "Reynard",
           "model": "2Ki Honda",
@@ -835,6 +922,7 @@
         },
         {
           "id": "reynard-2ki-mercedes-benz",
+          "nativeId": "cart_reynard_2ki_mercedes",
           "name": "Reynard 2Ki Mercedes-Benz",
           "manufacturer": "Reynard",
           "model": "2Ki Mercedes-Benz",
@@ -843,6 +931,7 @@
         },
         {
           "id": "reynard-2ki-toyota",
+          "nativeId": "cart_reynard_2ki_toyota",
           "name": "Reynard 2Ki Toyota",
           "manufacturer": "Reynard",
           "model": "2Ki Toyota",
@@ -867,12 +956,14 @@
     },
     {
       "id": "formula-ultimate-gen2",
+          "nativeId": "formula_ultimate_2022",
       "name": "Formula Ultimate Gen2",
       "family": "Monoplaces",
       "source": "https://automobilista.gg/classes/formula-ultimate-gen2",
       "cars": [
         {
           "id": "formula-ultimate-gen2",
+          "nativeId": "formula_ultimate_2022",
           "name": "Formula Ultimate Gen2",
           "generation": "Gen2",
           "model": "Formula Ultimate Gen2"
@@ -881,18 +972,21 @@
     },
     {
       "id": "formula-v10-gen1",
+          "nativeId": "formula_v10_g1",
       "name": "Formula V10 Gen1",
       "family": "Monoplaces",
       "source": "https://automobilista.gg/classes/formula-v10-gen1",
       "cars": [
         {
           "id": "formula-v10-gen1",
+          "nativeId": "formula_v10_g1",
           "name": "Formula V10 Gen1",
           "generation": "Gen1",
           "model": "Formula V10 Gen1"
         },
         {
           "id": "mclaren-mercedes-mp4-12",
+          "nativeId": "mclaren_mp4_12",
           "name": "McLaren Mercedes MP4/12",
           "manufacturer": "McLaren",
           "model": "Mercedes MP4/12"
@@ -915,12 +1009,14 @@
     },
     {
       "id": "formula-v12",
+          "nativeId": "formula_v12",
       "name": "Formula V12",
       "family": "Monoplaces",
       "source": "https://automobilista.gg/classes/formula-v12",
       "cars": [
         {
           "id": "formula-v12",
+          "nativeId": "formula_v12",
           "name": "Formula V12",
           "model": "Formula V12"
         }
@@ -948,12 +1044,14 @@
       "cars": [
         {
           "id": "formula-vee-gen1",
+          "nativeId": "formula_vee",
           "name": "Formula Vee Gen1",
           "generation": "Gen1",
           "model": "Formula Vee Gen1"
         },
         {
           "id": "formula-vee-gen1-fin",
+          "nativeId": "formula_vee_fin",
           "name": "Formula Vee Gen1 + Fin",
           "generation": "Gen1",
           "model": "Formula Vee Gen1 + Fin"
@@ -968,6 +1066,7 @@
       "cars": [
         {
           "id": "formula-vee-gen2",
+          "nativeId": "formula_vee_gen2",
           "name": "Formula Vee Gen2",
           "generation": "Gen2",
           "model": "Formula Vee Gen2"
@@ -982,12 +1081,14 @@
       "cars": [
         {
           "id": "formula-vintage-gen1-model1",
+          "nativeId": "formula_vintage_g1m1",
           "name": "Formula Vintage Gen1 Model1",
           "generation": "Gen1",
           "model": "Formula Vintage Gen1 Model1"
         },
         {
           "id": "formula-vintage-gen1-model2",
+          "nativeId": "formula_vintage_g1m2",
           "name": "Formula Vintage Gen1 Model2",
           "generation": "Gen1",
           "model": "Formula Vintage Gen1 Model2"
@@ -1002,12 +1103,14 @@
       "cars": [
         {
           "id": "formula-vintage-gen2-model1",
+          "nativeId": "formula_vintage_g2m1",
           "name": "Formula Vintage Gen2 Model1",
           "generation": "Gen2",
           "model": "Formula Vintage Gen2 Model1"
         },
         {
           "id": "formula-vintage-gen2-model2",
+          "nativeId": "formula_vintage_g2m2",
           "name": "Formula Vintage Gen2 Model2",
           "generation": "Gen2",
           "model": "Formula Vintage Gen2 Model2"
@@ -1022,6 +1125,7 @@
       "cars": [
         {
           "id": "ginetta-g40-cup",
+          "nativeId": "ginetta_g40_cup",
           "name": "Ginetta G40 Cup",
           "manufacturer": "Ginetta",
           "model": "G40 Cup",
@@ -1037,6 +1141,7 @@
       "cars": [
         {
           "id": "ginetta-g55-gt4-supercup",
+          "nativeId": "ginetta_g55_gt4",
           "name": "Ginetta G55 GT4 Supercup",
           "manufacturer": "Ginetta",
           "model": "G55 GT4 Supercup",
@@ -1052,12 +1157,14 @@
       "cars": [
         {
           "id": "chevrolet-corvette-c3-r",
+          "nativeId": "chevrolet_corvette_c3_rc",
           "name": "Chevrolet Corvette C3.R",
           "manufacturer": "Chevrolet",
           "model": "Corvette C3.R"
         },
         {
           "id": "porsche-911-rsr-1974",
+          "nativeId": "porsche_911_rsr_74",
           "name": "Porsche 911 RSR 1974",
           "manufacturer": "Porsche",
           "model": "911 RSR 1974",
@@ -1073,6 +1180,7 @@
       "cars": [
         {
           "id": "ginetta-g55-gt3",
+          "nativeId": "ginetta_g55_gt3",
           "name": "Ginetta G55 GT3",
           "manufacturer": "Ginetta",
           "model": "G55 GT3",
@@ -1080,6 +1188,7 @@
         },
         {
           "id": "ultima-gtr-race",
+          "nativeId": "ultima_race",
           "name": "Ultima GTR Race",
           "manufacturer": "Ultima",
           "model": "GTR Race"
@@ -1094,24 +1203,28 @@
       "cars": [
         {
           "id": "mclaren-f1-gtr",
+          "nativeId": "mclaren_f1_gtr",
           "name": "McLaren F1 GTR",
           "manufacturer": "McLaren",
           "model": "F1 GTR"
         },
         {
           "id": "mercedes-benz-clk-lm",
+          "nativeId": "mercedes_clk-lm",
           "name": "Mercedes-Benz CLK LM",
           "manufacturer": "Mercedes-Benz",
           "model": "CLK LM"
         },
         {
           "id": "nissan-r390-gt1",
+          "nativeId": "nissan_r390_gt1",
           "name": "Nissan R390 GT1",
           "manufacturer": "Nissan",
           "model": "R390 GT1"
         },
         {
           "id": "porsche-911-gt1-98",
+          "nativeId": "porsche_911_gt1_98",
           "name": "Porsche 911 GT1-98",
           "manufacturer": "Porsche",
           "model": "911 GT1-98"
@@ -1126,6 +1239,7 @@
       "cars": [
         {
           "id": "aston-martin-dbr9",
+          "nativeId": "aston_martin_dbr9_gt1",
           "name": "Aston Martin DBR9",
           "manufacturer": "Aston Martin",
           "model": "DBR9"
@@ -1138,12 +1252,14 @@
         },
         {
           "id": "dodge-viper-gts-r",
+          "nativeId": "dodge_viper_gts_r",
           "name": "Dodge Viper GTS-R",
           "manufacturer": "Dodge",
           "model": "Viper GTS-R"
         },
         {
           "id": "lamborghini-murcielago-r-gt",
+          "nativeId": "lamborghini_murcielago_r_gt",
           "name": "Lamborghini Murcielago R-GT",
           "manufacturer": "Lamborghini",
           "model": "Murcielago R-GT",
@@ -1152,12 +1268,14 @@
         },
         {
           "id": "lister-storm-gtm",
+          "nativeId": "lister_storm_gtm",
           "name": "Lister Storm GTM",
           "manufacturer": "Lister",
           "model": "Storm GTM"
         },
         {
           "id": "maserati-mc12-gt1",
+          "nativeId": "maserati_mc12_gt1",
           "name": "Maserati MC12 GT1",
           "manufacturer": "Maserati",
           "model": "MC12 GT1"
@@ -1170,6 +1288,7 @@
         },
         {
           "id": "saleen-s7-r-gt1",
+          "nativeId": "saleen_s7r_gt1",
           "name": "Saleen S7-R GT1",
           "manufacturer": "Saleen",
           "model": "S7-R GT1"
@@ -1184,12 +1303,14 @@
       "cars": [
         {
           "id": "milano-gt36",
+          "nativeId": "milano_gt36",
           "name": "Milano GT36",
           "manufacturer": "Milano",
           "model": "GT36"
         },
         {
           "id": "panoz-esperante-gtlm",
+          "nativeId": "panoz_esperante_gtlm",
           "name": "Panoz Esperante GTLM",
           "manufacturer": "Panoz",
           "model": "Esperante GTLM",
@@ -1198,6 +1319,7 @@
         },
         {
           "id": "porsche-996-gt3-rsr",
+          "nativeId": "porsche_996_gt3rsr",
           "name": "Porsche 996 GT3 RSR",
           "manufacturer": "Porsche",
           "model": "996 GT3 RSR"
@@ -1212,6 +1334,7 @@
         },
         {
           "id": "tvr-tuscan-t400r-gt2",
+          "nativeId": "tvr_tuscan_t400r_gt2",
           "name": "TVR Tuscan T400R GT2",
           "manufacturer": "TVR",
           "model": "Tuscan T400R GT2",
@@ -1228,18 +1351,21 @@
       "cars": [
         {
           "id": "audi-r8-lms-gt3",
+          "nativeId": "audi_r8_lms_gt3",
           "name": "Audi R8 LMS GT3",
           "manufacturer": "Audi",
           "model": "R8 LMS GT3"
         },
         {
           "id": "bmw-m6-gt3",
+          "nativeId": "bmw_m6_gt3",
           "name": "BMW M6 GT3",
           "manufacturer": "BMW",
           "model": "M6 GT3"
         },
         {
           "id": "lamborghini-diablo-sv-r",
+          "nativeId": "lamborghini_diablo_svr",
           "name": "Lamborghini Diablo SV-R",
           "manufacturer": "Lamborghini",
           "model": "Diablo SV-R",
@@ -1248,24 +1374,28 @@
         },
         {
           "id": "mclaren-720s-gt3",
+          "nativeId": "mclaren_720s_gt3",
           "name": "McLaren 720S GT3",
           "manufacturer": "McLaren",
           "model": "720S GT3"
         },
         {
           "id": "mercedes-amg-gt3",
+          "nativeId": "mercedes_amg_gt3",
           "name": "Mercedes-AMG GT3",
           "manufacturer": "Mercedes-AMG",
           "model": "GT3"
         },
         {
           "id": "nissan-gt-r-nismo-gt3",
+          "nativeId": "nissan_gt-r_gt3",
           "name": "Nissan GT-R Nismo GT3",
           "manufacturer": "Nissan",
           "model": "GT-R Nismo GT3"
         },
         {
           "id": "porsche-911-gt3-r",
+          "nativeId": "porsche_991_gt3r",
           "name": "Porsche 911 GT3 R",
           "manufacturer": "Porsche",
           "model": "911 GT3 R"
@@ -1280,6 +1410,7 @@
       "cars": [
         {
           "id": "aston-martin-vantage-gt3-evo",
+          "nativeId": "aston_martin_vantage_gt3_evo",
           "name": "Aston Martin Vantage GT3 Evo",
           "manufacturer": "Aston Martin",
           "model": "Vantage GT3 Evo",
@@ -1288,6 +1419,7 @@
         },
         {
           "id": "audi-r8-lms-gt3-evo-ii",
+          "nativeId": "audi_r8_lms_gt3_evo2",
           "name": "Audi R8 LMS GT3 evo II",
           "manufacturer": "Audi",
           "model": "R8 LMS GT3 evo II",
@@ -1297,6 +1429,7 @@
         },
         {
           "id": "bmw-m4-gt3",
+          "nativeId": "bmw_m4_gt3",
           "name": "BMW M4 GT3",
           "manufacturer": "BMW",
           "model": "M4 GT3",
@@ -1313,6 +1446,7 @@
         },
         {
           "id": "lamborghini-huracan-gt3-evo2",
+          "nativeId": "lamborghini_huracan_gt3_evo2",
           "name": "Lamborghini Huracan GT3 EVO2",
           "manufacturer": "Lamborghini",
           "model": "Huracan GT3 EVO2",
@@ -1322,6 +1456,7 @@
         },
         {
           "id": "mclaren-720s-gt3-evo",
+          "nativeId": "mclaren_720s_gt3_evo",
           "name": "McLaren 720S GT3 Evo",
           "manufacturer": "McLaren",
           "model": "720S GT3 Evo",
@@ -1339,6 +1474,7 @@
         },
         {
           "id": "porsche-992-gt3-r",
+          "nativeId": "porsche_992_gt3r",
           "name": "Porsche 992 GT3 R",
           "manufacturer": "Porsche",
           "model": "992 GT3 R",
@@ -1356,6 +1492,7 @@
       "cars": [
         {
           "id": "alpine-a110-gt4-evo",
+          "nativeId": "alpine_a110_gt4_evo",
           "name": "Alpine A110 GT4 Evo",
           "manufacturer": "Alpine",
           "model": "A110 GT4 Evo",
@@ -1364,6 +1501,7 @@
         },
         {
           "id": "aston-martin-vantage-gt4-evo",
+          "nativeId": "aston_martin_vantage_gt4_evo",
           "name": "Aston Martin Vantage GT4 Evo",
           "manufacturer": "Aston Martin",
           "model": "Vantage GT4 Evo",
@@ -1372,24 +1510,28 @@
         },
         {
           "id": "audi-r8-lms-gt4",
+          "nativeId": "audi_r8_lms_gt4",
           "name": "Audi R8 LMS GT4",
           "manufacturer": "Audi",
           "model": "R8 LMS GT4"
         },
         {
           "id": "bmw-m4-gt4",
+          "nativeId": "bmw_m4_gt4",
           "name": "BMW M4 GT4",
           "manufacturer": "BMW",
           "model": "M4 GT4"
         },
         {
           "id": "chevrolet-camaro-gt4-r",
+          "nativeId": "camaro_gt4r",
           "name": "Chevrolet Camaro GT4.R",
           "manufacturer": "Chevrolet",
           "model": "Camaro GT4.R"
         },
         {
           "id": "ginetta-g55-gt4",
+          "nativeId": "ginetta_g55_gt4_2",
           "name": "Ginetta G55 GT4",
           "manufacturer": "Ginetta",
           "model": "G55 GT4",
@@ -1397,18 +1539,21 @@
         },
         {
           "id": "mclaren-570s-gt4",
+          "nativeId": "mclaren_570s_gt4",
           "name": "McLaren 570S GT4",
           "manufacturer": "McLaren",
           "model": "570S GT4"
         },
         {
           "id": "mercedes-amg-gt4",
+          "nativeId": "mercedes_amg_gt4",
           "name": "Mercedes-AMG GT4",
           "manufacturer": "Mercedes-AMG",
           "model": "GT4"
         },
         {
           "id": "porsche-cayman-gt4-clubsport-mr",
+          "nativeId": "porsche_cayman_gt4cs",
           "name": "Porsche Cayman GT4 Clubsport MR",
           "manufacturer": "Porsche",
           "model": "Cayman GT4 Clubsport MR"
@@ -1423,6 +1568,7 @@
       "cars": [
         {
           "id": "ginetta-g40",
+          "nativeId": "ginetta_g40",
           "name": "Ginetta G40",
           "manufacturer": "Ginetta",
           "model": "G40",
@@ -1430,6 +1576,7 @@
         },
         {
           "id": "puma-p052",
+          "nativeId": "puma_p052",
           "name": "Puma P052",
           "manufacturer": "Puma",
           "model": "P052"
@@ -1444,6 +1591,7 @@
       "cars": [
         {
           "id": "aston-martin-vantage-gte",
+          "nativeId": "aston_martin_vantage_gte",
           "name": "Aston Martin Vantage GTE",
           "manufacturer": "Aston Martin",
           "model": "Vantage GTE",
@@ -1452,6 +1600,7 @@
         },
         {
           "id": "bmw-m8-gte",
+          "nativeId": "bmw_m8_gte",
           "name": "BMW M8 GTE",
           "manufacturer": "BMW",
           "model": "M8 GTE",
@@ -1468,6 +1617,7 @@
         },
         {
           "id": "porsche-911-rsr-gte",
+          "nativeId": "porsche_911_gte",
           "name": "Porsche 911 RSR GTE",
           "manufacturer": "Porsche",
           "model": "911 RSR GTE",
@@ -1484,6 +1634,7 @@
       "cars": [
         {
           "id": "bmw-m3-e46-gtr",
+          "nativeId": "bmw_m3_gtr",
           "name": "BMW M3 E46 GTR",
           "manufacturer": "BMW",
           "model": "M3 E46 GTR",
@@ -1499,6 +1650,7 @@
       "cars": [
         {
           "id": "audi-v8-quattro-dtm",
+          "nativeId": "audi_v8_dtm",
           "name": "Audi V8 quattro DTM",
           "manufacturer": "Audi",
           "model": "V8 quattro DTM"
@@ -1511,6 +1663,7 @@
         },
         {
           "id": "mercedes-benz-190e-2-5-16-evo-ii-dtm",
+          "nativeId": "mercedes_evo2_dtm",
           "name": "Mercedes-Benz 190E 2.5-16 Evo II DTM",
           "manufacturer": "Mercedes-Benz",
           "model": "190E 2.5-16 Evo II DTM",
@@ -1526,24 +1679,28 @@
       "cars": [
         {
           "id": "chevrolet-corvette-gtp",
+          "nativeId": "corvette_gtp",
           "name": "Chevrolet Corvette GTP",
           "manufacturer": "Chevrolet",
           "model": "Corvette GTP"
         },
         {
           "id": "nissan-r89c",
+          "nativeId": "nissan_r89c",
           "name": "Nissan R89C",
           "manufacturer": "Nissan",
           "model": "R89C"
         },
         {
           "id": "porsche-962c",
+          "nativeId": "porsche_962c",
           "name": "Porsche 962C",
           "manufacturer": "Porsche",
           "model": "962C"
         },
         {
           "id": "sauber-mercedes-c9",
+          "nativeId": "sauber_c9",
           "name": "Sauber Mercedes C9",
           "manufacturer": "Sauber",
           "model": "Mercedes C9"
@@ -1558,21 +1715,25 @@
       "cars": [
         {
           "id": "fusca-1-hot-cars",
+          "nativeId": "fusca_hotcars_m1",
           "name": "Fusca 1 Hot Cars",
           "model": "Fusca 1 Hot Cars"
         },
         {
           "id": "fusca-2-hot-cars",
+          "nativeId": "fusca_hotcars_m2",
           "name": "Fusca 2 Hot Cars",
           "model": "Fusca 2 Hot Cars"
         },
         {
           "id": "gol-hot-cars",
+          "nativeId": "gol_hotcars",
           "name": "Gol Hot Cars",
           "model": "Gol Hot Cars"
         },
         {
           "id": "passat-hot-cars",
+          "nativeId": "pas_hotcars",
           "name": "Passat Hot Cars",
           "model": "Passat Hot Cars"
         }
@@ -1586,6 +1747,7 @@
       "cars": [
         {
           "id": "aston-martin-valkyrie",
+          "nativeId": "aston_martin_valkyrie",
           "name": "Aston Martin Valkyrie",
           "manufacturer": "Aston Martin",
           "model": "Valkyrie",
@@ -1600,6 +1762,7 @@
         },
         {
           "id": "brabham-bt62",
+          "nativeId": "brabham_bt62",
           "name": "Brabham BT62",
           "manufacturer": "Brabham",
           "model": "BT62",
@@ -1608,6 +1771,7 @@
         },
         {
           "id": "lamborghini-revuelto",
+          "nativeId": "lamborghini_revuelto",
           "name": "Lamborghini Revuelto",
           "manufacturer": "Lamborghini",
           "model": "Revuelto",
@@ -1616,6 +1780,7 @@
         },
         {
           "id": "lamborghini-veneno-roadster",
+          "nativeId": "lamborghini_veneno",
           "name": "Lamborghini Veneno Roadster",
           "manufacturer": "Lamborghini",
           "model": "Veneno Roadster",
@@ -1624,6 +1789,7 @@
         },
         {
           "id": "mclaren-senna",
+          "nativeId": "mclaren_senna",
           "name": "McLaren Senna",
           "manufacturer": "McLaren",
           "model": "Senna",
@@ -1640,6 +1806,7 @@
       "cars": [
         {
           "id": "kart-2-stroke-125cc-direct",
+          "nativeId": "kart_01",
           "name": "Kart 2-Stroke 125cc Direct",
           "model": "Kart 2-Stroke 125cc Direct"
         }
@@ -1653,6 +1820,7 @@
       "cars": [
         {
           "id": "kart-4-stroke-race",
+          "nativeId": "kart_gx390",
           "name": "Kart 4-Stroke Race",
           "model": "Kart 4-Stroke Race"
         }
@@ -1666,6 +1834,7 @@
       "cars": [
         {
           "id": "kart-4-stroke-rental",
+          "nativeId": "kart_gx390_rental",
           "name": "Kart 4-Stroke Rental",
           "model": "Kart 4-Stroke Rental"
         }
@@ -1679,6 +1848,7 @@
       "cars": [
         {
           "id": "kart-2-stroke-125cc-shifter",
+          "nativeId": "kart_shifter",
           "name": "Kart 2-Stroke 125cc Shifter",
           "model": "Kart 2-Stroke 125cc Shifter"
         }
@@ -1692,6 +1862,7 @@
       "cars": [
         {
           "id": "kart-cross",
+          "nativeId": "rally_kart",
           "name": "Kart Cross",
           "conditions": "DLC",
           "store": "https://store.steampowered.com/app/2518750/Automobilista_2__Adrenaline_Pack_Pt1/",
@@ -1707,6 +1878,7 @@
       "cars": [
         {
           "id": "alpine-a424",
+          "nativeId": "alpine_a424",
           "name": "Alpine A424",
           "manufacturer": "Alpine",
           "model": "A424",
@@ -1715,6 +1887,7 @@
         },
         {
           "id": "aston-martin-valkyrie-hypercar",
+          "nativeId": "aston_martin_valkyrie_lmh",
           "name": "Aston Martin Valkyrie Hypercar",
           "manufacturer": "Aston Martin",
           "model": "Valkyrie Hypercar",
@@ -1723,6 +1896,7 @@
         },
         {
           "id": "bmw-m-hybrid-v8",
+          "nativeId": "bmw_m_hybrid_v8",
           "name": "BMW M Hybrid V8",
           "manufacturer": "BMW",
           "model": "M Hybrid V8",
@@ -1731,6 +1905,7 @@
         },
         {
           "id": "cadillac-v-series-r",
+          "nativeId": "cadillac_v-series_r",
           "name": "Cadillac V-Series.R",
           "manufacturer": "Cadillac",
           "model": "V-Series.R",
@@ -1739,6 +1914,7 @@
         },
         {
           "id": "lamborghini-sc63",
+          "nativeId": "lamborghini_sc63",
           "name": "Lamborghini SC63",
           "manufacturer": "Lamborghini",
           "model": "SC63",
@@ -1747,6 +1923,7 @@
         },
         {
           "id": "porsche-963",
+          "nativeId": "porsche_963_gtp",
           "name": "Porsche 963",
           "manufacturer": "Porsche",
           "model": "963",
@@ -1763,18 +1940,21 @@
       "cars": [
         {
           "id": "audi-r8-lmp1",
+          "nativeId": "audi_r8_lmp",
           "name": "Audi R8 LMP1",
           "manufacturer": "Audi",
           "model": "R8 LMP1"
         },
         {
           "id": "courage-c60-hybrid",
+          "nativeId": "courage_c60",
           "name": "Courage C60 Hybrid",
           "manufacturer": "Courage",
           "model": "C60 Hybrid"
         },
         {
           "id": "dallara-sp1",
+          "nativeId": "dallara_sp1",
           "name": "Dallara SP1",
           "manufacturer": "Dallara",
           "model": "SP1"
@@ -1798,6 +1978,7 @@
         },
         {
           "id": "oreca-07",
+          "nativeId": "oreca_07",
           "name": "Oreca 07",
           "manufacturer": "Oreca",
           "model": "07",
@@ -1834,6 +2015,7 @@
       "cars": [
         {
           "id": "ligier-js-p217",
+          "nativeId": "ligier_js_p217",
           "name": "Ligier JS P217",
           "manufacturer": "Ligier",
           "model": "JS P217",
@@ -1859,12 +2041,14 @@
       "cars": [
         {
           "id": "mitsubishi-lancer-r",
+          "nativeId": "mitsubishi_lancerr",
           "name": "Mitsubishi Lancer R",
           "manufacturer": "Mitsubishi",
           "model": "Lancer R"
         },
         {
           "id": "mitsubishi-lancer-rs",
+          "nativeId": "mitsubishi_lancerrs",
           "name": "Mitsubishi Lancer RS",
           "manufacturer": "Mitsubishi",
           "model": "Lancer RS"
@@ -1895,6 +2079,7 @@
       "cars": [
         {
           "id": "mini-cooper-jcw",
+          "nativeId": "mini_cooper",
           "name": "MINI Cooper JCW",
           "manufacturer": "MINI",
           "model": "Cooper JCW"
@@ -1909,6 +2094,7 @@
       "cars": [
         {
           "id": "chevrolet-opala-old-stock-race",
+          "nativeId": "opala_oldstock",
           "name": "Chevrolet Opala Old Stock Race",
           "manufacturer": "Chevrolet",
           "model": "Opala Old Stock Race"
@@ -1923,6 +2109,7 @@
       "cars": [
         {
           "id": "chevrolet-opala-stock-cars-1979",
+          "nativeId": "opala_79",
           "name": "Chevrolet Opala Stock Cars 1979",
           "manufacturer": "Chevrolet",
           "model": "Opala Stock Cars 1979",
@@ -1938,6 +2125,7 @@
       "cars": [
         {
           "id": "chevrolet-opala-stock-cars-1986",
+          "nativeId": "opala_86",
           "name": "Chevrolet Opala Stock Cars 1986",
           "manufacturer": "Chevrolet",
           "model": "Opala Stock Cars 1986",
@@ -1960,24 +2148,28 @@
         },
         {
           "id": "metalmoro-ajr-chevrolet",
+          "nativeId": "metalmoro_ajr_chevy",
           "name": "MetalMoro AJR Chevrolet",
           "manufacturer": "MetalMoro",
           "model": "AJR Chevrolet"
         },
         {
           "id": "metalmoro-ajr-honda",
+          "nativeId": "metalmoro_ajr_honda",
           "name": "MetalMoro AJR Honda",
           "manufacturer": "MetalMoro",
           "model": "AJR Honda"
         },
         {
           "id": "metalmoro-ajr-judd",
+          "nativeId": "metalmoro_ajr_judd",
           "name": "MetalMoro AJR Judd",
           "manufacturer": "MetalMoro",
           "model": "AJR Judd"
         },
         {
           "id": "metalmoro-ajr-nissan",
+          "nativeId": "metalmoro_ajr_powertec",
           "name": "MetalMoro AJR Nissan",
           "manufacturer": "MetalMoro",
           "model": "AJR Nissan"
@@ -1999,6 +2191,7 @@
         },
         {
           "id": "ligier-js-p320",
+          "nativeId": "ligier_js_p320",
           "name": "Ligier JS P320",
           "manufacturer": "Ligier",
           "model": "JS P320"
@@ -2026,6 +2219,7 @@
         },
         {
           "id": "sigma-p1-g5",
+          "nativeId": "sigma_p1_g5",
           "name": "Sigma P1 G5",
           "manufacturer": "Sigma",
           "model": "P1 G5"
@@ -2040,12 +2234,14 @@
       "cars": [
         {
           "id": "metalmoro-mrx-duratec-turbo-p2",
+          "nativeId": "metalmoro_mrx_sharkfin",
           "name": "MetalMoro MRX Duratec Turbo P2",
           "manufacturer": "MetalMoro",
           "model": "MRX Duratec Turbo P2"
         },
         {
           "id": "sigma-p1",
+          "nativeId": "sigma_p1",
           "name": "Sigma P1",
           "manufacturer": "Sigma",
           "model": "P1"
@@ -2060,18 +2256,21 @@
       "cars": [
         {
           "id": "metalmoro-mrx-duratec-turbo-p3",
+          "nativeId": "metalmoro_mrx_p3",
           "name": "MetalMoro MRX Duratec Turbo P3",
           "manufacturer": "MetalMoro",
           "model": "MRX Duratec Turbo P3"
         },
         {
           "id": "metalmoro-mrx-honda-p3",
+          "nativeId": "metalmoro_mrx_honda",
           "name": "MetalMoro MRX Honda P3",
           "manufacturer": "MetalMoro",
           "model": "MRX Honda P3"
         },
         {
           "id": "roco-001",
+          "nativeId": "roco",
           "name": "Roco 001",
           "manufacturer": "Roco",
           "model": "001"
@@ -2086,12 +2285,14 @@
       "cars": [
         {
           "id": "mcr-s2000",
+          "nativeId": "mcr2000",
           "name": "MCR S2000",
           "manufacturer": "MCR",
           "model": "S2000"
         },
         {
           "id": "metalmoro-mrx-duratec-p4",
+          "nativeId": "metalmoro_mrx",
           "name": "MetalMoro MRX Duratec P4",
           "manufacturer": "MetalMoro",
           "model": "MRX Duratec P4"
@@ -2106,12 +2307,14 @@
       "cars": [
         {
           "id": "porsche-911-gt3-cup-3-8",
+          "nativeId": "porsche_991_gt3",
           "name": "Porsche 911 GT3 Cup 3.8",
           "manufacturer": "Porsche",
           "model": "911 GT3 Cup 3.8"
         },
         {
           "id": "porsche-911-gt3-cup-4-0",
+          "nativeId": "porsche_991_gt3_2",
           "name": "Porsche 911 GT3 Cup 4.0",
           "manufacturer": "Porsche",
           "model": "911 GT3 Cup 4.0"
@@ -2140,6 +2343,7 @@
       "cars": [
         {
           "id": "citroen-ds3-rx",
+          "nativeId": "citroen_ds3_rx",
           "name": "Citroen DS3 RX",
           "manufacturer": "Citroen",
           "model": "DS3 RX",
@@ -2148,6 +2352,7 @@
         },
         {
           "id": "mini-countryman-r60-rx",
+          "nativeId": "mini_rx",
           "name": "MINI Countryman R60 RX",
           "manufacturer": "MINI",
           "model": "Countryman R60 RX",
@@ -2156,6 +2361,7 @@
         },
         {
           "id": "mitsubishi-lancer-evo10-rx",
+          "nativeId": "mitsubishi_lancer_rc",
           "name": "Mitsubishi Lancer Evo10 RX",
           "manufacturer": "Mitsubishi",
           "model": "Lancer Evo10 RX",
@@ -2164,6 +2370,7 @@
         },
         {
           "id": "volkswagen-polo-rx",
+          "nativeId": "vw_polo_rx",
           "name": "Volkswagen Polo RX",
           "manufacturer": "Volkswagen",
           "model": "Polo RX",
@@ -2180,6 +2387,7 @@
       "cars": [
         {
           "id": "super-trophy-trucks",
+          "nativeId": "super_trophy_truck",
           "name": "Super Trophy Trucks",
           "conditions": "DLC",
           "store": "https://store.steampowered.com/app/2518760/Automobilista_2__Adrenaline_Pack_Pt2/",
@@ -2189,12 +2397,14 @@
     },
     {
       "id": "sprint-race",
+          "nativeId": "sprintrace",
       "name": "Sprint Race",
       "family": "Tourisme et coupes",
       "source": "https://automobilista.gg/classes/sprint-race",
       "cars": [
         {
           "id": "sprint-race",
+          "nativeId": "sprintrace",
           "name": "Sprint Race",
           "model": "Sprint Race"
         }
@@ -2208,6 +2418,7 @@
       "cars": [
         {
           "id": "chevrolet-omega-stock-car-1999",
+          "nativeId": "stock_omega",
           "name": "Chevrolet Omega Stock Car 1999",
           "manufacturer": "Chevrolet",
           "model": "Omega Stock Car 1999",
@@ -2223,6 +2434,7 @@
       "cars": [
         {
           "id": "chevrolet-cruze-stock-car-2019",
+          "nativeId": "stock_cruze",
           "name": "Chevrolet Cruze Stock Car 2019",
           "manufacturer": "Chevrolet",
           "model": "Cruze Stock Car 2019",
@@ -2238,6 +2450,7 @@
       "cars": [
         {
           "id": "chevrolet-cruze-stock-car-2020",
+          "nativeId": "stock_cruze_20",
           "name": "Chevrolet Cruze Stock Car 2020",
           "manufacturer": "Chevrolet",
           "model": "Cruze Stock Car 2020",
@@ -2245,6 +2458,7 @@
         },
         {
           "id": "toyota-corolla-stock-car-2020",
+          "nativeId": "stock_corolla",
           "name": "Toyota Corolla Stock Car 2020",
           "manufacturer": "Toyota",
           "model": "Corolla Stock Car 2020",
@@ -2260,6 +2474,7 @@
       "cars": [
         {
           "id": "chevrolet-cruze-stock-car-2021",
+          "nativeId": "stock_cruze_21",
           "name": "Chevrolet Cruze Stock Car 2021",
           "manufacturer": "Chevrolet",
           "model": "Cruze Stock Car 2021",
@@ -2267,6 +2482,7 @@
         },
         {
           "id": "toyota-corolla-stock-car-2021",
+          "nativeId": "stock_corolla_21",
           "name": "Toyota Corolla Stock Car 2021",
           "manufacturer": "Toyota",
           "model": "Corolla Stock Car 2021",
@@ -2282,6 +2498,7 @@
       "cars": [
         {
           "id": "chevrolet-cruze-stock-car-2022",
+          "nativeId": "stock_cruze_22",
           "name": "Chevrolet Cruze Stock Car 2022",
           "manufacturer": "Chevrolet",
           "model": "Cruze Stock Car 2022",
@@ -2289,6 +2506,7 @@
         },
         {
           "id": "toyota-corolla-stock-car-2022",
+          "nativeId": "stock_corolla_22",
           "name": "Toyota Corolla Stock Car 2022",
           "manufacturer": "Toyota",
           "model": "Corolla Stock Car 2022",
@@ -2304,6 +2522,7 @@
       "cars": [
         {
           "id": "chevrolet-cruze-stock-car-2023",
+          "nativeId": "stock_cruze_23",
           "name": "Chevrolet Cruze Stock Car 2023",
           "manufacturer": "Chevrolet",
           "model": "Cruze Stock Car 2023",
@@ -2311,6 +2530,7 @@
         },
         {
           "id": "toyota-corolla-stock-car-2023",
+          "nativeId": "stock_corolla_23",
           "name": "Toyota Corolla Stock Car 2023",
           "manufacturer": "Toyota",
           "model": "Corolla Stock Car 2023",
@@ -2326,6 +2546,7 @@
       "cars": [
         {
           "id": "chevrolet-cruze-stock-car-2024",
+          "nativeId": "stock_cruze_24",
           "name": "Chevrolet Cruze Stock Car 2024",
           "manufacturer": "Chevrolet",
           "model": "Cruze Stock Car 2024",
@@ -2333,6 +2554,7 @@
         },
         {
           "id": "toyota-corolla-stock-car-2024",
+          "nativeId": "stock_corolla_24",
           "name": "Toyota Corolla Stock Car 2024",
           "manufacturer": "Toyota",
           "model": "Corolla Stock Car 2024",
@@ -2348,6 +2570,7 @@
       "cars": [
         {
           "id": "stock-usa-gen1",
+          "nativeId": "stock_usa_g1",
           "name": "Stock USA Gen1",
           "generation": "Gen1",
           "conditions": "DLC",
@@ -2356,6 +2579,7 @@
         },
         {
           "id": "stock-usa-gen2",
+          "nativeId": "stock_usa_g2",
           "name": "Stock USA Gen2",
           "generation": "Gen2",
           "conditions": "DLC",
@@ -2364,6 +2588,7 @@
         },
         {
           "id": "stock-usa-gen3",
+          "nativeId": "stock_usa_g3",
           "name": "Stock USA Gen3",
           "generation": "Gen3",
           "conditions": "DLC",
@@ -2372,6 +2597,7 @@
         },
         {
           "id": "stock-usa-gen3-lm",
+          "nativeId": "stock_usa_g3_lm",
           "name": "Stock USA Gen3 LM",
           "generation": "Gen3",
           "conditions": "DLC",
@@ -2388,6 +2614,7 @@
       "cars": [
         {
           "id": "chevrolet-camaro-ss",
+          "nativeId": "camaro_ss",
           "name": "Chevrolet Camaro SS",
           "manufacturer": "Chevrolet",
           "model": "Camaro SS"
@@ -2402,6 +2629,7 @@
       "cars": [
         {
           "id": "lamborghini-huracan-super-trofeo-evo2",
+          "nativeId": "lamborghini_huracan_supertrofeo_evo2",
           "name": "Lamborghini Huracan Super Trofeo EVO2",
           "manufacturer": "Lamborghini",
           "model": "Huracan Super Trofeo EVO2",
@@ -2419,6 +2647,7 @@
       "cars": [
         {
           "id": "lamborghini-diablo-sv-r",
+          "nativeId": "lamborghini_diablo_svr",
           "name": "Lamborghini Diablo SV-R",
           "manufacturer": "Lamborghini",
           "model": "Diablo SV-R",
@@ -2429,12 +2658,14 @@
     },
     {
       "id": "super-v8",
+          "nativeId": "super_v8",
       "name": "Super V8",
       "family": "Stock-car",
       "source": "https://automobilista.gg/classes/super-v8",
       "cars": [
         {
           "id": "super-v8",
+          "nativeId": "super_v8",
           "name": "Super V8",
           "model": "Super V8"
         }
@@ -2448,6 +2679,7 @@
       "cars": [
         {
           "id": "audi-r8-v10-gt",
+          "nativeId": "audi_r8_v10_gt",
           "name": "Audi R8 V10 GT",
           "manufacturer": "Audi",
           "model": "R8 V10 GT",
@@ -2464,6 +2696,7 @@
         },
         {
           "id": "dodge-viper-acr",
+          "nativeId": "dodge_viper_acr",
           "name": "Dodge Viper ACR",
           "conditions": "DLC",
           "store": "https://store.steampowered.com/app/4256590/Automobilista_2__Supercars_Pack_Pt2/",
@@ -2472,6 +2705,7 @@
         },
         {
           "id": "maserati-gt2-stradale",
+          "nativeId": "maserati_gt2_stradale",
           "name": "Maserati GT2 Stradale",
           "manufacturer": "Maserati",
           "model": "GT2 Stradale",
@@ -2480,12 +2714,14 @@
         },
         {
           "id": "mclaren-f1-lm",
+          "nativeId": "mclaren_f1_lm",
           "name": "McLaren F1 LM",
           "manufacturer": "McLaren",
           "model": "F1 LM"
         },
         {
           "id": "ultima-gtr",
+          "nativeId": "ultima",
           "name": "Ultima GTR",
           "manufacturer": "Ultima",
           "model": "GTR"
@@ -2500,6 +2736,7 @@
       "cars": [
         {
           "id": "superkart-250cc",
+          "nativeId": "superkart",
           "name": "Superkart 250cc",
           "model": "Superkart 250cc"
         }
@@ -2513,30 +2750,35 @@
       "cars": [
         {
           "id": "mercedes-benz-clk-lm",
+          "nativeId": "mercedes_clk-lm",
           "name": "Mercedes-Benz CLK LM",
           "manufacturer": "Mercedes-Benz",
           "model": "CLK LM"
         },
         {
           "id": "volkswagen-polo",
+          "nativeId": "vw_polo",
           "name": "Volkswagen Polo",
           "manufacturer": "Volkswagen",
           "model": "Polo"
         },
         {
           "id": "volkswagen-polo-gts",
+          "nativeId": "vw_polo_gts",
           "name": "Volkswagen Polo GTS",
           "manufacturer": "Volkswagen",
           "model": "Polo GTS"
         },
         {
           "id": "volkswagen-virtus",
+          "nativeId": "vw_virtus",
           "name": "Volkswagen Virtus",
           "manufacturer": "Volkswagen",
           "model": "Virtus"
         },
         {
           "id": "volkswagen-virtus-gts",
+          "nativeId": "vw_virtus_gts",
           "name": "Volkswagen Virtus GTS",
           "manufacturer": "Volkswagen",
           "model": "Virtus GTS"
@@ -2551,6 +2793,7 @@
       "cars": [
         {
           "id": "bmw-2002-turbo",
+          "nativeId": "bmw_2002_turbo",
           "name": "BMW 2002 Turbo",
           "manufacturer": "BMW",
           "model": "2002 Turbo",
@@ -2572,12 +2815,14 @@
       "cars": [
         {
           "id": "lotus-23",
+          "nativeId": "lotus_23",
           "name": "Lotus 23",
           "manufacturer": "Lotus",
           "model": "23"
         },
         {
           "id": "mini-cooper-s-1965",
+          "nativeId": "mini_coopers_1965",
           "name": "MINI Cooper S 1965",
           "manufacturer": "MINI",
           "model": "Cooper S 1965",
@@ -2585,6 +2830,7 @@
         },
         {
           "id": "metalmoro-ajr-honda",
+          "nativeId": "metalmoro_ajr_honda",
           "name": "MetalMoro AJR Honda",
           "manufacturer": "MetalMoro",
           "model": "AJR Honda"

@@ -200,7 +200,7 @@ public partial class MainWindow
                     var label=GraphicOperation.Labels[n];
                     var button=WorkshopButton(label,()=>{
                         selectedOperation=stack.Items.Length;
-                        Store(stack with {Items=[..stack.Items,new(kind)]});
+                        Store(stack with {Items=[..stack.Items,new(kind,ObjectFrame:kind==GraphicKind.Perspective)]});
                     });
                     button.Height=preview==null?66:54;button.Margin=new Thickness(3);
                     button.Padding=new Thickness(3,2);
@@ -488,6 +488,24 @@ public partial class MainWindow
                     Action refresh=()=>{};
                     x.ValueChanged+=(_,_)=>{if(point.SelectedIndex>=0)grid[2*indices[point.SelectedIndex]]=(int)(x.Value??0);refresh();};
                     y.ValueChanged+=(_,_)=>{if(point.SelectedIndex>=0)grid[2*indices[point.SelectedIndex]+1]=(int)(y.Value??0);refresh();};
+                    if(op.Kind==GraphicKind.Perspective)
+                    {
+                        void Taper(int horizontal,int vertical)
+                        {
+                            foreach(int i in indices)
+                            {
+                                int sign=(i%3==0?-1:1)*(i<3?-1:1);
+                                grid[2*i]=sign*vertical;
+                                grid[2*i+1]=sign*horizontal;
+                            }
+                            int offset=2*indices[point.SelectedIndex];
+                            x.Value=grid[offset];y.Value=grid[offset+1];refresh();RefreshDraft();
+                        }
+                        editor.Children.Add(Row9(B9("Vers le haut",()=>Taper(0,32)),B9("Vers le bas",()=>Taper(0,-32)),
+                            B9("Vers la gauche",()=>Taper(32,0)),B9("Vers la droite",()=>Taper(-32,0))));
+                        editor.Children.Add(Row9(B9("Recentrer ce coin",()=>{x.Value=0;y.Value=0;}),
+                            B9("Recentrer les quatre coins",()=>Taper(0,0))));
+                    }
                     double Origin(int n)=>44+76*n;
                     AddBoard(GraphicHandles(indices,i=>new(Origin(i%3)+grid[i*2]*.27,Origin(i/3)+grid[i*2+1]*.27),
                         (i,u,v)=>{
@@ -516,13 +534,13 @@ public partial class MainWindow
                 }
                 if(preview!=null)
                 {
-                    var resetEffect=EffectIcon("reset","Réinitialiser cet effet",()=>Update(new(op.Kind,Enabled:op.Enabled)));
+                    var resetEffect=EffectIcon("reset","Réinitialiser cet effet",()=>Update(new(op.Kind,Enabled:op.Enabled,ObjectFrame:op.ObjectFrame)));
                     body.Children.Add(EffectLine(new TextBlock{Text=op.Title,FontWeight=Avalonia.Media.FontWeight.SemiBold,
                         VerticalAlignment=VerticalAlignment.Center},resetEffect));
                     body.Children.Add(editor);
                     continue;
                 }
-                var reset=WorkshopButton("Réinitialiser",()=>Update(new(op.Kind)));
+                var reset=WorkshopButton("Réinitialiser",()=>Update(new(op.Kind,ObjectFrame:op.ObjectFrame)));
                 editor.Children.Add(LiveryRow(WorkshopButton("Appliquer",()=>Update(Draft())),reset));
                 body.Children.Add(new Expander{Header="Modifier · "+op.Title,Content=editor,IsExpanded=index==stack.Items.Length-1});
             }

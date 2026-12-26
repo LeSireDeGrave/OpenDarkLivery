@@ -1,5 +1,18 @@
 [
   {
+    "id": "porsche_991_gt3",
+    "catalogId": "porsche-911-gt3-cup-3-8",
+    "name": "Porsche 911 GT3 Cup 3.8",
+    "template": "AMS2_porsche991_gt3_cup1_template",
+    "officialPsdHash": "B646D3E74FB7228A96223AE80B0793A4BF5BCB911BD144B35BA00807D9505427",
+    "bodyWidth": 4096,
+    "bodyHeight": 4096,
+    "guideWidth": 4096,
+    "guideHeight": 6144,
+    "officialGuideScene": 2,
+    "package": "https://downloads.game-automobilista2.com/AMS2/templates/AMS2_porsche991_gt3_cup1_template.rar"
+  },
+  {
     "id": "porsche_963_gtp",
     "catalogId": "porsche-963",
     "name": "Porsche 963",

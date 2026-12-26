@@ -137,7 +137,7 @@
           </StackPanel>
         </Expander>
       </Grid>
-      <Grid x:Name="FullObjectBrowser" Grid.Row="1" RowDefinitions="Auto,Auto,Auto,*,Auto">
+      <Grid x:Name="FullObjectBrowser" Grid.Row="1" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
         <Grid ColumnDefinitions="*,Auto" Margin="4,0,0,3">
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <views:OpenDarkIcon Key="layers" Width="16" Height="16" />
@@ -314,6 +314,7 @@
             <Button Classes="layer-action" AutomationProperties.Name="Supprimer le calque sélectionné" ToolTip.Tip="Supprimer le calque sélectionné" Click="OnDeleteLayerClick" x:Name="DeleteLayerButton"><views:OpenDarkIcon Key="trash" /></Button>
           </UniformGrid>
         </Border>
+            <Button x:Name="StudioBodyButton" Grid.Row="5" IsVisible="False" HorizontalAlignment="Stretch" Content="Livrée d’origine…" />
             <Border x:Name="MergeLayersFooter" Grid.Row="4" Background="Transparent" IsVisible="False">
                 <Button x:Name="MergeLayersButton" Classes="layer-action" AutomationProperties.Name="Fusionner les calques sélectionnés"
                         ToolTip.Tip="Fusionner les calques sélectionnés">

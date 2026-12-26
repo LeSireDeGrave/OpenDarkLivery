@@ -198,6 +198,9 @@ public partial class MainWindow
         var repairResources = LiveryButton("Vérifier le gabarit et les ressources…", () => dialog.Close("resources"));
         repairResources.IsVisible = false;
         body.Children.Add(repairResources);
+        var repairBc3Mask = LiveryButton("Vérifier les zones de peinture BC3…", () => dialog.Close("bc3-mask"));
+        repairBc3Mask.IsVisible = profile is Automobilista2Profile;
+        body.Children.Add(repairBc3Mask);
         var installSummary = LiveryLabel("");
         installSummary.IsVisible = intent == LiveryDeliveryIntent.Install;
         body.Children.Add(installSummary);
@@ -591,6 +594,14 @@ public partial class MainWindow
             var action = await dialog.ShowDialog<string?>(this);
             if (action != null && !ReferenceEquals(document.Livery, project)) return;
             var selectedVariant = SelectedLiveryVariant(project, variant)?.Name;
+            if (action == "bc3-mask")
+            {
+                if (await ConfirmAms2Bc3Mask(document, this) && ReferenceEquals(DeliveryDocument, document))
+                    await OpenLiveryDeliveryCore(intent, manualAms2: manualAms2,
+                        progress: new Ams2InstallProgress(Root: inlineAms2Root, Slot: deliveryProject.Ams2Slot,
+                            Observation: deliveryProject.Ams2ObservedSlot, Variant: selectedVariant));
+                return;
+            }
             if (action == "resources")
             {
                 await EditLiveryMaterialsAsync();
@@ -1359,11 +1370,11 @@ public partial class MainWindow
         return errors;
     }
 
-    private sealed record Bc3Export(string Directory, int Slot, Ams2Overrides.BodySource Source, LiveryDds.Bc3Patch Patch)
+    private sealed record Bc3Export(string Directory, int Slot, Ams2Overrides.BodySource Source, LiveryDds.Bc3Patch Patch, Ams2Vehicle Car)
     {
         internal void Verify(string directory)
         {
-            var current = Ams2Overrides.ReadBodySource(directory, Slot, Ams2Vehicle.McLaren);
+            var current = Ams2Overrides.ReadBodySource(directory, Slot, Car);
             if (!string.Equals(current.RelativePath, Source.RelativePath, StringComparison.OrdinalIgnoreCase)
                 || !Source.Bytes.AsSpan().SequenceEqual(current.Bytes))
                 throw new InvalidDataException("Le BODY de référence du slot a changé depuis le préflight.");
@@ -1386,10 +1397,14 @@ public partial class MainWindow
         {
             if ((selectedRoot ?? _ams2Root ?? ams2.DetectRoot()) is { } regularRoot)
             {
-                try { Ams2Overrides.RefuseBc1OverBc3(Automobilista2Profile.OverrideDirectory(regularRoot, car), slot, car); }
+                try
+                {
+                    if (!Ams2Overrides.UsesBc3(Automobilista2Profile.OverrideDirectory(regularRoot, car), slot, car))
+                        return PrepareLiveryPaint(document, project, profile, variant, out paint, out regions);
+                }
                 catch (Exception error) { regions = null; return [error.Message]; }
             }
-            return PrepareLiveryPaint(document, project, profile, variant, out paint, out regions);
+            else return PrepareLiveryPaint(document, project, profile, variant, out paint, out regions);
         }
 
         var errors = CheckLivery(document, project, profile, out regions, out _, variant);
@@ -1404,11 +1419,19 @@ public partial class MainWindow
                 throw new InvalidDataException($"Le slot {slot} n’est pas vérifié pour la {car.Name}.");
             var directory = ams2.Destination(root, project);
             var source = Ams2Overrides.ReadBodySource(directory, slot, car);
-            var mask = (project.Paint?.Origin != "Free" ? BasePaint.Pixels(document, project) : null)
-                ?? throw new InvalidDataException("Appliquez une peinture avec un masque confirmé avant l’export BC3 pour ce slot.");
-            var (width, height) = ams2.OutputSize(project);
+            var mask = BasePaint.Bc3Mask(document, project, _workshopCatalog.Find(WorkshopCatalog.Resolve(project.Game, project.VehicleClass, project.Vehicle)))
+                ?? throw new InvalidDataException("Confirmez les zones de peinture dans l’assistant pour conserver le BODY BC3 de ce slot.");
+            var native = LiveryDds.ReadBc3(source.Bytes)[0];
+            var (width, height) = (native.Width, native.Height);
             var artwork = CaptureLiveryPaint(document, project, null, width, height, variant, preserveAlpha: true, applyUvPadding: false);
-            bc3 = new(directory, slot, source, LiveryDds.PatchBc3(source.Bytes, mask, artwork));
+            if (project.UvPadding > 0)
+            {
+                var coverage = new byte[width * height];
+                for (var i = 0; i < coverage.Length; i++) coverage[i] = artwork[i * 4 + 3];
+                var protection = LiveryTextures.TechnicalImage(document, project.ProtectedLayer, project.ProtectedHash);
+                new RasterUvCoverage(width, height, coverage, null).Pad(artwork, project.UvPadding, protection);
+            }
+            bc3 = new(directory, slot, source, LiveryDds.PatchBc3(source.Bytes, mask, artwork), car);
             paint = [];
         }
         catch (Exception error) { errors.Add(error.Message); }

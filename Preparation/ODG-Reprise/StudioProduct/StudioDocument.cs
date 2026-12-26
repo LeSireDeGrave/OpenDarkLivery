@@ -43,9 +43,10 @@ internal sealed class StudioProfile
             timing?.Mark("meshAtlasVerified");
             if(Personal.Atlas is not {Revision:2})
                 PersonalModel.Analyse(Personal.Mesh,PersonalModel.Folder(key),Personal.Atlas?.Index??-999,cancellation);
+            Personal.Classify();
             var atlas=Personal.Atlas!;
             CustomBase=File.Exists(Personal.Data("custom-base"));
-            LockedSurface=atlas.Current.Protected&&!File.Exists(Personal.Data("editable"));
+            LockedSurface=(atlas.Current.Protected||!atlas.Slots.Any(s=>s.Uv&&!s.Protected&&s.Category=="Carrosserie"))&&!File.Exists(Personal.Data("editable"));
             ImagePixels LoadPersonal(string file)=>LiveryTextures.ReadPng(File.ReadAllBytes(Personal.Data(file)),8192);
             ImagePixels? template=atlas.Ready?LoadPersonal("uv.png"):null;
             if(Personal.Template is string path){
@@ -132,8 +133,18 @@ internal sealed class StudioProfile
     internal ImageShape? Original(Document doc) => doc.Layers.SelectMany(layer => layer.Shapes)
         .OfType<ImageShape>().FirstOrDefault(image => image.AvailablePixels?.ContentKey == BaseHash);
 
-    internal Document Create()
+    internal ILayer? BodyLayer(Document doc)
     {
+        if(doc.Livery?.Model?.Islands?.BodyLayer is Guid id)return doc.Layers.FirstOrDefault(l=>l.Id==id);
+        var original=Original(doc);
+        return original==null?null:doc.Layers.FirstOrDefault(l=>l.Shapes.Contains(original));
+    }
+    internal bool ShowSource(Document doc)=>Personal!=null&&!CustomBase&&BodyLayer(doc) is {IsVisible:true} layer
+        && layer.Shapes.OfType<ImageShape>().Any(s=>s.IsVisible&&s.AvailablePixels?.ContentKey==BaseHash);
+
+    internal Document Create(ModelTarget? destination=null)
+    {
+        destination ??= Personal?.Recover(null);
         var doc=new Document{Title=Label+" · Studio 3D"};
         doc.PageBounds=new ShapeBounds(0,0,Base.WidthMm,Base.HeightMm);
         doc.ActiveLayer.Name="Décoration";
@@ -147,8 +158,9 @@ internal sealed class StudioProfile
         doc.Layers.Move(doc.Layers.IndexOf(paint),0);
         var guide=ImageLayer("Guide UV",Guide,Personal!=null);
         var guard=ImageLayer("Zones protégées",Guard,false);
-        doc.Livery=new("studio3d",Key,entryGame,Label,Size,Height,guide.Id,null,guard.Id,false,[],
-            new LiveryModel(Mesh,Sha,Personal==null,0,Islands:Personal==null?null:new IslandSettings(Guid.NewGuid())),[],Guide.ContentKey,null,Guard.ContentKey);
+        doc.Livery=new("studio3d",Key,destination?.Binding?.Category??entryGame,Label,Size,Height,guide.Id,null,guard.Id,false,[],
+            new LiveryModel(Mesh,Sha,Personal==null,Personal?.Atlas?.Current.Channel??0,Islands:Personal==null?null:
+                new IslandSettings(Guid.NewGuid(),BodyLayer:paint.Id,Destination:destination==null?null:Personal.Context(destination))),[],Guide.ContentKey,null,Guard.ContentKey);
         doc.Livery.Validate();
         ShapeEditPolicy.LockInitialArtwork(doc);
         return doc;
@@ -207,7 +219,7 @@ public partial class MainWindow
         var links=doc.CaptureLinks()??[];
         var sources=links.SelectMany(x=>new[]{x.Source}.Concat(x.Limits?.Include??[]).Concat(x.Limits?.Exclude??[])).ToHashSet();
         if(!export&&_studio007?.Doc==doc&&_studio007.SeamHidden is {} hidden)sources.UnionWith(hidden);
-        if (car.Personal != null && !car.CustomBase && !export && !LayerComposition.RequiresComposition(p) &&
+        if (car.ShowSource(doc) && !export && !LayerComposition.RequiresComposition(p) &&
             car.Original(doc) is { } original && original.DocumentTransform.IsIdentity &&
             original.RotationDegrees == 0 && original.Clip == null && original.GetWorldBounds().Equals(doc.PageBounds))
             sources.Add(original.Id);
@@ -218,10 +230,10 @@ public partial class MainWindow
     {
         var p=doc.Livery!;
         var rgba=StudioScene(doc,car,export).ReadTextureBytes(p.Width,p.Height,new PixelRect(0,0,p.Width,p.Height));
-        return FinishStudioPixels(p,car,export,rgba);
+        return FinishStudioPixels(doc,p,car,export,rgba);
     }
 
-    private static byte[] FinishStudioPixels(LiveryProject p, StudioProfile car,bool export,byte[] rgba)
+    private static byte[] FinishStudioPixels(Document doc,LiveryProject p, StudioProfile car,bool export,byte[] rgba)
     {
         var pixels = car.Personal != null ? rgba : LiveryTextures.Composite(
             ImagePixels.TakeRgba(p.Width,p.Height,rgba,96,96,ImageDpiOrigin.Fallback,ImageDpiOrigin.Fallback,ImageOrientation.Normal),
@@ -229,7 +241,9 @@ public partial class MainWindow
         car.Protect(pixels);
         if(car.Personal!=null){
             var clip=car.Islands?.Mask(p.Model?.Islands);
-            var original=export||car.CustomBase?car.Base.CopyRgba():null;
+            var body=car.BodyLayer(doc);
+            var original=body!=null&&(export?body.IsVisibleForExport:body.IsVisible)&&(export||!car.ShowSource(doc))
+                ?body.Shapes.OfType<ImageShape>().FirstOrDefault(s=>s.IsVisible)?.AvailablePixels?.CopyRgba():null;
             for(int i=0;i<pixels.Length;i+=4)
                 if(clip!=null&&clip[i/4]==0 || car.Protection.Length==pixels.Length&&car.Protection[i]==0){
                     if(original?.Length==pixels.Length)Buffer.BlockCopy(original,i,pixels,i,4);

@@ -30,6 +30,42 @@ internal sealed class RasterUvCoverage(int width, int height, byte[] coverage, L
         return (byte)(rgba[offset + 3] * contrast / 255);
     }
 
+    internal static bool GuideName(string name) =>
+        new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant() is
+            "wireframe" or "wire" or "bodyuv" or "uv" or "uvw" or "uvmap" or "uvguide" or "guideuv"
+            or "uvlayout" or "uvwireframe" or "uvmesh" or "uvtemplate";
+
+    internal static bool AnonymousLayer(string name) =>
+        name.TrimEnd(" 0123456789_-".ToCharArray()).ToLowerInvariant() is "layer" or "calque" or "";
+
+    internal static bool UsableGuide(ImagePixels pixels, bool requireWire = false)
+    {
+        var rgba = pixels.Rgba;
+        var w = pixels.Width;
+        var h = pixels.Height;
+        var matte = GuideHasOpaqueMatte(rgba, w, h);
+        int marks = 0, edges = 0, minX = w, maxX = 0, minY = h, maxY = 0;
+        for (int y = 0, i = 0; y < h; y++)
+        {
+            bool previous = false;
+            for (int x = 0; x < w; x++, i += 4)
+            {
+                bool ink = GuideInk(rgba, i, matte) > 10;
+                if (ink && ++marks > 1 && !requireWire && marks < i / 4 + 1) return true;
+                if (ink && requireWire)
+                {
+                    minX = Math.Min(x, minX); maxX = Math.Max(x, maxX);
+                    minY = Math.Min(y, minY); maxY = Math.Max(y, maxY);
+                }
+                if (x != 0 && ink != previous) edges++;
+                previous = ink;
+            }
+        }
+        if (!requireWire) return marks > 1 && marks < w * h;
+        return marks > w * h * .002 && marks < w * h * .42 && edges > marks * .25
+            && maxX - minX > w * .55 && maxY - minY > h * .55;
+    }
+
     internal static byte[] WireInk(ImagePixels guide)
     {
         var rgba = guide.Rgba;

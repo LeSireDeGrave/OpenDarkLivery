@@ -288,6 +288,7 @@ public partial class MainWindow
                     + AceEvoGarage.CompatibilityLabel(choice.Car.Status)
                     + (maps != null ? "\n" + string.Join(", ", maps.Keys) : "");
                 page.Details(LiveryLabel(details));
+            content.Children.Add(DeliveryDestination(details.Split('\n')[0]));
                 manualInfo.Text = details;
             }
         }
@@ -375,6 +376,9 @@ public partial class MainWindow
                     choice.Check(root);
                     return AceEvoDelivery.Install(root, title, expected, target, files);
                 });
+                timer.Stop();
+                await page.CompleteInstallation(expected.Destination, () =>
+                {
                 var result = expected.Destination + (backup == null ? "" : "\nSauvegarde · " + backup);
                 var savedChoice = document != null && project != null ? SaveGuidedChoice(document, project, new(root, Variant()?.Name ?? "", target)) : "";
                 if (document != null && project != null && Variant() == null && project.AceEvo != target)
@@ -383,11 +387,13 @@ public partial class MainWindow
                     project = document.Livery;
                     key = Key();
                 }
-                page.RememberName(this,document,displayName);
+                var nameWarning = Ams2Page.RememberInstallation(() => page.RememberName(this,document,displayName));
                 project = document?.Livery ?? project;
                 key = Key();
-                var warning = document != null && project != null ? RecordGuideInstall(document, project, key, result) : "";
+                var warning = nameWarning + (document != null && project != null ? RecordGuideInstall(document, project, key, result) : "");
                 Finish(choice, "Fichiers installés", result, warning + savedChoice, backup != null, thumbnail, source);
+                return Task.CompletedTask;
+                });
             });
         }
 
@@ -446,6 +452,7 @@ public partial class MainWindow
             next.Content = "Voir ma voiture dans EVO";
             page.Vehicle.Text += "  ·  " + Label(choice);
             page.Details(LiveryLabel(details));
+            content.Children.Add(DeliveryDestination(details.Split('\n')[0]));
             content.Children.Add(Ams2Page.Line("ok", WorkshopHeading(title, 18)));
             content.Children.Add(Ams2Page.Line("car", LiveryLabel($"{Label(choice)} · {Identifier(choice)}\n"
                 + Path.GetFileName(choice.Snapshot.Destination)), Preview(thumbnail)));

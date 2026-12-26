@@ -109,13 +109,14 @@ public partial class MainWindow
             _referenceLightInk = lightInk;
             _referencePanelGuide = panelGuide;
         }
-        var view = _uvOverlayVisual ??= new Image { Name = "UvContours", IsHitTestVisible = false, Stretch = Stretch.Fill };
+        var view = _uvOverlayVisual ??= new Image { Name = "UvContours", ZIndex = 1, IsHitTestVisible = false, Stretch = Stretch.Fill };
         #if ODL_STUDIO_PRODUCT
         if(_studio007?.Car.Islands!=null)
             view.Source=_uvReference??=new Bitmap(new System.IO.MemoryStream(LiveryTextures.EncodePng(pixels.Width,pixels.Height,pixels.CopyRgba())));
         else
 #endif
         view.Source = _uvReference ??= BuildUvReference(pixels, lightInk, panelGuide);
+        RenderOptions.SetBitmapInterpolationMode(view, BitmapInterpolationMode.HighQuality);
         view.Opacity = _uvReferenceOpacity;
         var page = document.PageBounds;
         view.Width = page.Width;
@@ -135,13 +136,14 @@ public partial class MainWindow
         }
         var output = new byte[rgba.Length];
         var matte = RasterUvCoverage.GuideHasOpaqueMatte(rgba, pixels.Width, pixels.Height);
-        var (red, green, blue) = lightInk ? (233, 233, 233) : (30, 82, 110);
+        var (red, green, blue) = lightInk ? (80, 235, 255) : (0, 54, 114);
         for (var i = 0; i < rgba.Length; i += 4)
         {
             output[i] = (byte)red;
             output[i + 1] = (byte)green;
             output[i + 2] = (byte)blue;
-            output[i + 3] = RasterUvCoverage.GuideInk(rgba, i, matte);
+            var ink = RasterUvCoverage.GuideInk(rgba, i, matte);
+            output[i + 3] = (byte)Math.Min(255, ink * 2);
         }
         using var stream = new MemoryStream(LiveryTextures.EncodePng(pixels.Width, pixels.Height, output));
         return new Bitmap(stream);

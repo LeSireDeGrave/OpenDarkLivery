@@ -11,6 +11,8 @@ internal enum ArtworkKind { Solid, Linear, Radial }
 internal record PaintStop(double Offset, string Color);
 internal sealed record LayerFill(ArtworkKind Kind, PaintStop[] Stops, double Angle = 0)
 {
+    internal static LayerFill Solid(string color) => new(ArtworkKind.Solid, [new(0, color), new(1, color)]);
+
     internal void Validate()
     {
         if (!Enum.IsDefined(Kind) || !double.IsFinite(Angle) || Stops is not { Length: >= 2 and <= 256 }

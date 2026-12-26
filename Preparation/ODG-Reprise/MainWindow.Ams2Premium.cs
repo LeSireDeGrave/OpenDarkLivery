@@ -20,6 +20,7 @@ public partial class MainWindow
     // All colours follow the active ODL palette, including changes while the guide is open.
     private sealed class Ams2Page
     {
+        private readonly MainWindow owner;
         internal readonly Window Dialog;
         internal readonly StackPanel Content = new() { Spacing = 10 };
         internal readonly TextBlock Notice = LiveryLabel("");
@@ -43,6 +44,7 @@ public partial class MainWindow
 
         internal Ams2Page(MainWindow owner, string vehicle, string game = "Automobilista 2", string prefix = "Ams2")
         {
+            this.owner = owner;
             Dialog = LiveryDialog("Installer ma livrée", out body);
             var screen = owner.Screens.ScreenFromWindow(owner);
             Dialog.MinWidth = 510;
@@ -159,6 +161,44 @@ public partial class MainWindow
         private TextBox? nameField;
         private LiveryVariant? namedVariant;
 
+        // A committed transfer must never become an install action again because
+        // a local journal, thumbnail or document metadata update failed.
+        internal async System.Threading.Tasks.Task CompleteInstallation(string destination,
+            Func<System.Threading.Tasks.Task> finish)
+        {
+            var field = nameField;
+            var variant = namedVariant;
+            Step(2);
+            nameField = field;
+            namedVariant = variant;
+            Next.IsVisible = Back.IsVisible = false;
+            Close.Content = "Terminer";
+            Content.Children.Clear();
+            Content.Children.Add(Line("ok", WorkshopHeading("Fichiers installés", 18)));
+            Content.Children.Add(owner.DeliveryDestination(destination));
+            Scroll.Offset = default;
+            try { await finish(); }
+            catch (Exception error)
+            {
+                Step(2);
+                Next.IsVisible = Back.IsVisible = false;
+                Content.Children.Clear();
+                Content.Children.Add(Line("ok", WorkshopHeading("Fichiers installés", 18)));
+                Content.Children.Add(owner.DeliveryDestination(destination));
+                Content.Children.Add(Link("Options et sauvegardes…", "Ouvrir les options de l’installation existante.",
+                    () => { if (Manual != null) Manual(); else Dialog.Close(true); }));
+                Notice.Text = "Les fichiers sont installés. La finalisation locale nécessite une vérification : " + error.Message;
+            }
+            Fit();
+        }
+
+        internal static string RememberInstallation(Action update)
+        {
+            try { update(); return ""; }
+            catch (Exception error)
+            { return "\nFichiers installés ; mémorisation locale incomplète : " + error.Message; }
+        }
+
         internal TextBox? EditName(Document? document, LiveryVariant? variant, string? initial = null)
         {
             if (document == null) return null;
@@ -207,6 +247,7 @@ public partial class MainWindow
 
         internal void Step(int current)
         {
+            Next.IsVisible = true;
             nameField = null;
             namedVariant = null;
             Details(null);

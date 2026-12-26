@@ -171,7 +171,10 @@ public partial class MainWindow
         Dispatcher.UIThread.Post(() =>
         {
             if (!WorkshopStart.IsVisible && ReferenceEquals(_viewModel?.Document,document))
+            {
                 CanvasViewport.FitWorldBounds(document.PageBounds);
+                if (document.Livery != null && !IsFinalArtworkPreview) RedrawShapes();
+            }
         }, DispatcherPriority.Loaded);
     }
 

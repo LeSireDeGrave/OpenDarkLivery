@@ -40,6 +40,14 @@ internal sealed record UvLibrary(string[] Sources,UvFile[] Items,string[] Favori
             i.Path.EndsWith(".png",StringComparison.OrdinalIgnoreCase) && File.Exists(i.Path))
             .DistinctBy(i=>i.Hash).Select(i=>i.Path).ToArray();
     }
+    internal static string[] KnownPaths()
+    {
+        lock(Gate)
+        {
+            var data=Read();
+            return data.Sources.Concat(data.Items.Select(item=>item.Path)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        }
+    }
     internal static (int Width, int Height) Dimensions(string path)
     {
         using var stream = File.OpenRead(path);

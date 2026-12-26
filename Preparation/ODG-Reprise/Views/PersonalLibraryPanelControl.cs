@@ -81,21 +81,18 @@ public sealed class PersonalLibraryPanelControl : UserControl
         MenuAction("Restore", () => ArchiveAsync(true));
         grid.Children.Add(header);
         _search.PlaceholderText = WindowUx.Text("Library.Search"); header.Children.Add(_search);
-        var clearSearch = OpenDarkIcons.Button("close", WindowUx.Text("Library.ClearSearch"));
-        clearSearch.Name = "LibraryClearSearch";
-        clearSearch.Classes.Add("od-small");
-        clearSearch.IsVisible = false;
+        var clearSearch = LibraryFilterActions.AttachClear(_search, "LibraryClearSearch", WindowUx.Text("Library.ClearSearch"));
         var clearLabel = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("Library.ClearSearch");
         clearSearch.Bind(ToolTip.TipProperty, clearLabel);
         clearSearch.Bind(Avalonia.Automation.AutomationProperties.NameProperty,
             new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("Library.ClearSearch"));
-        clearSearch.Click += (_, _) =>
-        {
-            _search.Focus();
-            _search.Clear();
-        };
-        _search.InnerRightContent = clearSearch;
         var filters = new DockPanel();
+        var reset = LibraryFilterActions.Reset("LibraryResetFilters", () =>
+        {
+            _search.Clear(); _category.SelectedIndex = 0; _favorites.IsChecked = false; Filter();
+        });
+        DockPanel.SetDock(reset, Dock.Right);
+        filters.Children.Add(reset);
         _favorites.Content = WindowUx.Text("Library.Favorites");
         DockPanel.SetDock(_favorites, Dock.Right);
         filters.Children.Add(_favorites);
@@ -150,11 +147,12 @@ public sealed class PersonalLibraryPanelControl : UserControl
         Grid.SetRow(footer, 4); grid.Children.Add(footer); Content = grid;
         _search.TextChanged += (_, _) =>
         {
-            clearSearch.IsVisible = !string.IsNullOrEmpty(_search.Text);
+            reset.IsEnabled = !string.IsNullOrEmpty(_search.Text) || _category.SelectedIndex > 0 || _favorites.IsChecked == true;
             Filter();
         };
-        _favorites.IsCheckedChanged += (_, _) => Filter();
-        _category.SelectionChanged += (_, _) => { if (!_settingCategories) Filter(); };
+        _favorites.IsCheckedChanged += (_, _) => { reset.IsEnabled = !string.IsNullOrEmpty(_search.Text) || _category.SelectedIndex > 0 || _favorites.IsChecked == true; Filter(); };
+        _category.SelectionChanged += (_, _) => { reset.IsEnabled = !string.IsNullOrEmpty(_search.Text) || _category.SelectedIndex > 0 || _favorites.IsChecked == true; if (!_settingCategories) Filter(); };
+        reset.IsEnabled = false;
         SizeChanged += (_, _) => { var columns = Bounds.Width < 240 ? 1 : 2; var compact = Bounds.Height < 300; if (columns != _columns || compact != _compactTiles) { _columns = columns; _compactTiles = compact; Filter(); } };
         UpdateActions();
     }

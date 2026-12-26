@@ -36,7 +36,7 @@ public partial class MainWindow
     }
 
     private System.Threading.CancellationTokenSource? _opening007;
-    private async Task CreateStudio007(string key,StudioPane? sibling=null)
+    private async Task CreateStudio007(string key,StudioPane? sibling=null,ModelTarget? destination=null)
     {
         if(_odlIoBusy)return;
         _opening007?.Cancel();
@@ -49,17 +49,21 @@ public partial class MainWindow
             if(_workshopEditorOpened || _workshops.Active!=this || _odlIoBusy || _workshopDraft!=null)return;
             if(_viewModel?.Document is not Document current || !await ConfirmDiscardChangesAsync())return;
             request.Token.ThrowIfCancellationRequested();
-            var doc=car.Create();
+            var doc=car.Create(destination);
             if(sibling!=null && car.Personal?.Atlas is {} meta){
                 var state=sibling.Settings;
                 if(state.Materials?.TryGetValue(meta.Index,out var stored)==true){
                     using var data=new MemoryStream(stored);
                     doc=OdlArchive.Read(data).Document;
+                    if(doc.Livery?.Vehicle!=key)throw new InvalidDataException("Cet espace possède déjà des calques sur un autre atlas. Ouvrez le nouveau canal dans une session séparée.");
                     car.Validate(doc);
-                    if(doc.Livery?.Vehicle!=key)throw new InvalidDataException("Matière étrangère à ce projet.");
                 }
                 var project=doc.Livery!;
                 doc.Livery=project with {Model=project.Model! with {Islands=(project.Model!.Islands??new IslandSettings(state.Session)) with {Session=state.Session,Materials=state.Materials}}};
+            }
+            if(sibling!=null&&car.Personal is {} scoped&&doc.Livery is {} currentProject&&currentProject.Model?.Islands is {} islands){
+                var context=destination!=null?scoped.Context(destination):sibling.Settings.Destination??islands.Destination;
+                doc.Livery=currentProject with{Model=currentProject.Model with{Islands=islands with{Destination=context}}};
             }
             timing?.Mark("document");
             OdlSession.Reset();
@@ -88,6 +92,9 @@ public partial class MainWindow
             car.Validate(document);
             var pane=new StudioPane(this,document,car);
             _studio007=pane;
+            var bodyButton=ObjectBrowserView.FindControl<Button>("StudioBodyButton")!;
+            bodyButton.IsVisible=car.Personal!=null&&car.Islands!=null;
+            bodyButton.Click+=OnStudioBody;
             if(car.Islands!=null)_uvReferenceOpacity=pane.Settings.Alpha;
             _workshopPreviewHost!.Content=pane.Frame;
             _workshopToolbar!.Children.Add(pane.Tools);
@@ -124,6 +131,9 @@ public partial class MainWindow
     private void DetachStudio007()
     {
         if(_studio007 is not { } pane)return;
+        var bodyButton=ObjectBrowserView.FindControl<Button>("StudioBodyButton")!;
+        bodyButton.Click-=OnStudioBody;
+        bodyButton.IsVisible=false;
         _studio007=null;pane.Dispose();
         _workshopToolbar!.Children.Remove(pane.Tools);
         _workshopPreviewHost!.Content=null;
@@ -216,6 +226,44 @@ public partial class MainWindow
                 Trace.TraceWarning("Préparation différée de la texture. {0}",e.Message);
             }
         }
+        internal PersonalModel? SurfaceModel;
+        internal ModelTarget? Association;
+        internal readonly HashSet<int> Surfaces=new();
+        internal int? FocusSlot;
+        internal bool SurfacePicking;
+        private Button surfaceCommand=null!;
+        internal void MarkSurface(bool enabled,int? preview=null){
+            SurfacePicking=enabled;
+            surfaceCommand.Content=enabled?"Quitter la sélection":"Sélectionner une surface";
+            if(!enabled){if(Ready)Host.Post(new{op="surfaceMode",enabled=false});return;}
+            var slots=SurfaceModel!.Atlas!.Slots;
+            Host.Post(new{op="surfaceMode",enabled=true,ids=preview.HasValue?new[]{preview.Value}:Surfaces.ToArray(),
+                labels=slots.ToDictionary(x=>x.Index.ToString(),x=>x.Summary)});
+            info.Text=(slots.FirstOrDefault(x=>x.Index==FocusSlot)?.Summary??"Survolez puis cliquez sur la voiture")
+                +" · "+Surfaces.Count+" sélection(s) · Ctrl + clic pour ajouter ou retirer · Matériau et UV pour ouvrir · Échap pour quitter";
+        }
+        internal async Task<PersonalModel> SurfaceSource(){
+            if(SurfaceModel==null){
+                SurfaceModel=await Task.Run(()=>{
+                    var model=Car.Personal??PersonalModel.Reference(StudioRegistry.Find(Car.Key)??throw new InvalidDataException("Profil indisponible"));
+                    model.Classify();return model;
+                });
+            }
+            if(Car.Personal==null&&Association==null&&StudioRegistry.Find(Car.Key) is {Standalone:false} entry){
+                Association=new VehicleChoice(entry.Game,entry.NativeId,entry.Label,entry.Manufacturer,entry)
+                    .Apply(new ModelTarget(entry.Game,entry.NativeId,SurfaceModel.Key,"","","","","",entry.Game));
+            }
+            return SurfaceModel;
+        }
+        private async void ToggleSurface(){
+            try{
+                if(!Ready)return;
+                await SurfaceSource();
+                MarkSurface(!SurfacePicking);
+                if(!SurfacePicking)info.Text=Car.Material;
+            }catch(Exception e){info.Text=e.Message;}
+        }
+        internal void DescribeSurface(string state){info.Text=state;}
         internal StudioPane(MainWindow window,Document doc,StudioProfile car)
         {
             owner=window;Doc=doc;Car=car;visualRevision=doc.VisualRevision;
@@ -274,8 +322,12 @@ public partial class MainWindow
                 await owner.UpdateLink(this,r,Hit??r.Hit,(double)WidthMetres.Value!.Value,(double)Angle.Value!.Value,perspective.IsChecked==true,false);
             }));
             var properties=new Expander{Header="Propriétés de projection",Content=LiveryRow(LiveryLabel("Largeur (m)"),WidthMetres,LiveryLabel("Angle (°)"),Angle,perspective,UseGpu,project,rebuild,apply)};
-            Tools=car.Personal==null?LiveryRow(modes,Camera,light,WorkshopButton("Finitions",owner.OpenFinishes),drag,properties,Actions(),export,full)
-                :LiveryRow(modes,Camera,light,full,WorkshopButton("Matériau et UV",()=>owner.ChooseSurface(this)),IslandButton(),
+            SurfaceModel=car.Personal;
+            Association=car.Personal?.Recover(doc.Livery?.Model?.Islands?.Destination);
+            surfaceCommand=WorkshopButton("Sélectionner une surface",ToggleSurface);
+            var materialCommand=WorkshopButton("Matériau et UV",()=>owner.ChooseSurface(this,FocusSlot));
+            Tools=car.Personal==null?LiveryRow(modes,Camera,light,surfaceCommand,materialCommand,WorkshopButton("Finitions",owner.OpenFinishes),drag,properties,Actions(),export,full)
+                :LiveryRow(modes,Camera,light,full,surfaceCommand,materialCommand,WorkshopButton("Livrée d’origine",()=>owner.EditBody(this)),IslandButton(),
                     WorkshopButton("Ajouter à la bibliothèque de véhicules",()=>owner.BindPersonalModel(car.Personal!)),
                     WorkshopButton("Exporter…",()=>owner.ExportVehicle(this)));
             ToolTip.SetTip(UseGpu,"Accélérer la visibilité du projecteur. Retour au CPU si OpenCL est indisponible.");
@@ -479,7 +531,7 @@ public partial class MainWindow
             Car.Validate(Doc);
             var scene=owner.StudioScene(Doc,Car,true,variant);
             var rgba=scene.ReadTextureBytes(p.Width,p.Height,new PixelRect(0,0,p.Width,p.Height));
-            var pixels=FinishStudioPixels(p,Car,true,rgba);
+            var pixels=FinishStudioPixels(Doc,p,Car,true,rgba);
             var data=await Task.Run(()=>Convert.ToBase64String(EncodeTexture(p.Width,pixels)));
             var id=Guid.NewGuid().ToString("N");
             var reply=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -503,6 +555,14 @@ public partial class MainWindow
                     break;
                 case "orbit": Orbit=q.Clone();break;
                 case "marked": Marked=q.GetProperty("marked").GetInt32();break;
+                case "surfaceExit":MarkSurface(false);info.Text=Car.Material;break;
+                case "surface":
+                    if(!SurfacePicking)break;
+                    var idSurface=q.GetProperty("material").GetInt32();
+                    if(!q.GetProperty("toggle").GetBoolean())Surfaces.Clear();
+                    if(!Surfaces.Add(idSurface))Surfaces.Remove(idSurface);
+                    FocusSlot=idSurface;
+                    MarkSurface(true);break;
                 case "island": PickFromView(q);break;
                 case "thumbnail":
                     if(Car.Personal is { } own && q.GetProperty("png").GetString() is {Length:<1000000} png)
@@ -547,9 +607,9 @@ public partial class MainWindow
                                 timing.Complete(new { Car.Key,Car.Size,Triangles=Scene.GetProperty("triangles").GetInt32(),Hash,Scene,Last });
                         }, DispatcherPriority.Background);
                     }
-                    status.Text=$"STUDIO 3D    /    {Car.Material}     ·     UV {Car.Islands?.Atlas.Current.Channel??0}     ·     {Car.Size} × {Car.Height}     ·     {Car.Codec}";
+                    status.Text=(Car.Personal==null?"":"Expérimental · UV non vérifiées · ")+$"STUDIO 3D    /    {Car.Material}     ·     UV {Car.Islands?.Atlas.Current.Channel??0}     ·     {Car.Size} × {Car.Height}     ·     {Car.Codec}";
                     if(Car.Islands!=null)SendSelection();
-                    if(Car.Personal is { } personal)status.Text="ESSAI LIBRE    /    "+personal.Caption;
+                    if(Car.Personal is { } personal)status.Text=(Association is {} target ? target.Game.ToUpperInvariant()+" · "+target.NativeId : "ESSAI LIBRE")+"    /    "+personal.Caption;
                     if(dirty)Queue();break;
                 case "hit":
                     SetHit(q.GetProperty("h").Deserialize<StudioHit>(new JsonSerializerOptions{PropertyNameCaseInsensitive=true}));break;
@@ -557,6 +617,7 @@ public partial class MainWindow
                 case "pose":Pose=q;break;
             }
         }
+        private bool lastSource;
         private async void Refresh()
         {
             if(disposed||!Ready||!Shown||Received!=Sent)return;
@@ -582,10 +643,10 @@ public partial class MainWindow
                     var rgba=await scene.InteractivePixels(project.Width,project.Height,Obsolete);
                     if(Obsolete())return;
                     SeamDraft?.Invoke(rgba);
-                    var pixels=FinishStudioPixels(project,Car,false,rgba);
+                    var pixels=FinishStudioPixels(Doc,project,Car,false,rgba);
                     Car.Timing?.Mark("composite");
                     hash=await Task.Run(()=>StudioProfile.Hash(pixels));
-                    if(Obsolete() || hash==Hash && Sent>0)return;
+                    if(Obsolete() || hash==Hash && Sent>0 && lastSource==Car.ShowSource(Doc))return;
                     data=await Task.Run(()=>Convert.ToBase64String(EncodeTexture(project.Width,pixels)));
                 }
                 if(disposed || !Ready || !Shown)return;
@@ -593,7 +654,8 @@ public partial class MainWindow
                 var id=++Sent;
                 Hash=hash;
                 Car.Timing?.Mark("encoded");
-                Host.Post(new{op="texture",height=Car.Height,size=Car.Size,id,data,verify=Studio007Start.Proof!=null});
+                lastSource=Car.ShowSource(Doc);
+                Host.Post(new{op="texture",sourceVisible=lastSource,height=Car.Height,size=Car.Size,id,data,verify=Studio007Start.Proof!=null});
                 Car.Timing?.Mark("posted");
             }catch(OperationCanceledException) when(disposed || dirty || !Ready || !Shown) { }
             catch(Exception e){Received=Sent;info.Text=e.Message;}finally{syncing=false;}

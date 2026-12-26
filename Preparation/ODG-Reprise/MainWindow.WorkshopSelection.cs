@@ -275,6 +275,7 @@ public partial class MainWindow
                     availability.Children.Add(button);
                 }
             }
+            var catalogActions=new CardActions(this,"vehicles",()=>RenderWorkshopCreation());
             void FilterVehicles()
             {
                 var filtering=WorkshopTiming.Begin("filter");
@@ -283,11 +284,11 @@ public partial class MainWindow
                 draft.SearchAllCategories = allCategories.IsChecked == true;
                 var terms = draft.VehicleSearch.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
                 var make = draft.ManufacturerSearch.Trim();
-                var shown = allCars.Where(car =>
+                var shown = allCars.Where(car=>!catalogActions.Get(car.Key).Hidden).OrderByDescending(car=>catalogActions.Get(car.Key).Favorite).Where(car =>
                 {
                     var files = presence[car.Key];
                     return (draft.SearchAllCategories || car.Reference?.Class.Id == draft.Category && draft.Category != null)
-                        && MatchesWorkshopSearch(car, terms) && SearchContains(car.Reference?.Car.Manufacturer ?? "", make)
+                        && MatchesWorkshopSearch(car, terms,catalogActions.Get(car.Key).Name) && SearchContains(car.Reference?.Car.Manufacturer ?? "", make)
                         && (draft.ResourceFilter switch
                         {
                             "UV détecté" => files.HasUv,
@@ -307,6 +308,19 @@ public partial class MainWindow
             ToggleButton MakeCard(WorkshopVehicle car)
             {
                 var files = presence[car.Key];
+                var info=catalogActions.Get(car.Key);
+                var name=(info.Favorite?"★ ":"")+(info.Name??car.Label);
+                ToggleButton Managed(ToggleButton target,Action open,string? location=null){
+                    var folder=location??Path.GetDirectoryName(known.GetValueOrDefault(car.Key)?.Guide.Path)??_workshopCatalog.SearchDirectory;
+                    var tools=catalogActions.Tools(target,car.Key,car.Label,folder,open,detail:car.DisplayCategory+" · "+car.Id);
+                    var content=target.Content as Control;
+                    target.Content=null;
+                    var stack=new StackPanel();
+                    if(content!=null)stack.Children.Add(content);
+                    stack.Children.Add(tools);
+                    target.Content=stack;
+                    return target;
+                }
 #if ODL_INTEGRATION_007C
                 if(!draft.Derive && draft.PendingTemplate==null && draft.ResourceFilter!="Atelier 2D" && StudioKey(car) is { } studioKey){
                     var file=
@@ -315,7 +329,7 @@ public partial class MainWindow
 #else
                         System.IO.Path.Combine(Studio007Start.Pack,studioKey+"-thumb.png");
 #endif
-                    var studioCard=WorkshopChoice(car.Label,"vehicle",false,()=>{_workshopDraft=null;_ = CreateStudio007(studioKey);},
+                    var studioCard=WorkshopChoice(name,"vehicle",false,()=>{_workshopDraft=null;_ = CreateStudio007(studioKey);},
 #if ODL_STUDIO_PRODUCT
                         StudioRegistry.Caption(studioKey),studioThumbnail:file, simulatorIds:[car.Game]);
 #else
@@ -333,20 +347,20 @@ public partial class MainWindow
                     studioCard.ContextMenu=new ContextMenu{Items={fromDds}};
                     ToolTip.SetTip(studioCard,car.Label+" · Clic droit pour partir d’un DDS");
 #endif
-                    return studioCard;
+                    return Managed(studioCard,()=>{_workshopDraft=null;_ = CreateStudio007(studioKey);},Path.GetDirectoryName(file));
                 }
 #endif
                 var detail = car.DisplayCategory + " · " + (files.HasUvQualification ? "Modèle 3D · UV Match contrôlé"
                     : files.HasSurfaceMatch ? "Modèle 3D · transfert UV mesuré"
                     : files.HasModel ? "Modèle 3D associé · recette UV non qualifiée"
-                    : files.HasUv ? "Gabarit UV détecté" : "Guide à importer");
+                    : files.HasUv ? "Gabarit détecté · à vérifier" : "Guide à importer");
                 var thumb = draft.Entries.GetValueOrDefault(car.Key)?.Thumbnail ?? known.GetValueOrDefault(car.Key)?.Thumbnail;
-                var card = WorkshopChoice(car.Label, "vehicle", car.Key == draft.Vehicle?.Key, () => ChooseCar(car),
+                var card = WorkshopChoice(name, "vehicle", car.Key == draft.Vehicle?.Key, () => ChooseCar(car),
                     draft.Destination!=null ? car.DisplayCategory : detail + "\n" + (selectedGame.Id == "acevo" ? AceEvoGarage.CatalogStatus(car.Id, evoCars) : car.ExportStatus), thumb, simulatorIds:[car.Game]);
 #if ODL_INTEGRATION_007C
                 if(draft.Destination==null && card.Content is StackPanel items)items.Children.Add(WorkshopSecondary(files.HasModel?"Aperçu 3D associé":"2D"));
 #endif
-                return card;
+                return Managed(card,()=>ChooseCar(car));
             }
             search.TextChanged += (_, _) => FilterVehicles();
             brand.TextChanged += (_, _) => FilterVehicles();
@@ -368,6 +382,7 @@ public partial class MainWindow
             };
             vehicleDeck.CreateCard=MakeCard;
             UpdateAvailability();
+            catalogActions.RestoreButton(availability);
             FilterVehicles();
             var provenance = snapshot.CoverageNote == null ? "" : " · " + snapshot.CoverageNote;
             var source = WorkshopSecondary($"{snapshot.Version} · {snapshot.AsOf} · {Count(allGroups.Length, "catégorie")} · "
@@ -487,9 +502,9 @@ public partial class MainWindow
         }
     }
 
-    private static bool MatchesWorkshopSearch(WorkshopVehicle car, IEnumerable<string> terms)
+    private static bool MatchesWorkshopSearch(WorkshopVehicle car, IEnumerable<string> terms,string? customName=null)
     {
-        var words = $"{car.Label} {car.Id} {car.DisplayCategory} {car.Reference?.Car.Model}";
+        var words = $"{customName} {car.Label} {car.Id} {car.DisplayCategory} {car.Reference?.Car.Model}";
         return terms.All(term => SearchContains(words, term));
     }
 

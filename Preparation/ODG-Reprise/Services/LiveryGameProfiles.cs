@@ -163,11 +163,11 @@ internal sealed record Automobilista2Profile(Ams2Vehicle? Car, bool IsGameSelect
     {
         EnsureCompatible(project);
         var (width, height) = OutputSize(project);
-        if (Car == Ams2Vehicle.McLaren && project.Ams2Slot is { } nativeSlot)
+        if ((Car == Ams2Vehicle.McLaren || bc3Body != null) && project.Ams2Slot is { } nativeSlot)
         {
             if (bc3Directory == null || bc3Body == null)
-                throw new InvalidDataException("L’export pour un slot McLaren exige le BODY BC3 d’origine et un masque de peinture confirmé.");
-            var configuration = Ams2Overrides.PrepareBc3Configuration(bc3Directory, nativeSlot, bc3Body, preview, Car);
+                throw new InvalidDataException("L’export BC3 exige le BODY d’origine du slot et un masque de peinture confirmé.");
+            var configuration = Ams2Overrides.PrepareBc3Configuration(bc3Directory, nativeSlot, bc3Body, preview, Car!, project.Ams2ObservedSlot);
             var native = new Dictionary<string, byte[]>(StringComparer.Ordinal)
             {
                 ["body.dds"] = bc3Body,

@@ -279,6 +279,7 @@ public partial class MainWindow
                 preview.Children.Add(LiveryLabel(skin==null?"Installer une nouvelle livrée":"Mettre à jour la livrée sélectionnée"));
                 preview.Children.Add(DeliveryDestination(destination));
                 page.Details(LiveryLabel(details));
+            content.Children.Add(DeliveryDestination(details.Split('\n')[0]));
                 page.Fit();
             }
             field.TextChanged += (_,_) => { title = field.Text; if(skin==null)ShowDestination(); };
@@ -342,12 +343,15 @@ public partial class MainWindow
                     transfer = await RunLiveryIo(() => AcDelivery.Prepare(car,null,label,texture,files,null));
                 }
                 var backup = await RunLiveryIo(transfer.Install);
-                page.RememberName(this,document,displayName);
+                timer.Stop();
+                await page.CompleteInstallation(transfer.Folder, async () =>
+                {
+                var nameWarning = Ams2Page.RememberInstallation(() => page.RememberName(this,document,displayName));
                 project = document?.Livery ?? project;
                 if (key != null && document != null) key = LiveryGuideJournal.Key(document);
                 skin = AcGarage.Skins(car).FirstOrDefault(s => comparer.Equals(s.Folder, transfer.Folder));
                 var details = transfer.Folder + (backup == null ? "" : "\nSauvegarde · " + backup);
-                var warning = document != null && project != null ? RecordGuideInstall(document,project,key,details) : "";
+                var warning = nameWarning + (document != null && project != null ? RecordGuideInstall(document,project,key,details) : "");
                 if (document != null && project != null)
                     warning += SaveGuidedChoice(document, project, new(AcGarage.Current.Root, Variant()?.Name ?? "",
                         Destination: transfer.Folder, Texture: texture));
@@ -364,6 +368,7 @@ public partial class MainWindow
                     catch (Exception ex) { warning += "\nLivrée installée. Vignette à créer · " + ex.Message; }
                 }
                 Finish("Fichiers installés",details,label,preview,backup != null,warning);
+                });
             });
         }
 
@@ -416,6 +421,7 @@ public partial class MainWindow
             Page(2);
             next.Content = "Voir ma voiture dans Assetto Corsa";
             page.Details(LiveryLabel(details));
+            content.Children.Add(DeliveryDestination(details.Split('\n')[0]));
             content.Children.Add(Ams2Page.Line("ok",WorkshopHeading(message,18)));
             content.Children.Add(Ams2Page.Line("car",LiveryLabel($"{label}\n{target}"),Image(preview)));
             content.Children.Add(LiveryLabel(LiveryGuideInstructions.For("ac").Play));

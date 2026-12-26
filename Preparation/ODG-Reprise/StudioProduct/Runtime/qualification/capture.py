@@ -11,7 +11,7 @@ def visible():
     r=w.RECT()
     if not u.GetClientRect(h,c.byref(r)) or not u.ClientToScreen(h,c.byref(p)):return
     bounds=(p.x,p.y,p.x+r.right,p.y+r.bottom)
-    if not u.IsWindowVisible(h) or u.IsIconic(h) or r.right<800:return
+    if not u.IsWindowVisible(h) or u.IsIconic(h) or r.right<440:return
     top=h
     while top:
         hidden=w.DWORD()

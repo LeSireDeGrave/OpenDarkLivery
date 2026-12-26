@@ -9,13 +9,21 @@ using System.Diagnostics;
 using OpenDarkLivery.Candidate.Services;
 namespace OpenDarkLivery.Candidate;
 
-internal sealed record ModelSlot(int Index,string Name,int Channel,string[] Channels,int Missing,bool Uv,bool Protected,int Texture);
+internal sealed record ModelSlot(int Index,string Name,int Channel,string[] Channels,int Missing,bool Uv,bool Protected,int Texture,
+    int Score=0,string? Category=null,string? Confidence=null,int Parts=0,double Exposure=0,int[]? Pixels=null)
+
+{
+    internal string Summary=>$"{Name} · {Category} ({Confidence}) · {Parts} primitives · UV {Channel}";
+    internal bool Technical=>System.Text.RegularExpressions.Regex.IsMatch(Name,
+        @"glass|tire|tyre|wheel|light|window|headlamp|rubber|rim|interior|cockpit|windscreen|windshield|brake|normal|roughness|metallic(?![ _.-]?paint)|occlusion|(?:^|[_ .-])(?:orm|nrm|ao)(?:$|[_ .-])",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+}
 internal sealed record ModelAtlas(ModelSlot[] Slots,int Index,bool Ready,bool Ambiguous,int[]? Dimensions=null,int Revision=0,int Count=0,bool Outside=false,bool Reversed=false)
 {
     internal ModelSlot Current=>Slots.First(s=>s.Index==Index);
 }
 internal sealed record ModelTarget(string Game,string NativeId,string ModelKey,string Template,string Materials,
-    string Textures,string Format,string Destination,string Profile,bool Enabled=true,string? Evidence=null,string? Fingerprint=null,VehicleBinding? Binding=null)
+    string Textures,string Format,string Destination,string Profile,bool Enabled=true,string? Evidence=null,string? Fingerprint=null,VehicleBinding? Binding=null,string Variant="",string? UvProof=null,bool? UvMatch=null)
 {
     internal string? Signature(){
         try{
@@ -23,20 +31,22 @@ internal sealed record ModelTarget(string Game,string NativeId,string ModelKey,s
                 || Profile!=Game || !LiveryGames.Profiles.Any(g=>g.Id==Game&&g.CanExport&&g.Id!="iracing"))return null;
             var model=PersonalModel.Read(ModelKey);
             if(model.Atlas?.Slots.Any(s=>s.Name==Materials&&s.Uv)!=true)return null;
-            var proof=new[]{Game,NativeId,ModelKey,model.Hash,PersonalModel.Digest(Template),Materials,
+            var proof=new[]{Game,NativeId,Variant,ModelKey,model.Hash,PersonalModel.Digest(Template),Materials,
                 Textures.Length==0?"":PersonalModel.Digest(Textures),Format,Profile,JsonSerializer.Serialize(Binding)};
             return StudioProfile.Hash(JsonSerializer.SerializeToUtf8Bytes(proof));
         }catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException){return null;}
     }
-    internal PersonalModel Workspace(){
+    internal PersonalModel Workspace()=>WorkspaceFor(null,null);
+    internal PersonalModel WorkspaceFor(int? index,int? channel){
         var source=PersonalModel.Read(ModelKey);
-        if(source.Atlas is {} atlas && Materials.Length>0){
+        if(index is int selected)source=source.Space(selected,channel);
+        else if(source.Atlas is {} atlas && Materials.Length>0){
             var slot=atlas.Slots.SingleOrDefault(x=>x.Name==Materials&&x.Uv)
                 ??throw new InvalidDataException("Matériau associé introuvable ou dépourvu d’UV.");
             source=source.Space(slot.Index);
         }
-        if(Template.Length==0&&Textures.Length==0)return source;
-        var signature=JsonSerializer.SerializeToUtf8Bytes(new[]{source.Key,Game,NativeId,
+        if(Template.Length==0&&Textures.Length==0&&NativeId.Length==0)return source;
+        var signature=JsonSerializer.SerializeToUtf8Bytes(new[]{"uv2",source.Key,source.Hash,Game,NativeId,Materials,Variant,
             Template.Length>0?PersonalModel.Digest(Template):"",Textures.Length>0?PersonalModel.Digest(Textures):""});
         var key="perso-"+Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(signature).AsSpan(0,16));
         string folder=PersonalModel.Folder(key);
@@ -47,30 +57,28 @@ internal sealed record ModelTarget(string Game,string NativeId,string ModelKey,s
         Directory.CreateDirectory(folder);
         foreach(var file in new[]{"uv.json","uv.png","mask.png","triangles.bin","triangles.png","faces.json","overlap.png","original.png","editable"})
             if(File.Exists(source.Data(file)))File.Copy(source.Data(file),Path.Combine(folder,file),true);
-        var target=source with {Key=key,Owner=ModelKey,Guide=null,Game=Game,Vehicle=NativeId};
-        foreach(var file in new[]{Template,Textures}.Where(x=>x.Length>0)){
-            var img=LiveryTextures.ReadPng(File.ReadAllBytes(file),8192);
-            if(img.Width!=dims.Width || img.Height!=dims.Height)throw new InvalidDataException("Les dimensions de la variante ne correspondent pas à l’atlas.");
-        }
+        var target=source with {Key=key,Owner=ModelKey,Guide=null,Game=Game,Vehicle=NativeId,ActiveVariant=Variant};
+        var guide=Template.Length==0?null:StudioArtwork.View(Template,this,true,dims.Width,dims.Height);
         if(Textures.Length>0){
-            File.Copy(Textures,target.Data("original.png"),true);
-            File.Copy(Textures,target.Data("square.png"),true);
+            var texture=StudioArtwork.View(Textures,this,false,dims.Width,dims.Height);
+            File.Copy(texture,target.Data("original.png"),true);
+            File.Copy(texture,target.Data("square.png"),true);
             File.WriteAllText(target.Data("custom-base"),"1");
         }
-        return target.Associate(Game,NativeId,Template.Length==0?null:Template);
+        return target.Associate(Game,NativeId,guide);
     }
     internal string Status(){
         if(!Enabled)return "Non associé";
         if(Signature() is not string signature)return "Associé, non vérifié";
         if(Fingerprint==signature&&!string.IsNullOrWhiteSpace(Evidence))return "Compatibilité vérifiée · déclaration utilisateur";
-        return "Partiellement compatible · ressources renseignées, jeu non vérifié";
+        return "Associé · essai expérimental, compatibilité UV et jeu non vérifiée";
     }
 }
 internal sealed record ModelCard(string Make,string Model,string Variant,string Year,string Category,string Description,
     ModelTarget[] Targets);
 
-internal sealed record PersonalModel(string Key,string Name,string Hash,bool HasUv,
-    string? Game=null,string? Vehicle=null,string? Guide=null,ModelCard? Card=null,string? Owner=null,string? SourceHash=null)
+internal sealed partial record PersonalModel(string Key,string Name,string Hash,bool HasUv,
+    string? Game=null,string? Vehicle=null,string? Guide=null,ModelCard? Card=null,string? Owner=null,string? SourceHash=null,string? ActiveVariant=null,string? CommonSource=null,string? RegistryKey=null)
 {
     private static string Legacy=>Path.Combine(Studio007Start.State,"Modeles");
     internal static string Root {
@@ -90,11 +98,83 @@ internal sealed record PersonalModel(string Key,string Name,string Hash,bool Has
         var primary=Path.Combine(Root,key);
         return !Directory.Exists(primary)&&Directory.Exists(Path.Combine(Legacy,key))?Path.Combine(Legacy,key):primary;
     }
-    internal string Assets=>Path.Combine(Folder(Owner??Key),"assets");
-    internal string Mesh=>Path.Combine(Assets,"model.glb");
+    internal string Assets=>Path.GetDirectoryName(Mesh)!;
+    internal string Mesh{
+        get{
+            if(RegistryKey==null)return Path.Combine(Folder(Owner??Key),"assets","model.glb");
+            var entry=StudioRegistry.Find(RegistryKey)??throw new InvalidDataException("Modèle du catalogue indisponible.");
+            var file=StudioRegistry.ReadProfile(entry).GetProperty("mesh").GetString()!;
+            if(!file.EndsWith(".glb",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Maillage GLB attendu.");
+            return Path.Combine(Studio007Start.Pack,entry.Asset(file));
+        }
+    }
+
+    // Only the editable card and the existing atlas cache belong to the user.
+    internal static PersonalModel Reference(StudioVehicle entry){
+        var prior=List().FirstOrDefault(m=>m.RegistryKey==entry.Key);
+        if(prior!=null)return prior;
+        var key="perso-"+Guid.NewGuid().ToString("N");
+        var model=new PersonalModel(key,entry.Label,"",false,RegistryKey:entry.Key);
+        var mesh=model.Mesh;
+        Directory.CreateDirectory(Folder(key));
+        Analyse(mesh,Folder(key),-999,default);
+        model=model with{Hash=Digest(mesh),HasUv=model.Atlas!.Ready};
+        model.Save();
+        return model;
+    }
     internal string? Template=>Guide==null?null:Path.Combine(Folder(Key),Guide+".png");
     internal string Data(string name)=>Path.Combine(Folder(Key),name);
-    internal ModelAtlas? Atlas=>File.Exists(Data("uv.json"))?JsonSerializer.Deserialize<ModelAtlas>(File.ReadAllBytes(Data("uv.json"))):null;
+    private string Report=>Path.Combine(Studio007Start.State,"surfaces-v1",Hash.ToLowerInvariant()+".json");
+    private ModelAtlas? Raw=>File.Exists(Data("uv.json"))?JsonSerializer.Deserialize<ModelAtlas>(File.ReadAllBytes(Data("uv.json"))):null;
+    internal PersonalModel Parent=>Owner==null?this:Read(Owner);
+    internal void Classify(){
+        if(File.Exists(Report))return;
+        if(Digest(Mesh)!=Hash)throw new InvalidDataException("Modèle modifié, réimportez la source.");
+        var slots=Parent.Raw?.Slots;
+        if(slots==null||slots.Any(s=>s.Category==null)){
+            var info=new ProcessStartInfo(Path.Combine(Studio007Start.Engine,"python","python.exe")){
+                UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,
+                ArgumentList={"-I","-B",Path.Combine(Studio007Start.Root,"vehicle_uv.py"),Mesh,Folder(Key),"report"}};
+            using var proc=Process.Start(info)!;
+            var err=proc.StandardError.ReadToEndAsync();
+            var json=proc.StandardOutput.ReadToEnd();
+            proc.WaitForExit();
+            if(proc.ExitCode!=0)throw new InvalidDataException(err.Result);
+            slots=JsonSerializer.Deserialize<ModelSlot[]>(json)!;
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(Report)!);
+        var tmp=Report+Guid.NewGuid().ToString("N");
+        File.WriteAllBytes(tmp,JsonSerializer.SerializeToUtf8Bytes(slots));
+        File.Move(tmp,Report,true);
+    }
+    internal ModelAtlas? Atlas{
+        get{
+            if(Raw is not {} a)return null;
+            var report=File.Exists(Report)?JsonSerializer.Deserialize<ModelSlot[]>(File.ReadAllBytes(Report))!:a.Slots;
+            foreach(var s in a.Slots.Select((slot,n)=>(slot,n))){
+                var m=report.FirstOrDefault(x=>x.Index==s.slot.Index)??s.slot;
+                var file=Path.Combine(Folder(Owner??Key),"category-"+m.Index+".txt");
+                var category=File.Exists(file)?File.ReadAllText(file):null;
+                if(category!=null&&category!="Non classé")m=m with{Category=category,Confidence="validée",Protected=category is not ("Carrosserie" or "Aérodynamique" or "Ailerons" or "Non déterminé")};
+                a.Slots[s.n]=m with{Channel=s.slot.Channel,Uv=s.slot.Uv,Missing=s.slot.Missing,Protected=m.Protected||m.Technical};
+            }
+            return a;
+        }
+    }
+    internal string Preference(ModelTarget? t)=>Parent.Data("body-"+StudioProfile.Hash(JsonSerializer.SerializeToUtf8Bytes(new[]{Hash,t?.Game,t?.NativeId,t?.Variant,t?.Materials}))+".txt");
+    internal ModelSlot[] Ranked(ModelTarget? t){
+        Classify();
+        var pref=Preference(t);
+        var saved=File.Exists(pref)?File.ReadAllText(pref):"";
+        return Atlas!.Slots.OrderByDescending(s=>s.Uv&&!s.Protected&&s.Category=="Carrosserie")
+            .ThenByDescending(s=>s.Index.ToString()==saved).ThenByDescending(s=>s.Confidence=="validée")
+            .ThenByDescending(s=>s.Name==t?.Materials).ThenByDescending(s=>s.Score).ToArray();
+    }
+    internal PersonalModel OpenSurface(ModelTarget? t,ModelSlot slot,int? channel=null){
+        if(t==null)return Space(slot.Index,channel);
+        var target=t.Materials==slot.Name?t:t with{Materials=slot.Name,Template="",Textures="",UvProof=null,Fingerprint=null};
+        return target.WorkspaceFor(slot.Index,channel);
+    }
     internal ModelTarget[] Links=>Card?.Targets??(Game==null?[]:[new(Game,Vehicle??"",Key,"","","","PNG","","")]);
     internal bool InGame(string id)=>Links.Any(l=>l.Enabled&&l.Game==id);
     internal string Caption=>(!File.Exists(Mesh)?"Ressources incomplètes":!HasUv?"UV absentes · observation":
@@ -142,27 +222,28 @@ internal sealed record PersonalModel(string Key,string Name,string Hash,bool Has
         next.Save();
         return next;
     }
-    internal static void Analyse(string path,string folder,int? slot,CancellationToken cancel)
+    internal static void Analyse(string path,string folder,int? slot,CancellationToken cancel,int? channel=null)
     {
         var info=new ProcessStartInfo(Path.Combine(Studio007Start.Engine,"python","python.exe")){
             UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true,
             ArgumentList={"-I","-B",Path.Combine(Studio007Start.Root,"vehicle_uv.py"),path,folder}};
         if(slot.HasValue)info.ArgumentList.Add(slot.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if(channel.HasValue)info.ArgumentList.Add(channel.Value.ToString());
         using var p=Process.Start(info)!;
         using var registration=cancel.Register(()=>{try{if(!p.HasExited)p.Kill(true);}catch(InvalidOperationException){}});
         var error=p.StandardError.ReadToEnd();
         p.WaitForExit();cancel.ThrowIfCancellationRequested();
         if(p.ExitCode!=0)throw new InvalidDataException(error.Trim().Split('\n').LastOrDefault()??"Analyse UV impossible");
     }
-    internal PersonalModel Space(int index)
+    internal PersonalModel Space(int index,int? channel=null)
     {
         var parent=Owner==null?this:Read(Owner);
-        if(parent.Atlas?.Index==index)return parent;
-        var id=System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(parent.Key+"-"+index));
+        if(channel==null&&parent.Atlas?.Index==index)return parent;
+        var id=System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(parent.Key+"-"+index+(channel==null?"":"-uv"+channel)));
         var key="perso-"+Convert.ToHexStringLower(id.AsSpan(0,16));
         if(File.Exists(Path.Combine(Folder(key),"model.json")))return Read(key);
         Directory.CreateDirectory(Folder(key));
-        Analyse(parent.Mesh,Folder(key),index,default);
+        Analyse(parent.Mesh,Folder(key),index,default,channel);
         var child=parent with {Key=key,Owner=parent.Key,Guide=null};
         child=child with {HasUv=child.Atlas!.Ready};
         child.Save();

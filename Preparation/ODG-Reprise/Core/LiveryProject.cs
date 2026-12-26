@@ -31,7 +31,10 @@ internal sealed record LiveryModel(string Path, string Sha256, bool UvConfirmed,
 internal sealed record IslandSettings(Guid Session,int Mode=0,string Color="#00BDEB",int Stroke=2,
     double Alpha=.85,int[]? Selection=null,int[]? Hidden=null,bool Clip=false,bool Overlap=false,
     System.Collections.Generic.Dictionary<int,string>? Names=null,
-    System.Collections.Generic.Dictionary<int,byte[]>? Materials=null);
+    System.Collections.Generic.Dictionary<int,byte[]>? Materials=null,Guid? BodyLayer=null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    StudioDestination? Destination=null);
+internal sealed record StudioDestination(string Game,string Vehicle,string Category,string Variant,string Profile,string Body,int Channel);
 internal sealed record LiveryVariant(string Name, string Driver, string Number, string Country, string Sponsor, string Category,
     Guid? CustomLayer = null, Guid? VariantId = null, VariantChange[]? Changes = null, bool Detached = false,
     Guid[]? LocalLayers = null,

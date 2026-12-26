@@ -198,7 +198,10 @@ public partial class MainWindow
             else
             {
                 var backup = await RunLiveryIo(() => LiveryDelivery.Install(folder,files,expected));
-                page.RememberName(this,document,displayName);
+                step = 2;
+                await page.CompleteInstallation(folder, () =>
+                {
+                var nameWarning = Ams2Page.RememberInstallation(() => page.RememberName(this,document,displayName));
                 project = document?.Livery ?? project;
                 if (document != null && project != null)
                     page.Notice.Text = SaveGuidedChoice(document, project, new(folder, SelectedLiveryVariant(project, variant!)?.Name ?? ""));
@@ -207,8 +210,14 @@ public partial class MainWindow
                     try { page.Status.Text = RecordGuideInstall(document,project,LiveryGuideJournal.Key(document),Path.Combine(folder,name)+"\nSauvegarde · "+backup); }
                     catch (InvalidDataException) { }
                 }
+                page.Notice.Text += nameWarning;
+                return Task.CompletedTask;
+                });
             }
+            var completionNotice = page.Notice.Text;
             SetStep(2);
+            page.Notice.Text = completionNotice;
+            panel.Children.Add(DeliveryDestination(folder));
             panel.Children.Add(LiveryLabel(export ? "ZIP exporté." : "ZIP installé dans le profil PMR."));
             panel.Children.Add(LiveryLabel("Dans PMR, activez le mod local, sélectionnez la voiture puis la livrée. La publication sur ModHub se fait séparément."));
             if (!export) ShowBackups();

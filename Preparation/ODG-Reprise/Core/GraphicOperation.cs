@@ -18,7 +18,8 @@ internal sealed record GraphicOperation(GraphicKind Kind, int Amount=20, int Sec
     int Angle=45, int Opacity=100, string First="#223344", string Second="#FFDB84", bool Enabled=true,
     int[]? Grid=null,
     [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] RasterBlend Blend=RasterBlend.Normal,
-    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] int[]? Controls=null)
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] int[]? Controls=null,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] bool ObjectFrame=false)
 {
     internal static readonly string[] Labels=[
         "Luminosité / contraste","Teinte / saturation","Niveaux","Courbe des tons","Balance rouge / bleu",

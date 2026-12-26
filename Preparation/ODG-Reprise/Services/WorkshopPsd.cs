@@ -35,10 +35,11 @@ internal static class WorkshopPsd
             Protection: Path.Combine(cache, "protection.png"));
         var expected = new[] { result.Guide, result.Regions, result.Protection }.OfType<string>().ToArray();
         var ready = Path.Combine(cache, "ready");
-        if (File.Exists(ready) && expected.All(File.Exists)) return result;
+        bool Ready() => File.Exists(ready) && expected.All(File.Exists) && LiveryTextures.ValidGuide(result.Guide, vehicle);
+        if (Ready()) return result;
         Directory.CreateDirectory(cache);
         using var preparation = new FileStream(Path.Combine(cache, "prepare.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
-        if (File.Exists(ready) && expected.All(File.Exists)) return result;
+        if (Ready()) return result;
         var code = Path.Combine(cache, "prepare.py");
         await File.WriteAllTextAsync(code, Script);
         using var process = new Process { StartInfo = new ProcessStartInfo(gimp)
@@ -67,6 +68,7 @@ internal static class WorkshopPsd
         if (process.ExitCode != 0 || !File.Exists(status) || expected.Any(file => !File.Exists(file)))
             throw new InvalidDataException("Le PSD ne contient pas les calques attendus du gabarit sélectionné.");
         if (result.Regions != null) await Task.Run(() => NormalizeRegions(result.Regions));
+        LiveryTextures.ReadWorkshopGuide(result.Guide, vehicle);
         await File.WriteAllTextAsync(ready, asset.Sha256);
         return result;
     }

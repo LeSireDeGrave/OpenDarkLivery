@@ -11,7 +11,7 @@ namespace OpenDarkLivery.Candidate.Services;
 public sealed record ShellPreferences(string Language, IReadOnlyList<string> RecentColors,
     EditingGuidePreferences? EditingGuides = null, IReadOnlyList<string>? RecentFiles = null, DocumentBackgroundMode DocumentBackground = DocumentBackgroundMode.Auto, FileBrowserWindowSize? FileBrowser = null,
     IReadOnlyList<DockSide>? HiddenDockSides = null, Dictionary<string, int>? TemplateOrientations = null,
-    bool Studio3dEnabled = false);
+    bool Studio3dEnabled = false, RecentProjectInfo[]? RecentProjects = null);
 public sealed record FileBrowserWindowSize(double Width = 1180, double Height = 720)
 {
     public static FileBrowserWindowSize Normalize(FileBrowserWindowSize? size) => new(
@@ -32,11 +32,11 @@ public sealed class ShellPreferenceStore(string path)
     public static ShellPreferences Normalize(ShellPreferences value)=>new(
         App.GetAvailableLanguages().Contains(value.Language)?value.Language:"fr",
         (value.RecentColors??Array.Empty<string>()).Where(c=>VectorColor.TryParse(c,out _)).Select(c=>VectorColor.Parse(c).ToHex()).Distinct().Take(OpenDarkLivery.Candidate.ViewModels.RecentColorService.MaximumCount).ToArray(),
-        value.EditingGuides ?? new(), RecentFileService.Normalize(value.RecentFiles),
+        value.EditingGuides ?? new(), RecentFileService.Normalize(value.RecentFiles,value.RecentProjects),
         Enum.IsDefined(value.DocumentBackground) ? value.DocumentBackground : DocumentBackgroundMode.Auto, FileBrowserWindowSize.Normalize(value.FileBrowser),
         (value.HiddenDockSides??Array.Empty<DockSide>()).Where(side=>Enum.IsDefined(side)).Distinct().ToArray(),
         value.TemplateOrientations?.Where(item => !string.IsNullOrWhiteSpace(item.Key) && item.Value is >= 1 and <= 3)
-            .ToDictionary(item => item.Key, item => item.Value, StringComparer.Ordinal), value.Studio3dEnabled);
+            .ToDictionary(item => item.Key, item => item.Value, StringComparer.Ordinal), value.Studio3dEnabled,value.RecentProjects);
     public bool Save(ShellPreferences value)
     {
         try

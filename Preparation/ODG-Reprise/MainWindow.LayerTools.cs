@@ -265,20 +265,50 @@ public partial class MainWindow
                 bool compare=false;
                 var raw=original.ReadTextureBytes(w,h,area);
                 var warning=new TextBlock{TextWrapping=Avalonia.Media.TextWrapping.Wrap,IsVisible=false};
-                var commit=WorkshopButton("Appliquer",()=>dialog.Close(true),true);
+                var before=new Button{Content="Avant"};
+                var after=new Button{Content="Après"};
+                int revision=0;
+                bool rendering=false,closed=false;
+                var commit=new Button{Content="Appliquer",Classes={"workshop-command","accent"}};
+                var finish=new Button{Content="Appliquer et fermer",Classes={"workshop-command"}};
+                commit.Click+=(_,_)=>Apply(false);
+                finish.Click+=(_,_)=>Apply(true);
+                void Apply(bool close)
+                {
+                    if(doc!=_viewModel?.Document || doc.Livery!=p || !ShapeEditPolicy.CanEdit(doc,shapes,ShapeEditingLocks.None))
+                    {
+                        warning.Text="La sélection ou le projet a changé. Rouvrez les effets pour poursuivre.";
+                        warning.IsVisible=true;
+                        return;
+                    }
+                    try
+                    {
+                        if(shapes.Any(shape=>p.ObjectGraphics?.GetValueOrDefault(shape.Id)!=stack))
+                        {
+                            SetObjectGraphics(doc,p,shapes,stack,false);
+                            p=doc.Livery ?? throw new InvalidOperationException("Projet de livrée indisponible.");
+                            RedrawShapes();
+                        }
+                        if(close)dialog.Close(true);
+                        else Compare(false);
+                    }
+                    catch(Exception error)
+                    {
+                        warning.Text=error.Message;
+                        warning.IsVisible=true;
+                    }
+                }
                 byte[] RenderPreview(GraphicStack? value)
                 {
                     using var bitmap=new SkiaSharp.SKBitmap(area.Width,area.Height,SkiaSharp.SKColorType.Rgba8888,SkiaSharp.SKAlphaType.Premul);
                     using var input=new SkiaSharp.SKBitmap(area.Width,area.Height,SkiaSharp.SKColorType.Rgba8888,SkiaSharp.SKAlphaType.Unpremul);
                     raw.AsSpan().CopyTo(input.GetPixelSpan());
                     using(var canvas=new SkiaSharp.SKCanvas(bitmap)){canvas.Clear();canvas.DrawBitmap(input,0,0);}
-                    if(value!=null)GraphicRendering.Apply(bitmap,value,area,w,h,(double)w/p.Width);
+                    if(value!=null)GraphicRendering.Apply(bitmap,value,area,w,h,(double)w/p.Width,GraphicRendering.PixelFrame(bounds,page,w,h));
                     using var encoded=bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png,100);
                     return encoded.ToArray();
                 }
                 // Coalesce slider changes. Only the newest request can publish its preview.
-                int revision=0;
-                bool rendering=false,closed=false;
                 async void Preview(GraphicStack? value)
                 {
                     stack=value;
@@ -300,7 +330,7 @@ public partial class MainWindow
                                 var prior=preview.Source as IDisposable;
                                 preview.Source=new Avalonia.Media.Imaging.Bitmap(stream);
                                 prior?.Dispose();
-                                if(!compare){commit.IsEnabled=true;warning.IsVisible=false;}
+                                if(!compare){commit.IsEnabled=finish.IsEnabled=true;warning.IsVisible=false;}
                             }
                             catch(Exception error)
                             {
@@ -308,7 +338,7 @@ public partial class MainWindow
                                 if(request!=revision)continue;
                                 warning.Text=error.Message;
                                 warning.IsVisible=true;
-                                commit.IsEnabled=false;
+                                commit.IsEnabled=finish.IsEnabled=false;
                             }
                             break;
                         }
@@ -330,7 +360,7 @@ public partial class MainWindow
                     FontWeight=Avalonia.Media.FontWeight.SemiBold,TextTrimming=Avalonia.Media.TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
                 ToolTip.SetTip(title,title.Text);
                 var styles=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};
-                var actions=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Children={WorkshopButton("Annuler",()=>dialog.Close(false)),commit}};
+                var actions=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Children={WorkshopButton("Annuler",()=>dialog.Close(false)),commit,finish}};
                 Grid.SetColumn(styles,1);Grid.SetColumn(actions,2);
                 header.Children.Add(title);header.Children.Add(styles);header.Children.Add(actions);
                 Grid.SetColumnSpan(header,2);layout.Children.Add(header);
@@ -338,8 +368,6 @@ public partial class MainWindow
                 var frame=new Grid{ClipToBounds=true,Children={new EffectChecker(),new Canvas{Children={preview}}}};
                 frame.Bind(Grid.BackgroundProperty,new DynamicResourceExtension("WorkshopSelectionSurface"));
                 Grid.SetRow(frame,1);pane.Children.Add(frame);
-                var before=new Button{Content="Avant"};
-                var after=new Button{Content="Après"};
                 before.Click+=(_,_)=>Compare(true);
                 after.Click+=(_,_)=>Compare(false);
                 void Compare(bool showOriginal)
@@ -377,10 +405,9 @@ public partial class MainWindow
                 Grid.SetColumn(options,1);Grid.SetRow(options,1);layout.Children.Add(options);
                 dialog.Bind(Window.BackgroundProperty,new DynamicResourceExtension("WorkshopSelectionSurface"));
                 dialog.Content=layout;
-                bool ok;
-                try { ok=await dialog.ShowDialog<bool>(this); }
+                try { await dialog.ShowDialog<bool>(this); }
                 finally { closed=true;(preview.Source as IDisposable)?.Dispose(); }
-                if(!ok||doc.Livery!=p||!ShapeEditPolicy.CanEdit(doc,shapes,ShapeEditingLocks.None))return;
+                return;
             }
             if(doc.Livery!=p||!ShapeEditPolicy.CanEdit(doc,shapes,ShapeEditingLocks.None))return;
             SetObjectGraphics(doc,p,shapes,stack,append);

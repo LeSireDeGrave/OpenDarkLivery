@@ -28,7 +28,25 @@ internal static class GraphicRendering
         ?(int)Math.Ceiling((o.Radius*3+Math.Abs(o.Amount))*scale)+4:0)??0;
 
     // Intermediate buffers are scoped to one tile. All coordinates refer to the full atlas.
-    internal static void Apply(SKBitmap target,GraphicStack stack,PixelRect tile,int w,int h,double scale)
+    internal static Avalonia.Rect PixelFrame(ShapeBounds bounds,ShapeBounds page,int w,int h)=>new(
+        (bounds.MinX-page.MinX)*w/page.Width,(bounds.MinY-page.MinY)*h/page.Height,
+        Math.Max(1,bounds.Width*w/page.Width),Math.Max(1,bounds.Height*h/page.Height));
+
+    internal static SKMatrix PerspectiveMatrix(int[] corners,double scale,Avalonia.Rect frame)
+    {
+        double X(int n)=>corners[2*n]*scale+(n%3==2?frame.Width:0);
+        double Y(int n)=>corners[2*n+1]*scale+(n>=6?frame.Height:0);
+        double a=X(2)-X(8),b=X(6)-X(8),c=X(0)-X(2)+X(8)-X(6);
+        double d=Y(2)-Y(8),e=Y(6)-Y(8),f=Y(0)-Y(2)+Y(8)-Y(6);
+        double det=a*e-b*d;
+        if(Math.Abs(det)<1e-6)throw new InvalidOperationException("Coins de perspective confondus.");
+        double g=(c*e-b*f)/det,k=(a*f-c*d)/det;
+        if(1+g<=0||1+k<=0||1+g+k<=0)throw new InvalidOperationException("Les quatre coins doivent former un quadrilatère convexe.");
+        return new SKMatrix((float)((X(2)*(1+g)-X(0))/frame.Width),(float)((X(6)*(1+k)-X(0))/frame.Height),(float)X(0),
+            (float)((Y(2)*(1+g)-Y(0))/frame.Width),(float)((Y(6)*(1+k)-Y(0))/frame.Height),(float)Y(0),(float)(g/frame.Width),(float)(k/frame.Height),1);
+    }
+
+    internal static void Apply(SKBitmap target,GraphicStack stack,PixelRect tile,int w,int h,double scale,Avalonia.Rect? objectFrame=null)
     {
         using var canvas=new SKCanvas(target);
         using var original=stack.Content==100?null:target.Copy();
@@ -53,18 +71,11 @@ internal static class GraphicRendering
             if(op.Kind==K.Perspective&&op.Grid is {} corners)
             {
                 // Map the full UV rectangle to the user quadrilateral before translating into the current tile.
-                double X(int n)=>corners[2*n]*scale+(n%3==2?w:0);
-                double Y(int n)=>corners[2*n+1]*scale+(n>=6?h:0);
-                double a=X(2)-X(8),b=X(6)-X(8),c=X(0)-X(2)+X(8)-X(6);
-                double d=Y(2)-Y(8),e=Y(6)-Y(8),f=Y(0)-Y(2)+Y(8)-Y(6);
-                double det=a*e-b*d;
-                if(Math.Abs(det)<1e-6)throw new InvalidOperationException("Coins de perspective confondus.");
-                double g=(c*e-b*f)/det,k=(a*f-c*d)/det;
-                if(1+g<=0||1+k<=0||1+g+k<=0)throw new InvalidOperationException("Les quatre coins doivent former un quadrilatère convexe.");
-                var matrix=new SKMatrix((float)((X(2)*(1+g)-X(0))/w),(float)((X(6)*(1+k)-X(0))/h),(float)X(0),
-                    (float)((Y(2)*(1+g)-Y(0))/w),(float)((Y(6)*(1+k)-Y(0))/h),(float)Y(0),(float)(g/w),(float)(k/h),1);
+                var frame=op.ObjectFrame&&objectFrame.HasValue?objectFrame.Value:new Avalonia.Rect(0,0,w,h);
+                var matrix=PerspectiveMatrix(corners,scale,frame);
                 canvas.Clear(SKColors.Transparent);canvas.Save();
-                canvas.Translate(-tile.X,-tile.Y);canvas.Concat(matrix);
+                canvas.Translate((float)frame.X-tile.X,(float)frame.Y-tile.Y);canvas.Concat(matrix);
+                canvas.Translate(-(float)frame.X,-(float)frame.Y);
                 using var image=SKImage.FromBitmap(source);
                 canvas.DrawImage(image,tile.X,tile.Y,new SKSamplingOptions(SKFilterMode.Linear));canvas.Restore();
             }

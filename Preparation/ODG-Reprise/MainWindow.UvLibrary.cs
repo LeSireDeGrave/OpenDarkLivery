@@ -35,11 +35,20 @@ public partial class MainWindow
                 return _workshopCatalog.KnownVehicles;
             });
             var folder=_workshopCatalog.SearchDirectory;
-            var data=await Task.Run(()=>UvLibrary.Scan(paths,known.Values.SelectMany(v=>v.Template is { } source ? new[]{v.Guide.Path,source.Path} : new[]{v.Guide.Path})
-                .Concat(folder==null?Array.Empty<string>():new[]{folder})));
+#if ODL_STUDIO_PRODUCT
+            var models=await Task.Run(PersonalModel.List);
+            var associations=models.SelectMany(m=>m.Links.Where(t=>t.Enabled&&t.Template.Length>0)
+                .Select(t=>new UvAssociation(m,t))).ToArray();
+            var linkedFiles=associations.Select(a=>a.Target.Template);
+#else
+            var linkedFiles=Array.Empty<string>();
+#endif
+            var data=await Task.Run(()=>UvLibrary.Scan(paths,linkedFiles.Concat(known.Values.SelectMany(v=>v.Template is { } source ? new[]{v.Guide.Path,source.Path} : new[]{v.Guide.Path})
+                .Concat(folder==null?Array.Empty<string>():new[]{folder}))));
             if(WorkshopStartContent.Content!=screen)return;
             var search=new TextBox{PlaceholderText="Gabarit, véhicule ou format",Width=280};
-            var stars=new CheckBox{Content="Favoris"};
+            var stars=new CheckBox{Content="★ Favoris"};
+            ToolTip.SetTip(stars,"Afficher uniquement les gabarits favoris");
             var favorites=data.Favorites.ToHashSet();
             var list=new ItemsControl{ItemsPanel=new FuncTemplate<Panel?>(()=>new VirtualizingStackPanel())};
             var viewport=new ScrollViewer{Content=list};
@@ -54,6 +63,8 @@ public partial class MainWindow
             var liveries=_recentFiles.Files.FirstOrDefault(f=>f.EndsWith(".odl",StringComparison.OrdinalIgnoreCase)&&File.Exists(f));
             if(directory!=null)buttons.Children.Add(WorkshopButton("Ouvrir le dossier des gabarits UV",()=>OpenLiveryFolder(directory)));
             if(liveries!=null)buttons.Children.Add(WorkshopButton("Ouvrir le dossier des livrées",()=>OpenLiveryFolder(Path.GetDirectoryName(liveries)!)));
+            var library=new CardActions(this,"uv",ShowWorkshopResourceLibrary);
+            library.RestoreButton(buttons);
             page.Children.Add(buttons);
             page.Children.Add(viewport);
             void Fit()
@@ -82,8 +93,8 @@ public partial class MainWindow
             void Filter()
             {
                 var text=search.Text?.Trim()??"";
-                var rows=groups.Where(g=>(stars.IsChecked!=true||favorites.Contains(g.file.Hash)) &&
-                    (SearchContains(g.title,text)||SearchContains(g.file.Path,text)||g.linked.Any(v=>SearchContains(v.Key,text)))).ToArray();
+                var rows=groups.Where(g=>!library.Get(g.file.Hash).Hidden&&(stars.IsChecked!=true||favorites.Contains(g.file.Hash)) &&
+                    (library.MatchesName(g.file.Hash,text)||SearchContains(g.title,text)||SearchContains(g.file.Path,text)||g.linked.Any(v=>SearchContains(v.Key,text)))).ToArray();
                 list.ItemsSource=rows.Select(g=>g.file).Chunk(columns).ToArray();
                 status.Text=$"{rows.Length} gabarit{(rows.Length==1?"":"s")}  ·  Déposez ici vos fichiers ou dossiers.";
             }
@@ -95,7 +106,7 @@ public partial class MainWindow
                     (entry.Template?.Sha256==file.Hash ? entry.Template.Source : entry.Guide.Source)
                     + (entry.Prepared ? " · association vérifiée" : " · associé, non vérifié");
                 var size=file.Width>0?$"{file.Width} × {file.Height}":"Dimensions à vérifier";
-                var star=new CheckBox{Content="Favori",IsChecked=favorites.Contains(file.Hash)};
+                var star=CardActions.Favorite(favorites.Contains(file.Hash));
                 star.IsCheckedChanged+=async (_,_)=>{
                     bool on=star.IsChecked==true;
                     try{await Task.Run(()=>UvLibrary.Star(file.Hash,on));if(on)favorites.Add(file.Hash);else favorites.Remove(file.Hash);if(stars.IsChecked==true)Filter();}
@@ -103,8 +114,15 @@ public partial class MainWindow
                 };
                 var format=Path.GetExtension(file.Path).TrimStart('.').ToUpperInvariant();
                 var state=g.missing?"Fichier manquant":entry==null?"Personnel":entry.Prepared?"Association vérifiée":"À vérifier";
-                var use=WorkshopChoice(g.title,"image",false,()=>BeginWorkshopCreation(false,template:file.Path),
-                    $"{format}  ·  {size}  ·  {state}",studioThumbnail:!g.missing&&format=="PNG"?file.Path:null,
+#if ODL_STUDIO_PRODUCT
+                var copies=data.Items.Where(i=>i.Hash==file.Hash).Select(i=>i.Path).ToHashSet(OperatingSystem.IsWindows()?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal);
+                var links=associations.Where(a=>copies.Contains(a.Target.Template)).ToArray();
+                var linkState=links.Length==0?"Aucun modèle 3D associé":string.Join("\n",links.Select(l=>UvState(l.Target)+" · "+l.Owner.Name).Distinct());
+#else
+                var linkState="";
+#endif
+                var use=WorkshopChoice(library.Get(file.Hash).Name??g.title,"image",false,()=>BeginWorkshopCreation(false,template:file.Path),
+                    $"{format}  ·  {size}  ·  {state}\n{linkState}",studioThumbnail:!g.missing&&format=="PNG"?file.Path:null,
                     simulatorIds:g.cars.Select(car=>car.Game));
                 use.Margin=default;
                 use.IsEnabled=!g.missing;
@@ -113,7 +131,7 @@ public partial class MainWindow
                 var open=WorkshopButton("Ouvrir le dossier",()=>OpenLiveryFolder(folderPath!));
                 open.IsEnabled=Directory.Exists(folderPath);
                 ToolTip.SetTip(open,file.Path);
-                var actions=new Grid{ColumnDefinitions=new("*,Auto,Auto"),ColumnSpacing=10};
+                var actions=new Grid{ColumnDefinitions=new("*,Auto"),ColumnSpacing=8};
                 var create=new StackPanel{Spacing=4};
                 foreach(var (pair,index) in g.linked.Select((pair,i)=>(pair,i)))
                 {
@@ -121,7 +139,7 @@ public partial class MainWindow
                     var game=LiveryGames.Profiles.FirstOrDefault(p=>p.Id==parts[0]);
                     if(game==null||parts.Length<3)continue;
                     var car=g.cars[index];
-                    var label=g.linked.Length==1?"Créer une livrée":$"Créer · {car.Label} · {game.Name}";
+                    var label=g.linked.Length==1?"Créer en 2D":$"Créer · {car.Label} · {game.Name}";
                     create.Children.Add(WorkshopButton(label,async ()=>{
                         if(game.Id=="ac")await AcGarage.PrepareAsync();
                         if(WorkshopStartContent.Content!=screen)return;
@@ -131,15 +149,21 @@ public partial class MainWindow
                     }));
                 }
                 if(create.Children.Count==0)
-                    create.Children.Add(WorkshopButton("Créer une livrée",()=>BeginWorkshopCreation(false,template:file.Path)));
+                    create.Children.Add(WorkshopButton("Créer en 2D",()=>BeginWorkshopCreation(false,template:file.Path)));
                 create.IsEnabled=!g.missing;
                 Grid.SetColumn(open,1);
-                Grid.SetColumn(star,2);
+
                 actions.Children.Add(create);
                 actions.Children.Add(open);
-                actions.Children.Add(star);
-                Grid.SetRow(actions,1);
-                return WorkshopPanel(new Grid{RowDefinitions=new("*,Auto"),RowSpacing=8,Children={use,actions}},10);
+
+                var tools=library.Tools(use,file.Hash,g.title,folderPath,()=>BeginWorkshopCreation(false,template:file.Path),
+                    starred:()=>favorites.Contains(file.Hash),toggle:()=>star.IsChecked=star.IsChecked!=true,detail:source+" · "+size);
+#if ODL_STUDIO_PRODUCT
+                UvCommands(use,create,file,g.cars,models,links);
+#endif
+                var footer=LiveryRow(star,tools);
+                Grid.SetRow(actions,1);Grid.SetRow(footer,2);
+                return WorkshopPanel(new Grid{RowDefinitions=new("*,Auto,Auto"),RowSpacing=6,Children={use,actions,footer}},10);
             }
             list.ItemTemplate=new FuncDataTemplate<UvFile[]>((files,scope)=>{
                 var row=new Grid{ColumnDefinitions=new(string.Join(",",Enumerable.Repeat("*",columns))),

@@ -114,7 +114,7 @@ public partial class App : Application
         Studio3dEnabled = DesktopExtensionStartup.Active != null || shell.Studio3dEnabled;
 #endif
         _editingGuideVisibility = shell.EditingGuides ?? new();
-        RecentFiles.Load(shell.RecentFiles);
+        RecentFiles.Load(shell.RecentFiles,shell.RecentProjects);
         RecentFiles.Changed += SaveShellPreferences;
         RememberRecent=ColorsPanelControl.Settings.Read().Remember;
         if(RememberRecent)foreach(var color in shell.RecentColors.Reverse())CompactColorPickerControl.RecentColors.Add(color);
@@ -198,7 +198,7 @@ public partial class App : Application
         if (Current is App app)
             app._shellPreferences?.Save(new(_currentLanguage, RememberRecent?CompactColorPickerControl.RecentColors.Colors.ToArray():[],
                 app._editingGuideVisibility, app.RecentFiles.Files, app.DocumentBackground, app.FileBrowserSize,
-                app.HiddenDockSides, app._templateOrientations, app.Studio3dEnabled));
+                app.HiddenDockSides, app._templateOrientations, app.Studio3dEnabled,app.RecentFiles.Details));
     }
 
     internal int TemplateOrientation(string key) => _templateOrientations.TryGetValue(key, out var turns) ? turns : 0;

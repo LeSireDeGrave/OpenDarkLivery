@@ -45,6 +45,7 @@ public partial class MainWindow
         }
         CanvasViewport.PreferDirectObjectMove = document?.Livery != null;
         ClearCreationReference();
+        _uvReferenceOpacity = .78;
         ClosePaintProperties();
         ShowStudioLayerProperties(null, null);
         _artworkTechnicalViews = null;

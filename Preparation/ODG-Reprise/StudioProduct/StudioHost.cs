@@ -79,7 +79,7 @@ internal sealed class StudioHost(string key, Action<JsonElement> receive, Action
             }
             string page = Origin+"index.html?car="+key;
             if(PersonalModel.IsPersonal(key) && PersonalModel.Read(key).Atlas is {} atlas)
-                page+="&slot="+atlas.Index+"&uv="+atlas.Current.Channel;
+                page+="&slot="+atlas.Index+"&uv="+atlas.Current.Channel+"&asset="+Uri.EscapeDataString(Path.GetFileName(PersonalModel.Read(key).Mesh));
             view.NavigationStarting += (_,e) => e.Cancel = e.Uri != page;
             view.NewWindowRequested += (_,e) => e.Handled = true;
             view.PermissionRequested += (_,e) => e.State = CoreWebView2PermissionState.Deny;

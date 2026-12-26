@@ -221,6 +221,7 @@ public partial class MainWindow
                         var details = directory + "\n" + (project?.Template ?? string.Join(", ", Item()!.Files.Keys));
                         target.Text = manual ? details : Label() + " · Dossier détecté";
                         page.Details(LiveryLabel(details));
+            content.Children.Add(DeliveryDestination(details.Split('\n')[0]));
                         folder.IsVisible = retry.IsVisible = manual;
                         restore.IsVisible = next.IsEnabled = true;
                     }
@@ -298,6 +299,7 @@ public partial class MainWindow
                 var before = target.Files?.Where(pair => pair.Value != null).ToDictionary();
                 var details = target.Path + "\n" + LiveryGuideTransfer.Describe(files.Keys, before);
                 page.Details(LiveryLabel(details));
+            content.Children.Add(DeliveryDestination(details.Split('\n')[0]));
                 content.Children.Add(DeliveryDestination(target.Path));
                 foreach (var warning in warnings) content.Children.Add(Ams2Page.Line("warning", LiveryLabel(warning)));
                 content.Children.Add(Ams2Page.Line("shield", LiveryLabel(update
@@ -312,14 +314,19 @@ public partial class MainWindow
                         package?.Verify(target.Path);
                         return RallyDelivery.Commit(directory, target, files);
                     });
-                    page.RememberName(this,document,displayName);
+                timer.Stop();
+                await page.CompleteInstallation(target.Path, () =>
+                {
+                    var nameWarning = Ams2Page.RememberInstallation(() => page.RememberName(this,document,displayName));
                     project = document?.Livery ?? project;
                     key = Key();
                     var result = Details(target, backup);
-                    var warning = document != null && project != null ? RecordGuideInstall(document, project, key, result) : "";
+                    var warning = nameWarning + (document != null && project != null ? RecordGuideInstall(document, project, key, result) : "");
                     if (document != null && project != null)
                         warning += SaveGuidedChoice(document, project, new(root, Variant()?.Name ?? ""));
                     Finish("Fichiers installés", result, warning, backup != null, files[RallyReceivedLivery.Body]);
+                return Task.CompletedTask;
+                });
                 });
             }
             finally { if (!timer.IsEnabled) page.Status.Text = ""; }
@@ -390,6 +397,7 @@ public partial class MainWindow
             advance = Launch;
             next.Content = "Voir ma voiture dans Rally";
             page.Details(LiveryLabel(details));
+            content.Children.Add(DeliveryDestination(details.Split('\n')[0]));
             content.Children.Add(Ams2Page.Line("ok", WorkshopHeading(title, 18)));
             content.Children.Add(Ams2Page.Line("car", LiveryLabel(Label() + "\n" + Title()), icon));
             content.Children.Add(LiveryLabel("Dans Rally, sélectionnez cette voiture, puis My Liveries. Vérifiez la carrosserie au garage et en spéciale."));
