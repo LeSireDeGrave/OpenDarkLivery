@@ -182,7 +182,7 @@ internal sealed class PersonalLibraryStore
         Directory.CreateDirectory(Root);
         return new FileStream(Path.Combine(Root, ".library.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
     }
-    private static void Atomic(string destination, Action<Stream> write, bool overwrite, CancellationToken token = default)
+    private static void Atomic(string destination, Action<Stream> write, bool overwrite, CancellationToken token = default, Action<string>? validate = null)
     {
         var temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -191,6 +191,8 @@ internal sealed class PersonalLibraryStore
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { write(stream); stream.Flush(true); }
             // Publication is the commit point. Cancellation before it removes
             // only our temporary; after it the complete entry is a success.
+            token.ThrowIfCancellationRequested();
+            validate?.Invoke(temporary);
             token.ThrowIfCancellationRequested();
             File.Move(temporary, destination, overwrite);
         }
@@ -351,6 +353,8 @@ internal sealed class PersonalLibraryStore
         using var lease = Lock(); var path = FileFor(id); if (File.Exists(path)) { Regular(path); File.Delete(path); }
         lock (_cacheGate) _thumbnails.Remove(id); return true;
     }, token);
+    private const long ArchiveBytes = 512L * 1024 * 1024;
+    private const int ArchiveEntries = 5001;
     internal Task BackupAsync(string path, CancellationToken token = default, string? category = null) => Work(() =>
     {
         using var lease = Lock();
@@ -358,6 +362,7 @@ internal sealed class PersonalLibraryStore
         Atomic(path, stream =>
         {
             using var zip = new ZipArchive(stream, ZipArchiveMode.Create, true);
+            int count=1; // categories.json
             foreach (var file in Directory.EnumerateFiles(Root, "*" + Extension))
             {
                 token.ThrowIfCancellationRequested();
@@ -368,6 +373,8 @@ internal sealed class PersonalLibraryStore
                     if (!ReadMetadata(entry).InCategory(category)) continue;
                 }
                 using var input = File.OpenRead(file);
+                if(++count>ArchiveEntries || input.Length>ArchiveBytes-stream.Position)
+                    throw new InvalidDataException("Sauvegarde excessive (512 Mio ou 5 001 entrées).");
                 using var output = zip.CreateEntry(Path.GetFileName(file), CompressionLevel.NoCompression).Open();
                 input.CopyTo(output);
             }
@@ -375,17 +382,22 @@ internal sealed class PersonalLibraryStore
                 value.Equals(category, StringComparison.OrdinalIgnoreCase) ||
                 value.StartsWith(category + "/", StringComparison.OrdinalIgnoreCase)).ToArray();
             ZipWrite(zip, "categories.json", JsonSerializer.SerializeToUtf8Bytes(categories, Json), token);
-        }, true); return true;
+        }, true, token, temporary=>ReadArchive(temporary,token,false)); return true;
     }, token);
     internal Task<int> RestoreAsync(string path, CancellationToken token = default) => Work(() =>
     {
-        if (new FileInfo(path).Length > 512L * 1024 * 1024) throw new InvalidDataException("Sauvegarde trop volumineuse pour cette restauration (512Mio).");
+        using var lease=Lock();
+        return ReadArchive(path,token,true);
+    },token);
+    private int ReadArchive(string path,CancellationToken token,bool restore)
+    {
+        if (new FileInfo(path).Length > ArchiveBytes) throw new InvalidDataException("Sauvegarde trop volumineuse pour cette restauration (512Mio).");
         using var zip = ZipFile.OpenRead(path);
-        if (zip.Entries.Any(e => e.Length < 0 || e.Length > EntryLimit) || zip.Entries.Count > 5001 || zip.Entries.Sum(e => e.Length) > 512L * 1024 * 1024 || zip.Entries.Select(e => e.FullName).Distinct().Count() != zip.Entries.Count)
+        if (zip.Entries.Count > ArchiveEntries || zip.Entries.Any(e => e.Length < 0 || e.Length > EntryLimit) || zip.Entries.Sum(e => e.Length) > ArchiveBytes || zip.Entries.Select(e => e.FullName).Distinct().Count() != zip.Entries.Count)
             throw new InvalidDataException("Sauvegarde invalide ou excessive.");
         using var reservation = RasterMemoryBudget.Reserve(checked(zip.Entries.Sum(e => e.Length) * 2 + RasterMemoryBudget.WorkspaceBytes));
-        using var lease = Lock(); var pending = new List<(Guid Id, byte[] Bytes)>(); var categories = Categories();
-        var fingerprints = ExistingFingerprints(token).Select(item => item.Fingerprint).ToHashSet(StringComparer.Ordinal);
+        var pending = new List<(Guid Id, byte[] Bytes)>(); var categories = restore?Categories():Array.Empty<string>();
+        var fingerprints = restore?ExistingFingerprints(token).Select(item => item.Fingerprint).ToHashSet(StringComparer.Ordinal):new HashSet<string>(StringComparer.Ordinal);
         foreach (var archived in zip.Entries)
         {
             token.ThrowIfCancellationRequested();
@@ -407,6 +419,7 @@ internal sealed class PersonalLibraryStore
                 throw new InvalidDataException("Entrée corrompue dans la sauvegarde.");
             ValidateThumbnail(thumbnail);
             _ = PersonalLibraryContent.Decode(content);
+            if(!restore)continue;
             if (File.Exists(FileFor(id)))
             {
                 Regular(FileFor(id)); if (Hash(File.ReadAllBytes(FileFor(id))) != Hash(bytes)) throw new IOException("Une entrée existante diffère de la sauvegarde. Rien n’a été remplacé ; conservez une sauvegarde des deux versions.");
@@ -416,6 +429,7 @@ internal sealed class PersonalLibraryStore
         if (categories.Length > 1000) throw new InvalidDataException("Limite de catégories atteinte.");
         var categoryBytes = JsonSerializer.SerializeToUtf8Bytes(categories, Json);
         if (categoryBytes.Length > 64 * 1024) throw new InvalidDataException("Liste de catégories trop volumineuse.");
+        if(!restore)return 0;
         var created = new List<string>();
         try
         {
@@ -424,5 +438,5 @@ internal sealed class PersonalLibraryStore
         }
         catch { foreach (var file in created) File.Delete(file); throw; }
         return pending.Count;
-    }, token);
+    }
 }

@@ -23,7 +23,7 @@ public partial class MainWindow
             var doc=pane.Doc;
             var car=pane.Car;
             if(operation==null&&pane.Surfaces.Count>0&&pane.SurfaceModel is {} source){
-                var bodies=source.Atlas!.Slots.Where(s=>pane.Surfaces.Contains(s.Index)&&s.Uv&&!s.Protected&&!s.Technical&&s.Category=="Carrosserie").ToArray();
+                var bodies=source.Atlas!.Slots.Where(s=>pane.Surfaces.Contains(s.Index)&&s.ClassifiedBody).ToArray();
                 if(bodies.Length==0)throw new InvalidDataException("Aucune carrosserie sélectionnée. Vérifiez la catégorie dans Matériau et UV.");
                 if(pane.Surfaces.Count>1||car.Islands?.Atlas.Index!=bodies[0].Index){
                     var batch=new Window{Title="Carrosseries sélectionnées",Width=540,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner};
@@ -66,11 +66,11 @@ public partial class MainWindow
                     CaptureMaterials(pane);return;
                 }
             }
-            if(car.Personal is not {} own||own.Atlas is not {} atlas||!atlas.Ready||atlas.Current.Protected||atlas.Current.Technical)
+            if(car.Personal is not {} own||own.Atlas is not {} atlas||!atlas.Ready||!atlas.Current.EditableBody)
                 throw new InvalidDataException("Choisissez un matériau de carrosserie avec des UV dans Matériau et UV.");
             var parent=own.Owner==null?own:PersonalModel.Read(own.Owner);
             var category=parent.Data("category-"+atlas.Index+".txt");
-            if(File.Exists(category)&&File.ReadAllText(category) is not ("Carrosserie" or "Non classé" or "Ailerons"))
+            if(File.Exists(category)&&File.ReadAllText(category)!="Non classé"&&!atlas.Current.ClassifiedBody)
                 throw new InvalidDataException("Ce matériau est classé hors carrosserie.");
             var before=car.BodyLayer(doc);
             var dialog=new Window{Title="Livrée d’origine",Width=510,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner};

@@ -38,14 +38,19 @@ internal static class StudioArtwork
                 }finally{if(File.Exists(tmp))File.Delete(tmp);}
             }
         }
-        if(guide && !RasterUvCoverage.UsableGuide(LiveryTextures.ReadPng(File.ReadAllBytes(png),8192)))
-            throw new InvalidDataException("Le guide UV est vide, uniforme ou transparent.");
         var dims=UvLibrary.Dimensions(png);
+        var sourcePeak=RasterMemoryBudget.ImportPeak(dims.Width,dims.Height,new FileInfo(png).Length);
+        if(guide){
+            using var validation=RasterMemoryBudget.Reserve(sourcePeak,dims.Width,dims.Height);
+            if(!RasterUvCoverage.UsableGuide(LiveryTextures.ReadPng(File.ReadAllBytes(png),8192)))
+                throw new InvalidDataException("Le guide UV est vide, uniforme ou transparent.");
+        }
         if(width==0||(dims.Width==width&&dims.Height==height))return png;
         var cache=Path.Combine(CandidatePaths.DataDirectory,"studio-images-v1");
         Directory.CreateDirectory(cache);
         var view=Path.Combine(cache,$"{PersonalModel.Digest(png)}-{width}x{height}.png");
         if(File.Exists(view))return view;
+        using var memory=RasterMemoryBudget.Reserve(checked(sourcePeak+3*RasterMemoryBudget.PixelBytes(width,height)),width,height);
         using var bitmap=SKBitmap.Decode(png)??throw new InvalidDataException("Image illisible.");
         using var scaled=bitmap.Resize(new SKImageInfo(width,height),new SKSamplingOptions(SKFilterMode.Linear))
             ??throw new IOException("Aperçu 3D indisponible.");
@@ -87,9 +92,18 @@ internal static class StudioArtwork
         }
         if(ext is not (".jpg" or ".jpeg" or ".tga" or ".tif" or ".tiff"))
             throw new InvalidDataException("Format non pris en charge. "+ext);
-        using var image=new ImageMagick.MagickImage(File.ReadAllBytes(path),ext switch{
-            ".tga"=>ImageMagick.MagickFormat.Tga,".jpg" or ".jpeg"=>ImageMagick.MagickFormat.Jpeg,_=>ImageMagick.MagickFormat.Tiff});
+        using var input=File.OpenRead(path);
+        RasterMemoryBudget.Ensure(checked(input.Length+RasterMemoryBudget.WorkspaceBytes));
+        var settings=new ImageMagick.MagickReadSettings{Format=ext switch{
+            ".tga"=>ImageMagick.MagickFormat.Tga,".jpg" or ".jpeg"=>ImageMagick.MagickFormat.Jpeg,_=>ImageMagick.MagickFormat.Tiff}};
+        using var image=new ImageMagick.MagickImage();
+        image.Ping(input,settings);
+        int width=checked((int)image.Width), height=checked((int)image.Height);
+        using var memory=RasterMemoryBudget.Reserve(RasterMemoryBudget.ImportPeak(width,height,input.Length),width,height);
+        input.Position=0;
+        image.Read(input,settings);
         image.AutoOrient();
-        File.WriteAllBytes(output,image.ToByteArray(ImageMagick.MagickFormat.Png32));
+        using var encoded=new FileStream(output,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+        image.Write(encoded,ImageMagick.MagickFormat.Png32);
     }
 }

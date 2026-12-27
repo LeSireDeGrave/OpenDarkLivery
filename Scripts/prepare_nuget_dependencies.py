@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Prepare the exact ODL NuGet feed from authorized GitHub sources."""
+"""Prepare the local VectorCore feed. Avalonia.Skia comes from NuGet.org."""
 
 import hashlib
 import os
@@ -15,7 +15,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FEED = ROOT / "artifacts/odl-bascule-008/restore/exact"
 AVALONIA_NAME = "Avalonia.Skia.12.2.2.1-odg.1.nupkg"
-AVALONIA_HASH = "250e3a8aaace9fa6201b3eba6a1bb02b04043449ee6db80aa529858bccfb265c"
 VECTOR_REPO = "https://github.com/LeSireDeGrave/OpenDark.VectorCore.git"
 VECTOR_REV = "3fdee9000967a8fcc1b7f5db0d382c0309d079a4"
 VECTOR_NAME = "OpenDark.VectorCore.0.1.0-advancedcompact001.1.nupkg"
@@ -42,16 +41,6 @@ def rebuild_skia(work):
                     "-p:ImportDirectoryBuildProps=false", "-p:ImportDirectoryBuildTargets=false"],
                    cwd=work, check=True)
     return work / "feed" / AVALONIA_NAME
-
-
-def avalonia_package(work):
-    # NuGet locked mode requires the exact qualified archive, including ZIP metadata.
-    cache = Path(os.environ.get("NUGET_PACKAGES", Path.home() / ".nuget/packages"))
-    default = cache / "avalonia.skia/12.2.2.1-odg.1" / AVALONIA_NAME.lower()
-    package = Path(os.environ.get("ODL_SKIA_NUPKG", default))
-    if not package.is_file():
-        raise SystemExit(f"Set ODL_SKIA_NUPKG to {AVALONIA_NAME} (see DEPENDANCES.md)")
-    return package.read_bytes()
 
 
 def vector_package(work):
@@ -97,9 +86,14 @@ def normalized_package(package, timestamp):
 
 
 def main():
+    if not sys.argv[1:] and (FEED / VECTOR_NAME).is_file():
+        verify((FEED / VECTOR_NAME).read_bytes(), VECTOR_HASH, VECTOR_NAME)
+        print(f"{VECTOR_NAME} verified: {VECTOR_HASH}", flush=True)
+        return
     if subprocess.check_output(["dotnet", "--version"], text=True).strip() != "10.0.400":
-        raise SystemExit("Install and select .NET SDK 10.0.400 for the qualified packages.")
+        raise SystemExit("Install and select .NET SDK 10.0.400 to reconstruct the historical packages.")
     if sys.argv[1:] == ["--rebuild-skia"]:
+        # Historical recipe only, outside the active feed.
         output = ROOT / "artifacts/skia-rebuild"
         output.mkdir(parents=True, exist_ok=True)
         archive = rebuild_skia(output)
@@ -108,19 +102,11 @@ def main():
     FEED.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="odl-nuget-") as directory:
         work = Path(directory)
-        for name, digest, get_package in (
-            (AVALONIA_NAME, AVALONIA_HASH, avalonia_package),
-            (VECTOR_NAME, VECTOR_HASH, vector_package),
-        ):
-            target = FEED / name
-            if target.is_file():
-                verify(target.read_bytes(), digest, name)
-            else:
-                data = get_package(work)
-                verify(data, digest, name)
-                with target.open("xb") as file:
-                    file.write(data)
-            print(f"{name} verified: {digest}", flush=True)
+        data = vector_package(work)
+        verify(data, VECTOR_HASH, VECTOR_NAME)
+        with (FEED / VECTOR_NAME).open("xb") as file:
+            file.write(data)
+        print(f"{VECTOR_NAME} verified: {VECTOR_HASH}", flush=True)
 
 
 if __name__ == "__main__":

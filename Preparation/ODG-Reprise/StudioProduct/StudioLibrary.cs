@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
 using Avalonia;
@@ -62,9 +63,9 @@ public partial class MainWindow
             m.Folder!=null?"Aperçus":"Modèles intégrés");
         var category=Filter("Toutes les catégories",models.Select(Category));
         var verification=Filter("Toutes les compatibilités",new[]{"Non associé","Non vérifié","Partiel","Vérifié par l’utilisateur"});
-        var statuses=new Dictionary<ModelTarget,string>();
-        string Status(ModelTarget link){
-            if(!statuses.TryGetValue(link,out var value))statuses[link]=value=link.Status();
+        var statuses=new Dictionary<ModelTarget,ModelCompatibility>();
+        ModelCompatibility Status(ModelTarget link){
+            if(!statuses.TryGetValue(link,out var value))statuses[link]=value=link.Compatibility();
             return value;
         }
         bool Matches(StudioVehicle vehicle){
@@ -72,8 +73,8 @@ public partial class MainWindow
             if(!imports.TryGetValue(vehicle.Key,out var user))return verification.SelectedIndex==2;
             var links=user.Links.Where(l=>l.Enabled&&(simulator.SelectedIndex<=0||games[simulator.SelectedIndex-1].Id==l.Game)).ToArray();
             if(links.Length==0)return verification.SelectedIndex==1;
-            return links.Any(l=>Status(l).StartsWith(verification.SelectedIndex switch{
-                2=>"Associé",3=>"Partiellement",4=>"Compatibilité",_=>"!"},StringComparison.Ordinal));
+            var selected=FilterCompatibility(verification.SelectedIndex);
+            return links.Any(l=>Status(l)==selected);
         }
         var favorites=new CheckBox { Content="Favoris" };
         var file=Path.Combine(Studio007Start.State,"studio-favorites-v1.json");
@@ -101,14 +102,7 @@ public partial class MainWindow
             var directory=_workshopCatalog.ProjectDirectory;
             return await System.Threading.Tasks.Task.Run(()=>CheckModelUse(ids,projects,directory));
         };
-        actions.DeleteOwned=ids=>{
-            var files=ids.SelectMany(k=>OwnedFiles(PersonalModel.Read(k))).ToArray();
-            foreach(var path in files)File.Delete(path);
-            foreach(var key in ids){
-                Directory.Delete(imports[key].Assets);
-                Directory.Delete(PersonalModel.Folder(key));
-            }
-        };
+        actions.DeleteOwned=ids=>DeleteOwnedModels(ids);
         var list=new ListBox { ItemsPanel=new FuncTemplate<Panel?>(()=>new VirtualizingStackPanel()) };
         page.Children.Add(list);
         var columns=1;
@@ -159,7 +153,7 @@ public partial class MainWindow
                 };
                 var tile=new StackPanel {Children={button}};
                 var tools=actions.Tools(tile,entry.Key,entry.Label,own!=null?PersonalModel.Folder(own.Key):entry.Folder??Studio007Start.Pack,Open,
-                    own==null?null:()=>BindPersonalModel(own),own==null?null:value=>(own with{Name=value}).Save(),
+                    own==null?null:()=>BindPersonalModel(own),own==null?null:value=>PersonalModel.Rename(own.Key,value),
                     ()=>saved.Contains(entry.Key),()=>star.IsChecked=star.IsChecked!=true,entry.Provenance);
                 tile.Children.Add(LiveryRow(star,tools));
                 if(own!=null){
@@ -288,11 +282,62 @@ public partial class MainWindow
         }catch(Exception e){return "Impossible de garantir la suppression des copies. "+e.Message;}
     }
 
+    private static ModelCompatibility FilterCompatibility(int index)=>index switch{
+        2=>ModelCompatibility.Unverified,3=>ModelCompatibility.Partial,4=>ModelCompatibility.Verified,_=>ModelCompatibility.Unassociated};
+
+    private static void CheckModelDirectory(string path)
+    {
+        for(var dir=new DirectoryInfo(path);dir!=null;dir=dir.Parent)
+            if(dir.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                throw new IOException("Dossier lié. Les fichiers sont conservés.");
+    }
+
+    private static void DeleteOwnedModels(IEnumerable<string> keys)
+    {
+        var staged=new List<(string Original,string Stage,string[] Files)>();
+        string? backup=null;
+        bool prepared=false;
+        try{
+            foreach(var key in keys.Distinct()){
+                var original=PersonalModel.Folder(key);
+                CheckModelDirectory(original);
+                var files=OwnedFiles(PersonalModel.Read(key)).Select(p=>Path.GetRelativePath(original,p)).ToArray();
+                var stage=Path.Combine(Path.GetDirectoryName(original)!,"retrait-"+key+"-"+Guid.NewGuid().ToString("N"));
+                Directory.Move(original,stage);
+                staged.Add((original,stage,files));
+            }
+            if(staged.Count==0)return;
+            backup=staged[0].Stage+".zip";
+            using(var zip=ZipFile.Open(backup,ZipArchiveMode.Create))
+                foreach(var item in staged)
+                    foreach(var relative in item.Files)
+                        zip.CreateEntryFromFile(Path.Combine(item.Stage,relative),Path.GetFileName(item.Original)+"/"+relative.Replace('\\','/'),CompressionLevel.NoCompression);
+            prepared=true;
+            foreach(var item in staged){
+                foreach(var relative in item.Files)File.Delete(Path.Combine(item.Stage,relative));
+                Directory.Delete(Path.Combine(item.Stage,"assets"));
+                Directory.Delete(item.Stage);
+            }
+            File.Delete(backup);
+        }catch(Exception error){
+            if(prepared)throw new IOException("Suppression interrompue. Copie intégrale récupérable dans "+backup,error);
+            var failures=new List<string>();
+            foreach(var item in Enumerable.Reverse(staged)){
+                try{Directory.Move(item.Stage,item.Original);}
+                catch(IOException){failures.Add(item.Stage);}
+                catch(UnauthorizedAccessException){failures.Add(item.Stage);}
+            }
+            if(failures.Count>0)throw new IOException("Dossiers à remettre en place : "+string.Join(", ",failures),error);
+            if(backup!=null&&File.Exists(backup))File.Delete(backup);
+            throw;
+        }
+    }
+
     private static string[] OwnedFiles(PersonalModel model)
     {
         var root=PersonalModel.Folder(model.Key);
-        if(model.Owner!=null||model.SourceHash==null||!PersonalModel.IsPersonal(model.Key)||
-            new DirectoryInfo(root).Parent!.Attributes.HasFlag(FileAttributes.ReparsePoint))
+        CheckModelDirectory(root);
+        if(model.Owner!=null||model.RegistryKey!=null||model.SourceHash==null||!PersonalModel.IsPersonal(model.Key))
             throw new IOException("Propriété du modèle non confirmée.");
         var files=new List<string>();
         foreach(var item in new DirectoryInfo(root).EnumerateFileSystemInfos()){
@@ -333,8 +378,8 @@ public partial class MainWindow
             }
             if(model==null||link==null&&model.RegistryKey!=null){await CreateStudio007(model?.RegistryKey??entry.Key);return;}
             var candidates=await RunLiveryIo(()=>model.Ranked(link));
-            var best=candidates.FirstOrDefault(s=>s.Name==link?.Materials&&s.Uv&&!s.Protected&&s.Category=="Carrosserie")??candidates[0];
-            bool safe=best.Category=="Carrosserie"&&!best.Protected&&best.Uv;
+            var best=candidates.FirstOrDefault(s=>s.Name==link?.Materials&&s.ClassifiedBody)??candidates[0];
+            bool safe=best.ClassifiedBody;
             PersonalModel selected;
             try{selected=safe?await RunLiveryIo(()=>model.OpenSurface(link,best)):model;}
             catch(Exception error){
@@ -347,7 +392,7 @@ public partial class MainWindow
                 var verified=safe&&link!=null&&link.Materials==best.Name;
                 var proof=verified?await RunLiveryIo(()=>UvState(link!)+" · Jeu · "+link!.Status()):"UV du jeu et compatibilité en jeu non vérifiées · aperçu expérimental";
                 pane.DescribeSurface(best.Summary+" · "+proof);
-                if(!safe||best.Confidence!="validée"&&!verified&&(best.Confidence!="élevée"||candidates.Skip(1).Any(s=>s.Category=="Carrosserie"&&s.Score>=best.Score-8)))
+                if(!safe||best.Confidence!="validée"&&!verified&&(best.Confidence!="élevée"||candidates.Skip(1).Any(s=>s.ClassifiedBody&&s.Score>=best.Score-8)))
                     ChooseSurface(pane,best.Index);
             }
         }catch(Exception e){await ShowMessage("Variante technique",e.Message);}
@@ -439,7 +484,7 @@ public partial class MainWindow
             var choice=VehicleChoice.Options(vehicle.Game).FirstOrDefault(c=>c.Id==id||c.Id==vehicle.Id)
                 ??new VehicleChoice(vehicle.Game,vehicle.Id,vehicle.Label,vehicle.DisplayCategory,null);
             var proposed=choice.Apply(new ModelTarget(vehicle.Game,id,model.Key,"","","","","",vehicle.Game));
-            var slot=await RunLiveryIo(()=>model.Ranked(proposed).FirstOrDefault(s=>s.Uv&&!s.Protected&&s.Category=="Carrosserie"));
+            var slot=await RunLiveryIo(()=>model.Ranked(proposed).FirstOrDefault(s=>s.ClassifiedBody));
             if(slot!=null)proposed=PersonalModel.Complete(proposed with{Materials=slot.Name},slot);
             resolved=[..resolved.Where(t=>t.Game!=vehicle.Game||t.Enabled),proposed];
         }
@@ -557,7 +602,7 @@ public partial class MainWindow
             var material=Field("Matériau",target.Materials,details);
             var slots=new ComboBox{PlaceholderText="Matériau du modèle",MaxWidth=530};
             void LoadSlots(){
-                if(select.SelectedIndex>=0)slots.ItemsSource=models[select.SelectedIndex].Atlas?.Slots.Where(s=>s.Uv&&!s.Technical&&!s.Protected).Select(s=>s.Name).ToArray();
+                if(select.SelectedIndex>=0)slots.ItemsSource=models[select.SelectedIndex].Atlas?.Slots.Where(s=>s.EditableBody).Select(s=>s.Name).ToArray();
             }
             select.SelectionChanged+=(_,_)=>LoadSlots();
             slots.SelectionChanged+=(_,_)=>{if(slots.SelectedItem is string value)material.Text=value;};
@@ -568,7 +613,7 @@ public partial class MainWindow
                     var selected=models[select.SelectedIndex];
                     if(selected.Atlas==null)throw new InvalidDataException("Ouvrez d’abord le modèle.");
                     var slot=selected.Atlas.Slots.FirstOrDefault(x=>x.Name==material.Text)??selected.Atlas.Current;
-                    if(slot.Technical||slot.Protected)throw new InvalidDataException("Sélectionnez un matériau de carrosserie.");
+                    if(!slot.EditableBody)throw new InvalidDataException("Sélectionnez un matériau de carrosserie.");
                     var space=await RunLiveryIo(()=>selected.Space(slot.Index));
                     if(!space.HasUv)throw new InvalidDataException("UV absentes.");
                     uv.Text=space.Data("uv.png");material.Text=slot.Name;
@@ -624,7 +669,7 @@ public partial class MainWindow
                     var choice=shown[index].Apply(target);
                     if(select.SelectedIndex>=0){
                         var vehicleModel=models[select.SelectedIndex];
-                        var candidate=vehicleModel.Ranked(target).FirstOrDefault(s=>s.Uv&&!s.Protected&&s.Category=="Carrosserie"&&s.Confidence is "validée" or "élevée");
+                        var candidate=vehicleModel.Ranked(target).FirstOrDefault(s=>s.ClassifiedBody&&s.Confidence is "validée" or "élevée");
                         if(candidate!=null)choice=PersonalModel.Complete(choice with{Materials=candidate.Name},candidate);
                     }
                     binding=choice.Binding;
@@ -734,7 +779,8 @@ public partial class MainWindow
             };
             var isolate=new CheckBox{Content="Isoler ce matériau en 3D"};
             var hide=new CheckBox{Content="Masquer en 3D"};
-            var groups=new[]{"Non déterminé","Carrosserie","Aérodynamique","Vitrages","Phares et feux","Roues et pneumatiques","Carbone","Intérieur","Éléments techniques"};
+            var groups=new[]{"Non déterminé","Carrosserie","Aérodynamique","Vitrages","Phares et feux","Roues et pneumatiques","Carbone","Intérieur","Éléments techniques"}
+                .Concat(atlas.Slots.Select(s=>s.Category).OfType<string>()).Distinct().ToArray();
             var group=new ComboBox{ItemsSource=groups};
             var channel=new ComboBox{MinWidth=160};
             string ClassFile()=>parent.Data("category-"+atlas.Slots[choices.SelectedIndex].Index+".txt");
@@ -763,7 +809,7 @@ public partial class MainWindow
                     File.WriteAllText(ClassFile(),groups[group.SelectedIndex]);
                     var current=atlas.Slots[choices.SelectedIndex];
                     atlas.Slots[choices.SelectedIndex]=own.Atlas!.Slots.Single(x=>x.Index==current.Index);
-                    if(group.SelectedIndex==1&&!atlas.Slots[choices.SelectedIndex].Protected)
+                    if(atlas.Slots[choices.SelectedIndex].ClassifiedBody)
                         File.WriteAllText(parent.Preference(association),current.Index.ToString());
                     var index=choices.SelectedIndex;
                     captions[index]=Caption(atlas.Slots[index]);
@@ -793,7 +839,7 @@ public partial class MainWindow
             var target=parent.ResolveLinks(association?.Game).FirstOrDefault(t=>association!=null&&t.Enabled&&t.Game==association.Game&&t.NativeId==association.NativeId&&t.Variant==association.Variant&&t.Materials==slot.Name)??association;
             var surface=await RunLiveryIo(()=>parent.OpenSurface(target,slot,uv==parent.Atlas!.Slots.Single(x=>x.Index==slot.Index).Channel?null:uv));
             if(!surface.HasUv){await ShowMessage("UV absentes","Aucun triangle UV exploitable. Préparez un autre atlas séparément.");return;}
-            if(slot.Protected||!atlas.Slots.Any(s=>s.Uv&&!s.Protected&&s.Category=="Carrosserie"))File.WriteAllText(surface.Data("editable"),"1");
+            if(slot.Protected||!atlas.Slots.Any(s=>s.ClassifiedBody))File.WriteAllText(surface.Data("editable"),"1");
             var previous=_workshops.Pages.FirstOrDefault(x=>x._studio007 is {} other&&other.Settings.Session==pane.Settings.Session&&other.Car.Key==surface.Key);
             if(previous!=null){SelectTab(previous);if(previous!=this)previous._studio007?.CopyView(pane);return;}
             CaptureMaterials(pane);

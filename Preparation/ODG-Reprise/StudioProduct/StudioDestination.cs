@@ -47,7 +47,7 @@ internal sealed partial record PersonalModel
             var enabled=group.Where(x=>x.Enabled).Distinct().ToArray();
             if(enabled.Length==0)continue;
             var first=enabled.FirstOrDefault(x=>x.Binding!=null)??enabled[0];
-            var ranked=Ranked(first).Where(s=>s.Uv&&!s.Protected&&s.Category=="Carrosserie"&&s.Confidence is "validée" or "élevée").ToArray();
+            var ranked=Ranked(first).Where(s=>s.ClassifiedBody&&s.Confidence is "validée" or "élevée").ToArray();
             var best=ranked.Length==1||ranked.Length>1&&File.Exists(Preference(first))?ranked[0]:null;
             var prepared=enabled.Select(t=>{
                 var current=slots.FirstOrDefault(s=>s.Name==t.Materials);

@@ -447,9 +447,19 @@ internal sealed class RasterExportScene
         finally { canvas.Children.Clear(); }
     }
 
-    internal void Write(string path, RasterExportOptions options,bool replace=true)
+    internal void Write(string path, RasterExportOptions options,bool replace=true)=>WriteEncoded(path,Encode(options),replace);
+
+    internal System.Threading.Tasks.Task WriteAsync(string path,RasterExportOptions options,bool replace)
     {
         var bytes = Encode(options);
+        return WriteEncodedAsync(path,bytes,replace);
+    }
+
+    internal static System.Threading.Tasks.Task WriteEncodedAsync(string path,byte[] bytes,bool replace)=>
+        System.Threading.Tasks.Task.Run(()=>WriteEncoded(path,bytes,replace));
+
+    private static void WriteEncoded(string path,byte[] bytes,bool replace)
+    {
         var destination = Path.GetFullPath(path);
         var temporary = Path.Combine(Path.GetDirectoryName(destination)!, ".odg-raster-" + Guid.NewGuid() + ".tmp");
         try

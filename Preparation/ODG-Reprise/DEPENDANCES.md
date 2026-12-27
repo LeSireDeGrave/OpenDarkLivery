@@ -1,6 +1,14 @@
 # Dépendances OpenDarkLivery
 
-## Migration du 20 décembre 2026
+## Avalonia 12.2.2 officiel
+
+ODL utilise Avalonia.Skia 12.2.2 depuis NuGet.org. Le commit amont
+`544998eebf83ef4682b3201b40118a5554f9a69d` intègre le correctif de durée
+de vie des flux de police dans `SkiaTypeface.TryGetStream`. Les empreintes
+du paquet, de la DLL restaurée et de la DLL de sortie sont vérifiées selon
+ODG-AVALONIA-UNIFICATION-001 (intégration ODG `0d2aa7f`).
+
+## Migration historique du 20 décembre 2026
 
 La candidate .NET 10 utilise Avalonia 12.2.2 et Avalonia.Skia 12.2.2.1-odg.1.
 Les verrous Candidate, NativeDesktop et OpenDarkLivery.Tests ont été alignés.
@@ -10,10 +18,8 @@ erreur ni avertissement.
 
 ## Restauration exacte
 
-Utiliser le SDK 10.0.400, Python 3.11 ou ultérieur et Git. Depuis la racine du dépôt,
-définir `ODL_SKIA_NUPKG` avec le chemin absolu de l’archive qualifiée ci-dessous,
-ou la fournir dans le cache NuGet standard. Pour VectorCore, fournir l’archive
-exacte dans le flux local ou disposer de l’accès Git au dépôt indiqué plus bas.
+Utiliser le SDK .NET 10. Pour VectorCore, fournir l'archive exacte dans le flux local.
+Sa reconstruction requiert le SDK 10.0.400, Python 3.11 ou ultérieur et Git.
 Lancer `python Scripts/prepare_nuget_dependencies.py` puis
 `dotnet restore Qualification/V1-2D/qualification.csproj --locked-mode`.
 Le flux local ignoré est `artifacts/odl-bascule-008/restore/exact`.
@@ -21,10 +27,10 @@ Le dépôt seul ne contient ni ces paquets ni les ressources privées du Studio.
 
 | Archive | SHA-256 |
 | --- | --- |
-| `Avalonia.Skia.12.2.2.1-odg.1.nupkg` | `250e3a8aaace9fa6201b3eba6a1bb02b04043449ee6db80aa529858bccfb265c` |
+| `Avalonia.Skia.12.2.2.nupkg` | `84aba338c243c84446eb3711bf9c20a77ab34072c0c8e22889952c29f8762731` |
 | `OpenDark.VectorCore.0.1.0-advancedcompact001.1.nupkg` | `20986a856adaebfbd080ea2f542bea1617c9259b19ee5a57fddef12ef0f03f43` |
 
-## Reconstruire Skia séparément
+## Recette historique de la variante privée Skia
 
 Décompresser les [sources Avalonia MIT](https://github.com/AvaloniaUI/Avalonia/tree/544998eebf83ef4682b3201b40118a5554f9a69d)
 et définir `ODL_AVALONIA_SOURCE` sur leur racine. Exécuter

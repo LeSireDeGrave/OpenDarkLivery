@@ -13,6 +13,39 @@ internal sealed record UvFile(string Path,long Stamp,long Length,string Hash,int
 internal sealed record UvLibrary(string[] Sources,UvFile[] Items,string[] Favorites)
 {
     private static readonly object Gate=new();
+    private static readonly UvPathComparer PathIdentity=new();
+
+    // Exact paths need no I/O. For a case collision, consult the directory that
+    // owns each differing component (including case-sensitive Windows directories).
+    private sealed class UvPathComparer : IEqualityComparer<string>
+    {
+        public int GetHashCode(string path)=>StringComparer.OrdinalIgnoreCase.GetHashCode(Path.GetFullPath(path));
+        public bool Equals(string? left,string? right)
+        {
+            if(left==null||right==null)return left==right;
+            left=Path.GetFullPath(left);
+            right=Path.GetFullPath(right);
+            if(left==right)return true;
+            if(!StringComparer.OrdinalIgnoreCase.Equals(left,right))return false;
+            if(!Path.Exists(left)||!Path.Exists(right))return false;
+            var parent=Path.GetPathRoot(left)!;
+            var otherRoot=Path.GetPathRoot(right)!;
+            if(parent!=otherRoot && !(OperatingSystem.IsWindows()&&parent.Length==3&&parent[1]==':'))return false;
+            var first=left[parent.Length..].Split(Path.DirectorySeparatorChar);
+            var second=right[otherRoot.Length..].Split(Path.DirectorySeparatorChar);
+            try{
+                for(int i=0;i<first.Length;i++){
+                    if(first[i]!=second[i]){
+                        var matches=Directory.EnumerateFileSystemEntries(parent)
+                            .Count(p=>StringComparer.OrdinalIgnoreCase.Equals(Path.GetFileName(p),first[i]));
+                        if(matches!=1)return false;
+                    }
+                    parent=Path.Combine(parent,first[i]);
+                }
+                return true;
+            }catch(Exception e) when(e is IOException or UnauthorizedAccessException){return false;}
+        }
+    }
     private static string Store=>Path.Combine(CandidatePaths.DataDirectory,"uv-library-v1.json");
     private static UvLibrary Read()=>File.Exists(Store)
         ?JsonSerializer.Deserialize<UvLibrary>(File.ReadAllBytes(Store))??throw new InvalidDataException("Index UV invalide.")
@@ -45,7 +78,7 @@ internal sealed record UvLibrary(string[] Sources,UvFile[] Items,string[] Favori
         lock(Gate)
         {
             var data=Read();
-            return data.Sources.Concat(data.Items.Select(item=>item.Path)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            return data.Sources.Concat(data.Items.Select(item=>item.Path)).Distinct(PathIdentity).ToArray();
         }
     }
     internal static (int Width, int Height) Dimensions(string path)
@@ -64,9 +97,10 @@ internal sealed record UvLibrary(string[] Sources,UvFile[] Items,string[] Favori
         lock(Gate)
         {
             var data=Read();
-            var comparer=StringComparer.OrdinalIgnoreCase;
+            var comparer=PathIdentity;
             var sources=data.Sources.Concat(paths).Distinct(comparer).ToArray();
-            var items=data.Items.ToDictionary(i=>i.Path,comparer);
+            var items=new Dictionary<string,UvFile>(comparer);
+            foreach(var item in data.Items)items.TryAdd(item.Path,item);
             var seen=new HashSet<string>(comparer);
             void Add(string path)
             {

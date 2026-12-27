@@ -306,7 +306,7 @@ def classify(d,slots,options,read,view):
         o.update(Category=cat,Score=score,Exposure=round(visible*100,1),Protected=protected,
                  Confidence='élevée' if named and visible>.08 else 'faible' if cat=='Non déterminé' or not named and cat=='Carrosserie' and visible<.15 else 'moyenne')
 
-def analyse(d,binary,folder,choice,compare=False,channel_override=None,charts=None):
+def analyse(d,binary,folder,choice,compare=False,channel_override=None,charts=None,orientation_only=False):
     buffers={}
     def view(i):
         v=d['bufferViews'][i]
@@ -371,7 +371,7 @@ def analyse(d,binary,folder,choice,compare=False,channel_override=None,charts=No
     pbr=mat.get('pbrMetallicRoughness',{})
     tex=pbr.get('baseColorTexture',{})
     tr=tex.get('extensions',{}).get('KHR_texture_transform',{})
-    result=dict(Revision=2,Slots=options,Index=i,Ready=False,Ambiguous=False)
+    result=dict(Revision=2,OrientationVersion=1,Slots=options,Index=i,Ready=False,Ambiguous=False)
     if compare:
         if not opt['Uv'] or opt['Missing']:
             raise ValueError('Canal TEXCOORD_'+str(opt['Channel'])+' absent ou incomplet')
@@ -386,7 +386,7 @@ def analyse(d,binary,folder,choice,compare=False,channel_override=None,charts=No
         t=d['textures'][tex['index']]
         if 'sampler' in t:
             wrap=[d['samplers'][t['sampler']].get(x,10497) for x in ('wrapS','wrapT')]
-    if not compare:
+    if not compare and not orientation_only:
         if tex:
             img=d['images'][t['source']]
             data=view(img['bufferView']) if 'bufferView' in img else base64.b64decode(img['uri'].split(',',1)[1])
@@ -402,7 +402,7 @@ def analyse(d,binary,folder,choice,compare=False,channel_override=None,charts=No
             preview=original.copy()
             preview.thumbnail((384,256))
             preview.save(folder/'thumbnail.png')
-    else:
+    elif compare:
         signature.update(struct.pack('<II',*wrap))
     polys=[]
     total=0
@@ -430,6 +430,11 @@ def analyse(d,binary,folder,choice,compare=False,channel_override=None,charts=No
             else:charts.append(triangles)
             continue
         a,b=(triangles[:,1]-triangles[:,0]),(triangles[:,2]-triangles[:,0])
+        det=a[:,0]*b[:,1]-a[:,1]*b[:,0]
+        # glTF reverses winding on odd strip faces. Keep the historical face and corner numbering.
+        if mode==5:det[1::2]*=-1
+        if np.any(det<0):result['Reversed']=True
+        if orientation_only:continue
         vertices=np.arange(len(uv))
         if 'indices' not in p:
             _,vertices=np.unique(np.column_stack((read(p['attributes']['POSITION'],3),uv)),axis=0,return_inverse=True)
@@ -438,8 +443,6 @@ def analyse(d,binary,folder,choice,compare=False,channel_override=None,charts=No
         links[prim_ids[id(p)]]=labels
         total+=count
         if np.any((uv<0)|(uv>1)):result['Outside']=True
-        det=a[:,0]*b[:,1]-a[:,1]*b[:,0]
-        if np.any(det<0):result['Reversed']=True
         for faceid in np.flatnonzero(det):
             tri=triangles[faceid]
             if not np.isfinite(tri).all():raise ValueError('UV invalides')
@@ -452,6 +455,7 @@ def analyse(d,binary,folder,choice,compare=False,channel_override=None,charts=No
                         if wrap[axis]==33648 and j%2:pts[:,axis]=1-pts[:,axis]
                     polys.append((labels[faceid],pts))
     if compare:return signature.digest()
+    if orientation_only:return result
     result['Ready'],result['Ambiguous']=raster(folder,polys,original.size)
     result['Count']=total
     (folder/'faces.json').write_text(json.dumps(links))
@@ -461,6 +465,24 @@ if __name__=='__main__':
     source,out,*args=sys.argv[1:]
     path,folder=Path(source),Path(out)
     d,b=load(path)
+    if args and args[0]=='orientation':
+        import tempfile
+        cache=folder/'uv.json'
+        atlas=json.loads(cache.read_bytes())
+        if atlas.get('OrientationVersion')==1:sys.exit(0)
+        i=atlas['Index']
+        slot=next(s for s in atlas['Slots'] if s['Index']==i)
+        if any(p.get('material',-1)==i and p.get('mode',4)==5 for m in d['meshes'] for p in m['primitives']):
+            checked=analyse(d,b,None,i,channel_override=slot['Channel'],orientation_only=True)
+            atlas['Reversed']=checked.get('Reversed',False)
+        atlas['OrientationVersion']=1
+        with tempfile.NamedTemporaryFile(dir=folder,delete=False) as pending:
+            temp=Path(pending.name)
+        try:
+            temp.write_text(json.dumps(atlas),encoding='utf8')
+            temp.replace(cache)
+        finally:temp.unlink(missing_ok=True)
+        sys.exit(0)
     if args and args[0]=='report':
         print(json.dumps(analyse(d,b,None,'report')))
         sys.exit(0)

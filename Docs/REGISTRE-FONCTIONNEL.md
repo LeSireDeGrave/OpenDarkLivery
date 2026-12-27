@@ -1,5 +1,28 @@
 # Registre fonctionnel OpenDarkLivery
 
+## Stabilisation 1.0.1-rc.3 · 27 décembre 2026
+
+**Validation utilisateur.** La V1.0.0 Windows (finalisation001) reste la référence validée. La 1.0.1-rc.3 est installée et ouverte pour recette sur PC Gaming. La validation du propriétaire est en attente. Les résultats ci-dessous reprennent les lots de stabilisation 001 (rc.2) et 002 (rc.3). Un contrôle technique réussi vaut pour le scénario et la version indiqués.
+
+| Domaine et fonctions à préserver | Correction, dépendance sensible et contrôle minimal à reprendre si elle change | Niveau de preuve acquis |
+|---|---|---|
+| Bibliothèque de modèles · retrait, restauration et effacement | **A01** Contrôler la propriété physique du dossier et de ses ressources. Sur copies jetables, interrompre un lot par une jonction et vérifier la remise en place du premier dossier et l’intégrité de la cible. | Contrôle technique réussi en rc.2 |
+| Fiches et compatibilité par simulateur | **A02** Renommer après une modification d’association concurrente, puis relire le nom, le véhicule et la variante. **A04** Comparer les quatre états métier aux filtres et libellés, dont « Partiel ». | Contrôles techniques réussis en rc.2 |
+| Bibliothèque graphique et sauvegardes | **A03** Sauvegarde et restauration utilisent les mêmes limites. Restaurer une entrée à l’identique et comparer l’empreinte de la sauvegarde précédente après refus d’une nouvelle archive. | Contrôle technique réussi en rc.2 |
+| Import et incorporation des modèles personnels | **A05** Modifier un matériau compagnon et vérifier la nouvelle révision, la conservation de l’ancienne et la déduplication d’un GLB autonome. **A06** Relire un modèle incorporé depuis un sous-dossier autorisé et vérifier le refus d’une ressource extérieure à la lecture et à l’incorporation. | Contrôles techniques réussis en rc.2 |
+| Matériaux et outils de carrosserie | **A07** L’atlas, la sélection et la commande partagent la règle d’admissibilité. Confirmer une catégorie aérodynamique, vérifier qu’elle reste éditable et qu’un vitrage reste protégé. Conserver la catégorie historique « Ailerons ». | Contrôle technique réussi en rc.3 |
+| Images, textures et aperçus | **A08** Le décodage et le redimensionnement dépendent du budget mémoire 2D. Comparer les pixels d’une image non carrée avec alpha et vérifier un refus sur budget simulé. | Contrôle technique réussi en rc.3 sur TGA |
+| Composition 2D et export image | **A09** Conserver l’instantané, les codecs, la confirmation et le remplacement atomique. Comparer les octets d’un export témoin, la disponibilité du fil d’interface pendant l’écriture et la remontée d’une erreur de destination. | Contrôle technique réussi en rc.3 sur PNG, comparé à rc.2 |
+| Gabarits UV, index et favoris | **A10** Distinguer identité du chemin et empreinte du contenu. Relire l’index Windows et ses favoris, vérifier les alias sur volume insensible et deux fichiers réels différant uniquement par la casse sur volume sensible. | **Qualification partielle** en rc.3. Index et alias Windows contrôlés. Création du répertoire NTFS sensible refusée sur ce poste. Cas physique sensible et validations natives Linux/macOS ouverts. |
+| Îlots UV, sélection et projection | **A11** Comparer liste et bande de triangles équivalentes, puis une inversion réelle. Après actualisation du diagnostic d’un ancien atlas, vérifier les identifiants de faces et les fichiers de projection. | Contrôle technique réussi en rc.3 |
+| Persistance et rétrocompatibilité | **A12** Aligner la documentation sur le lecteur V1 à V12 et sur le choix du schéma selon le contenu, notamment remplissages V11 et certains effets ou masques V12. Relire ces conditions si le format évolue. | Vérification documentaire réussie en rc.3 |
+
+**Studio 3D.** L’extension officielle évolue à partir de l’existant. Le socle garde le document, son historique, la composition 2D et la persistance. Le raccourci rc.3 démarre avec `--no-desktop-extension` et conserve l’atelier de projection intégré. Avant toute extraction du rendu, vérifier qu’un ancien projet de projection peut être édité en 2D, sauvegardé et rouvert entre sessions en conservant ses pièces, canaux et recettes. Cette parité reste **non qualifiée**. La suppression de l’atelier intégré dépend aussi d’une parité fonctionnelle démontrée.
+
+**Fonction expérimentale.** L’aperçu d’un modèle personnel dont la correspondance avec le gabarit officiel reste à établir conserve ce statut. Le gabarit officiel associé fait référence pour la création et l’export. Une incompatibilité doit être visible et préserver le guide, les cartes techniques et la sortie. La vérification en jeu relève de chaque couple véhicule–simulateur.
+
+Pour les objets, calques, groupes, masques, effets et commandes d’historique, reprendre les témoins documentés d’édition, d’annulation et de réouverture selon la dépendance modifiée. Les rapports détaillent les autres contrôles minimaux par domaine. [Inventaire et dépendances de l’audit](ODL-V1-CODE-AUDIT-001.md#inventaire-à-préserver-dépendances-sensibles-et-contrôles-minimaux) · [Matrice de non-régression du Studio](ODL-STUDIO3D-EXTENSION-ARCHITECTURE-001.md#6-matrice-de-non-régression)
+
 ## Référence consolidée du 26 décembre 2026
 
 La référence validée est finalisation001. Les [notes de version](RELEASE-v1.0.0.md) complètent le [bilan de finalisation](ODL-V1-FINALISATION-001.md) ; les sections ci-dessous restent les preuves historiques de leurs lots. L'édition directe sur carrosserie 3D est reportée. Les six profils actifs ne constituent pas une qualification exhaustive en jeu.

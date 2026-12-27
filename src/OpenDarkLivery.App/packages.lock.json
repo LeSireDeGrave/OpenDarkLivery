@@ -29,14 +29,11 @@
       },
       "Avalonia.Skia": {
         "type": "Direct",
-        "requested": "[12.2.2.1-odg.1, 12.2.2.1-odg.1]",
-        "resolved": "12.2.2.1-odg.1",
-        "contentHash": "mQ7H4i+91gXIqAF6YdDsMVW9+pmUOVvE60F5lGbSy+VFixxVjri9dzTVTyXXA2XfMsLocWZPSGzzE0XvygMyUw==",
+        "requested": "[12.2.2, 12.2.2]",
+        "resolved": "12.2.2",
+        "contentHash": "6WOPZDozQJRd+HL+fKrFUMartftxMfx+1ArS0V3V+Hfc2XdKNS9lImk7VY4OoahJQUdANpW/3/gkaUg5ZCJE4g==",
         "dependencies": {
           "Avalonia": "12.2.2",
-          "HarfBuzzSharp": "8.3.1.3",
-          "HarfBuzzSharp.NativeAssets.Linux": "8.3.1.3",
-          "HarfBuzzSharp.NativeAssets.WebAssembly": "8.3.1.3",
           "SkiaSharp": "3.119.4",
           "SkiaSharp.NativeAssets.Linux": "3.119.4",
           "SkiaSharp.NativeAssets.WebAssembly": "3.119.4"

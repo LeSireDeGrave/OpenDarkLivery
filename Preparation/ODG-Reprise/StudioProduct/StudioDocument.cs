@@ -41,12 +41,15 @@ internal sealed class StudioProfile
             Sha=Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(stream));
             if(Sha!=Personal.Hash)throw new InvalidDataException("Le modèle personnel a changé.");
             timing?.Mark("meshAtlasVerified");
-            if(Personal.Atlas is not {Revision:2})
-                PersonalModel.Analyse(Personal.Mesh,PersonalModel.Folder(key),Personal.Atlas?.Index??-999,cancellation);
+            var cachedAtlas=Personal.Atlas;
+            if(cachedAtlas is not {Revision:2})
+                PersonalModel.Analyse(Personal.Mesh,PersonalModel.Folder(key),cachedAtlas?.Index??-999,cancellation);
+            else if(cachedAtlas.OrientationVersion==0 && cachedAtlas.Ready)
+                PersonalModel.Analyse(Personal.Mesh,PersonalModel.Folder(key),null,cancellation,orientationOnly:true);
             Personal.Classify();
             var atlas=Personal.Atlas!;
             CustomBase=File.Exists(Personal.Data("custom-base"));
-            LockedSurface=(atlas.Current.Protected||!atlas.Slots.Any(s=>s.Uv&&!s.Protected&&s.Category=="Carrosserie"))&&!File.Exists(Personal.Data("editable"));
+            LockedSurface=(atlas.Current.Protected||!atlas.Slots.Any(s=>s.ClassifiedBody))&&!File.Exists(Personal.Data("editable"));
             ImagePixels LoadPersonal(string file)=>LiveryTextures.ReadPng(File.ReadAllBytes(Personal.Data(file)),8192);
             ImagePixels? template=atlas.Ready?LoadPersonal("uv.png"):null;
             if(Personal.Template is string path){

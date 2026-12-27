@@ -82,7 +82,7 @@ public partial class MainWindow
             var pick=await StorageProvider.OpenFilePickerAsync(new(){Title="Importer et associer un modèle 3D",
                 FileTypeFilter=[new("GLB, glTF, OBJ"){Patterns=["*.glb","*.gltf","*.obj"]}]});
             if(pick.FirstOrDefault()?.TryGetLocalPath() is not string path)return;
-            var added=await RunLiveryIo(()=>PersonalModel.Import(path));
+            var added=await RunLiveryIo(()=>PersonalModel.Import(path,duplicate:false));
             candidates.Add((added.Name,added,null,false));
         }else{
             var cards=new CardActions(this,"models",()=>ShowStudioLibrary());

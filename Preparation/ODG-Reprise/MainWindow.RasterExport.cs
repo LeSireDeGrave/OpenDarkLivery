@@ -20,12 +20,14 @@ public partial class MainWindow
     internal RasterExportScene CaptureRasterExport(RasterExportScope scope, Guid? layerId = null) =>
         RasterExportScene.Capture(_viewModel!.Document, scope, _selectionService.GetSelectedShapes().ToArray(), layerId, CreateShapeControl);
 
+    private bool _rasterExportPending;
     private async void OnExportRasterClick(object? sender, RoutedEventArgs e)
     {
-        EndImagePreview(true);
-        if (_viewModel == null) return;
+        if (_rasterExportPending || _viewModel == null) return;
+        _rasterExportPending=true;
         try
         {
+            EndImagePreview(true);
             var layers = _viewModel.Document.Layers.ToArray();
             ComboBox Choice(string name, string[] choices, int selected = 0) => new()
             { Name = name, ItemsSource = choices, SelectedIndex = selected, HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -118,8 +120,9 @@ public partial class MainWindow
             }
             var replace=File.Exists(path);
             if (replace && !await ConfirmOdlOverwrite(path)) return;
-            scene.Write(path, options,replace);
+            await scene.WriteAsync(path, options,replace);
         }
         catch (Exception ex) { await ShowMessage("Erreur d'export image", ex.Message); }
+        finally { _rasterExportPending=false; }
     }
 }

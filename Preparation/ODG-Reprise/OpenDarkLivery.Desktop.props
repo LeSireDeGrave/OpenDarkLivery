@@ -18,7 +18,7 @@
                          Condition="'$(EnableOdlLocalTests)' != 'false' and Exists('$(OdlDesktopSources)Tests/OpenDarkLivery.Candidate.Tests.csproj')" />
     <PackageReference Include="Avalonia" Version="12.2.2" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
-    <PackageReference Include="Avalonia.Skia" Version="[12.2.2.1-odg.1]" />
+    <PackageReference Include="Avalonia.Skia" Version="[$(OdlAvaloniaSkiaVersion)]" GeneratePathProperty="true" />
     <PackageReference Include="Avalonia.ReactiveUI" Version="11.3.8" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />

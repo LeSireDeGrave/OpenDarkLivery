@@ -14,14 +14,20 @@ internal sealed record ModelSlot(int Index,string Name,int Channel,string[] Chan
 
 {
     internal string Summary=>$"{Name} · {Category} ({Confidence}) · {Parts} primitives · UV {Channel}";
+    internal static bool BodyCategory(string? category)=>category is "Carrosserie" or "Aérodynamique" or "Ailerons";
+    internal bool EditableBody=>Uv&&!Protected&&!Technical;
+    internal bool ClassifiedBody=>EditableBody&&BodyCategory(Category);
+    internal ModelSlot ClassifyAs(string category)=>this with{
+        Category=category,Confidence="validée",Protected=Protected||Technical||!(BodyCategory(category)||category=="Non déterminé")};
     internal bool Technical=>System.Text.RegularExpressions.Regex.IsMatch(Name,
         @"glass|tire|tyre|wheel|light|window|headlamp|rubber|rim|interior|cockpit|windscreen|windshield|brake|normal|roughness|metallic(?![ _.-]?paint)|occlusion|(?:^|[_ .-])(?:orm|nrm|ao)(?:$|[_ .-])",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 }
-internal sealed record ModelAtlas(ModelSlot[] Slots,int Index,bool Ready,bool Ambiguous,int[]? Dimensions=null,int Revision=0,int Count=0,bool Outside=false,bool Reversed=false)
+internal sealed record ModelAtlas(ModelSlot[] Slots,int Index,bool Ready,bool Ambiguous,int[]? Dimensions=null,int Revision=0,int Count=0,bool Outside=false,bool Reversed=false,int OrientationVersion=0)
 {
     internal ModelSlot Current=>Slots.First(s=>s.Index==Index);
 }
+internal enum ModelCompatibility { Unassociated, Unverified, Partial, Verified }
 internal sealed record ModelTarget(string Game,string NativeId,string ModelKey,string Template,string Materials,
     string Textures,string Format,string Destination,string Profile,bool Enabled=true,string? Evidence=null,string? Fingerprint=null,VehicleBinding? Binding=null,string Variant="",string? UvProof=null,bool? UvMatch=null)
 {
@@ -67,12 +73,17 @@ internal sealed record ModelTarget(string Game,string NativeId,string ModelKey,s
         }
         return target.Associate(Game,NativeId,guide);
     }
-    internal string Status(){
-        if(!Enabled)return "Non associé";
-        if(Signature() is not string signature)return "Associé, non vérifié";
-        if(Fingerprint==signature&&!string.IsNullOrWhiteSpace(Evidence))return "Compatibilité vérifiée · déclaration utilisateur";
-        return "Associé · essai expérimental, compatibilité UV et jeu non vérifiée";
+    internal ModelCompatibility Compatibility(){
+        if(!Enabled)return ModelCompatibility.Unassociated;
+        if(Signature() is not string signature)return ModelCompatibility.Unverified;
+        return Fingerprint==signature&&!string.IsNullOrWhiteSpace(Evidence)?ModelCompatibility.Verified:ModelCompatibility.Partial;
     }
+    internal string Status()=>Compatibility() switch{
+        ModelCompatibility.Unassociated=>"Non associé",
+        ModelCompatibility.Unverified=>"Associé, non vérifié",
+        ModelCompatibility.Verified=>"Compatibilité vérifiée · déclaration utilisateur",
+        _=>"Associé · essai expérimental, compatibilité UV et jeu non vérifiée"
+    };
 }
 internal sealed record ModelCard(string Make,string Model,string Variant,string Year,string Category,string Description,
     ModelTarget[] Targets);
@@ -155,7 +166,7 @@ internal sealed partial record PersonalModel(string Key,string Name,string Hash,
                 var m=report.FirstOrDefault(x=>x.Index==s.slot.Index)??s.slot;
                 var file=Path.Combine(Folder(Owner??Key),"category-"+m.Index+".txt");
                 var category=File.Exists(file)?File.ReadAllText(file):null;
-                if(category!=null&&category!="Non classé")m=m with{Category=category,Confidence="validée",Protected=category is not ("Carrosserie" or "Aérodynamique" or "Ailerons" or "Non déterminé")};
+                if(category!=null&&category!="Non classé")m=m.ClassifyAs(category);
                 a.Slots[s.n]=m with{Channel=s.slot.Channel,Uv=s.slot.Uv,Missing=s.slot.Missing,Protected=m.Protected||m.Technical};
             }
             return a;
@@ -166,7 +177,7 @@ internal sealed partial record PersonalModel(string Key,string Name,string Hash,
         Classify();
         var pref=Preference(t);
         var saved=File.Exists(pref)?File.ReadAllText(pref):"";
-        return Atlas!.Slots.OrderByDescending(s=>s.Uv&&!s.Protected&&s.Category=="Carrosserie")
+        return Atlas!.Slots.OrderByDescending(s=>s.ClassifiedBody)
             .ThenByDescending(s=>s.Index.ToString()==saved).ThenByDescending(s=>s.Confidence=="validée")
             .ThenByDescending(s=>s.Name==t?.Materials).ThenByDescending(s=>s.Score).ToArray();
     }
@@ -183,9 +194,12 @@ internal sealed partial record PersonalModel(string Key,string Name,string Hash,
     internal StudioVehicle Entry=>new(Key,"personal","Mes imports",Key,Name,Card?.Make??"Personnel",null,Caption,Assets,true);
     internal static PersonalModel Read(string key)
     {
-        var m=JsonSerializer.Deserialize<PersonalModel>(File.ReadAllBytes(Path.Combine(Folder(key),"model.json")));
+        var bytes=File.ReadAllBytes(Path.Combine(Folder(key),"model.json"));
+        var m=JsonSerializer.Deserialize<PersonalModel>(bytes);
         if(m==null || m.Key!=key || string.IsNullOrWhiteSpace(m.Name) || m.Hash is not {Length:64} ||
            m.Guide!=null && (m.Guide.Length!=64 || !m.Guide.All(char.IsAsciiHexDigit)))throw new InvalidDataException("Référence invalide.");
+        m.savedKey=key;
+        m.savedDigest=StudioProfile.Hash(bytes);
         return m;
     }
     internal static PersonalModel[] List()
@@ -201,11 +215,31 @@ internal sealed partial record PersonalModel(string Key,string Name,string Hash,
         }
         return items.DistinctBy(x=>x.Key).ToArray();
     }
-    internal void Save()
+    private string? savedKey, savedDigest;
+    private static T WithCardLock<T>(string key,Func<T> action)
+    {
+        using var mutex=new Mutex(false,"ODL-PersonalModel-"+key);
+        try{if(!mutex.WaitOne(TimeSpan.FromSeconds(5)))throw new IOException("Fiche occupée. Actualisez la bibliothèque.");}
+        catch(AbandonedMutexException){ /* The previous writer used atomic publication. */ }
+        try{return action();}finally{mutex.ReleaseMutex();}
+    }
+    internal static void Rename(string key,string name)=>WithCardLock(key,()=>{
+        if(string.IsNullOrWhiteSpace(name))throw new InvalidDataException("Nom de fiche vide.");
+        var current=Read(key);
+        var card=System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllBytes(current.Data("model.json")))!.AsObject();
+        card[nameof(Name)]=name;
+        current.WriteCard(JsonSerializer.SerializeToUtf8Bytes(card));
+        return true;
+    });
+    internal void Save()=>WithCardLock(Key,()=>{WriteCard();return true;});
+    private void WriteCard(byte[]? document=null)
     {
         var path=Path.Combine(Folder(Key),"model.json");
         var temp=path+"."+Guid.NewGuid().ToString("N");
-        try{File.WriteAllBytes(temp,JsonSerializer.SerializeToUtf8Bytes(this));File.Move(temp,path,true);}
+        if(File.Exists(path) ? savedKey!=Key || savedDigest!=StudioProfile.Hash(File.ReadAllBytes(path)) : savedKey==Key)
+            throw new IOException("La fiche a changé. Actualisez la bibliothèque avant de réessayer.");
+        var bytes=document??JsonSerializer.SerializeToUtf8Bytes(this);
+        try{File.WriteAllBytes(temp,bytes);File.Move(temp,path,true);savedKey=Key;savedDigest=StudioProfile.Hash(bytes);}
         finally{if(File.Exists(temp))File.Delete(temp);}
     }
     internal PersonalModel Associate(string? game,string? vehicle,string? png)
@@ -222,12 +256,13 @@ internal sealed partial record PersonalModel(string Key,string Name,string Hash,
         next.Save();
         return next;
     }
-    internal static void Analyse(string path,string folder,int? slot,CancellationToken cancel,int? channel=null)
+    internal static void Analyse(string path,string folder,int? slot,CancellationToken cancel,int? channel=null,bool orientationOnly=false)
     {
         var info=new ProcessStartInfo(Path.Combine(Studio007Start.Engine,"python","python.exe")){
             UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true,
             ArgumentList={"-I","-B",Path.Combine(Studio007Start.Root,"vehicle_uv.py"),path,folder}};
-        if(slot.HasValue)info.ArgumentList.Add(slot.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if(orientationOnly)info.ArgumentList.Add("orientation");
+        else if(slot.HasValue)info.ArgumentList.Add(slot.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
         if(channel.HasValue)info.ArgumentList.Add(channel.Value.ToString());
         using var p=Process.Start(info)!;
         using var registration=cancel.Register(()=>{try{if(!p.HasExited)p.Kill(true);}catch(InvalidOperationException){}});
@@ -249,7 +284,8 @@ internal sealed partial record PersonalModel(string Key,string Name,string Hash,
         child.Save();
         return child;
     }
-    internal PersonalModel Replace(PersonalModel prior)
+    internal PersonalModel Replace(PersonalModel prior)=>WithCardLock(prior.Key,()=>ReplaceCurrent(Read(prior.Key)));
+    private PersonalModel ReplaceCurrent(PersonalModel prior)
     {
         if(prior.Hash!=Hash){
             // Preserve stable references from existing documents when external buffers changed.
@@ -264,8 +300,8 @@ internal sealed partial record PersonalModel(string Key,string Name,string Hash,
         if(Path.GetPathRoot(staged)!=Path.GetPathRoot(previous))throw new IOException("Volumes distincts. Importez comme variante.");
         File.WriteAllBytes(Data("model.json"),JsonSerializer.SerializeToUtf8Bytes(next));
         Directory.Move(previous,backup);
-        try{Directory.Move(staged,previous);}catch{Directory.Move(backup,previous);Save();throw;}
-        return next;
+        try{Directory.Move(staged,previous);}catch{Directory.Move(backup,previous);File.WriteAllBytes(Data("model.json"),JsonSerializer.SerializeToUtf8Bytes(this));throw;}
+        return Read(prior.Key);
     }
     internal static string Digest(string path){
         using var input=File.OpenRead(path);
@@ -274,13 +310,20 @@ internal sealed partial record PersonalModel(string Key,string Name,string Hash,
     internal static PersonalModel Import(string path,bool duplicate=false,CancellationToken cancel=default)
     {
         var hash=Digest(path);
-        if(!duplicate && List().FirstOrDefault(m=>(m.SourceHash??m.Hash)==hash && File.Exists(m.Mesh)) is {} existing)return existing;
+        var revisions=duplicate?Array.Empty<PersonalModel>():List().Where(m=>(m.SourceHash??m.Hash)==hash && File.Exists(m.Mesh)).ToArray();
+        // The importer copies an autonomous GLB byte-for-byte. External resources always require packing.
+        if(Path.GetExtension(path).Equals(".glb",StringComparison.OrdinalIgnoreCase) &&
+            revisions.FirstOrDefault(m=>m.Hash==hash) is {} standalone)return standalone;
         var key="perso-"+Guid.NewGuid().ToString("N");
         var folder=Folder(key);
         Directory.CreateDirectory(folder);
         try{
             Analyse(path,folder,null,cancel);
             var model=new PersonalModel(key,Path.GetFileNameWithoutExtension(path).Replace('_',' '),Digest(Path.Combine(folder,"assets","model.glb")),false,SourceHash:hash);
+            if(revisions.FirstOrDefault(m=>m.Hash==model.Hash) is {} identical){
+                Directory.Delete(folder,true);
+                return identical;
+            }
             if(hash!=model.Hash)File.Copy(path,model.Data("source"+Path.GetExtension(path)));
             model=model with {HasUv=model.Atlas!.Ready};
             model.Save();

@@ -79,6 +79,7 @@ internal sealed record ModelTriangle(ModelCorner A, ModelCorner B, ModelCorner C
 internal sealed partial class StudioModel
 {
     private readonly string _resourceRoot;
+    private readonly string? _physicalRoot;
     private readonly Dictionary<string, byte[]> _files;
     private Dictionary<string, byte[]>? _embeddedFiles;
     private readonly List<Vector3> _positions = [];
@@ -104,6 +105,7 @@ internal sealed partial class StudioModel
     {
         Name = Path.GetFileNameWithoutExtension(path);
         _resourceRoot = Path.GetDirectoryName(path)!;
+        if(embeddedFiles==null)_physicalRoot=PhysicalPath(_resourceRoot);
         _files = new(OperatingSystem.IsWindows() || embeddedFiles != null ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         _embeddedFiles = embeddedFiles;
         SourcePath = embeddedFiles == null ? path : null;
@@ -255,6 +257,22 @@ internal sealed partial class StudioModel
     internal static float Cross(Vector2 a, Vector2 b, Vector2 c) =>
         (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
 
+    private static string PhysicalPath(string path,int links=0)
+    {
+        var current=Path.GetPathRoot(path)!;
+        foreach(var part in path[current.Length..].Split(Path.DirectorySeparatorChar,StringSplitOptions.RemoveEmptyEntries))
+        {
+            current=Path.Combine(current,part);
+            var attributes=File.GetAttributes(current);
+            if(!attributes.HasFlag(FileAttributes.ReparsePoint))continue;
+            FileSystemInfo info=attributes.HasFlag(FileAttributes.Directory)?new DirectoryInfo(current):new FileInfo(current);
+            if(links>=40 || info.ResolveLinkTarget(false) is not {} destination)
+                throw new InvalidDataException("Destination physique du modèle indéterminée.");
+            current=PhysicalPath(destination.FullName,links+1);
+        }
+        return current;
+    }
+
     private byte[] ReadFile(string path)
     {
         if (_files.TryGetValue(path, out var known)) return known;
@@ -266,7 +284,11 @@ internal sealed partial class StudioModel
             _files.Add(path, content);
             return content;
         }
-        using var file = File.OpenRead(path);
+        var physical=PhysicalPath(path);
+        var relativePath=Path.GetRelativePath(_physicalRoot!,physical);
+        if(Path.IsPathRooted(relativePath)||relativePath==".."||relativePath.StartsWith(".."+Path.DirectorySeparatorChar,StringComparison.Ordinal))
+            throw new InvalidDataException("Ressource extérieure au dossier physique du modèle.");
+        using var file = File.OpenRead(physical);
         if (file.Length > System.Array.MaxLength)
             throw new InvalidDataException("Ce fichier de modèle dépasse la capacité du tampon contigu du lecteur.");
         using var memory = RasterMemoryBudget.Reserve(file.Length);

@@ -14,7 +14,7 @@ Les corrections de perspective, zoom, performance et validation des réglages so
 - Lecture, édition et export DDS selon le format, matériaux et finitions, nommage, installation et restauration selon le profil.
 - Palettes, pipette, harmonies, extraction de couleurs, couleurs liées et remplacement global.
 - Répétitions paramétriques et 23 motifs éditables, dont les chevrons, le damier et les points. [Fonctions et limites de local009](Docs/ODL-PARAMETRIC-PATTERNS-001.md)
-- Projets `.odl` jusqu’au schéma V10. [Compatibilité V6 à V10 et contrôles](Docs/REGISTRE-FONCTIONNEL.md)
+- Le lecteur accepte les schémas de projet `.odl` V1 à V12, avec les limites propres aux archives historiques. À l’enregistrement, le contenu détermine le schéma nécessaire. Un calque avec remplissage nécessite V11. Certaines finitions par zone, compositions de variante, propriétés graphiques, densités de masque ou liaisons de découpe nécessitent V12. Un ancien lecteur dont le maximum est inférieur au schéma écrit ne peut pas rouvrir cette sauvegarde. [Formats et contrôles historiques](Docs/REGISTRE-FONCTIONNEL.md)
 - Accueil à trois grandes cartes. Dans l’atelier, **Mes calques** et **Calques du véhicule** partagent le panneau **Calques**, au-dessus de **Propriétés**. [Charte UX](Docs/CHARTE-UX.md)
 - [Import multicouche PSD et XCF](Docs/ODL-PSD-XCF-IMPORT-007.md) comme document libre ou template UV.
 - Préflight, export et transfert local pour LMU, AMS2, Assetto Corsa EVO,
@@ -137,8 +137,8 @@ Passer `-p:Version=<version-explicitement-autorisée>` à la compilation pour re
 de recette. Les ressources privées et les preuves locales sous `artifacts/`
 citées dans les comptes rendus ne sont pas distribuées avec les sources.
 
-Installer le SDK .NET 10 et mettre à disposition les deux [paquets graphiques
-spécifiques](Preparation/ODG-Reprise/DEPENDANCES.md). Sous Windows, les sorties de
+Installer le SDK .NET 10 et préparer le [flux local VectorCore](Preparation/ODG-Reprise/DEPENDANCES.md).
+Avalonia.Skia 12.2.2 provient de NuGet.org. Sous Windows, les sorties de
 développement ODL vont par défaut sur `E:\OpenDarkLivery\Development`. Pour un
 autre volume, définir la variable `OdlArtifactsRoot` dans le terminal sur un
 chemin absolu. Utiliser le script

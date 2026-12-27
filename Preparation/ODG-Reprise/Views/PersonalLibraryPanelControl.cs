@@ -313,7 +313,9 @@ public sealed class PersonalLibraryPanelControl : UserControl
         {
             var file = await Owner.StorageProvider.SaveFilePickerAsync(new() { Title = WindowUx.Text(category == null ? "Library.Backup" : "Library.ExportCategory"),
                 SuggestedFileName = "ODL.odglibrary.zip" });
-            if (file == null) return; await _store!().BackupAsync(file.TryGetLocalPath() ?? throw new IOException("Choisissez un fichier local."), category: category);
+            if (file == null) return;
+            var destination=file.TryGetLocalPath() ?? throw new IOException("Choisissez un fichier local.");
+            await _store!().BackupAsync(destination, category: category);
             _status.Text = WindowUx.Text("Library.BackupWritten");
         }
     }
