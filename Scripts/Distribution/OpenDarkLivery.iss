@@ -3,9 +3,9 @@
 #ifndef PackageRoot
   #error PackageRoot requis
 #endif
-#define AppVersion "1.0.0-rc.3.finalisation001"
-#define VersionPath "Versions\1.0.0-rc.3.finalisation001"
-#define StatePath "Installation\1.0.0-rc.3.finalisation001"
+#define AppVersion "1.0.1"
+#define VersionPath "Versions\1.0.1"
+#define StatePath "Installation\1.0.1"
 #include PackageRoot + "\work\Manifest.iss"
 [Setup]
 AppId={code:ProductId}
@@ -13,13 +13,13 @@ AppName=OpenDarkLivery
 AppVersion={#AppVersion}
 AppVerName=OpenDarkLivery {#AppVersion}
 AppPublisher=Le Sire de Grave
-VersionInfoVersion=1.0.0.0
-VersionInfoProductVersion=1.0.0.0
+VersionInfoVersion=1.0.1.0
+VersionInfoProductVersion=1.0.1.0
 VersionInfoProductTextVersion={#AppVersion}
 VersionInfoTextVersion={#AppVersion}
-VersionInfoDescription=Installation OpenDarkLivery - conditionnement distribution001-fix1
+VersionInfoDescription=OpenDarkLivery Windows x64
 SetupArchitecture=x64
-DefaultDirName={localappdata}\Programs\OpenDarkLivery
+DefaultDirName={code:InstallDirectory}
 DisableProgramGroupPage=yes
 DisableDirPage=no
 PrivilegesRequired=lowest
@@ -32,7 +32,7 @@ SetupIconFile={#PackageRoot}\work\OpenDarkLivery.ico
 WizardSmallImageFile={#PackageRoot}\work\logo.bmp
 WizardStyle=modern
 OutputDir={#PackageRoot}\dist
-OutputBaseFilename=OpenDarkLivery-Setup-{#AppVersion}-win-x64
+OutputBaseFilename=OpenDarkLivery-Setup-v{#AppVersion}-win-x64
 Compression=lzma2/fast
 SolidCompression=yes
 CloseApplications=no
@@ -98,6 +98,19 @@ function TestLabel(Param: String): String;
 begin
   Result := '';
   if ExpandConstant('{param:ODLTestRoot|}') <> '' then Result := ' (témoin isolé)';
+end;
+
+function InstallDirectory(Param: String): String;
+var Key, Previous: String;
+begin
+  Result := ExpandConstant('{localappdata}\Programs\OpenDarkLivery');
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenDarkLivery-1.0.0-rc.3.finalisation001';
+  if ExpandConstant('{param:ODLTestRoot|}') <> '' then Key := Key + '-temoin';
+  if RegQueryStringValue(HKCU64, Key + '_is1', 'InstallLocation', Previous) and
+     DirExists(Previous) and PhysicalPath(Previous) then begin
+    Result := RemoveBackslash(Previous);
+    Log('OpenDarkLivery 1.0.0 : '+Result);
+  end;
 end;
 
 function GetDesktopBase(Param: String): String;

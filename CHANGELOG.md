@@ -1,5 +1,9 @@
 # Historique OpenDarkLivery
 
+## V1.0.1
+
+Maintenance Windows x64. Protection des modèles, associations et sauvegardes, corrections UV, gestion mémoire des images, exports plus réactifs et Avalonia.Skia officiel 12.2.2. Windows x64 maintenance release with safer model and library operations, UV fixes, memory-aware image handling and responsive export writes. [Notes FR / EN](Docs/RELEASE-v1.0.1.md).
+
 ## V1.0.0
 
 Le propriétaire a validé le binaire 1.0.0-rc.3.finalisation001. L’installateur FIX2 a été vérifié en isolation. [Notes de version](Docs/RELEASE-v1.0.0.md).

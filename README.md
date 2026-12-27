@@ -1,6 +1,6 @@
 # OpenDarkLivery
 
-**OpenDarkLivery V1.0.0** · Windows x64. Version interne validée `1.0.0-rc.3.finalisation001`. [Notes de version et installation](Docs/RELEASE-v1.0.0.md) · [Bilan de finalisation](Docs/ODL-V1-FINALISATION-001.md).
+**OpenDarkLivery V1.0.1** · Windows x64. Version interne validée `1.0.1-rc.3`. [Télécharger / Download](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/tag/v1.0.1) · [Installation FR / EN](Docs/RELEASE-v1.0.1.md) · [Historique V1.0.0](Docs/RELEASE-v1.0.0.md).
 
 OpenDarkLivery est un éditeur de livrées de course sous .NET 10 et Avalonia. La
 [candidate produit](Preparation/ODG-Reprise/OpenDarkLivery.Candidate.csproj) utilise
