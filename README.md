@@ -1,22 +1,28 @@
 ﻿# OpenDarkLivery
 
-OpenDarkLivery est un éditeur de livrées de course sous .NET 10 et Avalonia. La
-[candidate produit](Preparation/ODG-Reprise/OpenDarkLivery.Candidate.csproj) utilise
-le canvas et les outils vectoriels issus d’OpenDarkGrave.
+OpenDarkLivery permet de créer des livrées personnalisées pour les simulateurs
+automobiles. Vous pouvez travailler à partir d’un gabarit UV, organiser votre
+décoration en calques et exporter la texture pour le véhicule choisi.
 
-**V1 — Création et installation des livrées 2D : PRIORITÉ ABSOLUE.**
+## Fonctionnalités
 
-**Studio 3D et AutoMesh suspendus.**
+- Dessin vectoriel et peinture sur image avec guides UV et zones protégées.
+- Organisation des calques en groupes et choix des éléments à exporter indépendamment de leur visibilité dans l’éditeur.
+- Import de fichiers PSD et XCF avec leurs calques, comme documents libres ou gabarits UV.
+- Enregistrement et réouverture des projets au format `.odl`.
+- Vérification avant export, installation locale et restauration d’une livrée sauvegardée.
 
-- Studio UV raster et vectoriel avec calques, profils UV et protections.
-- Ouverture de projets `.odl` V1 à V6. La version d’écriture dépend des données enregistrées. V6 conserve notamment les groupes de calques et les choix de participation à l’export indépendants de la visibilité de travail.
-- Accueil à trois grandes cartes. Dans l’atelier, **Mes calques** et **Calques du véhicule** partagent le panneau **Calques**, au-dessus de **Propriétés**. [Charte UX](Docs/CHARTE-UX.md)
-- [Import multicouche PSD et XCF](Docs/ODL-PSD-XCF-IMPORT-007.md) comme document libre ou template UV.
-- Préflight, export et transfert local pour LMU, AMS2, Assetto Corsa EVO,
-  Assetto Corsa Rally, Assetto Corsa (2014) et Project Motor Racing selon le profil et le véhicule.
-  [Registre des fonctionnalités](Docs/REGISTRE-FONCTIONNEL.md)
+## Simulateurs pris en charge
 
-iRacing, RaceRoom et RENNSPORT sont suspendus. LibreCorsa est retiré de la sélection. [Conditions de reprise](Docs/FEUILLE-DE-ROUTE.md)
+Les options d’export et d’installation dépendent du simulateur, du profil
+et du véhicule sélectionnés.
+
+- Le Mans Ultimate
+- Automobilista 2
+- Assetto Corsa EVO
+- Assetto Corsa Rally
+- Assetto Corsa (2014)
+- Project Motor Racing
 
 ## Créer et installer une livrée 2D
 
@@ -38,9 +44,7 @@ La sélection seule ne modifie aucun fichier du jeu. Avant le remplacement,
 vérifiez la destination proposée et confirmez l’installation. **Restaurer une
 version** propose les sauvegardes compatibles avec les fichiers en place.
 
-[Historique](CHANGELOG.md) · [Feuille de route](Docs/FEUILLE-DE-ROUTE.md) ·
-[Architecture et prise en charge des jeux](Docs/ODL-ARCHITECTURE.md) ·
-[Contrat ODL V2](Preparation/ODG-Reprise/ODL-V2-CONTRAT.md) ·
-[Licences et notices](Docs/THIRD_PARTY_NOTICES.md)
+## Licence
 
-OpenDarkLivery est distribué sous GPL-3.0-or-later. [Licence](LICENSE)
+OpenDarkLivery est distribué sous [licence GPL-3.0-or-later](LICENSE).
+Consultez les [licences et notices des composants tiers](Docs/THIRD_PARTY_NOTICES.md).
