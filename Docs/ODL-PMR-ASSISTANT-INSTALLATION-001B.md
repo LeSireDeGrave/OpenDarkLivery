@@ -4,10 +4,10 @@ Les lots ODL-PMR-ASSISTANT-INSTALLATION-001 et 001B intègrent Project Motor Rac
 
 | Parcours | Vérifications techniques | Validation visuelle déclarée |
 | --- | --- | --- |
-| Création ODL | Réouverture du projet, production du ZIP natif, contrôle des positions et des couleurs dans le DDS final, installation locale. | Le propriétaire a validé le parcours sur la Porsche avec la livrée ODL 992 - Repères. |
-| J’ai une livrée | Lecture du descripteur XML, identification de la Porsche, décodage de la miniature et vérification de la copie du ZIP à l’identique. | Le propriétaire a validé le parcours sur la Porsche avec la livrée Glasurit #54 de FOX EDDY. |
+| Création ODL | Réouverture du projet, production du ZIP natif, contrôle des positions et des couleurs dans le DDS final, installation locale. | La recette a validé le parcours sur la Porsche avec la livrée ODL 992 - Repères. |
+| J’ai une livrée | Lecture du descripteur XML, identification de la Porsche, décodage de la miniature et vérification de la copie du ZIP à l’identique. | La recette a validé le parcours sur la Porsche avec la livrée Glasurit #54 de FOX EDDY. |
 
-Le compte rendu du propriétaire attribue aux captures le verrouillage de la Ford Falcon et de la Holden Commodore. La validation visuelle Porsche repose sur sa déclaration. Le détail du placement des motifs a été contrôlé dans la texture exportée. [Fiche ModHub de Glasurit #54](https://projectmotorracing.com/mod.php?mod_id=383134)
+Le compte rendu de qualification attribue aux captures le verrouillage de la Ford Falcon et de la Holden Commodore. La validation visuelle Porsche repose sur sa déclaration. Le détail du placement des motifs a été contrôlé dans la texture exportée. [Fiche ModHub de Glasurit #54](https://projectmotorracing.com/mod.php?mod_id=383134)
 
 ## Utilisation
 

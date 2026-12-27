@@ -37,4 +37,4 @@ Les entrées et les vues sont reproductibles depuis Blender avec `Scripts/autome
 
 Sur la GT, TRELLIS produit 10 438 triangles et restitue plus clairement la silhouette, l’aileron et les passages de roue. TripoSR produit 46 276 triangles sur la GT et 47 048 sur la berline. Les détails et les plans sont plus irréguliers sur ces deux sorties. Le recalage rigide pour les planches s’appuie sur la silhouette de l’image d’entrée et le sens de l’aileron de la GT. Il sert à la comparaison visuelle et laisse les fichiers générés tels qu’ils ont été exportés. Les cartes et cotes des simulateurs restent à vérifier séparément.
 
-La Release Windows x64 est implantée sur l’installation de référence E:. La recette a validé les deux remplacements, les contrôles ciblés d’UV et de reconstruction et le contrôle natif de l’accueil, des calques et des propriétés.
+La Release Windows x64 est implantée sur l’installation de référence. La recette a validé les deux remplacements, les contrôles ciblés d’UV et de reconstruction et le contrôle natif de l’accueil, des calques et des propriétés.

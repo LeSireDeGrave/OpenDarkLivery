@@ -5,7 +5,7 @@ if ($args.Count -eq 0) {
 
 $developmentRoot = $env:OdlArtifactsRoot
 if ([string]::IsNullOrWhiteSpace($developmentRoot)) {
-    $developmentRoot = 'E:\OpenDarkLivery\Development'
+    $developmentRoot = Join-Path (Split-Path -Parent $PSScriptRoot) 'artifacts'
 }
 if ($developmentRoot -notmatch '^[A-Za-z]:[/\\]') {
     throw 'OdlArtifactsRoot doit être un chemin Windows absolu.'

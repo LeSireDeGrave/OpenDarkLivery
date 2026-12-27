@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Development='E:\OpenDarkLivery\Development',[switch]$Basculer)
+param([string]$Development=$(if ($env:OdlArtifactsRoot) { $env:OdlArtifactsRoot } else { [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\artifacts')) }),[switch]$Basculer)
 $ErrorActionPreference='Stop'
 $work=Join-Path $Development 'qualification\StudioRC1'
 $install=Join-Path (Split-Path $Development) 'Installations\1.0.0-rc.1'

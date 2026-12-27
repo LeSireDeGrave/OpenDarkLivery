@@ -50,7 +50,7 @@ class Device:
                     devices.append((name.value.decode(),d))
         if not devices:
             raise RuntimeError('Aucun GPU OpenCL')
-        self.name,d=next((v for v in devices if '5070' in v[0]),devices[0])
+        self.name,d=devices[0]
         dev=P(d)
         err=I()
         self.ctx=self.CreateContext(None,1,C.byref(dev),None,None,C.byref(err))

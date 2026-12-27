@@ -2,9 +2,9 @@
 
 **13 décembre 2026 · Phase 1 terminée, développement suspendu.** Des gabarits de peinture sont accessibles. Sur la version PC étudiée, aucune procédure officielle identifiée ne permet à un particulier de fournir sa propre texture, de l’associer à sa voiture puis de la sélectionner dans le simulateur.
 
-## Version installée sur PC-GAMING
+## Version installée
 
-Le manifeste Steam `steamapps/appmanifest_2077750.acf` indique l’application **2077750**, l’état installé (4) et le build **27232068**. Le jeu est présent dans `C:\Program Files (x86)\Steam\steamapps\common\Rennsport`. L’exécutable Win64 indique seulement `UE5-CL-0`. La version commerciale **1.2.21** est identifiée par recoupement entre le build public du 8 décembre et les notes de l’éditeur pour le déploiement GT4 du même jour. [Historique du build](https://steamdb.info/patchnotes/27232068/) · [Notes officielles 1.2.21](https://www.rennsport.gg/patch-notes-gt4-expansion-pack-dlc/)
+Application Steam 2077750, build 27232068.
 
 ## Ce que peut faire le joueur
 

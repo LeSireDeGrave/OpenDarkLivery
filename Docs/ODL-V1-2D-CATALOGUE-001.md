@@ -6,7 +6,7 @@
 
 ## Bilan historique du 10 décembre 2026
 
-La Release canonique est déployée sur E: et a été ouverte depuis le raccourci Bureau sur le Bureau 2 de PC-GAMING. La fenêtre répond et charge l’assembly SHA-256 `CBF0AADE7103A9A94327E0A3F490B2B0E7CF16F3B76CFD770F9F2738704DF2C2`.
+La version de référence a été ouverte sous Windows.
 
 | Simulateur | Catalogue et gabarits | Export et installation | Affichage observé en jeu |
 | --- | --- | --- | --- |

@@ -413,8 +413,7 @@ internal static class NativeWorkshopPsd
     {
         var hash = WorkshopAsset.Read(path, "Template PSD").Sha256;
         var root = Environment.GetEnvironmentVariable("OdlArtifactsRoot")
-            ?? (OperatingSystem.IsWindows() && Directory.Exists(@"E:\OpenDarkLivery\Development")
-                ? @"E:\OpenDarkLivery\Development" : CandidatePaths.DataDirectory);
+            ?? CandidatePaths.DataDirectory;
         var profile = nativeLmu ? $"v10-lmu-{vehicle.Id}" : $"v7-{(vehicle.IsPorscheRsr ? "rsr" : vehicle.IsMercedes ? "ams2" : "uv")}";
         return Path.Combine(root, "workshop-resources", $"native-psd-{profile}-{hash}-{scene}");
     }

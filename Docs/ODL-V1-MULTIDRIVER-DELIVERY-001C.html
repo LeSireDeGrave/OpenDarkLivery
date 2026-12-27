@@ -5,16 +5,16 @@
 :root{color-scheme:dark;font:16px/1.5 system-ui;background:#10131a;color:#ecf0f8}body{max-width:1180px;margin:auto;padding:2vw}h1,h2,p{margin:.45rem 0}header,section{padding:1rem 1.3rem;background:#1a202b;border-radius:12px;margin:1rem 0}small,p{color:#c3cede}a{color:#79dbef}nav{position:sticky;top:0;background:#10131af7;padding:12px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap;z-index:2}button,select,input{font:inherit;background:#262f40;color:inherit;border:1px solid #576884;border-radius:6px;padding:.4rem}button{background:#9eebd9;color:#10242e;font-weight:650;cursor:pointer}article{border-top:1px solid #475265;margin-top:.85rem;padding-top:.8rem}strong{color:#9eebd9}label{display:flex;flex-direction:column;font-size:.88rem;gap:.22rem}div{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:.5rem;margin:.5rem 0}select[data-s="OK"]{border-color:#5cd9bd}select[data-s="Défaut"]{background:#76343a}input{min-width:0}output{margin-right:auto}summary{cursor:pointer}small{overflow-wrap:anywhere}
 </style>
 <header><strong>OPEN DARK LIVERY · V1 2D · Q2C</strong><h1>Recette visuelle des trois pilotes</h1>
-<p>Fabrication Q2B · edf0a9968d71422a9b25858588a52121 · <a href="file:///E:/OpenDarkLivery/Development/qualification/ODL-V1-MULTIDRIVER-DELIVERY-001-Q2B/18.csv">Inventaire des paquets</a> · <a href="file:///E:/OpenDarkLivery/Development/qualification/ODL-V1-MULTIDRIVER-DELIVERY-001-Q2B/../ODL-V1-MULTIDRIVER-DELIVERY-001C/ajouts.csv">Manifeste des ajouts</a></p>
+<p>Fabrication Q2B · edf0a9968d71422a9b25858588a52121 · <span>Inventaire des paquets</span> · <span>Manifeste des ajouts</span></p>
 <p><strong>Passage 1 en cours · Aucun verdict en jeu enregistré au démarrage.</strong> AC, Rally, PMR et AMS2 ont chacun trois variantes déposées. EVO et LMU conservent Lina. Nuno et Iris attendent leur tour sur ces deux jeux.</p>
-<p>Sur AC, Rally et PMR, le premier retrait a été contrôlé avant la remise en place des neuf variantes. La restauration finale reste à faire, jeux fermés. Les originaux du XML AMG et des deux textures LMU sont sauvegardés. Les deux Porsche préexistantes ont conservé leurs empreintes. <a href="file:///E:/OpenDarkLivery/Development/qualification/ODL-V1-MULTIDRIVER-DELIVERY-001C/passage-01.csv">Inventaire du passage 1</a></p>
+<p>Sur AC, Rally et PMR, le premier retrait a été contrôlé avant la remise en place des neuf variantes. La restauration finale reste à faire, jeux fermés. Les originaux du XML AMG et des deux textures LMU sont sauvegardés. Les deux Porsche préexistantes ont conservé leurs empreintes. <span>Inventaire du passage 1</span></p>
 <p>Les repères ci-dessous viennent de l’atelier EVO. Le gabarit et le placement dépendent du véhicule.</p>
-<div><a href="file:///E:/OpenDarkLivery/Development/qualification/ODL-V1-MULTIDRIVER-DELIVERY-001-Q2B/livraison/EVO/Lina.png">07 · Lina Morel · Aster</a><a href="file:///E:/OpenDarkLivery/Development/qualification/ODL-V1-MULTIDRIVER-DELIVERY-001-Q2B/livraison/EVO/Nuno.png">28 · Nuno Silva · Brisa</a><a href="file:///E:/OpenDarkLivery/Development/qualification/ODL-V1-MULTIDRIVER-DELIVERY-001-Q2B/livraison/EVO/Iris.png">91 · Iris Klein · Kern</a></div>
+<div><span>07 · Lina Morel · Aster</span><span>28 · Nuno Silva · Brisa</span><span>91 · Iris Klein · Kern</span></div>
 <details open><summary>Comment contrôler une variante</summary>
 <p>Dans chaque jeu, sélectionner chaque livrée séparément. Tourner autour du véhicule au showroom ou contrôler les deux flancs en piste. Comparer les décors communs sur la même voiture, le cartouche du pilote, le numéro, la couleur, le drapeau et le sponsor. Vérifier les vitres, les raccords et les zones UV protégées. Revenir au premier pilote après le troisième pour déceler un mélange ou un cache périmé.</p>
 <p>« Isolation » vaut OK si aucune marque d’un autre pilote n’apparaît. Préciser le lieu du rendu, le défaut et la version du jeu dans la note. Fermer le jeu et demander le retrait des ajouts avant de valider la restauration. Le formulaire ne modifie aucun fichier du jeu et n’envoie rien.</p></details></header>
 <nav><output id="score"></output><select id="filter" aria-label="Jeu"><option value="">Tous les jeux</option></select><button id="save">Exporter le relevé JSON</button></nav>
-<small id="state">Sauvegarde locale de la saisie si disponible. Le relevé reste à transmettre au propriétaire de la recette.</small>
+<small id="state">Sauvegarde locale de la saisie si disponible. Le relevé reste à transmettre à l’équipe de validation.</small>
 <main></main>
 <script>
 const games=[
@@ -39,7 +39,7 @@ function refresh(){
 }
 for(const [id,title,help] of games){
  const sec=document.createElement('section');sec.id=id;document.querySelector('main').append(sec);
- sec.innerHTML='<h2>'+title+'</h2><p>'+help+'</p><a href="file:///E:/OpenDarkLivery/Development/qualification/ODL-V1-MULTIDRIVER-DELIVERY-001-Q2B/livraison/'+id+'/">Paquets de référence Q2B</a>';
+ sec.innerHTML='<h2>'+title+'</h2><p>'+help+'</p>';
  get('filter').add(new Option(title,id));
  for(const person of people){
  const code=id+'-'+person.slice(0,2), prev=data[code]||{}, art=document.createElement('article');

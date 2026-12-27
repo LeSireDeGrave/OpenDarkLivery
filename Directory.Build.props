@@ -1,6 +1,5 @@
 <Project>
   <PropertyGroup>
-    <OdlArtifactsRoot Condition="'$(OdlArtifactsRoot)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">E:/OpenDarkLivery/Development/</OdlArtifactsRoot>
     <OdlArtifactsRoot Condition="'$(OdlArtifactsRoot)' == ''">$(MSBuildThisFileDirectory)artifacts/</OdlArtifactsRoot>
     <_OdlArtifactDirectory>$([MSBuild]::EnsureTrailingSlash('$(OdlArtifactsRoot)'))</_OdlArtifactDirectory>
     <BaseIntermediateOutputPath>$(_OdlArtifactDirectory)obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>

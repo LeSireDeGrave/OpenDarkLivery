@@ -158,10 +158,10 @@ public sealed class Ams2PremiumTests
             File.WriteAllText(Path.Combine(work.FullName, "appmanifest_1066890.acf"), "\"buildid\" \"" + build + "\"");
             File.WriteAllText(Path.Combine(directory, car.DistributionFile), "BODY - test\n- 4096 x 4096\n- DXT1 with MIPs");
             var xml = Path.Combine(directory, car.UserFile);
-            const string initial = "<USER_OVERRIDES><LIVERY_OVERRIDE LIVERY=\"55\" NAME=\"Pilote X\" BASELIVERY=\"Default\"/></USER_OVERRIDES>";
+            const string initial = "<USER_OVERRIDES><LIVERY_OVERRIDE LIVERY=\"55\" NAME=\"Pilote test\" BASELIVERY=\"Default\"/></USER_OVERRIDES>";
             File.WriteAllText(xml, initial);
             CandidatePaths.UseDataDirectory(Path.Combine(work.FullName, "profile"));
-            Ams2GameLiveries.Record(root, car, Ams2LiveryCatalogue.ReadGame(root), [new(55, "Pilote X", null, "Pilote X", "Test isolé")]);
+            Ams2GameLiveries.Record(root, car, Ams2LiveryCatalogue.ReadGame(root), [new(55, "Pilote test", null, "Pilote test", "Test isolé")]);
             await session.Session.Dispatch<bool>(async () =>
             {
                 await using var ui = new LiveryRecipeTestWindow();

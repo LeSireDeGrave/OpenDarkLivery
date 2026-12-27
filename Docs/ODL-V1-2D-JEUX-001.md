@@ -29,17 +29,17 @@ Le guide **Voir dans le jeu** permet de lancer depuis Steam AMS2, LMU, Rally et 
 
 - Dans le catalogue AMS2, **Utiliser le gabarit officiel Reiza** réutilise un PSD vérifié ou récupère l’archive officielle. L’option **Importer une archive Reiza locale…** est disponible sous les ressources avancées. L’empreinte du PSD détermine si ODL peut associer le filaire à la voiture.
 - Sur le build Steam `25391793`, le XML de distribution de l’Oreca contient des exemples commentés. Aucun identifiant utilisable n’a été attesté dans les ressources locales examinées. ODL attend une observation en jeu et la rattache au véhicule et au build. [Relevé des IDs expliqué sur le forum Reiza](https://forum.reizastudios.com/threads/ams2-user-livery-overrides.14819/page-87)
-- La recette 2D rejoue l’import depuis l’archive officielle téléchargée, le refus d’un PSD altéré, l’association du filaire, la peinture noire, les bandes rouges et argent, le placement de trois logos PX, la sauvegarde et la réouverture. Le préflight passe et la texture finale correspond au DDS BC1 décodé. [Filaire et livrée](../artifacts/odl-ux-simplification-jeux-001/final/01-atelier-filaire-et-livree.png) · [Mesures](../artifacts/odl-ux-simplification-jeux-001/final/04-preflight-odl.json)
-- L’installateur vérifie en isolation l’option copiée, l’état prêt, l’annulation sans écriture, la confirmation, la sauvegarde et la conservation des autres entrées. **Restaurer une version** propose les sauvegardes compatibles avec les fichiers en place pour AMS2, LMU et iRacing. Sur la copie AMS2, la restauration retrouve le XML d’origine. Le changement de build invalide l’identifiant de test. L’identifiant de cette recette isolée est artificiel. Le lancement Steam, l’installation active et le rendu AMS2 restent à qualifier sur le Bureau 2. [Aide en ODL](../artifacts/odl-ux-simplification-jeux-001/final/01-installer-ams2-aide.png)
+- La recette 2D rejoue l’import depuis l’archive officielle téléchargée, le refus d’un PSD altéré, l’association du filaire, la peinture noire, les bandes rouges et argent, le placement de trois logos, la sauvegarde et la réouverture. Le préflight passe et la texture finale correspond au DDS BC1 décodé. [Filaire et livrée](../artifacts/odl-ux-simplification-jeux-001/final/01-atelier-filaire-et-livree.png) · [Mesures](../artifacts/odl-ux-simplification-jeux-001/final/04-preflight-odl.json)
+- L’installateur vérifie en isolation l’option copiée, l’état prêt, l’annulation sans écriture, la confirmation, la sauvegarde et la conservation des autres entrées. **Restaurer une version** propose les sauvegardes compatibles avec les fichiers en place pour AMS2, LMU et iRacing. Sur la copie AMS2, la restauration retrouve le XML d’origine. Le changement de build invalide l’identifiant de test. L’identifiant de cette recette isolée est artificiel. Le lancement Steam, l’installation active et le rendu AMS2 restent à qualifier. [Aide en ODL](../artifacts/odl-ux-simplification-jeux-001/final/01-installer-ams2-aide.png)
 - Les recettes des autres véhicules et builds restent individualisées ci-dessous. Le lancement depuis ODL et l’ensemble du parcours revu n’ont pas été rejoués dans leurs simulateurs.
 
 ### Livraison AMS2 et palette · 11 décembre 2026
 
-La Release canonique `E:/OpenDarkLivery/Development/bin/OpenDarkLivery.Candidate/Release/net10.0` contient le dialogue AMS2 avec l’aide de lancement `-showLiveryIDs` et la suppression du bandeau de couleurs. L’empreinte SHA-256 de l’assembly livré est `C277B87001C635884B493D42A9A3294472EFEB04201FD415C2363705FC59DC71`. La Release précédente est conservée dans `E:/OpenDarkLivery/Recovery/avant-ux-palette-ams2-4c4048f66aa0`.
+La Release canonique `net10.0` contient le dialogue AMS2 avec l’aide de lancement `-showLiveryIDs` et la suppression du bandeau de couleurs. L’empreinte SHA-256 de l’assembly livré est `C277B87001C635884B493D42A9A3294472EFEB04201FD415C2363705FC59DC71`. La Release précédente est conservée dans `avant-ux-palette-ams2-4c4048f66aa0`.
 
-La recette automatisée a chargé le projet PX modifié de la bibliothèque de l’utilisateur. Son empreinte est identique avant et après le contrôle. Le canevas rejoint la barre d’état dans les trois thèmes, avec la bordure existante de deux unités. Les sélecteurs contextuels, la pipette et les favoris de peinture demeurent accessibles. [Clair](../artifacts/odl-ux-palette-001/Clair.png) · [Sombre](../artifacts/odl-ux-palette-001/Sombre.png) · [Sport Racing](../artifacts/odl-ux-palette-001/Sport.png)
+La recette automatisée a chargé le projet témoin modifié de la bibliothèque de test. Son empreinte est identique avant et après le contrôle. Le canevas rejoint la barre d’état dans les trois thèmes, avec la bordure existante de deux unités. Les sélecteurs contextuels, la pipette et les favoris de peinture demeurent accessibles. [Clair](../artifacts/odl-ux-palette-001/Clair.png) · [Sombre](../artifacts/odl-ux-palette-001/Sombre.png) · [Sport Racing](../artifacts/odl-ux-palette-001/Sport.png)
 
-Le raccourci Bureau a été identifié et la Release qu’il sélectionne a été contrôlée sur disque. Le contrôle utilisateur sur le Bureau 2, le lancement AMS2, le relevé d’un slot réel et l’installation active restent ouverts.
+La vérification en jeu reste à effectuer.
 
 ### ODL-UX-ASSISTANT-INSTALLATION-001
 
@@ -47,7 +47,7 @@ L’action **Installer** ouvre par défaut le guide AMS2. **Je le fais manuellem
 
 Les illustrations se chargent à la demande depuis leur source. Deux captures d’AMS2 montrent le repère **ID** sur des voitures différentes, dont une annotée d’une flèche. La capture de THK84 montre le champ d’options dans Steam. [Sélecteur AMS2](https://forum.reizastudios.com/threads/new-custom-livery-system-ams2-v1-0-6-2.14468/) · [Exemple annoté](https://forum.reizastudios.com/threads/ams2-user-livery-overrides.14819/page-28) · [Options de lancement Steam](https://forum.reizastudios.com/threads/ams2-user-livery-overrides.14819/page-96)
 
-Le numéro saisi suit le passage entre les deux modes. Après une installation en mode manuel, le guide reprend à **Voir la voiture dans AMS2** si les fichiers installés correspondent au reçu. La recette isolée vérifie le passage par le préflight, la reprise dans les deux modes, l’annulation sans écriture, la sauvegarde avant remplacement et l’ajout de la miniature sans modifier le DDS carrosserie. Le numéro de test est artificiel. Le lancement, la fermeture commandée et le rendu avec un slot réel restent à contrôler sur le Bureau 2.
+Le numéro saisi suit le passage entre les deux modes. Après une installation en mode manuel, le guide reprend à **Voir la voiture dans AMS2** si les fichiers installés correspondent au reçu. La recette isolée vérifie le passage par le préflight, la reprise dans les deux modes, l’annulation sans écriture, la sauvegarde avant remplacement et l’ajout de la miniature sans modifier le DDS carrosserie. Le numéro de test est artificiel. Le lancement, la fermeture commandée et le rendu avec un slot réel restent à contrôler.
 
 Les prochains guides reprennent la confirmation, la sauvegarde et la reprise aux étapes propres à leur simulateur.
 
@@ -59,11 +59,11 @@ Les prochains guides reprennent la confirmation, la sauvegarde et la reprise aux
 | iRacing | Saisir l’identifiant pilote ou équipe, vérifier le dossier de peinture, puis ouvrir une session d’essai sur la bonne voiture. |
 | LibreCorsa | Détecter le dossier des mods ou guider l’import du ZIP depuis Desktop, puis ouvrir la voiture au garage. |
 
-### Préparation après la recette utilisateur AMS2
+### Préparation après la recette fonctionnelle AMS2
 
-Le propriétaire a confirmé le rendu de PX dans le showroom d’AMS2 sur l’Oreca 07 LMP2, slot 55, build `25391793`. Il indique avoir utilisé l’assistant sans difficulté et a choisi de terminer sans miniature.
+La recette a confirmé le rendu de la livrée dans le showroom d’AMS2 sur l’Oreca 07 LMP2, slot 55, build `25391793`. Il indique avoir utilisé l’assistant sans difficulté et a choisi de terminer sans miniature.
 
-Les cinq guides reprendront l’ouverture guidée et le passage au mode manuel, la reprise par livrée, la confirmation avec une cible lisible et le contrôle de restauration. Le déploiement se fera par simulateur après une recette utilisateur complète. Rally puis LMU sont les premiers candidats, car une voiture a déjà été observée dans chacun de ces jeux.
+Les cinq guides reprendront l’ouverture guidée et le passage au mode manuel, la reprise par livrée, la confirmation avec une cible lisible et le contrôle de restauration. Le déploiement se fera par simulateur après une recette fonctionnelle complète. Rally puis LMU sont les premiers candidats, car une voiture a déjà été observée dans chacun de ces jeux.
 
 | Priorité | Cible de recette | Contrôle d’installation à préparer |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ Les cinq guides reprendront l’ouverture guidée et le passage au mode manuel, 
 | Simulateur et véhicule de recette | Format et ressources | Export et transfert | Affichage en jeu |
 | --- | --- | --- | --- |
 | Le Mans Ultimate · Porsche 911 RSR-19 GTE | PSD de Steam, TGA couleur 32 bits et TGA régions 24 bits à 4 096 × 4 096, protection du gabarit. La sortie du guide est non compressée. L'option showroom reprend l'origine bas-gauche et le RLE de la peinture observés. | Réencodage de la paire historique et transfert avec restauration isolée. Le TGA couleur actuellement en place diffère du témoin historique. | Affichage historique en showroom. Nouvelle observation à consigner avec le build et la livrée testée. |
-| Assetto Corsa Rally · Peugeot 306 II Maxi Kit Car | PNG Body et Windows de Steam. Carrosserie DDS BC3 avec alpha à 4 096 × 4 096, `livery.json`, icône 48 × 48 et cartes annexes selon la livrée. | Installations antérieures dans le dossier exact `Peugeot306IIMaxiKitCar`. La recette isolée vérifie la création et le remplacement restaurable d'une livrée du même projet. | Affichage confirmé par le propriétaire dans le sélecteur, au parc d'assistance et au départ d'une spéciale, lors du lot 010. [Compte rendu](ODL-3D-FORM-011.md) |
+| Assetto Corsa Rally · Peugeot 306 II Maxi Kit Car | PNG Body et Windows de Steam. Carrosserie DDS BC3 avec alpha à 4 096 × 4 096, `livery.json`, icône 48 × 48 et cartes annexes selon la livrée. | Installations antérieures dans le dossier exact `Peugeot306IIMaxiKitCar`. La recette isolée vérifie la création et le remplacement restaurable d'une livrée du même projet. | Affichage confirmé lors de la recette dans le sélecteur, au parc d'assistance et au départ d'une spéciale, lors du lot 010. [Compte rendu](ODL-3D-FORM-011.md) |
 | Assetto Corsa EVO · Porsche 911 GT3 Cup (992) | PSD Kunos, atlas couleur PNG à 4 096 × 4 096, cartes compatibles, manifeste `external_livery.json` lié au SavedCar exact. | Export et installation/restauration en dossier isolé. Le paquet natif dépend d'un SavedCar compatible. Le PNG de travail reste accessible si l'association manque. | Installation active et rendu de la voiture sauvegardée à confirmer. |
 | Automobilista 2 · Mercedes-AMG GT3 Evo | Gabarit BODY Reiza. DDS BC1 à 4 096 × 6 144 avec mipmaps, entrée BODY et miniature facultative. D'autres véhicules et slots peuvent exiger un autre encodage, notamment le McLaren en BC3. | Le slot 54 et ses fichiers BODY, XML et miniature ont été traités dans les recettes antérieures. Le transfert/restauration du McLaren 720S GT3 Evo a aussi été rejoué en isolation à partir du XML et du DDS du jeu installé. | Affichage historique du slot 54. Rejouer si le build, le gabarit ou le slot changent. |
 | iRacing · Global Mazda MX-5 Cup | PSD officiel Mazda, TGA pilote/équipe au format du gabarit, variantes de numéro et carte spéculaire facultative. | Import du PSD officiel, sélection UV, raster, numéro vectoriel, réouverture, export 24/32 bits et restauration rejoués en isolation. Le dossier iRacing de la Mazda et l'identifiant pilote ou équipe sont nécessaires pour la recette active. | Session locale à confirmer. [Précisions iRacing](ODL-V1-031-IRACING.md) |
@@ -88,7 +88,7 @@ Les autres gabarits LibreCorsa reconnus couvrent les LC25 et LC26 (par vues ou d
 
 Le validateur officiel LibreCorsa a accepté le paquet installé en dossier isolé. Les manifestes Steam lus pendant la recette indiquent les builds LMU 27233001, Rally 26756580, EVO 27201243 et AMS2 25391793.
 
-Les journaux sous `E:/OpenDarkLivery/Development/qualification` couvrent les profils de jeu (`tests-v1-2d-final.trx`), la configuration AMS2 du McLaren (`tests-v1-2d-complement.trx`), les réouvertures V6 de la Peugeot et de la Mazda (`tests-v1-2d-v6-et-guides.trx`) et la relance réussie des six guides (`tests-v1-2d-six-guides.trx`). Le projet Rally V6 est dans `V1-2D-V6/ODL-Recette-306.odl`. Les preuves LibreCorsa sont dans `V1-2D-tests`, et celles de la Mazda dans `V1-2D-validations`.
+Les journaux sous `qualification` couvrent les profils de jeu (`tests-v1-2d-final.trx`), la configuration AMS2 du McLaren (`tests-v1-2d-complement.trx`), les réouvertures V6 de la Peugeot et de la Mazda (`tests-v1-2d-v6-et-guides.trx`) et la relance réussie des six guides (`tests-v1-2d-six-guides.trx`). Le projet Rally V6 est dans `V1-2D-V6/ODL-Recette-306.odl`. Les preuves LibreCorsa sont dans `V1-2D-tests`, et celles de la Mazda dans `V1-2D-validations`.
 
 ## Choisir la cible depuis Installer la livrée
 
@@ -103,7 +103,7 @@ Le relevé direct pour Steam `25391793` (jeu `1.6.9.96`) et serveur Steam `25461
 
 #### Rectification après le NO-GO
 
-Les fichiers `oreca_07.crd` et `oreca_07_g1.crd` distinguent LMP2 et LMP2 Gen1. La capture du propriétaire rassemble les six numéros du groupe Gen1. Les identifiants affichés dans le jeu sont différents des identifiants de l’API du serveur sur ce groupe. ODL n’utilise aucun décalage global pour en déduire les correspondances de la LMP2 IMSA.
+Les fichiers `oreca_07.crd` et `oreca_07_g1.crd` distinguent LMP2 et LMP2 Gen1. La capture de référence rassemble les six numéros du groupe Gen1. Les identifiants affichés dans le jeu sont différents des identifiants de l’API du serveur sur ce groupe. ODL n’utilise aucun décalage global pour en déduire les correspondances de la LMP2 IMSA.
 
 | Numéro de course Gen1 | ID lu dans AMS2 | ID de la référence serveur |
 | --- | --- | --- |
@@ -114,9 +114,9 @@ Les fichiers `oreca_07.crd` et `oreca_07_g1.crd` distinguent LMP2 et LMP2 Gen1. 
 | 50 | 55 | 54 |
 | 62 | 56 | 55 |
 
-Le projet PX utilise la LMP2 IMSA, pour laquelle le relevé direct du serveur indique les libellés `Oreca 07 #20 (IMSA 2024)` à l’ID serveur 55 et `Oreca 07 #74 (IMSA 2024)` à l’ID serveur 58. Le XML actif du jeu nomme les deux remplacements `OpenDarkLivery 55` et `OpenDarkLivery 58`. Ces libellés de personnalisation indiquent les remplacements en place. Les correspondances des livrées d’origine de la LMP2 IMSA doivent être relevées dans cette catégorie. [Option d’affichage des IDs](https://forum.reizastudios.com/threads/new-custom-livery-system-ams2-v1-0-6-2.14468/)
+Le projet témoin utilise la LMP2 IMSA, pour laquelle le relevé direct du serveur indique les libellés `Oreca 07 #20 (IMSA 2024)` à l’ID serveur 55 et `Oreca 07 #74 (IMSA 2024)` à l’ID serveur 58. Le XML actif du jeu nomme les deux remplacements `OpenDarkLivery 55` et `OpenDarkLivery 58`. Ces libellés de personnalisation indiquent les remplacements en place. Les correspondances des livrées d’origine de la LMP2 IMSA doivent être relevées dans cette catégorie. [Option d’affichage des IDs](https://forum.reizastudios.com/threads/new-custom-livery-system-ams2-v1-0-6-2.14468/)
 
-Le serveur et son miroir communautaire restent consultables comme références techniques. Les anciennes validations fondées sur leurs libellés ne sont plus utilisées pour autoriser une installation. Les nouveaux relevés sont enregistrés pour le build et la variante du jeu. L’écriture vérifie ce relevé une seconde fois après confirmation. Le slot 54 reste restauré, PX est préservée sur le 55 et la personnalisation présente sur le 58 est conservée.
+Le serveur et son miroir communautaire restent consultables comme références techniques. Les anciennes validations fondées sur leurs libellés ne sont plus utilisées pour autoriser une installation. Les nouveaux relevés sont enregistrés pour le build et la variante du jeu. L’écriture vérifie ce relevé une seconde fois après confirmation. Le slot 54 reste restauré, la livrée est préservée sur le 55 et la personnalisation présente sur le 58 est conservée.
 
 Le jeu installé contient `Pakfiles/GUIVEHICLEIMAGES.bff`, signalé comme archive des aperçus par la communauté. Une capture du sélecteur avec identifiants visibles permet de réunir l’image et son ID dans la même preuve. Les aperçus DDS personnalisés référencés dans le XML sont lus localement lorsqu’ils sont utilisables. Les captures et vignettes restent dans le profil local. La reconnaissance automatique de texte n’est pas utilisée pour valider un identifiant. [Discussion sur l’archive des aperçus](https://forum.reizastudios.com/threads/ams2-user-livery-overrides.14819/page-5)
 
@@ -127,9 +127,9 @@ Le jeu installé contient `Pakfiles/GUIVEHICLEIMAGES.bff`, signalé comme archiv
 3. Corriger les erreurs et retirer les doublons. Chaque lecture incertaine ou modifiée demande de cocher **ID vérifié** sur sa carte. Une correction annule la confirmation précédente. Vérifier la variante et le build, puis enregistrer le lot. Pour l’Oreca 07 du build `25391793` en version `1.6.9.96`, une page limitée aux six ID 51 à 56 nécessite un numéro de course qui distingue l’IMSA de la Gen1.
 4. Cliquer sur une vignette vérifiée pour sélectionner le slot. L’installation reste une action séparée. Le relevé conserve l’identifiant du véhicule, sa variante, le build, la version, les empreintes des captures et les miniatures dans le dossier local `ams2-releves` du profil. Les images du relevé restent hors de Git. Aucun service distant ne participe à la lecture des captures.
 
-## Contrôle rapide à effectuer sur le Bureau 2
+## Contrôle rapide
 
-Ouvrir le raccourci Bureau **OpenDarkLivery**. Il pointe vers le lanceur qui résout la Release canonique sur E:. Dans **Extensions**, laisser **Studio 3D** désactivé pour la recette 2D.
+Ouvrir le raccourci Bureau **OpenDarkLivery**. Il pointe vers le lanceur qui résout la Release canonique. Dans **Extensions**, laisser **Studio 3D** désactivé pour la recette 2D.
 
 Dans ODL, sélectionner le modèle exact, importer son gabarit officiel et ouvrir l'atelier. Poser un aplat, une forme asymétrique peinte au pinceau, un logo et un numéro distinctif. Le motif doit rester reconnaissable à l'avant, à l'arrière et sur les deux flancs. Ranger les éléments dans les calques/groupes et conserver les protections. Enregistrer et rouvrir le projet, puis contrôler **Texture finale**. Faire pivoter le guide pour contrôler le placement, puis comparer les pixels de sortie à ceux obtenus avant rotation. Dans **Préflight**, confirmer la résolution, le véhicule, le canal alpha et les cartes éventuelles. Le filaire, les repères et les calques de travail exclus doivent disparaître de la sortie.
 
@@ -146,9 +146,7 @@ Le pilote de fenêtres Windows a échoué à l'initialisation pendant ce lot. Le
 
 ## Reprise après ODL-EXTENSION-STUDIO-3D-001
 
-Le journal `E:/OpenDarkLivery/Development/qualification/studio3d-extension.trx` couvre les six exporteurs, l'interrupteur du Studio 3D et la réouverture d'un projet V6 contenant le modèle de la Porsche 963. Avec le Studio désactivé, le canevas UV occupe la zone de travail. Le test compare la texture avec débordement UV avant et après activation et contrôle l'empreinte du modèle incorporé à la réouverture.
-
-La Release canonique sur E: correspond à l'assembly SHA-256 `4E448C4413CA3C999CC87CDC02DB44BD06E50790D5DE2B4A744849BFA8E07401`. Le marqueur actif est unique et la précédente Release est dans `E:/OpenDarkLivery/Recovery`. Le chemin du raccourci et son profil ont été vérifiés. Au lancement automatisé, la session a indiqué le Bureau 1 et l'ouverture a été interrompue.
+Le journal `studio3d-extension.trx` couvre les six exporteurs, l'interrupteur du Studio 3D et la réouverture d'un projet V6 contenant le modèle de la Porsche 963. Avec le Studio désactivé, le canevas UV occupe la zone de travail. Le test compare la texture avec débordement UV avant et après activation et contrôle l'empreinte du modèle incorporé à la réouverture.
 
 - **EVO.** Les deux Porsche Cup sauvegardées localement utilisent une finition de présentation. Enregistrer une Porsche Cup en livrée unie dans **Mes voitures**, puis reprendre la procédure EVO ci-dessus.
 - **iRacing.** Le contrôle local ne trouve pas le dossier de peintures iRacing ni d'installation déclarée. La recette attend un client initialisé, un compte et une session avec la Mazda.
@@ -156,8 +154,6 @@ La Release canonique sur E: correspond à l'assembly SHA-256 `4E448C4413CA3C999C
 
 ## Situation réelle du 10 décembre 2026
 
-Le raccourci Bureau a ouvert la Release canonique sur le Bureau 2 de PC-GAMING. La fenêtre répond dans la session Windows du Bureau. L'empreinte de l'assembly chargé correspond à celle de la Release ci-dessus. La qualification s'appuie sur les dossiers et projets déjà vérifiés.
-
-- **Assetto Corsa EVO.** Ouvrir `E:/OpenDarkLivery/Development/qualification/ODL-V1-030/natif-final/Porsche-Cup-Kunos-UV.odl`. Dans le jeu, enregistrer une Porsche 911 GT3 Cup (992) en livrée de course unie dans **Mes voitures**. Fermer le jeu, associer cette sauvegarde dans **Options du jeu**, puis utiliser **Préflight** et **Installer**. Relancer le jeu et contrôler cette même voiture. Les deux sauvegardes actuelles utilisent une finition de présentation.
+- **Assetto Corsa EVO.** Ouvrir `Porsche-Cup-Kunos-UV.odl`. Dans le jeu, enregistrer une Porsche 911 GT3 Cup (992) en livrée de course unie dans **Mes voitures**. Fermer le jeu, associer cette sauvegarde dans **Options du jeu**, puis utiliser **Préflight** et **Installer**. Relancer le jeu et contrôler cette même voiture. Les deux sauvegardes actuelles utilisent une finition de présentation.
 - **iRacing.** Quand le client est disponible, ouvrir la livrée Mazda préparée dans `ODL-V1-031/recette-finale` sous le dossier de qualification. Saisir le véritable Customer ID dans **Options du jeu**, lancer le préflight et installer dans le dossier Mazda créé par iRacing. Vérifier la peinture dans une session d'essai avec la Global Mazda MX-5 Cup.
 - **LibreCorsa.** Quand LibreCorsa Desktop est disponible, importer [le ZIP de la Porsche 963](../artifacts/librecorsa-002/projetopendarkli.963nuitboral-15518114.zip) depuis **Mods**. Sélectionner la **LC-LMDH** et la livrée **963 Nuit Boréale** dans le garage. Le ZIP existant suffit pour la recette.

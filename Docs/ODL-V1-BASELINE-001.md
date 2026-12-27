@@ -1,8 +1,8 @@
 # ODL-V1-BASELINE-001 — Qualification de la Release canonique 2D
 
-14 décembre 2026 · PC-GAMING · **Qualification partielle. Publication V1 non validée.**
+14 décembre 2026 · **Qualification partielle. Publication V1 non validée.**
 
-La cible de livraison est reproductible localement. Les essais ont mis en évidence 20 écarts à instruire, dont une référence de version incomplète. Aucun changement de fonctionnalité, de moteur graphique, de paramètre d’export ou de charte UX. Les lots de symétrie restent clos. Le propriétaire a confirmé que la différence de teinte provenait de la capture d’écran. La réserve est levée.
+La cible de livraison est reproductible localement. Les essais ont mis en évidence 20 écarts à instruire, dont une référence de version incomplète. Aucun changement de fonctionnalité, de moteur graphique, de paramètre d’export ou de charte UX. Les lots de symétrie restent clos. La recette a confirmé que la différence de teinte provenait de la capture d’écran. La réserve est levée.
 
 ## Résultats
 
@@ -54,25 +54,10 @@ La matrice et les TRX indiquent précisément où chaque parcours s’arrête. R
 
 ## Installation et reproduction
 
-Le raccourci Bureau a lancé le processus 36780 depuis l’unique installation portant le marqueur `.odl-launch-complete` sous `E:\OpenDarkLivery\Development\desktop-runtime\release-f68ffd478bdcaecedd017804fc347e81f346acb934f9dff302c22c32a52a856a`. Le profil habituel est conservé. La copie `E:\OpenDarkLivery\Recovery\avant-001F-86B303C23323` a été ouverte avec un profil isolé puis fermée normalement. L’ancienne DLL correspond à la référence 001. Ce contrôle vérifie la disponibilité du secours sans permuter l’installation active.
-
 La cible est `Preparation/ODG-Reprise/OpenDarkLivery.Candidate.csproj`, Release net10.0, SDK 10.0.400. La reconstruction de la DLL puis la génération complète des fichiers de sortie avec les références locales ont reproduit les 102 fichiers livrés. Le 103e fichier est le marqueur du lanceur. La DLL installée, reconstruite et chargée par les bancs a pour SHA-256 `9A160A91231781971023E3568C925A03E5F878734BF4ECF9255E6E8868307FFC`. Les 672 entrées directes relevées par MSBuild comprennent 628 sources C#, 28 fichiers XAML, huit ressources incorporées, trois références de projet et cinq fichiers natifs. La reproduction dépend des sources locales modifiées et du cache des dépendances existant. Une compilation depuis un clone vierge du dernier commit seul n’est pas démontrée.
 
 **AMS2.** La session terminée a été fermée normalement. Steam a relancé le jeu, passé du processus 25736 au processus 24244. Le menu principal a été observé. Les sept fichiers d’origine sont conformes, le DDS temporaire est absent et le XML désigne les DDS d’origine pour 53 et 55. La session de contrôle a ensuite été fermée normalement pour libérer la mémoire. Aucun remplacement en jeu ni nouvelle inspection visuelle du showroom. Les treize empreintes archivées de 001F ont été revérifiées.
 
 ## Conservation des preuves
 
-Dossier local `E:\OpenDarkLivery\Development\qualification\ODL-V1-BASELINE-001`. Les 33 TRX, les journaux, les captures, les relevés de fabrication, les sources du banc, les données de restauration et les résultats des reprises y restent disponibles. Les fichiers `historique.csv`, `executions.csv`, `matrice.csv`, `release.csv`, `entrees.csv`, `rollback.csv`, `ams2.json` et `temporaires.csv` permettent de retrouver les contrôles. Les exports et données privés restent hors Git.
-
-## Bilan de stockage
-
-| Volume | Octets libres avant | Octets libres après nettoyage | Variation de l’espace occupé |
-| --- | ---: | ---: | ---: |
-| C: | 752 418 021 376 | 750 552 932 352 | +1 865 089 024 |
-| E: | 1 779 494 490 112 | 1 778 051 850 240 | +1 442 639 872 |
-
-Ces relevés portent sur les volumes entiers, toutes applications confondues. Le dossier 001 compte 321 fichiers pour 603 557 139 octets au relevé, avant l’index final des empreintes. Les 41 répertoires temporaires vérifiés ont été retirés, ainsi que l’archive MinGit et son extraction. Total retiré de 3 098 355 248 octets logiques. La copie de secours et les sorties dont dépend le raccourci restent en place.
-
-La revue automatique a refusé un deuxième nettoyage groupé incluant des captures et relevés dont le caractère remplaçable n’était pas établi. Le dossier local `recettes` conserve 557 226 232 octets, dont 190 931 543 octets de simulations et profils inventoriés dans `simulations.csv`. Les environnements reproduisent les transactions isolées et conservent leurs reçus. Les copies et captures restent disponibles pour distinguer les défauts de données, d’interface et de rendu. Aucun de ces fichiers privés n’entre dans la proposition Git.
-
-[Checkpoint proposé](ODL-V1-BASELINE-001-checkpoint.md). Aucun commit, push ni changement de l’index.
+Dossier local `ODL-V1-BASELINE-001`. Les 33 TRX, les journaux, les captures, les relevés de fabrication, les sources du banc, les données de restauration et les résultats des reprises y restent disponibles. Les fichiers `historique.csv`, `executions.csv`, `matrice.csv`, `release.csv`, `entrees.csv`, `rollback.csv`, `ams2.json` et `temporaires.csv` permettent de retrouver les contrôles. Les exports et données privés restent hors Git.

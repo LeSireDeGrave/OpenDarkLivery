@@ -26,7 +26,7 @@ internal static class WorkshopPsd
         if (!ams2 && !vehicle.IsCorvette)
             throw new InvalidOperationException("La préparation automatique n’est pas disponible pour ce véhicule.");
         var gimp = GimpConsole() ?? throw new InvalidOperationException("GIMP 3 est requis pour préparer ce PSD. Vous pouvez aussi importer les PNG préparés.");
-        var root = Environment.GetEnvironmentVariable("OdlArtifactsRoot") ?? @"E:\OpenDarkLivery\Development";
+        var root = Environment.GetEnvironmentVariable("OdlArtifactsRoot") ?? CandidatePaths.DataDirectory;
         if (!Path.IsPathFullyQualified(root) || !Directory.Exists(Path.GetPathRoot(root)))
             throw new IOException("Le volume de préparation des ressources est indisponible.");
         var asset = await Task.Run(() => WorkshopAsset.Read(path, "Gabarit PSD"));

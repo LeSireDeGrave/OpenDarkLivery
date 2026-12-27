@@ -13,8 +13,8 @@
 
 - **ODL-3D-AUTONOMIE-010**. Reconstruction hybride qui combine les panneaux UV du 009 et les compléments multivue sans UV de peinture. Contrôles de placement, d’orientation, d’échelle et de raccord des décors. Le Model Finder peut rouvrir une correspondance UV documentée pour le même véhicule et le même atlas. [Lot 010](Docs/ODL-3D-AUTONOMIE-010.md)
 - **ODL-3D-FORM-011**. Pièces ajustées par observations et cotes, profils de forme éditables, retouche native par cage ou sculpture et comparatif sur des références autorisées. La fidélité des carrosseries reconstruites reste à améliorer. [Lot 011](Docs/ODL-3D-FORM-011.md)
-- **Peugeot 306 II Maxi Kit Car**. Livrée raster et vectorielle exportée et installée à partir du template officiel. Affichage confirmé par l’utilisateur dans le sélecteur, au parc d’assistance et au départ d’une spéciale d’Assetto Corsa Rally. La qualification du maillage 3D Peugeot reste ouverte.
-- **ODL-UX-ACCUEIL-002, ODL-UX-CALQUES-003 et ODL-UX-FINAL-013**. Trois grandes cartes et cinq cartes avancées, deux onglets de calques dans la même zone et Propriétés en dessous. Visibilité globale réversible et participation à l’export indépendante. Organisation finale validée par l’utilisateur après la recette native sur 3440 × 1440. [Charte UX](Docs/CHARTE-UX.md)
+- **Peugeot 306 II Maxi Kit Car**. Livrée raster et vectorielle exportée et installée à partir du template officiel. Affichage confirmé lors de la recette dans le sélecteur, au parc d’assistance et au départ d’une spéciale d’Assetto Corsa Rally. La qualification du maillage 3D Peugeot reste ouverte.
+- **ODL-UX-ACCUEIL-002, ODL-UX-CALQUES-003 et ODL-UX-FINAL-013**. Trois grandes cartes et cinq cartes avancées, deux onglets de calques dans la même zone et Propriétés en dessous. Visibilité globale réversible et participation à l’export indépendante. [Charte UX](Docs/CHARTE-UX.md)
 - **Persistance ODL V6**. Groupes de calques et participation à l’export indépendante, avec lecture des projets V1 à V5 et choix automatique de la version d’écriture selon les données.
 
 ## Consolidation jusqu’au lot 009

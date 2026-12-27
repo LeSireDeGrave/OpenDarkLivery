@@ -1,6 +1,6 @@
 # ODL-UX-SYMETRIE-001D · Consolidation
 
-14 décembre 2026 · PC-GAMING · bancs Release sur E:.
+14 décembre 2026 · bancs Release.
 
 ## Origine des neuf échecs de 001C
 
@@ -24,9 +24,9 @@ Les parcours **Nouveau**, les deux contrôles de calques et le rejet BMW relevai
 
 ## Fonctionnel et graphique
 
-- **Oreca 07 PX.** Le banc final vérifie les 17 contrôles ciblés, avec la recette Windows sur la copie du projet propriétaire. Le PNG natif 4 096 × 4 096 a été relu et comparé au tampon d’export. Le motif lié modifie effectivement les pixels de la zone exportée. Le texte, les images, les groupes, les axes horizontal et vertical, la suppression d’un maître avec 64 clones, le partage du raster, la dissociation, les corrections locales et la réouverture V6 sont couverts par le banc ciblé.
+- **Oreca 07.** Le banc final vérifie les 17 contrôles ciblés, avec la recette Windows sur la copie du projet de référence. Le PNG natif 4 096 × 4 096 a été relu et comparé au tampon d’export. Le motif lié modifie effectivement les pixels de la zone exportée. Le texte, les images, les groupes, les axes horizontal et vertical, la suppression d’un maître avec 64 clones, le partage du raster, la dissociation, les corrections locales et la réouverture V6 sont couverts par le banc ciblé.
 - **Porsche 911 RSR-19.** La recette réutilise le projet LMU 005 et son modèle local d’aperçu, marqué **UV à vérifier**. Le motif transparent et son texte sont placés sur l’atlas différent de la Porsche. Le pixel affiché sur une face du showroom réagit au clone, et le tampon RGBA 4 096 × 4 096 du showroom est identique octet pour octet au PNG exporté puis décodé. Cette vérification porte sur la concordance du rendu ODL avec cet atlas d’aperçu.
-- **Showroom Oreca.** Le projet du propriétaire contient son gabarit Reiza et aucun modèle 3D. La comparaison physique dans le showroom reste conditionnée à un modèle Oreca 07 autorisé dont l’atlas correspond au gabarit.
+- **Showroom Oreca.** Le projet de référence contient son gabarit Reiza et aucun modèle 3D. La comparaison physique dans le showroom reste conditionnée à un modèle Oreca 07 autorisé dont l’atlas correspond au gabarit.
 
 Les deux recettes utilisent des copies. Les empreintes des fichiers source ont été contrôlées avant et après les opérations.
 
@@ -51,7 +51,7 @@ L’instanciation directe d’Avalonia par le scénario de typographie pouvait l
 
 La campagne générale et chaque recette native de symétrie s’exécutent dans des processus distincts. La recette historique Oreca et la recette du clone corrigé réutilisent le projet original en lecture. La fabrication Studio testée porte l’empreinte `3D14F7AC4A0AB88276AE447D50FAFD08E81E9BF70FB99F59B029F1968A2435FD`. [Gestion du contexte de recette dans Avalonia 12.1.1](https://github.com/AvaloniaUI/Avalonia/blob/12.1.1/src/Headless/Avalonia.Headless/HeadlessUnitTestSession.cs)
 
-Les preuves sont sous `E:\OpenDarkLivery\Development\qualification\ODL-UX-SYMETRIE-001D`. Les dossiers véhicule contiennent les captures natives, les projets de recette et les textures exportées. Les mesures brutes figurent dans `performances/paliers.json`.
+Les preuves sont sous `ODL-UX-SYMETRIE-001D`. Les dossiers véhicule contiennent les captures natives, les projets de recette et les textures exportées. Les mesures brutes figurent dans `performances/paliers.json`.
 
 | Preuve | Résultat consigné |
 | --- | --- |
@@ -64,5 +64,3 @@ Les preuves sont sous `E:\OpenDarkLivery\Development\qualification\ODL-UX-SYMETR
 ## Décision d’intégration
 
 L’absence de géométrie Oreca compatible empêche de terminer le contrôle canevas–showroom–texture sur ce véhicule. La Release 001 reste installée. Les captures 001D proviennent des recettes de la fabrication de qualification Windows. L’installation de 001D, le lancement de cette fabrication depuis le raccourci Bureau et la réouverture depuis la nouvelle installation restent soumis à cette qualification.
-
-Le raccourci Bureau pointe vers `C:\Dev\OpenDarkLivery\LocalData\Launch-OpenDarkLivery.exe`. Le DLL source de la Release 2D sur E: et celui du seul déploiement marqué canonique portent toujours l’empreinte de 001. La fabrication 2D de recette et les profils temporaires ont été retirés. Les 35 fichiers de preuve totalisent 33 211 042 octets. L’espace libre observé sur E: a diminué de 789 692 416 octets entre les relevés. Cette variation du volume entier ne permet pas d’attribuer tous les écarts au lot. Aucun commit ni push.

@@ -11,7 +11,7 @@ Le catalogue actif couvre six simulateurs depuis l’intégration de Project Mot
 | Assetto Corsa EVO | 2 | 73 | Early Access 0.9, groupes ROAD et RACING | 0 |
 | Assetto Corsa Rally | 10 | 20 | Early Access 0.7, groupes et spécifications publiés | 1 |
 | Assetto Corsa (2014) | 3 | 295 | Inventaire local du 12 décembre, build 14923034 | Mazda MX5 Cup |
-| Project Motor Racing | 3 | 4 | Porsche Cup, BMW M4 GT3 EVO et deux profils AusV8 avec guides GIANTS 2.4. | Porsche Cup, validation déclarée du propriétaire · [périmètre PMR et qualification Porsche](ODL-PMR-ASSISTANT-INSTALLATION-001B.md) |
+| Project Motor Racing | 3 | 4 | Porsche Cup, BMW M4 GT3 EVO et deux profils AusV8 avec guides GIANTS 2.4. | Porsche Cup, validation déclarée de référence · [périmètre PMR et qualification Porsche](ODL-PMR-ASSISTANT-INSTALLATION-001B.md) |
 
 **Assetto Corsa (2014)** détecte les bibliothèques Steam et les modèles installés sous `content/cars`. Sur 297 dossiers, 295 comportaient un fichier de modèle distinct du collider et un dossier de livrées. ODL a classé 88 entrées officielles de base, 97 entrées avec déclaration de DLC et 110 mods ou autres véhicules locaux. Ces indices ne prouvent ni la provenance d’une modification ni le droit d’accès au contenu. La commande **Actualiser les voitures** relit l’installation.
 

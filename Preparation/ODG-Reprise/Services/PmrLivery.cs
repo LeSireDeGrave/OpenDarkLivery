@@ -35,7 +35,7 @@ internal static class PmrLivery
     private const string TemplateHash = "CF7C06FFB686347AC9E88A9E4C808B5C9DD8B6B573F0DB2D00BE36F45CC699B6";
     private const long MaxZip = 256L << 20;
     internal static string Resources => Path.Combine(Environment.GetEnvironmentVariable("OdlArtifactsRoot") ??
-        (Directory.Exists(@"E:\OpenDarkLivery\Development") ? @"E:\OpenDarkLivery\Development" : CandidatePaths.DataDirectory), "workshop-resources", "PMR");
+        CandidatePaths.DataDirectory, "workshop-resources", "PMR");
     internal static string Mods => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "ProjectMotorRacing", "mods");
     internal static string? TemplateStem(string vehicle) => vehicle switch
     {

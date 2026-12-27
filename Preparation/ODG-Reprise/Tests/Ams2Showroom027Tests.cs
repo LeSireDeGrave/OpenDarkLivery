@@ -21,7 +21,8 @@ public sealed class Ams2Showroom027Tests
     private const string Trial = "odl-body-53.dds";
     private const string OriginalHash = "24F03676D5FEE7633D48CED0D25BA87EDE3983009D831E328D8A166127A54B90";
     private const string TrialHash = "C3244C9241F4B1CA604195C61E2031EB41449D65CE26635D1F92CD606AD43D56";
-    private const string Qualification = @"E:\OpenDarkLivery\Development\qualification";
+    private static readonly string Qualification = Path.Combine(
+        Environment.GetEnvironmentVariable("OdlArtifactsRoot") ?? AppContext.BaseDirectory, "qualification");
     private static readonly string Evidence = Environment.GetEnvironmentVariable("ODL_027_ACTION") == "preflight"
         && Environment.GetEnvironmentVariable("ODL_REPRISE_OUTPUT_BASE") is { } output
         ? Path.Combine(output, "showroom-027")

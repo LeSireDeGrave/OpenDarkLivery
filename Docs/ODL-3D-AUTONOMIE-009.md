@@ -52,8 +52,8 @@ ODL a ouvert le gabarit Body 4 096 × 4 096 fourni avec le jeu, peint une livré
 
 La sculpture **Aplanir** ramène progressivement les sommets modifiables vers le plan tangent de la face au point du pinceau. Le parcours du pinceau suit les arêtes de la surface. Les UV et les sommets des faces mesurées restent inchangés. Le graphe PBR ajoute **Niveaux du masque** pour remapper un même signal vers la rugosité, le vernis ou les autres sorties accessibles. La finition vitrage adapte son opacité à l’angle de vue sur CPU et GPU. La structure de sculpture et le graphe s’appuient sur les concepts de brosse et de canaux étudiés dans ArmorPaint. [Manuel ArmorPaint](https://github.com/armory3d/armorpaint_web/blob/main/manual.md), [licence du code](https://github.com/armory3d/armorpaint/blob/main/license.md)
 
-La recette Windows a validé le pinceau, l’aérographe, le dégradé et la gomme sur la RTX 5070, avec des mises à jour partielles de la texture et une réouverture ODL. La génération des panneaux et le graphe natif fonctionnent sur CPU.
+La recette Windows a validé le pinceau, l’aérographe, le dégradé et la gomme, avec des mises à jour partielles de la texture et une réouverture ODL. La génération des panneaux et le graphe natif fonctionnent sur CPU.
 
 ## Livraison Windows
 
-L’exécutable est dans `E:/OpenDarkLivery/Development/desktop-runtime/release-odl-3d-autonomie-009`. Les preuves se trouvent dans `E:/OpenDarkLivery/Development/qualification/ODL-3D-AUTONOMIE-009`, avec les projets texturés et mesures par voiture, la recette Peugeot officielle et les contrôles du Studio. Le dossier `tools` de la Release pointe vers les composants facultatifs déjà installés avec 008 pour éviter une deuxième copie. Windows est la plateforme qualifiée pour cette livraison.
+L’exécutable est dans `release-odl-3d-autonomie-009`. Les preuves se trouvent dans `ODL-3D-AUTONOMIE-009`, avec les projets texturés et mesures par voiture, la recette Peugeot officielle et les contrôles du Studio. Le dossier `tools` de la Release pointe vers les composants facultatifs déjà installés avec 008 pour éviter une deuxième copie. Windows est la plateforme qualifiée pour cette livraison.

@@ -7,7 +7,7 @@ Les packages historiques restent conserves sans remplacement.
 
 Build normal, Windows/Linux/macOS avec SDK .NET 10 :
 `dotnet build OpenDarkGrave.csproj -c Release --configfile NuGet.Config`.
-Aucun bootstrap depuis un clone voisin, aucune DLL manuelle ni chemin E: requis.
+Aucun bootstrap depuis un clone voisin, aucune DLL manuelle ni chemin fixe requis.
 Advanced reste le traitement par defaut ; Advanced optimise reste experimental
 non certifie, sans autorisation automatique machine. Profils certifies inchanges.
 Recettes natives Linux/macOS de cette livraison : non executees.
@@ -61,7 +61,7 @@ font partie de l'arbre consolidé ; aucune dépendance au clone Windows voisin.
 Les empreintes imposées se trouvent dans `Tools/VectorCore/package.props`.
 La restauration isolée, les tests et le protocole de contrôle du clone GitHub
 sont décrits dans [le rapport courant](../../../Docs/ODG-GLOBAL-CONSOLIDATION-PERF2S-001.md).
-Recette visuelle Windows 11 acceptée par l'utilisateur ; objectif <2 s non atteint.
+Recette visuelle Windows 11 effectuée ; objectif <2 s non atteint.
 Les recettes natives Linux/macOS restent à exécuter. Les sections suivantes
 conservent intégralement leurs statuts historiques d'intégration locale.
 

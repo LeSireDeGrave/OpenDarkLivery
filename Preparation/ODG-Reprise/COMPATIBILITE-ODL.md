@@ -98,7 +98,7 @@ Exigences avant migration :
    ordre, GUID, images partagées, rendu et édition après réouverture.
 
 **Proposition : conserver la V1 comme lecteur de compatibilité et définir la V2
-pour le document complet, après arbitrage du propriétaire.** Le schéma détaillé
+pour le document complet.** Le schéma détaillé
 et son GO précèdent toute implémentation. Aucune modification du format ou du
 code V1 effectuée dans ODL-ODG-REPRISE-001. La substitution de l'application active
 reste interdite tant que ce raccordement et la candidate ne sont pas qualifiés.

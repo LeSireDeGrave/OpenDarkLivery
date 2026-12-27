@@ -1,15 +1,13 @@
 # ODL-MEMORY-SAVE-001 · Sauvegarde V6 en atelier 2D
 
-PC-GAMING · 15 décembre 2026 · Branche `checkpoint/odl-v1-stabilisation-001` · base `4efd8eb6543e029fbe4917a239a5760bbca57a74` et modifications locales.
+15 décembre 2026 · Branche `checkpoint/odl-v1-stabilisation-001` · base `4efd8eb6543e029fbe4917a239a5760bbca57a74` et modifications locales.
 
 ## Protection de la Peugeot
 
-Le dossier local `E:\OpenDarkLivery\Recovery\ODL-MEMORY-SAVE-001` contient deux projets indépendants et une notice.
+Deux copies de récupération ont été distinguées lors de la qualification.
 
-- `20261215-180344-PX-Rally-Legends-306-Maxi.odl` est une copie exacte de la version enregistrée. SHA-256 `9F73C902FF1A13055EBD34328878C7908A7031DF4C7E0BA9B083E3AC8117CC85`.
-- `Reconstitution-182007.odl` réapplique les deux réglages observés à 18 h 20, le calque actif et la visibilité à l’export du guide officiel. La date de modification a changé. La comparaison de document.json est cohérente avec ces différences. Réouverture V6 vérifiée, rendu avant et après identique. SHA-256 du fichier `EC66436A0ABE04046FA0C0332A35EAFFAA4F0F34770A51ACB48D32FBFFD302DE`.
-
-Le processus Peugeot précédemment observé n’était plus accessible lors de la mise à l’abri. Le profil de récupération était vide. La reconstitution ne prouve pas l’état d’éventuelles modifications ultérieures. Aucun processus personnel fermé, aucun original remplacé.
+- Copie de la dernière version enregistrée.
+- Reconstitution distincte des réglages non enregistrés.
 
 ## Origine du refus
 
@@ -74,9 +72,6 @@ Le manifeste local `validation/SHA256.txt` couvre les journaux, les TRX et les m
 
 ## Installation et reproduction
 
-Le Bureau vise `C:\Dev\OpenDarkLivery\LocalData\Launch-OpenDarkLivery.exe`. Le relais associé aux documents est `LocalData\OpenDocument\app\OpenDarkLivery.Document.exe`. La DLL canonique observée dans `desktop-runtime\release-acf90c1deff147cded3136af809a14eebf09c713a6d6e8e74fa462fd89b72147` porte la version `1.0.0-stabilisation001+203442ae1ed5c79c156b7d0dffa086009e76736f.local`, MVID `23fa0fc1ff304bc581beb801b41022cb` et SHA-256 `097EDE21A97A7C2019371C03F32EF999997A1314DD783128AA31EA02C29357D0`. La cible de lancement et la source canonique présentent chacune 102 concordances sur 102 avec la colonne Candidate de `ODL-PERFORMANCE-CLONES-001/versions.csv`. Le secours antérieur aux optimisations concorde à 102 sur 102 avec Reference. Aucun essai de remplacement en direct.
+**La correction reste sur le banc.** Le code de la candidate contient Q2B. Sa promotion reste soumise au verdict Q2C et à la protection des éventuelles modifications personnelles encore ouvertes. Le raccourci Bureau continue donc à utiliser le comportement initial. Q2C et ses installations temporaires, la 3D et AutoMesh sont restés intacts.
 
-**La correction reste sur le banc.** Le code de la candidate contient Q2B. Sa promotion reste soumise au verdict Q2C et à la protection des éventuelles modifications personnelles encore ouvertes. Le raccourci Bureau continue donc à utiliser le comportement initial. Q2C et ses installations temporaires, la 3D et AutoMesh sont restés intacts. Aucun commit ni push.
-
-Le répertoire des preuves est `E:\OpenDarkLivery\Development\qualification\ODL-MEMORY-SAVE-001\validation`. Le banc réutilise le dossier frère `run`. Le lanceur PowerShell attend Runtime (dossier de cette fabrication), Sha256 (empreinte ci-dessus), Output (dossier neuf) et les chemins Peugeot, Porsche et Oreca. Il enchaîne les séries sans concurrence. Les répertoires de profil et de test sont distincts des originaux. Les données personnelles restent hors dépôt.
-
+Le répertoire des preuves est `validation`. Le banc réutilise le dossier frère `run`. Le lanceur PowerShell attend Runtime (dossier de cette fabrication), Sha256 (empreinte ci-dessus), Output (dossier neuf) et les chemins Peugeot, Porsche et Oreca. Il enchaîne les séries sans concurrence. Les répertoires de profil et de test sont distincts des originaux. Les données personnelles restent hors dépôt.

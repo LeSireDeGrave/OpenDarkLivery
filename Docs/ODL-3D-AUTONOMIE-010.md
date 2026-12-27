@@ -28,7 +28,7 @@ Le placement est l’écart de projection des cellules UV mesurables. Orientatio
 
 Les raccords sont mesurés entre paires de points prises de part et d’autre d’une couture du maillage de référence, en soustrayant leur écart sur le maillage de référence. Les paires mesurables en 010 sont respectivement 382/606, 748/832 et 608/681. Le 010 conserve la couverture peignable et les raccords du 009. Les pièces ajoutées masquent encore entre 179 et 1 145 cellules visibles du 009 selon la référence. Le banc détecte zéro arête non-manifold dans les trois assemblages 010 et davantage d’arêtes ouvertes après filtrage des compléments.
 
-Les rapports `qualification-hybride-010.json` et `raccords-decorations-010.json` se trouvent sous `E:\OpenDarkLivery\Development\qualification\ODL-3D-AUTONOMIE-010\comparaison`. Dans ODL, on peut charger 007, 009 et un maillage de référence métrique portant le même atlas pour produire les rapports d’une nouvelle session.
+Les rapports `qualification-hybride-010.json` et `raccords-decorations-010.json` se trouvent sous `comparaison`. Dans ODL, on peut charger 007, 009 et un maillage de référence métrique portant le même atlas pour produire les rapports d’une nouvelle session.
 
 ## Inventaire du 8 décembre 2026
 
@@ -36,15 +36,15 @@ Les rapports `qualification-hybride-010.json` et `raccords-decorations-010.json`
 |---|---|---|
 | Le Mans Ultimate | Steam `25661166`, exécutable `1.4.2.0` | 62 PSD dans `Support\LiveryTemplates`, dont la Porsche 911 RSR-19. Répertoire `UserData\Liveries` présent. [Guide Studio 397](https://guide.lemansultimate.com/hc/en-gb/articles/13211180344719-How-to-Create-Upload-and-Manage-custom-liveries-in-Le-Mans-Ultimate) |
 | Automobilista 2 | Steam `25391793`, exécutable `1.6.9.96` | 294 répertoires dans `Vehicles\Textures\CustomLiveries\Overrides`. Le PSD Reiza de la Mercedes-AMG GT3 Evo est présent dans `Exemples\AMS2`. [Gabarits et installation Reiza](https://forum.reizastudios.com/threads/ams2-user-livery-overrides.14819/) |
-| Assetto Corsa EVO | Steam `25170311`, 47 sauvegardes actives de véhicules dans le garage local | Le PSD Kunos de la Porsche 992 GT3 Cup est conservé sur E:. Le répertoire `Saved Games\ACE\ExternalLiveries` était absent au contrôle. [Documentation 505 Games](https://support.505games.com/hc/en/assetto-corsa-evo/articles/assetto-corsa-evo-0-9-update-steam-45) |
+| Assetto Corsa EVO | Steam `25170311`, 47 sauvegardes actives de véhicules dans le garage local | Le PSD Kunos de la Porsche 992 GT3 Cup est conservé. Le répertoire `Saved Games\ACE\ExternalLiveries` était absent au contrôle. [Documentation 505 Games](https://support.505games.com/hc/en/assetto-corsa-evo/articles/assetto-corsa-evo-0-9-update-steam-45) |
 | Assetto Corsa Rally | Steam `26756580`, exécutable présent | 20 templates Body dans `acr\Content\LiveryTemplates`. Les 20 répertoires de voitures sont présents dans `Documents\My Games\acr\Liveries`. La détection ODL identifie le Body par le nom technique de la voiture. [Documentation 505 Games](https://support.505games.com/hc/en/assetto-corsa-rally/articles/assetto-corsa-rally-0-6-update-steam-6) |
-| iRacing | Anciennes données sous `D:\Documents\iRacing`, service arrêté et binaire déclaré absent | Les données anciennes contiennent notamment `paint\mx5 cup` et `paint\toyotagr86`. L’installation et la version actuelles restent non confirmées. |
+| iRacing | Anciennes données sous `iRacing`, service arrêté et binaire déclaré absent | Les données anciennes contiennent notamment `paint\mx5 cup` et `paint\toyotagr86`. L’installation et la version actuelles restent non confirmées. |
 
 ## Recette Peugeot 306 II Maxi Kit Car
 
 Le Body officiel mesure 4 096 × 4 096 pixels. Son SHA-256 est `310D9F56E194AD1AD63F4257619229878A6150205659956A818AB08651063355`. Le projet **ODL-010-306-Maxi** contient des bandes vectorielles orange, rose et blanc et des repères peints en raster cyan. ODL a rouvert le projet, exporté les textures BC3, les paramètres de peinture et l’icône, puis vérifié chaque fichier de la livrée installée dans un dossier dédié. L’ancienne livrée Peugeot est toujours présente.
 
-Le projet se trouve dans `E:\OpenDarkLivery\Development\qualification\ODL-3D-AUTONOMIE-010\peugeot-306-officiel\ODL-010-306-Maxi.odl`. Le chemin installé est consigné dans `installation-jeu.txt` au même emplacement. En jeu, sélectionner **Peugeot 306 II Maxi Kit Car** et choisir la nouvelle livrée dans **My Liveries**. Si Rally est fermé, la commande PowerShell est `Start-Process 'steam://rungameid/3917090'`. L’utilisateur a confirmé l’affichage de la livrée dans le sélecteur, au parc d’assistance et au départ d’une spéciale. [Compte rendu du lot 011](ODL-3D-FORM-011.md)
+Le projet se trouve dans `ODL-010-306-Maxi.odl`. Le chemin installé est consigné dans `installation-jeu.txt` au même emplacement. En jeu, sélectionner **Peugeot 306 II Maxi Kit Car** et choisir la nouvelle livrée dans **My Liveries**. Si Rally est fermé, la commande PowerShell est `Start-Process 'steam://rungameid/3917090'`. La recette a confirmé l’affichage de la livrée dans le sélecteur, au parc d’assistance et au départ d’une spéciale. [Compte rendu du lot 011](ODL-3D-FORM-011.md)
 
 Le Model Finder peut vérifier le fichier téléchargé et ouvrir directement sa recette UV existante. Il vérifie l’empreinte du modèle et de ses dépendances et la concordance avec le véhicule et le guide. La bibliothèque indique quand les repères UV ont été contrôlés et recharge la recette validée pour le même véhicule et le même atlas.
 

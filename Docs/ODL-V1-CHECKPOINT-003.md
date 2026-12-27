@@ -10,7 +10,7 @@ Le manifeste référence les fichiers de ce changement, sauf le CSV lui-même po
 
 ## Fabrication conservée
 
-La DLL Q2B porte l’empreinte SHA-256 `7E119EEF914EAC2587FF600FB214F62047FA94306DD0FB2A3CD45FC16D812701` et le MVID `edf0a9968d71422a9b25858588a52121`. Les preuves antérieures couvrent 568 scénarios généraux, dont 41 recettes conditionnelles rejouées, 42 contrôles graphiques Q1 et 18 livraisons isolées. Les 97 fichiers communs et les cinq fichiers propres à Q2B sont décrits dans [versions.csv](file:///E:/OpenDarkLivery/Development/qualification/ODL-V1-MULTIDRIVER-DELIVERY-001-Q2B/versions.csv). Conserver le répertoire voisin `delta-Q2B` et les paquets de `livraison`.
+La DLL Q2B porte l’empreinte SHA-256 `7E119EEF914EAC2587FF600FB214F62047FA94306DD0FB2A3CD45FC16D812701` et le MVID `edf0a9968d71422a9b25858588a52121`. Les preuves antérieures couvrent 568 scénarios généraux, dont 41 recettes conditionnelles rejouées, 42 contrôles graphiques Q1 et 18 livraisons isolées. Les 97 fichiers communs et les cinq fichiers propres à Q2B sont décrits dans versions.csv. Conserver le répertoire voisin `delta-Q2B` et les paquets de `livraison`.
 
 ## État du passage 1
 
@@ -27,7 +27,7 @@ Les contrôles d’intégrité à la prise du checkpoint retrouvent 31 fichiers 
 
 ## Restauration différée
 
-**Ne rien retirer pendant les essais.** Après instruction du propriétaire et fermeture du jeu concerné, utiliser le dossier local `E:\OpenDarkLivery\Development\qualification\ODL-V1-MULTIDRIVER-DELIVERY-001C`. Les empreintes suivantes correspondent au premier passage uniquement.
+**Ne rien retirer pendant les essais.** Après autorisation explicite et fermeture du jeu concerné, utiliser le dossier local `ODL-V1-MULTIDRIVER-DELIVERY-001C`. Les empreintes suivantes correspondent au premier passage uniquement.
 
 | Fichier local | SHA-256 |
 |---|---|
@@ -39,9 +39,8 @@ Les contrôles d’intégrité à la prise du checkpoint retrouvent 31 fichiers 
 | originaux/customskin_region.tga | `608B2F4F1125AB6FE909A517D344EF073354FC4E6046872D7F40AA1771797C07` |
 
 1. Vérifier les manifestes, la fermeture du jeu et les empreintes des fichiers visés avant toute opération. Comparer chaque cible de `passage-01.csv` à sa colonne SHA256 et chaque sauvegarde à la colonne Original. Arrêter en cas de différence, de lien, de fichier inattendu ou de conflit. Préserver les données modifiées.
-2. **AC, Rally et PMR**. Utiliser uniquement les 21 cibles de `ajouts.csv`. Retirer les fichiers ajoutés qui correspondent exactement au relevé, puis les six répertoires de recette AC et Rally s’ils sont vides. Conserver les dossiers parents et tous les autres mods. Le premier retrait a été contrôlé avant remise en place à la demande du propriétaire.
+2. **AC, Rally et PMR**. Utiliser uniquement les 21 cibles de `ajouts.csv`. Retirer les fichiers ajoutés qui correspondent exactement au relevé, puis les six répertoires de recette AC et Rally s’ils sont vides. Conserver les dossiers parents et tous les autres mods. Le premier retrait a été contrôlé avant remise en place.
 3. **AMS2**. Restaurer le XML AMG depuis `originaux`, vérifier son SHA-256 avant de retirer les trois DDS de `ODL_Q2C`, puis retirer ce seul dossier vide. Ne toucher à aucune texture antérieure.
 4. **LMU**. Restituer ensemble les deux TGA de `originaux` aux chemins du manifeste et vérifier leurs empreintes. Avant chaque nouveau passage, conserver les originaux et relever les empreintes de la nouvelle paire.
 5. **EVO**. Retirer uniquement les trois fichiers vérifiés de `ExternalLiveries/ODL-Q2C-Cup` et ce dossier s’il est vide. Conserver la Porsche témoin pour les pilotes suivants. À la fin seulement, retirer la seule voiture ajoutée si son empreinte est inchangée. Ne modifier ni les deux voitures préexistantes ni leurs profils.
 6. Contrôler le retour des empreintes originales et l’absence des seuls ajouts concernés. Conserver les sauvegardes jusqu’à confirmation. Tracer séparément les passages ultérieurs de Nuno et Iris et la restauration finale. La sélection et le rendu en jeu requièrent un verdict explicite pour chacun des 18 couples.
-

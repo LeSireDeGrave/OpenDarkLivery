@@ -4,11 +4,11 @@
 
 ## Clôture 001B
 
-Le propriétaire déclare les deux parcours validés sur Porsche 911 GT3 Cup (992), avec Glasurit #54 et ODL 992 - Repères. Les contrôles techniques ont vérifié les deux ZIP et les repères dans le DDS. Le verrouillage Ford et Holden est rapporté par le propriétaire à partir de ses captures. Aucune capture de la Porsche directement examinée ici ne permet de détailler le placement des motifs. La BMW M4 GT3 EVO dispose également de son guide officiel. Les relevés du lot 001 ci-dessous sont historiques.
+La recette indique les deux parcours validés sur Porsche 911 GT3 Cup (992), avec Glasurit #54 et ODL 992 - Repères. Les contrôles techniques ont vérifié les deux ZIP et les repères dans le DDS. Le verrouillage Ford et Holden est rapporté lors de la recette à partir des captures. Aucune capture de la Porsche directement examinée ici ne permet de détailler le placement des motifs. La BMW M4 GT3 EVO dispose également de son guide officiel. Les relevés du lot 001 ci-dessous sont historiques.
 
 ## Installation et catalogue
 
-Sur PC-GAMING, Steam a terminé la réinstallation le 13 décembre à 20 h 59. Le manifeste 299970 indique le **build 27246056**, dépôt 299971, manifeste de contenu 361010226163967394. Les deux exécutables sont présents. La version **2.3.0.0 b34144** correspond à la session historique du 28 septembre.
+Version de référence Steam du jeu 299970, build 27246056.
 
 Le dépôt contient 72 dossiers de véhicules avec définitions de livrées sous `data/vehicles`. Il contient aussi `dlcS.gar`. Le manifeste Steam ne détaille pas les droits de DLC du compte. Les Ford et Holden de création appartiennent au pack gratuit [Aussie Rivals](https://press.giants-software.com/2725). Leur sélection dans le garage reste à vérifier.
 
@@ -51,7 +51,7 @@ Le dépôt contient 72 dossiers de véhicules avec définitions de livrées sous
 
 Les deux ZIP de contrôle ont été copiés dans le profil réel avec vérification SHA-256. Sur la Ford, les deux peintures à observer sont « ODL Ford » et « Livery Template ».
 
-Le catalogue de création couvre la **Ford Falcon FG V8 Supercar 2013** et la **Holden Commodore VF V8 Supercar 2013**. Les deux identifiants sont lus dans le modèle Straight4 AusV8 2.1.0.0. Les deux PSD proviennent du pack UV officiel **2.4**. Pour chaque voiture, le guide de 4096 × 6144 a été ramené à la grille du DDS de carrosserie de 4096 × 4096. Le catalogue des ressources de l’éditeur comprend aussi des packs World Endurance, V8 Power Pack, GT Icons, JP1, JP2, Group 5 et GTE. Leur présence au catalogue de l’éditeur n’atteste aucune installation de DLC sur le poste. [Gabarits GDN](https://gdn.giants-software.com/downloads.php) · [Modèle AusV8](https://projectmotorracing.com/mod.php?mod_id=355193) · [Catalogue Straight4](https://projectmotorracing.com/mods.php?org_id=281866)
+Le catalogue de création couvre la **Ford Falcon FG V8 Supercar 2013** et la **Holden Commodore VF V8 Supercar 2013**. Les deux identifiants sont lus dans le modèle Straight4 AusV8 2.1.0.0. Les deux PSD proviennent du pack UV officiel **2.4**. Pour chaque voiture, le guide de 4096 × 6144 a été ramené à la grille du DDS de carrosserie de 4096 × 4096. Le catalogue des ressources de l’éditeur comprend aussi des packs World Endurance, V8 Power Pack, GT Icons, JP1, JP2, Group 5 et GTE. Leur présence au catalogue de l’éditeur n’atteste aucune installation de DLC. [Gabarits GDN](https://gdn.giants-software.com/downloads.php) · [Modèle AusV8](https://projectmotorracing.com/mod.php?mod_id=355193) · [Catalogue Straight4](https://projectmotorracing.com/mods.php?org_id=281866)
 
 ## Parcours utilisables
 
@@ -70,10 +70,10 @@ Le catalogue de création couvre la **Ford Falcon FG V8 Supercar 2013** et la **
 
 ## Ressources locales et droits
 
-Les gabarits et le ZIP modèle restent dans `workshop-resources/PMR` sous la racine de développement sur E:. Le sous-dossier `UV-2.4` contient les PSD et leurs guides PNG. La conversion automatique utilise l’exécutable Windows texconv de Microsoft (mai 2026, empreinte SHA-256 contrôlée), accompagné de sa licence MIT. GIANTS Editor n’intervient pas dans ces deux parcours. [DirectXTex](https://github.com/microsoft/DirectXTex/releases/tag/may2026)
+Les gabarits et le ZIP modèle restent dans `workshop-resources/PMR` sous la racine de développement. Le sous-dossier `UV-2.4` contient les PSD et leurs guides PNG. La conversion automatique utilise l’exécutable Windows texconv de Microsoft (mai 2026, empreinte SHA-256 contrôlée), accompagné de sa licence MIT. GIANTS Editor n’intervient pas dans ces deux parcours. [DirectXTex](https://github.com/microsoft/DirectXTex/releases/tag/may2026)
 
 Les conditions GIANTS, § 6–7, encadrent la création de mods pour le jeu, la diffusion gratuite et non commerciale, l’identification du mod et les droits des tiers. Straight4 fournit explicitement le pack AusV8 pour créer des livrées. ODL reste sous GPL-3.0-or-later. Les ressources GIANTS sont conservées localement, hors dépôt et distribution ODL. [Conditions de Project Motor Racing](https://projectmotorracing.com/termsAndConditions.php)
 
 ## Vérification
 
-Le banc utilise les services de la Release canonique sur E:, un identifiant de projet et une image de contrôle pour produire une carrosserie, ainsi qu’une copie du ZIP officiel pour la réception. Il relit le XML et les DDS générés, décode les miniatures et compare les octets après installation, mise à jour et restauration. La qualification en jeu des deux parcours nécessite une installation jouable de PMR avec la voiture concernée.
+Le banc utilise les services de la Release canonique, un identifiant de projet et une image de contrôle pour produire une carrosserie, ainsi qu’une copie du ZIP officiel pour la réception. Il relit le XML et les DDS générés, décode les miniatures et compare les octets après installation, mise à jour et restauration. La qualification en jeu des deux parcours nécessite une installation jouable de PMR avec la voiture concernée.

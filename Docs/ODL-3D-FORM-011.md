@@ -2,7 +2,7 @@
 
 ## Parcours Porsche et Peugeot
 
-Le compte rendu utilisateur du 8 décembre confirme l’affichage de la livrée Peugeot dans Assetto Corsa Rally, dans le sélecteur, au parc d’assistance et au départ de la spéciale. Il rejette la fidélité visuelle du modèle Porsche. Les anciennes vues Porsche restent consultables sous `E:\OpenDarkLivery\Development\qualification\ODL-AUTOMESH-002\validation-release`.
+Le compte rendu de qualification du 8 décembre confirme l’affichage de la livrée Peugeot dans Assetto Corsa Rally, dans le sélecteur, au parc d’assistance et au départ de la spéciale. Il rejette la fidélité visuelle du modèle Porsche. Les anciennes vues Porsche restent consultables sous `validation-release`.
 
 `Créer depuis un modèle 3D` génère le guide de Studio à la taille choisie, fixée initialement à 1 024 × 1 024 px. `Reconstruire un véhicule 3D indépendant` prend pour guide le PNG fourni. Ces parcours produisent un projet `studio3d`. Pour LMU, ouvrir ou créer la livrée de la **Porsche 911 RSR-19 GTE** puis lancer `Reconstruire le véhicule en 3D` dans son atelier. Le projet de reprise et la mire restent liés au guide d’origine par l’identifiant du véhicule, les dimensions et l’empreinte du guide. La recette vérifie 4 096 × 4 096 px pour les projets réels Porsche et Peugeot.
 
@@ -47,4 +47,4 @@ La géométrie de référence, **GT Race Car de vinish.dev**, sert au rendu de l
 
 Les quatre centres de roue ont un écart inférieur à 0,001 mm dans ce banc à caméras de rendu connues. Le rapport donne aussi les normales au voisinage du pare-brise. La médiane s’améliore de 31,3° à 25,8° avec huit faces appariées sur huit au lieu de cinq, tandis que le p95 s’accroît sur cet ensemble plus étendu. Les raccords UV sont identiques et aucune arête non-manifold n’a été détectée. Les bords ouverts, l’écart local des phares et la perte d’IoU avec la contrainte de hauteur restent visibles. Le rendu et ces mesures ne qualifient ni la Porsche LMU ni la Peugeot Rally.
 
-Les projets éditables `atelier-010.odl` et `atelier-011.odl`, les sept PNG et le détail des mesures se trouvent dans le dossier `forme-011` de la recette sous `E:\OpenDarkLivery\Development\qualification\ODL-3D-FORM-011\livraison`. Le dossier `preparation-simulateurs` contient le projet LMU de reprise, les deux profils de cotes et une compacte de rallye familiale éditable, sans affectation à l’atlas Peugeot.
+Les projets éditables `atelier-010.odl` et `atelier-011.odl`, les sept PNG et le détail des mesures se trouvent dans le dossier `forme-011` de la recette sous `livraison`. Le dossier `preparation-simulateurs` contient le projet LMU de reprise, les deux profils de cotes et une compacte de rallye familiale éditable, sans affectation à l’atlas Peugeot.

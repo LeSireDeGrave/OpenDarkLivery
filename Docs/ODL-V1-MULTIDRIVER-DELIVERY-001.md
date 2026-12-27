@@ -6,9 +6,9 @@
 
 ## Décision de livraison
 
-La candidate de travail reste distincte de la Release canonique optimisée. La validation visuelle dans les jeux appartient au propriétaire. Aucun envoi en ligne, aucune modification de la charte, de Studio 3D ou d’AutoMesh. Les six profils restent actifs. Aucun autre lot n’est engagé.
+La candidate de travail reste distincte de la Release canonique optimisée. La validation visuelle dans les jeux appartient à la validation. Aucun envoi en ligne, aucune modification de la charte, de Studio 3D ou d’AutoMesh. Les six profils restent actifs. Aucun autre lot n’est engagé.
 
-La DLL 2D des mesures et des premières campagnes porte l’empreinte SHA-256 `05399B4A5F06CF97CCB57E3C52542D6129378D46D7B10BDD183957CDFFEC4283`. Les preuves locales sont dans [l’espace de qualification Q2](file:///E:/OpenDarkLivery/Development/qualification/ODL-V1-MULTIDRIVER-DELIVERY-001/). Les chemins relatifs des journaux ci-dessous partent de cette racine. Les fichiers sources des jeux et les projets privés ne sont pas distribués.
+La DLL 2D des mesures et des premières campagnes porte l’empreinte SHA-256 `05399B4A5F06CF97CCB57E3C52542D6129378D46D7B10BDD183957CDFFEC4283`. Les preuves locales sont dans l’espace de qualification Q2. Les chemins relatifs des journaux ci-dessous partent de cette racine. Les fichiers sources des jeux et les projets privés ne sont pas distribués.
 
 La candidate corrective porte l’empreinte `62FDC216EC1D1BE600E811413FED936178B048A2B68889B9542AEEC415F79684` et le MVID `3f2c8d866846474da40f4bce7daa6c9f`. Elle mesure aussi les textes des calques personnels invisibles après ouverture. La candidate n’est pas installée dans le répertoire canonique.
 
@@ -48,11 +48,11 @@ Les marques et les signes nationaux stylisés sont créés pour la recette. Le p
 
 ![Texture finale de Lina dans l’atelier 2D](ODL-V1-MULTIDRIVER-DELIVERY-001/Lina.png)
 
-Ces captures proviennent de la fenêtre Avalonia de la candidate. La barre d’état reprend la référence du dépôt. Le MVID affiché identifie le module de travail. [Projet équipe V6](file:///E:/OpenDarkLivery/Development/qualification/ODL-V1-MULTIDRIVER-DELIVERY-001/livraison/EVO/Equipe.odl) · SHA-256 `E513EB523998C8E4B632AF904C5D9BAF126373B2F243849D46FACE4715EB7B5B`. Ouvrir ce projet avec la candidate Q2 pour conserver les nouveaux champs.
+Ces captures proviennent de la fenêtre Avalonia de la candidate. La barre d’état reprend la référence du dépôt. Le MVID affiché identifie le module de travail. Projet équipe V6 · SHA-256 `E513EB523998C8E4B632AF904C5D9BAF126373B2F243849D46FACE4715EB7B5B`. Ouvrir ce projet avec la candidate Q2 pour conserver les nouveaux champs.
 
 ## Matrice des six simulateurs
 
-Les preuves se trouvent dans [livraison](file:///E:/OpenDarkLivery/Development/qualification/ODL-V1-MULTIDRIVER-DELIVERY-001/livraison/). Pour chaque ligne, le journal donne les noms de dossiers, tailles et SHA-256 du paquet par pilote. La création et la personnalisation ont été exercées en mémoire sur les six profils. La recette de sauvegarde d’équipe est celle d’EVO. Les paquets sont préparés dans des sous-dossiers distincts. Aucune destination utilisateur active n’a été modifiée.
+Les preuves se trouvent dans livraison. Pour chaque ligne, le journal donne les noms de dossiers, tailles et SHA-256 du paquet par pilote. La création et la personnalisation ont été exercées en mémoire sur les six profils. La recette de sauvegarde d’équipe est celle d’EVO. Les paquets sont préparés dans des sous-dossiers distincts. Aucune destination utilisateur active n’a été modifiée.
 
 | Simulateur et preuve | Variantes et textures | Paquet ou mécanisme natif | Installation et restauration en local isolé | Sélection / rendu en jeu |
 |---|---|---|---|---|
@@ -65,12 +65,12 @@ Les preuves se trouvent dans [livraison](file:///E:/OpenDarkLivery/Development/q
 
 La publication en ligne est exclue pour les six lignes. Le changement de nom d’une variante Rally peut conduire à un nouveau dossier puisque le parcours existant utilise son nom. Les slots AMS2 et les destinations du showroom LMU ne sont pas alloués automatiquement par une série. Les tests de transaction générique ont aussi contrôlé le refus d’un état périmé et d’une destination pointant sur un fichier.
 
-### Procédure de verdict propriétaire
+### Procédure de résultat en jeu
 
 1. Pour le jeu choisi, utiliser une destination de test et identifier l’état initial à restaurer. Si aucun emplacement de test n’est disponible, conserver le statut en attente. Ne pas copier un dossier de série entier dans le jeu.
 2. Choisir le véhicule du tableau et le pilote dans la candidate. Contrôler le chemin affiché avant confirmation. AMS2 demande un slot reconnu, LMU le showroom, PMR un profil mods, AC une peau de test, EVO une voiture sauvegardée compatible, Rally le dossier de la 306. Si le jeu exige sa fermeture, le quitter avant le transfert.
 3. Dans le simulateur, relever séparément la disponibilité de la livrée et son affichage sur le véhicule. Vérifier les deux flancs, le numéro, le nom, les couleurs, la présence du sponsor individuel, les zones protégées et l’absence de motifs d’un autre pilote. Tester successivement 07, 28 et 91. Les signes de qualification n’ont pas été ajustés manuellement à chaque îlot des six véhicules.
-4. Revenir à la version initiale par le parcours de restauration applicable. Consigner jeu, véhicule, pilote, emplacement, sélection oui/non, affichage conforme/non, restauration et éventuelle capture. Le verdict en jeu reste ouvert jusqu’au retour du propriétaire.
+4. Revenir à la version initiale par le parcours de restauration applicable. Consigner jeu, véhicule, pilote, emplacement, sélection oui/non, affichage conforme/non, restauration et éventuelle capture. Le verdict en jeu reste ouvert jusqu’à la fin des vérifications.
 
 ## Anomalies et contre-épreuves
 
@@ -103,12 +103,6 @@ Les journaux `perf*.log` à la racine concernent la première candidate `3646C36
 
 - **Général**. Le rapprochement des noms dans `post.trx` et `controle568.csv` confirme 568 scénarios réussis sur 568, sans scénario ignoré. La campagne conditionnelle supplémentaire a exercé 41 témoins sur la candidate 05399B4A. Elle figure dans les fichiers `cas*.trx`. Elle n’a pas été répétée intégralement avec les ressources externes après la dernière correction.
 - **Graphisme**. Le journal `graphique2/tests.log` donne 42 contrôles Q1 réussis sur 42 pour le correctif 62FDC216. Vérification finale des 102 fichiers canoniques, des 3 projets Q1 et de leurs 9 exports. Aucune différence d’empreinte.
-- **Édition**. [Propriétés personnalisées dans la fenêtre réelle](ODL-V1-MULTIDRIVER-DELIVERY-001/ecarts.png). Le journal `livraison/Persistence.log` couvre la sélection, le renommage, l’identité stable, le refus de suppression, le préflight d’un écart orphelin et la suppression de variante annulée. La [variante dissociée réouverte](file:///E:/OpenDarkLivery/Development/qualification/ODL-V1-MULTIDRIVER-DELIVERY-001/livraison/Persistence/Independante-51b1cd0b886145398489e5f2995ab33f.odl) conserve l’empreinte RGBA `AE2C0CA439739154FA4ADA41BE6DA739EE7FC0D7159516FF8796DAEDC37D82F8` avant et après sauvegarde. Une nouvelle modification du maître affecte Iris et laisse Lina inchangée.
-- **Livraison**. [Journaux de validation et captures du correctif](file:///E:/OpenDarkLivery/Development/qualification/ODL-V1-MULTIDRIVER-DELIVERY-001/validation/). La nouvelle équipe produit 15 paquets identiques octet pour octet sur cinq profils. Les trois nouveaux ZIP PMR ont des identifiants propres. Le lecteur PMR retrouve le véhicule et le nom de chaque variante. Le dialogue de série réussit de nouveau les essais de sélection, annulation, collision, interruption et reprise. Les installations isolées décrites dans la matrice ont été effectuées pendant la campagne de mesure.
+- **Édition**. [Propriétés personnalisées dans la fenêtre réelle](ODL-V1-MULTIDRIVER-DELIVERY-001/ecarts.png). Le journal `livraison/Persistence.log` couvre la sélection, le renommage, l’identité stable, le refus de suppression, le préflight d’un écart orphelin et la suppression de variante annulée. La variante dissociée réouverte conserve l’empreinte RGBA `AE2C0CA439739154FA4ADA41BE6DA739EE7FC0D7159516FF8796DAEDC37D82F8` avant et après sauvegarde. Une nouvelle modification du maître affecte Iris et laisse Lina inchangée.
+- **Livraison**. Journaux de validation et captures du correctif. La nouvelle équipe produit 15 paquets identiques octet pour octet sur cinq profils. Les trois nouveaux ZIP PMR ont des identifiants propres. Le lecteur PMR retrouve le véhicule et le nom de chaque variante. Le dialogue de série réussit de nouveau les essais de sélection, annulation, collision, interruption et reprise. Les installations isolées décrites dans la matrice ont été effectuées pendant la campagne de mesure.
 - **Réserves**. La validation en jeu reste à fournir. Les tests de dissociation ne couvrent pas exhaustivement les groupes imbriqués avec remaniement de parent, les clones intercalques, les compositions raster à masque et les objets dynamiques combinés. La série mesure les profils indiqués, sans extrapolation aux autres véhicules ni à une publication en ligne.
-
-## Stockage et intégrité
-
-Au dernier relevé, le dossier de qualification Q2 sur E occupait 3 302 765 471 octets logiques pour 2 763 fichiers. Ce total comprend les corpus conditionnels, les captures, les projets et les paquets. Le volume libre est passé de 736 382 005 248 à 739 139 952 640 octets sur C et de 1 770 131 759 104 à 1 766 819 336 192 octets sur E. Les variations des volumes incluent les autres activités du poste.
-
-Les paquets de mesure ont été retirés après contrôle. Les manifestes `copies-identiques.csv` et `copies-banc.csv` recensent 36 copies temporaires et 150 dépendances dupliquées retirées, soit 1 384 659 475 octets. Les originaux vérifiés restent disponibles. La revue automatique a refusé la suppression de 63 autres textures, soit 820 682 184 octets, car leur appartenance éventuelle à des paquets et projets de recette empêche de garantir une suppression sans perte de fonctionnalité. [Inventaire conservé](file:///E:/OpenDarkLivery/Development/qualification/ODL-V1-MULTIDRIVER-DELIVERY-001/inventaire-textures-conservees.csv). Aucun nettoyage de projets personnels, aucun commit et aucun push.

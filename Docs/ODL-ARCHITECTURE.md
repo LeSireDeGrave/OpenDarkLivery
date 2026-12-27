@@ -100,8 +100,7 @@ flowchart LR
   est conservée pour les projets qui déduisaient l’export de la visibilité.
   Les actions globales préservent les ressources protégées et leur texture.
 - L’organisation est commune aux thèmes **Clair**, **Sport Racing** et **Système**.
-  La validation utilisateur du lot 013 fixe ces décisions. Toute modification
-  requiert son accord explicite. [Charte UX](CHARTE-UX.md)
+  Toute modification de cette organisation doit respecter la [charte UX](CHARTE-UX.md).
 
 ### Parcours par jeu
 

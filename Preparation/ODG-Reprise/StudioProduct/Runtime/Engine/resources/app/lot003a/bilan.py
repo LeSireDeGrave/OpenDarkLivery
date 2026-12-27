@@ -40,7 +40,7 @@ def main():
     end='<!-- mesures-fin -->'
     if begin in static: static=static[:static.index(begin)]+static[static.index(end)+len(end):].lstrip('\n')
     section=['## Résultats des passages livrés','',
-             'Poste Windows, Ryzen 7 7800X3D, huit threads OpenMP, RTX 5070 de 12 Gio. Chaque couple a reçu un échauffement, puis cinq passages mesurés. Les cellules de temps donnent **médiane / p95 en millisecondes**. Le p95 est le percentile interpolé des cinq observations. La pose déplacée combine translation, rotation de 0,12 radian et échelle de 1,08. Les JSON contiennent chaque observation et chaque motif.','',
+             'Essai sous Windows, huit threads OpenMP. Chaque couple a reçu un échauffement, puis cinq passages mesurés. Les cellules de temps donnent **médiane / p95 en millisecondes**. Le p95 est le percentile interpolé des cinq observations. La pose déplacée combine translation, rotation de 0,12 radian et échelle de 1,08. Les JSON contiennent chaque observation et chaque motif.','',
              '| GT et backend | Préparer le cache | Première peinture | Modifier la bande | Reconstruire depuis le GLB en HQ |',
              '|---|---:|---:|---:|---:|']
     cold=read('reconstructions-integrales.json')

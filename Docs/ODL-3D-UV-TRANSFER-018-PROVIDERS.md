@@ -1,6 +1,6 @@
 # Courriers d’autorisation pour Simulator Model Provider
 
-Cinq courriers complets soumis à la validation de l’utilisateur. Les liens sous chaque courrier documentent le véhicule, le canal de contact et le parcours de livrée.
+Cinq courriers complets soumis à la validation interne. Les liens sous chaque courrier documentent le véhicule, le canal de contact et le parcours de livrée.
 
 ## Assetto Corsa Rally
 

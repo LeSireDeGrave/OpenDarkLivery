@@ -1,10 +1,7 @@
 # Charte UX OpenDarkLivery
 
-L’utilisateur a validé l’organisation du lot 013 après la recette native
-Windows à 3440 × 1440. Cette charte fixe l’accueil et le panneau droit de
-l’atelier. Leur organisation, leurs proportions validées, leurs libellés,
-leurs descriptions et leurs icônes requièrent un accord explicite de
-l’utilisateur avant modification.
+Cette charte fixe l’accueil et le panneau droit de l’atelier.
+Les modifications de la disposition, des libellés et des icônes sont soumises à une revue ergonomique.
 
 ## Ateliers par onglets
 
@@ -57,7 +54,7 @@ Le lot ODL-UX-ATELIER-CLOSE-001 applique la même protection à la croix d’ong
 
 ## Couleurs dans l’atelier
 
-- Décision du propriétaire **ODL-UX-PALETTE-001**. Le bandeau horizontal
+- Référence **ODL-UX-PALETTE-001**. Le bandeau horizontal
   inférieur, ses pastilles numérotées et son défilement sont retirés. Le
   canevas UV occupe la hauteur libérée, jusqu’à la barre d’état.
 - Les couleurs de fond et de contour, la pipette, les couleurs personnalisées

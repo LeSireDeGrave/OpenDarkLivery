@@ -1,6 +1,6 @@
 # ODL-V1-BASELINE-001 — Proposition de checkpoint Git
 
-**En attente de décision du propriétaire.** Aucune modification de l’index, aucun commit ni push. La [qualification](ODL-V1-BASELINE-001.md) est partielle. Ce checkpoint vise la conservation du travail local, sans publication de la V1.
+**En attente de décision.** Aucune modification de l’index, La [qualification](ODL-V1-BASELINE-001.md) est partielle. Ce checkpoint vise la conservation du travail local, sans publication de la V1.
 
 ## Base contrôlée
 
@@ -19,12 +19,12 @@ Titre proposé · **ODL-V1-BASELINE-001 — Consolider la création de livrées 
 | Documentation 2D | 13 | Rapports V1, PMR, UX et symétrie, registre, feuille de route, matrice et proposition. |
 | **Total proposé** | **126** | Sélection nominative dans le manifeste local. |
 
-Le manifeste `E:\OpenDarkLivery\Development\qualification\ODL-V1-BASELINE-001\checkpoint.csv` indique pour chaque chemin sa catégorie, son statut et son SHA-256. Seules les trois catégories du tableau sont proposées ensemble. Les tests ignorés nécessitent une sélection individuelle explicite. La modification préexistante de `.gitignore` concerne aussi un test d’extension. Il faut dissocier cette exception avant une intégration strictement 2D. Aucun ajout global du répertoire de travail n’est proposé.
+Le manifeste `checkpoint.csv` indique pour chaque chemin sa catégorie, son statut et son SHA-256. Seules les trois catégories du tableau sont proposées ensemble. Les tests ignorés nécessitent une sélection individuelle explicite. La modification préexistante de `.gitignore` concerne aussi un test d’extension. Il faut dissocier cette exception avant une intégration strictement 2D. Aucun ajout global du répertoire de travail n’est proposé.
 
 ## Conservation séparée
 
 - **31 fichiers d’une autre cible** sous `src/`, `tests/` et le contrat de projet associé. Cette application distincte ne produit pas la DLL du raccourci.
-- **20 fichiers historiques ou suspendus** de documentation, scripts, tests 3D et compatibilité. Garder ces fichiers locaux. Le projet global des tests dépend encore de Studio et ne constitue pas un banc 2D autonome. Les sources et le projet du banc isolé de cette campagne restent avec les preuves sur E:.
+- **20 fichiers historiques ou suspendus** de documentation, scripts, tests 3D et compatibilité. Garder ces fichiers locaux. Le projet global des tests dépend encore de Studio et ne constitue pas un banc 2D autonome. Les sources et le projet du banc isolé de cette campagne restent avec les preuves.
 - **Une charte UX préexistante**, déjà modifiée de 19 lignes à l’entrée du lot. Aucun changement de charte réalisé pour cette qualification.
 - **Deux documents hors proposition**, `Docs/ODL_Workflow_Utilisateur_V1.docx` et `Docs/ODL-PROVENANCE.json`, conservés localement en attendant de statuer sur leur portée.
 

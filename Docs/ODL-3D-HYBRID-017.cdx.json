@@ -1533,7 +1533,6 @@
       "type": "library",
       "bom-ref": "cuda-driver",
       "name": "NVIDIA GeForce Windows display driver",
-      "version": "621.47",
       "scope": "optional",
       "licenses": [
         {

@@ -47,8 +47,13 @@ internal static class BwCoreExperimental
         var identity = VerifyLoaded();
         var directory = Environment.GetEnvironmentVariable("ODG_BW_CORE_RECEIPT_DIR");
         if (string.IsNullOrEmpty(directory)) return;
-        if (!Path.IsPathFullyQualified(directory) || !directory.StartsWith(@"E:\ODG-STORAGE-001\OpenDarkLivery.Candidate\runs\", StringComparison.OrdinalIgnoreCase)
-            || !Directory.Exists(directory)) throw new InvalidOperationException("BW Core receipt requires an existing isolated E: directory.");
+        var root = Environment.GetEnvironmentVariable("OdlArtifactsRoot");
+        if (string.IsNullOrWhiteSpace(root) || !Path.IsPathFullyQualified(root) || !Path.IsPathFullyQualified(directory))
+            throw new InvalidOperationException("Set OdlArtifactsRoot and an absolute receipt directory.");
+        var runs = Path.GetFullPath(Path.Combine(root, "OpenDarkLivery.Candidate", "runs")) + Path.DirectorySeparatorChar;
+        directory = Path.GetFullPath(directory);
+        if (!directory.StartsWith(runs, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
+            || !Directory.Exists(directory)) throw new InvalidOperationException("BW Core receipt requires an existing isolated runs directory.");
         using var output = new FileStream(Path.Combine(directory, "core-loaded-"+Environment.ProcessId+"-"+Guid.NewGuid().ToString("N")+".json"), FileMode.CreateNew);
         JsonSerializer.Serialize(output, identity);
         output.Flush(true);

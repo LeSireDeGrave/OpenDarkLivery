@@ -50,4 +50,4 @@ La sculpture glTF statique propose lissage, élévation et creusement. Elle suit
 
 Model Finder dispose d’un mode explicite de recherche et d’import dans les copies hors connexion. La recette vérifie le repli GLB → archive glTF, l’import natif, le maintien de la licence et le refus d’une copie locale dont l’empreinte a changé. Elle utilise un transport de test. L’authentification et le téléchargement sur le compte réel restent à qualifier avec une configuration Sketchfab enregistrée. [OAuth Sketchfab](https://sketchfab.com/developers/oauth) · [API de téléchargement](https://sketchfab.com/developers/download-api/downloading-models)
 
-Release Windows et outils dans `E:\OpenDarkLivery\Development\desktop-runtime\release-odl-automesh-007`. Détails des cas, captures, GLB et ODL dans `E:\OpenDarkLivery\Development\qualification\ODL-AUTOMESH-007\validation`. Linux et macOS restent à qualifier.
+Release Windows et outils dans `release-odl-automesh-007`. Détails des cas, captures, GLB et ODL dans `validation`. Linux et macOS restent à qualifier.

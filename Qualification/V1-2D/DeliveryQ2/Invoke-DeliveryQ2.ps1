@@ -36,11 +36,12 @@ if($LASTEXITCODE -or (Select-String -Path "$team/$name.log" -Pattern '^BLOCK '))
 
 New-Item -ItemType Directory -Force "$team/banc"|Out-Null
 $src=$PSScriptRoot
-$refs=Get-ChildItem 'C:\Program Files\dotnet\packs\Microsoft.NETCore.App.Ref\10.0.11\ref\net10.0' -Filter '*.dll'
+$dotnetRoot = Split-Path -Parent (Get-Command dotnet.exe -CommandType Application | Select-Object -First 1).Source
+$refs=Get-ChildItem (Join-Path $dotnetRoot 'packs\Microsoft.NETCore.App.Ref\10.0.11\ref\net10.0') -Filter '*.dll'
 $refs+=Get-ChildItem $runtime -Filter '*.dll'|Where-Object Name -NotMatch '^System\.'
 $refargs=$refs|ForEach-Object { "/reference:"+$_.FullName }
 $cs=(Get-ChildItem $src -Filter '*.cs').FullName
-dotnet 'C:\Program Files\dotnet\sdk\10.0.400\Roslyn\bincore\csc.dll' -nologo -nullable:enable -target:exe -optimize+ "-out:$team\banc\OpenDarkLivery.Candidate.Tests.dll" $refargs $cs
+dotnet (Join-Path $dotnetRoot 'sdk\10.0.400\Roslyn\bincore\csc.dll') -nologo -nullable:enable -target:exe -optimize+ "-out:$team\banc\OpenDarkLivery.Candidate.Tests.dll" $refargs $cs
 if($LASTEXITCODE){throw 'csc'}
 
 foreach($case in $Cases){

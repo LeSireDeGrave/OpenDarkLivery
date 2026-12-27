@@ -8,7 +8,7 @@ La candidate de recette reste isolée de l’installation Bureau. Empreinte SHA-
 
 `C754DF81A2F1E577F2FD3FCBE59ADAA18110C1FCB886A1CBC7DF09286D93D8CA`
 
-Les preuves sont dans `E:\OpenDarkLivery\Development\qualification\ODL-UX-MULTIDOCUMENT-003`. Les chemins ci-dessous sont relatifs à ce dossier. Le banc [WorkshopChecks.cs](../Qualification/V1-2D/Multidocument/WorkshopChecks.cs) utilise un profil indépendant, une copie de la Porsche Q1 Endurance et des designs libres de test.
+Les preuves sont dans `ODL-UX-MULTIDOCUMENT-003`. Les chemins ci-dessous sont relatifs à ce dossier. Le banc [WorkshopChecks.cs](../Qualification/V1-2D/Multidocument/WorkshopChecks.cs) utilise un profil indépendant, une copie de la Porsche Q1 Endurance et des designs libres de test.
 
 ## Comportement observé
 
@@ -55,6 +55,6 @@ Les PNG dans `series/final` sont des rendus Avalonia des contrôles de la fenêt
 
 Les 568 scénarios généraux ont réussi, sans échec, scénario ignoré ni écart de liste avec la référence. Les 41 recettes conditionnelles de cet ensemble ont été rejouées avec leurs ressources dans 27 exécutions ciblées. Les 41 résultats sont conformes. Preuves dans `reference.trx`, `conditionnels.csv`, `applicables`, `conditions` et `SHA256.txt` (40 empreintes vérifiées). La compilation du produit est sans avertissement. Le banc de référence conserve l’avertissement CS9113 sur un paramètre inutilisé.
 
-La [charte UX](CHARTE-UX.md) décrit le comportement approuvé. La galerie locale `series/final/Galerie.html` permet d’agrandir les huit captures. Le dossier de qualification sur E occupe 967 625 252 octets après nettoyage, dont 872 404 091 pour le banc isolé conservé pour arbitrage. Le retrait des fichiers de travail des recettes conditionnelles a libéré 2 189 399 995 octets. L’absence de relevé SSD initial empêche de donner une variation nette pour l’ensemble du poste.
+La [charte UX](CHARTE-UX.md) décrit le comportement approuvé. La galerie locale `series/final/Galerie.html` permet d’agrandir les huit captures.
 
 Le raccourci Bureau cible toujours le lanceur existant `LocalData/Launch-OpenDarkLivery.exe`. Sa présence a été contrôlée sans relancer l’installation personnelle. Aucune promotion de la candidate, intervention sur Q2C, modification des six simulateurs, reprise 3D, création de commit ou publication.

@@ -2,9 +2,9 @@
 
 ## Banc du 15 décembre 2026
 
-Référence source `203442ae1ed5c79c156b7d0dffa086009e76736f`. La comparaison part des 102 fichiers de la Release canonique 2D `1.0.0-stabilisation001` sur E, vérifiés avec le manifeste de stabilisation. La candidate locale garde le numéro fonctionnel et porte la révision `203442a.local` (préfixe), MVID `23fa0fc1ff304bc581beb801b41022cb`. Les 97 fichiers communs sont identiques. Les cinq changements concernent l'exécutable, sa DLL et trois bibliothèques recompilées avec la nouvelle identité. Aucun changement de dépendance, de format, de palette, de résolution ou de simulateur.
+Référence source `203442ae1ed5c79c156b7d0dffa086009e76736f`. La comparaison part des 102 fichiers de la Release canonique 2D `1.0.0-stabilisation001`, vérifiés avec le manifeste de stabilisation. La candidate locale garde le numéro fonctionnel et porte la révision `203442a.local` (préfixe), MVID `23fa0fc1ff304bc581beb801b41022cb`. Les 97 fichiers communs sont identiques. Les cinq changements concernent l'exécutable, sa DLL et trois bibliothèques recompilées avec la nouvelle identité. Aucun changement de dépendance, de format, de palette, de résolution ou de simulateur.
 
-Windows x64, Ryzen 7 7800X3D, 31,06 Gio de mémoire physique, RTX 5070 (pilote 32.0.16.2147), Radeon intégrée et moniteurs virtuels présents. Windows indique 164 Hz. SDK .NET 10.0.400, Release, Avalonia Windows et Skia. Le banc VSTest appelle le démarrage natif de l'application et ouvre la vraie fenêtre de 1 550 × 1 000 DIP. Les compteurs du processus comprennent l'hôte de test. Chaque palier dispose d'un nouveau processus et d'un profil distinct. Les autres applications du poste et les caches disque de Windows restent en place.
+Mesures sous Windows x64, en configuration Release.
 
 Le maître associe un raster RGBA de 256 × 256, un texte et un triangle sur une page de 480 × 320. Les copies suivent un guide vertical, chacune avec son placement propre. Chaque mouvement de 0,4 mm alterne le sens. Le banc contrôle l'identité des pixels de chaque projection et l'unicité de la ressource V6. La première modification après affichage constitue la mesure à froid. Les 100 suivantes donnent les percentiles au rang supérieur des intervalles entre rappels d'animation Avalonia. Ces intervalles incluent les vérifications et la traversée des visuels. Ils ne mesurent pas la présentation physique de l'écran. Les temps d'archive couvrent capture et écriture, puis lecture, reconstruction et contrôle des clones, deux fois sur le même chemin.
 
@@ -49,25 +49,12 @@ Les 16 contrôles ciblés et les 567 scénarios de la matrice 2D ont réussi. Le
 
 Les sept SHA-256 des textures RGBA 1 440 × 960 correspondent par paire. Les contrôles natifs reproduisent aussi le PNG et le DDS Oreca, le DDS McLaren, les deux TGA d'import PSD et XCF et les TGA de carrosserie et de régions Porsche de la stabilisation. Aucun écart graphique constaté sur ces comparaisons. Les recettes couvrent les transparences, l'historique, les sélections UV, les transformations et la symétrie liée, la persistance V6 et les ateliers indépendants.
 
-Qualification favorable avec la réserve de propagation ci-dessus. Lancement par `OpenDarkLivery.lnk`, PID 16272. Le seul runtime complet est `E:\OpenDarkLivery\Development\desktop-runtime\release-da01846bd98596ea93f8640625033c07ba3e3ab98465f3b474b18b93414b68d3`. Les 102 SHA-256 correspondent à la colonne Candidate de `versions.csv`. DLL principale `097EDE21A97A7C2019371C03F32EF999997A1314DD783128AA31EA02C29357D0`. Captures natives de la fenêtre installée en 3 440 × 1 369, `Accueil.png` et `Atelier-Oreca.png`.
+Qualification favorable avec la réserve de propagation ci-dessus. Lancement par `OpenDarkLivery.lnk`. Le seul runtime complet est `release-da01846bd98596ea93f8640625033c07ba3e3ab98465f3b474b18b93414b68d3`. Les 102 SHA-256 correspondent à la colonne Candidate de `versions.csv`. DLL principale `097EDE21A97A7C2019371C03F32EF999997A1314DD783128AA31EA02C29357D0`. Captures natives de la fenêtre installée en 3 440 × 1 369, `Accueil.png` et `Atelier-Oreca.png`.
 
-Le secours vérifié `E:\OpenDarkLivery\Recovery\avant-PERFORMANCE-CLONES-001-C1D9A3087CD3` contient les 102 fichiers précédents et les quatre PDB. Pour restaurer après fermeture d'ODL, recopier son contenu avec les chemins relatifs dans `E:\OpenDarkLivery\Development\bin\OpenDarkLivery.Candidate\Release\net10.0`, vérifier la colonne Reference de `versions.csv`, puis relancer le raccourci. Aucune restauration effective pendant la recette.
+Le secours vérifié `avant-PERFORMANCE-CLONES-001-C1D9A3087CD3` contient les 102 fichiers précédents et les quatre PDB. Pour restaurer après fermeture d'ODL, recopier son contenu avec les chemins relatifs dans `net10.0`, vérifier la colonne Reference de `versions.csv`, puis relancer le raccourci. Aucune restauration effective pendant la recette.
 
 ## Reproduction
 
 Utiliser le [banc 2D](../Qualification/V1-2D/README.md) et le test `GuideCloneWindowsBenchmark`. Le [script des paliers](../Qualification/V1-2D/Measure-Clones.ps1) accepte deux répertoires préparés et une destination nouvelle. La campagne locale a réutilisé un seul dossier de mesure en permutant les cinq fichiers différents et en vérifiant les 102 SHA-256 avant chaque démarrage. Les fichiers `gpu-Reference-*/paliers.json` et `gpu-Candidate-*/paliers.json` contiennent les mesures complètes. Les premiers passages `avant`, `texte`, `reference` et `apres` restent disponibles pour le diagnostic. Les charges ne constituent aucune limite fonctionnelle.
 
-Les preuves locales se trouvent dans `E:\OpenDarkLivery\Development\qualification\ODL-PERFORMANCE-CLONES-001`. Les projets, textures et profils privés restent hors du dépôt.
-
-## Stockage
-
-| Relevé | Avant | Après |
-|---|---:|---:|
-| Espace libre sur C, en Gio | 695,30 | 695,13 |
-| Espace libre sur E, en Gio | 1 651,29 | 1 650,45 |
-| Runtime actif, en octets | 77 185 220 | 77 193 412 |
-| Dossier du lot avant et après nettoyage et manifeste, en octets | 3 942 806 712 | 813 008 013 |
-
-Le SSD C présente une augmentation nette d'environ 177 Mio tous usages confondus. La mesure initiale est arrondie au centième de Gio. La part propre à ODL n'est pas isolable. Les répertoires de compilation et le cache de paquets sur E ont été réutilisés. Deux sorties temporaires servaient à séparer les essais des binaires en cours de qualification. Le retrait des sorties reproductibles, des miniatures et de 186 doublons vérifiés a supprimé 3 129 980 862 octets logiques avant production du manifeste final. Les liens physiques peuvent réduire le gain réel. Le secours supplémentaire représente 78 750 464 octets. Aucun clone Git ni worktree ajouté.
-
-`doublons.csv` indique pour chaque doublon le chemin conservé et son SHA-256, revérifié après nettoyage. Les états des bancs, les TRX et les preuves distinctes sont conservés. Le manifeste `empreintes-finales.csv` recense 1 105 fichiers, hors lui-même. Son SHA-256 est `0219B20E3355E28C1E599344E3580651BB1D594388DD4783F37D4AA96A9AFFA9`.
+Les preuves locales se trouvent dans `ODL-PERFORMANCE-CLONES-001`. Les projets, textures et profils privés restent hors du dépôt.

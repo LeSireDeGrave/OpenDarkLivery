@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Development = 'E:\OpenDarkLivery\Development',
+    [string]$Development = $(if ($env:OdlArtifactsRoot) { $env:OdlArtifactsRoot } else { [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\artifacts')) }),
     [string]$Output,
     [string]$LocalStudioInputs,
     [string]$StudioSdk,

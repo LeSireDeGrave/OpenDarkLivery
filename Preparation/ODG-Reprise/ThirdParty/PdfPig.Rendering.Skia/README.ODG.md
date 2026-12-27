@@ -46,7 +46,7 @@ La résolution contrôlée côté ODG utilise les programmes de fontes fournis p
 
 ## Validation
 
-Les tests ODG `PdfRasterTests`, les parcours `UiCommandSmokeTests.PdfRaster`, `NativePathCapsMatchPixelsHitAndCommands` et `NativeAndSvgDashPixelsOffsetHitAndPersistence` couvrent les corrections. Le rapport `Docs/ODG-PDF-RENDERER-001.md` consigne la validation automatisée Windows, la recette native macOS confirmée par l’utilisateur et la qualification native Linux NON RÉALISÉE / NON CERTIFIÉE. Un build Windows ou une résolution simulée absente ne constitue pas une exécution native sur ces OS.
+Les tests ODG `PdfRasterTests`, les parcours `UiCommandSmokeTests.PdfRaster`, `NativePathCapsMatchPixelsHitAndCommands` et `NativeAndSvgDashPixelsOffsetHitAndPersistence` couvrent les corrections. Le rapport `Docs/ODG-PDF-RENDERER-001.md` consigne la validation automatisée Windows, la recette native macOS rapportée et la qualification native Linux NON RÉALISÉE / NON CERTIFIÉE. Un build Windows ou une résolution simulée absente ne constitue pas une exécution native sur ces OS.
 
 ## Mise à jour upstream future
 

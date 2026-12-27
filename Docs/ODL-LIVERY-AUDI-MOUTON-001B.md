@@ -2,7 +2,7 @@
 
 ## Constat et résultat
 
-Sur l’Audi quattro Gr.4 du catalogue ACR (1981 dans le sélecteur), la PX affichait le motif ACR sur le pare-brise et les custodes. Au départ du Sommet de Munster, à 15 h, 22 °C et vitesse nulle, la vue cockpit Audi Sport d’origine permettait de voir la route. Le retour sur la PX après ajout de la seule carte manquante reproduit cette visibilité. La comparaison porte sur la même spéciale et le même point de vue. Les personnes animées ne sont pas immobiles entre captures.
+Sur l’Audi quattro Gr.4 du catalogue ACR (1981 dans le sélecteur), la livrée affichait le motif ACR sur le pare-brise et les custodes. Au départ du Sommet de Munster, à 15 h, 22 °C et vitesse nulle, la vue cockpit Audi Sport d’origine permettait de voir la route. Le retour sur la livrée après ajout de la seule carte manquante reproduit cette visibilité. La comparaison porte sur la même spéciale et le même point de vue. Les personnes animées ne sont pas immobiles entre captures.
 
 La galerie locale `Vitrages-001B/Validation.html` dans le dossier du projet Audi contient 16 captures originales. Le rétroviseur gauche présente un reflet en cockpit. Les deux coques, la surface du miroir droit et la lunette ont été observées depuis l’extérieur. Le reflet dynamique droit depuis le siège du pilote reste non vérifié. La vue latérale au clavier n’était pas affectée. La caméra et la mise au point ont été remises dans leur mode initial.
 
@@ -14,11 +14,11 @@ Le guide local ACR `acr/Content/LiveryTemplates/README.pdf` explique l’alpha n
 
 L’ancien assistant ne créait le vitrage neutre que pour la 306. Les chemins projet et paquet reçu utilisent désormais la liste de compatibilité ACR commune. Pour chaque voiture avec gabarit, la carte par défaut contient 1 048 576 blocs BC3 dont tous les indices et extrémités alpha valent zéro. Les 16 777 216 pixels sont transparents quelle que soit l’orientation du gabarit. Un bandeau fourni reste prioritaire. À la mise à jour par l’assistant, un vitrage existant est relu et contrôlé contre l’empreinte de la cible si aucune carte n’est fournie. Le test utilise un bloc témoin asymétrique pour détecter les transformations. Une carte personnalisée doit toujours correspondre à la voiture choisie. Le contenu d’un DDS seul ne prouve pas l’identité de son gabarit.
 
-JPS.7z a été examiné sans installation. La carte DXT5 possède un seul niveau, 16 174 342 pixels transparents, 1 988 intermédiaires et 600 886 opaques, entre x 949 et 3 146 et y 1 206 et 1 529 inclus depuis le haut gauche. Le lecteur de carte restitue ses octets à l’identique. Le paquet n’identifie pas la voiture. Son réglage de stickers et ses cartes additionnelles ne sont pas appliqués à la PX. Ce contrôle ne qualifie pas l’import complet du 7z.
+JPS.7z a été examiné sans installation. La carte DXT5 possède un seul niveau, 16 174 342 pixels transparents, 1 988 intermédiaires et 600 886 opaques, entre x 949 et 3 146 et y 1 206 et 1 529 inclus depuis le haut gauche. Le lecteur de carte restitue ses octets à l’identique. Le paquet n’identifie pas la voiture. Son réglage de stickers et ses cartes additionnelles ne sont pas appliqués à la livrée. Ce contrôle ne qualifie pas l’import complet du 7z.
 
 ## Preuves et limites
 
-Les journaux sont dans `E:\OpenDarkLivery\Development\qualification\ODL-LIVERY-AUDI-MOUTON-001B`. DLL testée de SHA-256 `4A3AE354DA7093ABF3F9E548BE80550044A4C3836CA655E313F3D255368F6306`.
+Les journaux sont dans `ODL-LIVERY-AUDI-MOUTON-001B`. DLL testée de SHA-256 `4A3AE354DA7093ABF3F9E548BE80550044A4C3836CA655E313F3D255368F6306`.
 
 | Preuve | Portée |
 |---|---|
