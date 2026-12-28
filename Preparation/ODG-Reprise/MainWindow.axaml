@@ -366,12 +366,14 @@
                           IsChecked="True" Click="OnContextualInformationClick" ToolTip.Tip="Afficher les dimensions et positions près de la sélection" />
                 <Separator />
                 <MenuItem Header="{DynamicResource Theme.Title}">
+                    <MenuItem Header="{DynamicResource FirstRun.Title}" Click="OnFirstRun" />
                     <MenuItem x:Name="ThemeSystemMenuItem" Header="{DynamicResource Theme.System}" ToggleType="Radio" Click="OnThemeSystemClick" />
                     <MenuItem x:Name="ThemeLightMenuItem" Header="{DynamicResource Theme.Light}" ToggleType="Radio" Click="OnThemeLightClick" />
                     <MenuItem x:Name="ThemeSportMenuItem" Header="{DynamicResource Theme.Sport}" ToggleType="Radio" Click="OnThemeSportClick" />
                 </MenuItem>
             </MenuItem>
             <MenuItem x:Name="HelpMenu" Header="{DynamicResource Menu.Help}">
+                <MenuItem Header="{DynamicResource FirstRun.Title}" Click="OnFirstRun" />
                 <MenuItem Header="Centre d’aide et glossaire" Click="OnCreatorHelp" />
                 <MenuItem Header="A propos" Click="OnProductAbout" />
                 <MenuItem x:Name="CrashReportMenu" Header="{DynamicResource Crash.Menu}" />

@@ -41,7 +41,7 @@ internal readonly record struct DdsTexture(int Width,int Height,int Levels,int F
     internal static FileStream OpenTool()
     {
         var path=Path.Combine(AppContext.BaseDirectory,"DirectXTex","texconv.exe");
-        if(!File.Exists(path))path=Path.Combine(PmrLivery.Resources,"texconv.exe");
+        if(!File.Exists(path))throw new IOException("Convertisseur DDS absent. Réinstallez OpenDarkLivery avec DirectXTex.");
         var file=File.OpenRead(path);
         try {
             if(Convert.ToHexString(SHA256.HashData(file))!="DCFDEC10244E02CF5037FBA089C55FB7E1326B1C8181742D77D15FA5CB5EEF06")

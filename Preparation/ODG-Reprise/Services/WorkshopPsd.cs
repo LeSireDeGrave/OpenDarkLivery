@@ -26,16 +26,15 @@ internal static class WorkshopPsd
         if (!ams2 && !vehicle.IsCorvette)
             throw new InvalidOperationException("La préparation automatique n’est pas disponible pour ce véhicule.");
         var gimp = GimpConsole() ?? throw new InvalidOperationException("GIMP 3 est requis pour préparer ce PSD. Vous pouvez aussi importer les PNG préparés.");
-        var root = Environment.GetEnvironmentVariable("OdlArtifactsRoot") ?? @"E:\OpenDarkLivery\Development";
-        if (!Path.IsPathFullyQualified(root) || !Directory.Exists(Path.GetPathRoot(root)))
+        if (!Path.IsPathFullyQualified(CandidatePaths.WorkshopCache) || !Directory.Exists(Path.GetPathRoot(CandidatePaths.WorkshopCache)))
             throw new IOException("Le volume de préparation des ressources est indisponible.");
         var asset = await Task.Run(() => WorkshopAsset.Read(path, "Gabarit PSD"));
-        var cache = Path.Combine(root, "workshop-resources", (ams2 ? "mercedes-body-native-v3-" : "corvette-wec-v1-") + asset.Sha256);
+        var cache = Path.Combine(CandidatePaths.WorkshopCache, (ams2 ? "mercedes-body-native-v3-" : "corvette-wec-v1-") + asset.Sha256);
         var result = (Guide: Path.Combine(cache, "guide.png"), Regions: ams2 ? null : Path.Combine(cache, "regions.png"),
             Protection: Path.Combine(cache, "protection.png"));
         var expected = new[] { result.Guide, result.Regions, result.Protection }.OfType<string>().ToArray();
         var ready = Path.Combine(cache, "ready");
-        bool Ready() => File.Exists(ready) && expected.All(File.Exists) && LiveryTextures.ValidGuide(result.Guide, vehicle);
+        bool Ready() => File.Exists(ready) && expected.All(File.Exists) && File.ReadAllLines(ready).SequenceEqual(expected.Select(file => WorkshopAsset.Read(file, "GIMP").Sha256)) && LiveryTextures.ValidGuide(result.Guide, vehicle);
         if (Ready()) return result;
         Directory.CreateDirectory(cache);
         using var preparation = new FileStream(Path.Combine(cache, "prepare.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
@@ -52,7 +51,7 @@ internal static class WorkshopPsd
             start.ArgumentList.Add(argument);
         start.Environment["ODL_WORKSHOP_PSD"] = asset.Path;
         start.Environment["ODL_WORKSHOP_PROFILE"] = ams2 ? "ams2" : "lmu";
-        start.Environment["GIMP3_DIRECTORY"] = Path.Combine(root, "workshop-resources", "gimp-settings");
+        start.Environment["GIMP3_DIRECTORY"] = Path.Combine(CandidatePaths.WorkshopCache, "gimp-settings");
         start.Environment["TEMP"] = cache;
         start.Environment["TMP"] = cache;
         var status = Path.Combine(cache, "gimp-complete");
@@ -69,7 +68,7 @@ internal static class WorkshopPsd
             throw new InvalidDataException("Le PSD ne contient pas les calques attendus du gabarit sélectionné.");
         if (result.Regions != null) await Task.Run(() => NormalizeRegions(result.Regions));
         LiveryTextures.ReadWorkshopGuide(result.Guide, vehicle);
-        await File.WriteAllTextAsync(ready, asset.Sha256);
+        await File.WriteAllLinesAsync(ready, expected.Select(file => WorkshopAsset.Read(file, "GIMP").Sha256));
         return result;
     }
 

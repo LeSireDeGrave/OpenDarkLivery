@@ -8,6 +8,7 @@ artifacts/
 *.snupkg
 *.dll
 *.exe
+!Preparation/ODG-Reprise/DirectXTex/texconv.exe
 
 # Generated diagnostics, coverage and per-user IDE state.
 *.trx

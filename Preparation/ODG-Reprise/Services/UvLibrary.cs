@@ -13,7 +13,7 @@ internal sealed record UvFile(string Path,long Stamp,long Length,string Hash,int
 internal sealed record UvLibrary(string[] Sources,UvFile[] Items,string[] Favorites)
 {
     private static readonly object Gate=new();
-    private static readonly UvPathComparer PathIdentity=new();
+    internal static readonly IEqualityComparer<string> PathIdentity=new UvPathComparer();
 
     // Exact paths need no I/O. For a case collision, consult the directory that
     // owns each differing component (including case-sensitive Windows directories).
@@ -92,7 +92,8 @@ internal sealed record UvLibrary(string[] Sources,UvFile[] Items,string[] Favori
             return (BinaryPrimitives.ReadInt32BigEndian(header[14..]), BinaryPrimitives.ReadInt32BigEndian(header[18..]));
         return WorkshopCatalog.PngDimensions(path);
     }
-    internal static UvLibrary Scan(IEnumerable<string> paths,IEnumerable<string> known)
+    internal static UvLibrary Scan(IEnumerable<string> paths,IEnumerable<string> known,
+        System.Threading.CancellationToken cancel = default, bool importsOnly = false)
     {
         lock(Gate)
         {
@@ -104,27 +105,29 @@ internal sealed record UvLibrary(string[] Sources,UvFile[] Items,string[] Favori
             var seen=new HashSet<string>(comparer);
             void Add(string path)
             {
+                cancel.ThrowIfCancellationRequested();
                 if(!seen.Add(path)||Path.GetExtension(path).ToLowerInvariant() is not (".png" or ".psd" or ".xcf"))return;
                 try
                 {
                     var file=new FileInfo(path);
                     if(!file.Exists)return;
                     var stamp=file.LastWriteTimeUtc.Ticks;
-                    if(items.TryGetValue(path,out var old)&&old.Stamp==stamp&&old.Length==file.Length&&old.Width>0&&old.Height>0)return;
+                    if(!importsOnly && items.TryGetValue(path,out var old)&&old.Stamp==stamp&&old.Length==file.Length&&old.Width>0&&old.Height>0)return;
                     var asset=WorkshopAsset.Read(path,"Personnel");
                     var size=Dimensions(path);
                     items[path]=new(path,stamp,file.Length,asset.Sha256,size.Width,size.Height);
                 }
-                catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException)
+                catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
                 {System.Diagnostics.Trace.TraceWarning("Gabarit inaccessible. {0}",e.Message);}
             }
-            foreach(var path in known.Concat(sources))
+            foreach(var path in importsOnly ? paths : known.Concat(sources))
             {
                 if(!Directory.Exists(path)){Add(path);continue;}
                 foreach(var file in Directory.EnumerateFiles(path,"*",new EnumerationOptions{RecurseSubdirectories=true,
                     IgnoreInaccessible=true,AttributesToSkip=FileAttributes.ReparsePoint}))Add(file);
             }
             var result=new UvLibrary(sources,items.Values.ToArray(),data.Favorites);
+            cancel.ThrowIfCancellationRequested();
             if(!data.Sources.SequenceEqual(sources)||!data.Items.SequenceEqual(result.Items))result.Save();
             return result;
         }

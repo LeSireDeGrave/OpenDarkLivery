@@ -1,5 +1,19 @@
 # Registre fonctionnel OpenDarkLivery
 
+## V1.0.2 stable · 28 décembre 2026
+
+Recettes FIX3, FIX4 et À propos avec CM-ACR validées par le propriétaire. Deux compilations successives sans erreur ni avertissement sur les deux lots. La seconde change uniquement la DLL applicative pour la rubrique, son logo officiel et dix traductions. Lien GitHub ouvert dans Brave. Installation PC Gaming confirmée, V1.0.1 de secours. [Qualification initiale](ODL-V1.0.2-AUTONOMIE-FINALE-001.md) conservée comme historique. La référence finale est l’EXE non signé de 72 905 945 octets, SHA-256 `76e44d3d1fe17a0ed282f5331454507c3a26866a1f50ce0e88badc9c8a54c2c5`. [Notes et limites](RELEASE-v1.0.2.md). Gel fonctionnel maintenu.
+
+## Candidate locale 1.0.2-rc.1 · première ouverture
+
+La Release Windows x64 installée a compilé avec zéro erreur et les six avertissements historiques du Studio 3D. Sur profil isolé, le contrôle du premier démarrage a révélé que le journal de diagnostic créait un dossier avant la reconnaissance du profil. La vérification a été déplacée en amont et le déclenchement automatique a été confirmé sur un nouveau profil vide.
+
+La détection a trouvé six installations Steam. L’assistant a compté 694 références de catalogue, 244 gabarits UV et aucun modèle personnel dans le profil témoin. La sélection, le refus d’un dossier iRacing invalide, la configuration sans simulateur, le redémarrage et la réouverture depuis Aide ont été contrôlés. Sur la copie d’un profil antérieur, les préférences, le favori UV témoin et le catalogue d’associations ont été conservés après accès à la bibliothèque 3D et au parcours de design libre.
+
+Les quatre captures locales correspondent au parcours de la deuxième compilation, à 96 PPP. Le correctif final concerne le moment de la détection du profil. Un changement de DPI envoyé à la seule fenêtre de qualification a également permis de vérifier la mise à l’échelle de ses commandes à 150 %.
+
+L’assistant facultatif utilise les préférences du profil, les manifestes Steam, les catalogues véhicules, les associations de l’atelier, la bibliothèque UV et les modèles personnels. Les choix de dossiers et de simulateurs se valident ensemble. Ignorer ou terminer la configuration met fin à l’ouverture automatique. Fermer la fenêtre sur un profil vierge permet de retrouver la configuration au prochain lancement normal. La commande reste disponible depuis l’accueil et l’aide. La recette utilisateur est en attente.
+
 ## Stabilisation 1.0.1-rc.3 · 27 décembre 2026
 
 **Validation utilisateur.** La V1.0.0 Windows (finalisation001) reste la référence validée. La 1.0.1-rc.3 est installée et ouverte pour recette sur PC Gaming. La validation du propriétaire est en attente. Les résultats ci-dessous reprennent les lots de stabilisation 001 (rc.2) et 002 (rc.3). Un contrôle technique réussi vaut pour le scénario et la version indiqués.

@@ -1,5 +1,9 @@
 # OpenDarkLivery
 
+**OpenDarkLivery V1.0.2 — Version stable** · Windows 11 x64 · Recette utilisateur définitivement validée. [Télécharger](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/tag/v1.0.2) · [Notes FR / EN](Docs/RELEASE-v1.0.2.md). Retrouvez CM-ACR dans **À propos → Découvrez également**.
+
+### Version de secours
+
 **OpenDarkLivery V1.0.1** · Windows x64. Version interne validée `1.0.1-rc.3`. [Télécharger / Download](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/tag/v1.0.1) · [Installation FR / EN](Docs/RELEASE-v1.0.1.md) · [Historique V1.0.0](Docs/RELEASE-v1.0.0.md).
 
 OpenDarkLivery est un éditeur de livrées de course sous .NET 10 et Avalonia. La
@@ -50,6 +54,23 @@ Ce guide décrit les commandes présentes dans la référence locale. Le centre 
 ### Installation et premiers pas
 
 Sous Windows x64, le binaire actuel requiert le runtime .NET 10 ; le Studio 3D utilise WebView2. Ouvrez le raccourci officiel OpenDarkLivery. Le profil, les bibliothèques et les projets doivent rester séparés des fichiers du programme. Une mise à jour conserve une version validée de secours ; ne supprimez pas la référence avant votre validation. Le parc personnel et les ressources des jeux ne font pas partie d'un paquet public par défaut.
+
+### Assistant de première ouverture · V1.0.2
+
+Sur un profil vierge, choisissez votre langue et votre thème, puis les simulateurs à préparer. La recherche lit les installations Steam des six simulateurs actifs. **Localiser** permet de choisir un autre dossier. Vous pouvez aussi passer directement à l’accueil et créer un design libre.
+
+L’étape **Ressources** distingue les références du catalogue et les gabarits identifiés. Importez vos PSD, XCF ou guides PNG, ajoutez des modèles personnels OBJ, GLB ou glTF, ou choisissez une ressource officielle. Les téléchargements Reiza se font sur sélection et confirmation. Les imports terminés restent en bibliothèque. Validez pour enregistrer les autres réglages.
+
+Les profils existants gardent leur parcours habituel. Pour rouvrir l’assistant, utilisez l’icône de configuration de l’accueil, le menu **Aide** ou **Affichage → Thème**. Un lancement avec un fichier conserve sa priorité.
+
+Dans **Ressources → Compléter les ressources**, choisissez la voiture puis **Vérifier le guide**. Le compteur signale des fichiers identifiés. La vérification lit le guide et contrôle ses dimensions. Si le fichier est invalide, réimportez l’original, actualisez puis associez-le à la variante exacte dans **Créer une livrée**. Les caches PSD et XCF se reconstruisent dans le profil à partir des originaux. Conservez les fichiers importés à leur emplacement. Si vous changez de PC, copiez vos originaux et réassociez les chemins déplacés.
+
+- **LMU et Rally** — Recherchez les gabarits dans `Support/LiveryTemplates` ou `acr/Content/LiveryTemplates` du jeu. Restaurez les fichiers du jeu si nécessaire.
+- **AMS2** — Utilisez les archives proposées par Reiza. Pour les autres modèles ou si Windows ne lit pas le RAR, extrayez le PSD avec un outil compatible ou importez le guide PNG. Confirmez le profil XML et le numéro de livrée. Certains PSD nécessitent GIMP 3 pour la préparation externe.
+- **AC 2014** — Vérifiez `sdk/dev/skin_templates`, le dossier de la voiture et les ressources du créateur du mod. **EVO** — Ouvrez le dossier officiel Kunos depuis la fiche, conservez chaque `EXT_Skin.psd` dans son propre dossier, puis liez la sauvegarde du garage.
+- **PMR** — Importez le guide 4096 × 4096 du portail GIANTS. Pour Ford et Holden, ouvrez Straight4 puis importez le ZIP AusV8 original sans le décompresser. Pour Porsche et BMW, localisez le jeu et vérifiez ses fichiers si le matériau manque. Le convertisseur Microsoft est fourni. Exportez le ZIP, installez-le dans le dossier `mods` du profil initialisé, puis activez le mod dans le jeu.
+
+Dans **Comment créer ma livrée ?**, suivez les étapes du jeu choisi. Vérifiez la destination et la sauvegarde avant remplacement. Un guide lisible ne confirme ni la présence du véhicule dans votre garage ni le rendu en piste.
 
 ### Choisir le jeu et le véhicule
 

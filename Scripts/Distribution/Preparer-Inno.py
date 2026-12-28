@@ -2,7 +2,7 @@
 import argparse, hashlib, json
 from pathlib import Path
 
-VERSION = '1.0.1'
+VERSION = '1.0.2'
 def sha(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()

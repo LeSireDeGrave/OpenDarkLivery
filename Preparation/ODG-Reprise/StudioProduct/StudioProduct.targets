@@ -1,7 +1,6 @@
 <Project>
   <PropertyGroup>
     <DefineConstants>$(DefineConstants);ODL_INTEGRATION_007A;ODL_INTEGRATION_007B;ODL_INTEGRATION_007C;ODL_STUDIO_PRODUCT</DefineConstants>
-    <Version>1.0.0-rc.1</Version>
     <StudioSdk Condition="'$(StudioSdk)' == ''">$(MSBuildProjectDirectory)/../../LocalData/StudioSdk/WebView2</StudioSdk>
     <OdlStudioRuntime Condition="'$(OdlStudioRuntime)' == ''">$(MSBuildProjectDirectory)/../../LocalData/StudioRuntime</OdlStudioRuntime>
   </PropertyGroup>
@@ -18,7 +17,7 @@
     <None Include="$(OdlStudioRuntime)/Parc-local/**/*" Exclude="$(OdlStudioRuntime)/Parc-local/vehicles*/**/*;$(OdlStudioRuntime)/Parc-local/view.js;$(OdlStudioRuntime)/Parc-local/index.html" Link="Parc-local/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(OdlStudioRuntime)/Engine/**/*" Link="Engine/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(OdlStudioRuntime)/Notices/**/*" Link="Notices/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="$(OdlStudioRuntime)/qualification/capture.py" Link="qualification/capture.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Condition="Exists('$(OdlStudioRuntime)/qualification/capture.py')" Include="$(OdlStudioRuntime)/qualification/capture.py" Link="qualification/capture.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="VerifyStudioProductResources" BeforeTargets="PrepareForBuild">
     <Error Condition="!Exists('$(OdlStudioRuntime)/Engine/resources/app/python/python.exe') Or !Exists('$(OdlStudioRuntime)/Engine/resources/app/worker.py') Or !Exists('$(OdlStudioRuntime)/Parc-local/profiles.json')" Text="Runtime Studio incomplet. Utiliser Scripts/Construire-StudioRC.ps1 avec les ressources locales complètes." />

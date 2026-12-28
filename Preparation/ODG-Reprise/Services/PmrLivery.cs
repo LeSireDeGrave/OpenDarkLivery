@@ -34,8 +34,81 @@ internal static class PmrLivery
     internal const string Bmw = "ID_BMW_M4_GT3";
     private const string TemplateHash = "CF7C06FFB686347AC9E88A9E4C808B5C9DD8B6B573F0DB2D00BE36F45CC699B6";
     private const long MaxZip = 256L << 20;
-    internal static string Resources => Path.Combine(Environment.GetEnvironmentVariable("OdlArtifactsRoot") ??
-        (Directory.Exists(@"E:\OpenDarkLivery\Development") ? @"E:\OpenDarkLivery\Development" : CandidatePaths.DataDirectory), "workshop-resources", "PMR");
+    internal static string Resources => Path.Combine(CandidatePaths.DataDirectory, "workshop-resources", "PMR");
+    internal static readonly Uri AusV8Source = new("https://projectmotorracing.com/mod.php?mod_id=355193");
+    private static string ModelPath => Path.Combine(Resources, "PMR1_Ford_Falcon_Livery_Template.zip");
+
+    internal static bool ValidModel(string path)
+    {
+        if (!File.Exists(path)) return false;
+        using var stream = File.OpenRead(path);
+        return stream.Length <= MaxZip && Convert.ToHexString(SHA256.HashData(stream)) == TemplateHash;
+    }
+
+    internal static void ImportModel(string path)
+    {
+        if (!ValidModel(path)) throw new InvalidDataException("Choisissez le ZIP original AusV8 de Straight4, sans le décompresser.");
+        if (ValidModel(ModelPath)) return;
+        Directory.CreateDirectory(Resources);
+        var temp = ModelPath + "." + Guid.NewGuid().ToString("N");
+        try
+        {
+            File.Copy(path, temp);
+            if (!ValidModel(temp)) throw new IOException("Copie du modèle AusV8 incomplète.");
+            if (File.Exists(ModelPath)) File.Replace(temp, ModelPath, temp + ".bak");
+            else File.Move(temp, ModelPath);
+        }
+        finally { if (File.Exists(temp)) File.Delete(temp); }
+    }
+
+    private static (XDocument Definition, string Arm) StockFiles(string vehicle, string? selectedRoot = null)
+    {
+        var root = selectedRoot ?? WorkshopCatalog.InstalledRoot(LiveryGames.Get("pmr"))
+            ?? throw new IOException("Localisez Project Motor Racing dans l’assistant de configuration.");
+        var stem = vehicle[3..];
+        var car = Path.Combine(root, "data", "vehicles", stem);
+        var definition = XDocument.Load(Path.Combine(car, "data", "liveries", stem + "_livery1.xml"));
+        var material = (string?)definition.Root?.Element("parameters")?.Elements("parameter")
+            .SingleOrDefault(p => (string?)p.Attribute("name") == "MaterialSwap")?.Attribute("value");
+        if (material == null || !Regex.IsMatch(material, @"^[A-Za-z0-9_]+$"))
+            throw new InvalidDataException("Matériau d’origine PMR invalide.");
+        var arm = Path.Combine(car, "Liveries", material + "_arm.dds");
+        using var stream = File.OpenRead(arm);
+        Span<byte> header = stackalloc byte[148];
+        DdsTexture.Inspect(header[..stream.ReadAtLeast(header, header.Length, false)]);
+        return (definition, arm);
+    }
+
+    internal static string? MissingRequirement(string vehicle, string? selectedRoot = null)
+    {
+        try
+        {
+            using var tool = DdsTexture.OpenTool();
+            if (vehicle is Porsche or Bmw) StockFiles(vehicle, selectedRoot);
+            else if (!ValidModel(ModelPath)) return "Importez le ZIP AusV8 de Straight4 dans Configuration → Ressources → Project Motor Racing.";
+            return null;
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or XmlException or InvalidOperationException)
+        {
+            return e is FileNotFoundException or DirectoryNotFoundException or XmlException or InvalidOperationException
+                ? "Vérifiez les fichiers de la voiture et ses matériaux dans l’installation PMR." : e.Message;
+        }
+    }
+
+    // Empreintes des guides GIANTS 2.4 de référence. Un autre guide reste associable manuellement.
+    internal static bool IsReferenceGuide(string vehicle, string path)
+    {
+        var hash = vehicle switch
+        {
+            Porsche => "C80A6607FD432C031083B693EEA432FE03FB375D17136A8DBEFF380E8321686B",
+            Bmw => "7799AAE7286B6E61E9B422AABD8C1D085E5582077821FA45CF157FB196D04EBA",
+            Ford => "DC1132D3BDB5D267F9FE7DBF192D0228EBA0249A9719A21E30FC7DA05919072B",
+            Holden => "DDBCB30C88A187BD164B22571028C585DBD3DF6B09041A739AAC87055962D78E",
+            _ => null
+        };
+        return hash != null && new WorkshopAsset(path, hash, "GIANTS 2.4").Matches();
+    }
+
     internal static string Mods => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "ProjectMotorRacing", "mods");
     internal static string? TemplateStem(string vehicle) => vehicle switch
     {
@@ -194,7 +267,7 @@ internal static class PmrLivery
         Package? template = null;
         if (!stock)
         {
-            template = Open(Path.Combine(Resources,"PMR1_Ford_Falcon_Livery_Template.zip")) ?? throw new IOException("Paquet modèle AusV8 requis.");
+            template = Open(ModelPath) ?? throw new IOException("Paquet modèle AusV8 requis.");
             if (Convert.ToHexString(SHA256.HashData(template.Bytes)) != TemplateHash) throw new IOException("Version du modèle AusV8 non reconnue.");
         }
         var skin = template?.Skins.Single(s => s.Vehicle == vehicle);
@@ -235,14 +308,10 @@ internal static class PmrLivery
             byte[] armData;
             if (stock)
             {
-                var game = WorkshopCatalog.SteamInstallation("pmr") ?? throw new IOException("Installation Steam de PMR requise pour préparer les matériaux du véhicule.");
-                var car = Path.Combine(game.Root,"data","vehicles",stem);
-                definition = XDocument.Load(Path.Combine(car,"data","liveries",stem+"_livery1.xml"));
+                var files = StockFiles(vehicle);
+                definition = files.Definition;
                 var parameters = definition.Root!.Element("parameters")!;
-                var stockMaterial = (string?)parameters.Elements("parameter").Single(p => (string?)p.Attribute("name") == "MaterialSwap").Attribute("value");
-                if (stockMaterial == null || !Regex.IsMatch(stockMaterial,@"^[A-Za-z0-9_]+$"))
-                    throw new InvalidDataException("Matériau d’origine PMR invalide.");
-                armData = File.ReadAllBytes(Path.Combine(car,"Liveries",stockMaterial+"_arm.dds"));
+                armData = File.ReadAllBytes(files.Arm);
                 foreach (var (key,value) in new[] { ("VehicleId",vehicle), ("MaterialBasePath","liveries/"), ("BannerBasePath","$data/vehicles/"+stem+"/Liveries/") })
                     parameters.AddFirst(new XElement("parameter",new XAttribute("name",key),new XAttribute("type","string"),new XAttribute("value",value)));
             }

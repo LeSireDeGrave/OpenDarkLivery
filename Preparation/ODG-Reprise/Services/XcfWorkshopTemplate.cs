@@ -45,8 +45,7 @@ internal static class XcfWorkshopTemplate
             && source.Layers.Any(l => l.Children?.Any(child => child.Name == "Region 4") == true))
             throw new InvalidDataException("Les calques techniques correspondent au template Porsche 911 RSR-19 GTE.");
 
-        var root = Environment.GetEnvironmentVariable("OdlArtifactsRoot") ?? CandidatePaths.DataDirectory;
-        var folder = Path.Combine(root, "workshop-resources", $"native-xcf-{asset.Sha256}-{Guid.NewGuid():N}");
+        var folder = Path.Combine(CandidatePaths.WorkshopCache, $"native-xcf-{asset.Sha256}-{Guid.NewGuid():N}");
         Directory.CreateDirectory(folder);
         var guidePath = Path.Combine(folder, "guide.png");
         using (var canvasImage = Render([guide with { Opacity = 1 }], source.Width, source.Height))

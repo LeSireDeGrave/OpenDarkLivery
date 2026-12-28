@@ -91,8 +91,9 @@ public partial class MainWindow
                 if (project!.Variants.Length > 0) panel.Children.Add(variant!);
             }
             else panel.Children.Add(LiveryLabel(string.Join("\n",received.Skins.Select(s => s.Name))));
-            if (WorkshopCatalog.SteamInstallation("pmr") == null)
-                panel.Children.Add(LiveryLabel("Installation Steam de PMR non détectée. Le ZIP peut être préparé hors jeu."));
+            var missing = received == null ? PmrLivery.MissingRequirement(project!.Vehicle) : null;
+            page.Next.IsEnabled = missing == null;
+            if (missing != null) panel.Children.Add(LiveryLabel(missing));
             panel.Children.Add(LiveryLabel(export ? "Exporter le ZIP natif" : folder));
             if(document?.Finishes!=null)panel.Children.Add(LiveryLabel(FinishNotice("pmr")));
             if (manual || export || !Directory.Exists(folder))

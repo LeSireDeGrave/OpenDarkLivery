@@ -195,12 +195,18 @@ public partial class MainWindow
         var banner = new Grid { ColumnDefinitions = new("*,Auto"), RowDefinitions = new("Auto,Auto") };
         Grid.SetColumn(received, 1);
         banner.Children.Add(heading);
-        banner.Children.Add(received);
+        var setup = WorkshopButton("", OpenFirstRun);
+        setup.Content = new OpenDarkIcon { Key = "settings", Width = 21, Height = 21 };
+        setup.Bind(ToolTip.TipProperty, new DynamicResourceExtension("FirstRun.Title"));
+        setup.Bind(AutomationProperties.NameProperty, new DynamicResourceExtension("FirstRun.Title"));
+        var actions = LiveryRow(setup, received);
+        Grid.SetColumn(actions, 1);
+        banner.Children.Add(actions);
         banner.SizeChanged += (_, e) =>
         {
             var wrap = e.NewSize.Width < 620;
-            Grid.SetColumn(received, wrap ? 0 : 1);
-            Grid.SetRow(received, wrap ? 1 : 0);
+            Grid.SetColumn(actions, wrap ? 0 : 1);
+            Grid.SetRow(actions, wrap ? 1 : 0);
         };
         page.Children.Add(new Border { Child = banner, Classes = { "workshop-hero" }, Padding = new Thickness(24, 20) });
 

@@ -3,9 +3,9 @@
 #ifndef PackageRoot
   #error PackageRoot requis
 #endif
-#define AppVersion "1.0.1"
-#define VersionPath "Versions\1.0.1"
-#define StatePath "Installation\1.0.1"
+#define AppVersion "1.0.2"
+#define VersionPath "Versions\1.0.2"
+#define StatePath "Installation\1.0.2"
 #include PackageRoot + "\work\Manifest.iss"
 [Setup]
 AppId={code:ProductId}
@@ -13,8 +13,8 @@ AppName=OpenDarkLivery
 AppVersion={#AppVersion}
 AppVerName=OpenDarkLivery {#AppVersion}
 AppPublisher=Le Sire de Grave
-VersionInfoVersion=1.0.1.0
-VersionInfoProductVersion=1.0.1.0
+VersionInfoVersion=1.0.2.0
+VersionInfoProductVersion=1.0.2.0
 VersionInfoProductTextVersion={#AppVersion}
 VersionInfoTextVersion={#AppVersion}
 VersionInfoDescription=OpenDarkLivery Windows x64
@@ -49,8 +49,8 @@ Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 [Dirs]
 Name: "{code:GetProfile}"; Flags: uninsneveruninstall
 [Icons]
-Name: "{code:GetDesktopDirectory}\OpenDarkLivery"; Filename: "{app}\{#VersionPath}\OpenDarkLivery.Candidate.exe"; Parameters: "--no-desktop-extension --candidate-state ""{code:GetProfile}"""; WorkingDir: "{app}\{#VersionPath}"; IconFilename: "{app}\{#StatePath}\OpenDarkLivery.ico"; Flags: uninsneveruninstall
-Name: "{code:GetMenuDirectory}\OpenDarkLivery"; Filename: "{app}\{#VersionPath}\OpenDarkLivery.Candidate.exe"; Parameters: "--no-desktop-extension --candidate-state ""{code:GetProfile}"""; WorkingDir: "{app}\{#VersionPath}"; IconFilename: "{app}\{#StatePath}\OpenDarkLivery.ico"; Flags: uninsneveruninstall
+Name: "{code:GetDesktopDirectory}\OpenDarkLivery"; Filename: "{app}\{#VersionPath}\OpenDarkLivery.Candidate.exe"; Parameters: "--no-desktop-extension --candidate-state ""{code:GetProfile}"""; WorkingDir: "{app}\{#VersionPath}"; IconFilename: "{app}\{#StatePath}\OpenDarkLivery.ico"; IconIndex: 0; Flags: uninsneveruninstall
+Name: "{code:GetMenuDirectory}\OpenDarkLivery"; Filename: "{app}\{#VersionPath}\OpenDarkLivery.Candidate.exe"; Parameters: "--no-desktop-extension --candidate-state ""{code:GetProfile}"""; WorkingDir: "{app}\{#VersionPath}"; IconFilename: "{app}\{#StatePath}\OpenDarkLivery.ico"; IconIndex: 0; Flags: uninsneveruninstall
 [Run]
 Filename: "{app}\{#VersionPath}\OpenDarkLivery.Candidate.exe"; Parameters: "--no-desktop-extension --candidate-state ""{code:GetProfile}"""; WorkingDir: "{app}\{#VersionPath}"; Description: "Lancer OpenDarkLivery"; Flags: postinstall nowait skipifsilent
 [Code]
@@ -104,6 +104,13 @@ function InstallDirectory(Param: String): String;
 var Key, Previous: String;
 begin
   Result := ExpandConstant('{localappdata}\Programs\OpenDarkLivery');
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenDarkLivery-1.0.1';
+  if ExpandConstant('{param:ODLTestRoot|}') <> '' then Key := Key + '-temoin';
+  if RegQueryStringValue(HKCU64, Key + '_is1', 'InstallLocation', Previous) and
+     DirExists(Previous) and PhysicalPath(Previous) then begin
+    Result := RemoveBackslash(Previous);
+    Exit;
+  end;
   Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenDarkLivery-1.0.0-rc.3.finalisation001';
   if ExpandConstant('{param:ODLTestRoot|}') <> '' then Key := Key + '-temoin';
   if RegQueryStringValue(HKCU64, Key + '_is1', 'InstallLocation', Previous) and

@@ -1,5 +1,9 @@
 # Historique OpenDarkLivery
 
+## V1.0.2 · 28 décembre 2026
+
+Version stable validée. Distribution autonome de texconv, export PMR corrigé, assistants et ressources des six simulateurs, caches, raccourcis, manuel et découverte de CM-ACR dans À propos. [Notes FR / EN](Docs/RELEASE-v1.0.2.md).
+
 ## V1.0.1
 
 Maintenance Windows x64. Protection des modèles, associations et sauvegardes, corrections UV, gestion mémoire des images, exports plus réactifs et Avalonia.Skia officiel 12.2.2. Windows x64 maintenance release with safer model and library operations, UV fixes, memory-aware image handling and responsive export writes. [Notes FR / EN](Docs/RELEASE-v1.0.1.md).

@@ -21,7 +21,7 @@ public partial class MainWindow
     {
         var name = WorkshopHeading(game.Name, 17);
         name.TextAlignment = TextAlignment.Center;
-        var fallback = WorkshopHeading(game.Name, 25);
+        var fallback = WorkshopHeading(game.Id switch { "acevo"=>"AC EVO", "acr"=>"AC Rally", _=>game.Id.ToUpperInvariant() }, 25);
         fallback.TextAlignment = TextAlignment.Center;
         fallback.VerticalAlignment = VerticalAlignment.Center;
         var logo = new Image
@@ -60,7 +60,6 @@ public partial class MainWindow
             card.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
             name.FontSize = 15;
             name.HorizontalAlignment = HorizontalAlignment.Center;
-            fallback.Text = game.Id switch { "acevo"=>"AC EVO", "acr"=>"AC Rally", _=>game.Id.ToUpperInvariant() };
             fallback.FontSize = 30;
             fallback.HorizontalAlignment = HorizontalAlignment.Center;
             fallback.FontWeight = FontWeight.Bold;
@@ -83,7 +82,7 @@ public partial class MainWindow
         }
         register(BindGameLogo(card, game, logo, backing, visible =>
         {
-            name.IsVisible = delivery || visible;
+            name.IsVisible = true;
             backing.IsVisible = !delivery || visible;
             fallback.IsVisible = !visible;
         }));

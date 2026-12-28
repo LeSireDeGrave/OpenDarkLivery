@@ -78,8 +78,7 @@ internal static class LiveryInstallationPreflight
         if (registered is { Prepared: true } && registered.GuideContentKey == project.GuideHash &&
             (registered.Guide.Matches() && SamePath(path, registered.Guide.Path) ||
              registered.Template is { } template && template.Matches() && SamePath(path, template.Path))) return true;
-        if (vehicle.Game == "pmr" && PmrLivery.TemplateStem(vehicle.Id) is { } stem)
-            return SamePath(path, Path.Combine(PmrLivery.Resources, "UV-2.4", stem + ".png"));
+        if (vehicle.Game == "pmr") return PmrLivery.IsReferenceGuide(vehicle.Id, path);
         if (vehicle.Game == "acr" && WorkshopCatalog.InstalledRoot(LiveryGames.Get(vehicle.Game)) is { } root)
             return SamePath(path, Path.Combine(root, "acr", "Content", "LiveryTemplates", vehicle.Id, vehicle.Template + ".png"));
         if (vehicle.Game == "ac")

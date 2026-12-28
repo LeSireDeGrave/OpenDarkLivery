@@ -17,18 +17,70 @@ public partial class MainWindow
 {
     private void OnProductAbout(object? sender, RoutedEventArgs e)
     {
-        var dialog = LiveryDialog("À propos d'OpenDarkLivery", out var panel);
+        var panel = new StackPanel { Margin = new Thickness(20), Spacing = 10 };
+        var dialog = new Window
+        {
+            Title = "À propos d'OpenDarkLivery", Icon = Icon, Width = 610, MinWidth = 420, MinHeight = 340,
+            SizeToContent = Avalonia.Controls.SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = panel
+        };
         panel.Children.Add(T9("OpenDarkLivery"));
         panel.Children.Add(WorkshopSecondary("Éditeur : Le Sire de Grave"));
         panel.Children.Add(WorkshopSecondary(Core.BuildIdentity.Current.DisplayText));
         panel.Children.Add(WorkshopSecondary("Logiciel libre — GPL-3.0-or-later. Sans garantie.\nDéveloppement avec l'assistance de ChatGPT.\nLes composants tiers conservent leurs licences et crédits dans Notices."));
-        panel.Children.Add(B9("Fermer", () => dialog.Close()));
+        var section = WorkshopHeading(WindowUx.Text("About.Also"), 17);
+        section.Margin = new Thickness(0, 8, 0, 0);
+        panel.Children.Add(section);
+
+        using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream("ODL.CmAcr.ico")!;
+        var bitmap = new Avalonia.Media.Imaging.Bitmap(stream);
+        dialog.Closed += (_, _) => bitmap.Dispose();
+        var logo = new Image { Source = bitmap, Width = 64, Height = 64, Stretch = Stretch.Uniform,
+            VerticalAlignment = VerticalAlignment.Top };
+        var details = new StackPanel { Spacing = 5 };
+        details.Children.Add(WorkshopHeading("CM-ACR", 20));
+        details.Children.Add(LiveryLabel(WindowUx.Text("About.CmAcrTitle")));
+        details.Children.Add(LiveryLabel(WindowUx.Text("About.CmAcrDescription")));
+        details.Children.Add(WorkshopSecondary(WindowUx.Text("About.CmAcrAuthor")));
+
+        var release = new Uri("https://github.com/LeSireDeGrave/CM-ACR/releases/latest");
+        var discover = WindowUx.Action("About.CmAcrDiscover", "DiscoverCmAcr");
+        discover.Margin = new Thickness(0, 6, 0, 0);
+        ToolTip.SetTip(discover, release.AbsoluteUri);
+        var fallback = new SelectableTextBlock { Text = release.AbsoluteUri, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        discover.Click += async (_, _) =>
+        {
+            try { fallback.IsVisible = !await dialog.Launcher.LaunchUriAsync(release); }
+            catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception or IOException or NotSupportedException)
+            {
+                fallback.IsVisible = true;
+            }
+        };
+        details.Children.Add(discover);
+        details.Children.Add(fallback);
+        var card = new Grid { ColumnDefinitions = new("Auto,*"), ColumnSpacing = 16 };
+        card.Children.Add(logo);
+        Grid.SetColumn(details, 1);
+        card.Children.Add(details);
+        var surface = WorkshopPanel(card, 14);
+        surface.Bind(Border.BackgroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("ButtonBackground"));
+        panel.Children.Add(surface);
+        panel.Children.Add(B9(WindowUx.Text("Action.Close"), () => dialog.Close()));
+        WindowUx.Prepare(dialog);
         _ = dialog.ShowDialog(this);
     }
 
     private void OnCreatorHelp(object? sender,RoutedEventArgs e)=>ShowCreatorHelp();
 
     private void ShowCreatorHelp(string term="")
+    {
+        var page=BuildCreatorGlossary(term,out _);
+        var dialog=new Window{Title="Centre d'aide et glossaire",Width=Math.Min(760,Math.Max(400,Bounds.Width)),
+            Height=Math.Min(535,Math.Max(300,Bounds.Height)),Content=page,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+        _=dialog.ShowDialog(this);
+    }
+
+    private Control BuildCreatorGlossary(string term,out Action<string> openTerm)
     {
         using var reader=new StreamReader(typeof(MainWindow).Assembly.GetManifestResourceStream("ODL.CreatorHelp")!);
         var entries=reader.ReadToEnd().Split('\n',StringSplitOptions.RemoveEmptyEntries)
@@ -47,8 +99,6 @@ public partial class MainWindow
         var filters=Row9(search,category,reset,count);
         var page=new DockPanel{Margin=new Thickness(14)};
         DockPanel.SetDock(filters,Dock.Top);page.Children.Add(filters);page.Children.Add(body);
-        var dialog=new Window{Title="Centre d’aide et glossaire",Width=Math.Min(760,Math.Max(400,Bounds.Width)),
-            Height=Math.Min(535,Math.Max(300,Bounds.Height)),Content=page,WindowStartupLocation=WindowStartupLocation.CenterOwner};
         void Open(string name)
         {
             search.Clear();category.SelectedIndex=0;index.SelectedItem=name;index.ScrollIntoView(name);
@@ -86,6 +136,7 @@ public partial class MainWindow
         };
         category.SelectionChanged+=(_,_)=>Filter();search.TextChanged+=(_,_)=>Filter();
         Filter();if(term.Length>0)Open(term);
-        _=dialog.ShowDialog(this);
+        openTerm=Open;
+        return page;
     }
 }

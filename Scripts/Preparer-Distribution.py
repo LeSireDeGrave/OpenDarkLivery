@@ -25,6 +25,7 @@ def main():
             allowed=False
             if len(parts)==1:
                 allowed=path.suffix.lower() in ('.exe','.dll') or q.endswith(('.deps.json','.runtimeconfig.json')) or q=='license' or q=='vehicle_uv.py'
+            elif q in ('directxtex/texconv.exe','directxtex/directxtex-license.txt'): allowed=True
             elif parts[0] in ('notices','licenses'): allowed=True
             elif parts[:2]==['runtimes','win-x64']: allowed=True
             elif parts[0]=='parc-local':
@@ -37,6 +38,10 @@ def main():
             if any(x in parts for x in ('__pycache__','candidate-state','vehicles','game-logos','qualification')) or q.endswith(('.pdb','.pyc')): allowed=False
             if allowed: entries[rel]=path
             else: excluded.append(rel)
+    for file in ('texconv.exe','DirectXTex-LICENSE.txt'):
+        if 'DirectXTex/'+file not in entries: raise ValueError('DirectXTex missing: '+file)
+    if sha(entries['DirectXTex/texconv.exe'].read_bytes())!='dcfdec10244e02cf5037fba089c55fb7e1326b1c8181742d77d15fa5cb5eef06':
+        raise ValueError('Unexpected texconv binary')
     generated={
         'Parc-local/profiles.json':b'{}\n',
         'Engine/resources/app/profiles.json':b'{}\n',

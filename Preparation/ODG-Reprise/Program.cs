@@ -27,6 +27,7 @@ namespace OpenDarkLivery.Candidate;
 
 static class Program
 {
+    internal static bool? FreshProfileAtLaunch { get; private set; }
     [System.STAThread]
     public static void Main(string[] args)
     {
@@ -46,6 +47,7 @@ static class Program
             CandidatePaths.UseDataDirectory(state);
             args = args[2..];
         }
+        FreshProfileAtLaunch = FirstRunInventory.IsFreshProfile(CandidatePaths.DataDirectory);
 #if ODL_STUDIO_PRODUCT
         // Replay only the runtime's local compilation profile. No documents or vehicle data.
         if (System.Environment.ProcessorCount>1)

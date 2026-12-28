@@ -9,7 +9,8 @@ public enum ThemeMode
 {
     System,
     Light,
-    Sport
+    Sport,
+    RallyDark
 }
 
 public interface IThemePreferenceStore
@@ -86,6 +87,7 @@ public sealed class JsonThemePreferenceStore : IThemePreferenceStore
             var mode = stored?.Trim().ToUpperInvariant() switch
             {
                 "LIGHT" or "CLAIR" => ThemeMode.Light,
+                "RALLYDARK" => ThemeMode.RallyDark,
                 "SPORT" or "DARK" or "SOMBRE" or "BORDEAUX DOUX" or "BORDEAUXDOUX" or "SOFTBORDEAUX" or "BORDEAUX" => ThemeMode.Sport,
                 _ => ThemeMode.System
             };

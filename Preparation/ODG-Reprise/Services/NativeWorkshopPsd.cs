@@ -13,6 +13,10 @@ internal sealed record PsdTemplatePart(string Name, string Path, int Left, int T
 internal sealed record PsdTemplateResult(string Guide, string? Protection, PsdTemplatePart[] Parts, LiveryLevels? Levels,
     string? Regions = null, bool TemplatePrepared = false, string? LegacyProtection = null)
 {
+    public WorkshopAsset[]? CacheFiles { get; init; }
+    internal IEnumerable<string> AuxiliaryFiles() => Parts.Select(part => part.Path)
+        .Concat(new[] { Protection, Regions, LegacyProtection }.OfType<string>()).Distinct();
+
     public string? GuideSha256 { get; init; }
 }
 
@@ -89,13 +93,12 @@ internal static class NativeWorkshopPsd
             PsdTemplateResult? cached;
             try { cached = JsonSerializer.Deserialize<PsdTemplateResult>(File.ReadAllBytes(manifest)); }
             catch (JsonException) { cached = null; }
-            if (cached?.Guide != null && cached.Parts != null && cached.GuideSha256 != null
+            if (cached?.Guide != null && File.Exists(cached.Guide) && cached.Parts != null && cached.GuideSha256 != null
                 && new WorkshopAsset(cached.Guide, cached.GuideSha256, "PSD").Matches()
                 && LiveryTextures.ValidGuide(cached.Guide, vehicle)
-                && (cached.Protection == null || File.Exists(cached.Protection))
-                && (cached.Regions == null || File.Exists(cached.Regions))
-                && cached.Parts.All(part => File.Exists(part.Path))
-                && (cached.LegacyProtection == null || File.Exists(cached.LegacyProtection))) return cached;
+                && cached.CacheFiles is { } files && files.All(file => file != null && File.Exists(file.Path) && file.Matches())
+                && cached.Parts.All(part => part != null)
+                && cached.AuxiliaryFiles().SequenceEqual(files.Select(file => file.Path))) return cached;
         }
 
         var guidePath = Path.Combine(folder, "guide.png");
@@ -190,6 +193,7 @@ internal static class NativeWorkshopPsd
         var result = new PsdTemplateResult(guidePath, protection ?? nativeProtection, parts.ToArray(), levels,
             nativeRegions, officialBody || templatePrepared && (!guideScene.HasValue || FindGuide(index, path, vehicle)?.Scene == guide.Scene), legacyProtection)
             { GuideSha256 = WorkshopAsset.Read(guidePath, "PSD").Sha256 };
+        result = result with { CacheFiles = result.AuxiliaryFiles().Select(file => WorkshopAsset.Read(file, "PSD")).ToArray() };
         File.WriteAllBytes(manifest, JsonSerializer.SerializeToUtf8Bytes(result));
         return result;
     }
@@ -484,10 +488,7 @@ internal static class NativeWorkshopPsd
     private static string CacheDirectory(string path, WorkshopVehicle vehicle, int scene, bool nativeLmu, bool legacyLmu = false)
     {
         var hash = WorkshopAsset.Read(path, "Template PSD").Sha256;
-        var root = Environment.GetEnvironmentVariable("OdlArtifactsRoot")
-            ?? (OperatingSystem.IsWindows() && Directory.Exists(@"E:\OpenDarkLivery\Development")
-                ? @"E:\OpenDarkLivery\Development" : CandidatePaths.DataDirectory);
         var profile = nativeLmu ? $"v{(legacyLmu ? 10 : 11)}-lmu-{vehicle.Id}" : vehicle.Game == "ams2" ? $"v9-body-{vehicle.Id}" : $"v7-{(vehicle.IsPorscheRsr ? "rsr" : vehicle.IsMercedes ? "ams2" : "uv")}";
-        return Path.Combine(root, "workshop-resources", $"native-psd-{profile}-{hash}-{scene}");
+        return Path.Combine(CandidatePaths.WorkshopCache, $"native-psd-{profile}-{hash}-{scene}");
     }
 }

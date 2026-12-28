@@ -30,7 +30,7 @@ internal sealed record WorkshopVehicle(string Game, string Category, string Id, 
         "acr" => "Export DDS BODY disponible · contrôle dans le jeu requis",
         "ac" => "Livrées locales · carrosserie DDS selon le modèle",
         "pmr" => "Paquet de livrée local · parcours validés sur Porsche 911 GT3 Cup (992)",
-        "ams2" => HasAms2Export ? "Export BODY DDS disponible" : Automobilista2Profile.NoExport,
+        "ams2" => HasAms2Export ? "BODY DDS · guide et emplacement à vérifier" : "BODY DDS à vérifier après préparation du guide et lecture du profil XML",
         "iracing" => "Profil TGA conditionnel · dossier et template requis",
         _ => "Profil natif disponible · véhicule non qualifié en jeu"
     };
@@ -148,6 +148,7 @@ internal sealed class WorkshopCatalog
     internal static Uri? OfficialSource(string game) => game switch
     {
         LibreCorsaProfile.GameId => LibreCorsaProfile.TemplatesSource,
+        "pmr" => new("https://gdn.giants-software.com/downloads.php"),
         "lmu" => new("https://guide.lemansultimate.com/hc/en-gb/articles/13211180344719-How-to-Create-Upload-and-Manage-custom-liveries-in-Le-Mans-Ultimate"),
         "ams2" => new("https://forum.reizastudios.com/threads/ams2-user-livery-overrides.14819/"),
         "acr" => new("https://support.505games.com/hc/en/assetto-corsa-rally/articles/assetto-corsa-rally-0-6-update-steam-6"),
@@ -180,7 +181,7 @@ internal sealed class WorkshopCatalog
     }
 
     // Keep an explicit, intact association. Rebuild a broken one from one source at a time.
-    internal WorkshopResources? ResolveGuide(WorkshopVehicle vehicle, string? installed)
+    internal WorkshopResources? ResolveGuide(WorkshopVehicle vehicle, string? installed, AcGarage? garage = null)
     {
         var saved = Find(vehicle);
         bool Recoverable(Exception ex) => ex is IOException or InvalidDataException or UnauthorizedAccessException
@@ -198,12 +199,12 @@ internal sealed class WorkshopCatalog
         catch (Exception ex) when (Recoverable(ex)) { }
 
         var original = saved?.Template?.Matches() == true ? saved.Template.Path : null;
-        var official = Discover(vehicle, installed, null, includeLibrary: false);
-        var local = Discover(vehicle, null, SearchDirectory);
-        foreach (var path in official.Append(original).Concat(local).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
+        var official = garage?.Templates(vehicle.Id, null, false) ?? Discover(vehicle, installed, null, includeLibrary: false);
+        var local = garage?.Templates(vehicle.Id, SearchDirectory, true) ?? Discover(vehicle, null, SearchDirectory);
+        foreach (var path in official.Append(original).Concat(local).OfType<string>().Distinct(UvLibrary.PathIdentity))
         {
-            if (path != original && vehicle.Game != "acevo" &&
-                !string.Equals(Path.GetFileNameWithoutExtension(path), vehicle.Template, StringComparison.OrdinalIgnoreCase)) continue;
+            if (path != original && vehicle.Game is not ("acevo" or "ac") &&
+                !MatchesTemplate(vehicle, Path.GetFileNameWithoutExtension(path))) continue;
             try
             {
                 if (AssociationConflict(vehicle, path) != null) continue;
@@ -531,7 +532,7 @@ internal sealed class WorkshopCatalog
         return new(game, category, id, label);
     }
 
-    private static bool MatchesTemplate(WorkshopVehicle vehicle, string stem) => vehicle.Template is { } template
+    internal static bool MatchesTemplate(WorkshopVehicle vehicle, string stem) => vehicle.Template is { } template
         && (stem.Equals(template, StringComparison.OrdinalIgnoreCase)
             || (vehicle.InstalledId == PorscheGt3.InstalledId && PorscheGt3TemplateSuffixes.Any(suffix =>
                 stem.Equals(template + suffix, StringComparison.OrdinalIgnoreCase))));
@@ -632,9 +633,15 @@ internal sealed class WorkshopCatalog
 
     internal static string? InstalledRoot(LiveryGameProfile profile)
     {
+        if (Avalonia.Application.Current is App app && app.FirstRun?.Roots?.GetValueOrDefault(profile.Id) is { } saved
+            && IsInstallation(profile.Id, saved)) return saved;
         if (profile.Id == "iracing") return profile.DetectRoot();
         return SteamInstallation(profile.Id)?.Root;
     }
+
+    internal static bool IsInstallation(string game, string path) =>
+        Path.IsPathFullyQualified(path) && (game == "iracing" ? Directory.Exists(Path.Combine(path, "paint"))
+            : SteamApp(game) is { } app && File.Exists(Path.Combine(path, app.Executable)));
 
     internal static (string Root, string Build)? SteamInstallation(string game)
         => SteamApp(game) is { } app ? SteamInstallation(app) : null;
@@ -719,15 +726,14 @@ internal sealed class WorkshopCatalog
 
     internal static string[] Discover(WorkshopVehicle vehicle, string? installed, string? userDirectory, bool includeLibrary = true)
     {
-        if (vehicle.Game == "ac") return AcGarage.Current.Templates(vehicle.Id, userDirectory);
+        if (vehicle.Game == "ac") return AcGarage.Current.Templates(vehicle.Id, userDirectory, includeLibrary);
         if (vehicle.Template == null) return [];
         var roots = new List<string>();
         if (vehicle.Game == "ams2" && Ams2Vehicle.Find(vehicle.Id)?.OfficialPsdHash is { } templateHash)
             roots.Add(Path.Combine(CandidatePaths.DataDirectory, "reiza-templates", templateHash));
         if (vehicle.Game == "pmr" && vehicle.Template != null)
         {
-            var guide = Path.Combine(PmrLivery.Resources, "UV-2.4", vehicle.Template + ".png");
-            if (File.Exists(guide)) return [guide];
+            roots.Add(Path.Combine(PmrLivery.Resources, "UV-2.4"));
         }
         if (installed != null)
         {
@@ -746,7 +752,7 @@ internal sealed class WorkshopCatalog
             .Where(file => (vehicle.Game == "acevo" ? AceEvoGarage.MatchesTemplate(vehicle.Id, file)
                 : MatchesTemplate(vehicle, Path.GetFileNameWithoutExtension(file)))
                 && Path.GetExtension(file).ToLowerInvariant() is ".psd" or ".xcf" or ".png")
-            .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(path => Path.GetExtension(path) == ".png").ToArray();
+            .Distinct(UvLibrary.PathIdentity).OrderBy(path => string.Equals(Path.GetExtension(path), ".png", StringComparison.OrdinalIgnoreCase) != (vehicle.Game == "pmr")).ToArray();
     }
 
     internal static (int Width, int Height) PngDimensions(string path)
