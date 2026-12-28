@@ -1,8 +1,58 @@
-﻿# OpenDarkLivery
+# OpenDarkLivery
+
+[English](README.en.md)
 
 OpenDarkLivery permet de créer des livrées personnalisées pour les simulateurs
 automobiles. Vous pouvez travailler à partir d’un gabarit UV, organiser votre
 décoration en calques et exporter la texture pour le véhicule choisi.
+
+[![Mercedes-AMG GT3 Evo · Paul Bracq Tribute · PX68](Docs/Gallery/front.png)](Docs/Gallery/front.png)
+
+## Trois thèmes, un même atelier créatif
+
+Du gabarit 2D à la carrosserie, suivez la livrée **Paul Bracq Tribute** de la Mercedes-AMG GT3 Evo. Cliquez sur une capture pour l’ouvrir en pleine résolution.
+
+### Atelier de création 2D
+
+| Sport — Racing | Clair — Rallye | Système |
+| :---: | :---: | :---: |
+| [![Atelier de création 2D · Sport — Racing](Docs/Gallery/sport-uv.png)](Docs/Gallery/sport-uv.png) | [![Atelier de création 2D · Clair — Rallye](Docs/Gallery/light-uv.png)](Docs/Gallery/light-uv.png) | [![Atelier de création 2D · Système](Docs/Gallery/system-uv.png)](Docs/Gallery/system-uv.png) |
+
+### Studio 3D et gabarit 2D
+
+| Sport — Racing | Clair — Rallye | Système |
+| :---: | :---: | :---: |
+| [![Studio 3D et gabarit 2D · Sport — Racing](Docs/Gallery/sport-studio.png)](Docs/Gallery/sport-studio.png) | [![Studio 3D et gabarit 2D · Clair — Rallye](Docs/Gallery/light-studio.png)](Docs/Gallery/light-studio.png) | [![Studio 3D et gabarit 2D · Système](Docs/Gallery/system-studio.png)](Docs/Gallery/system-studio.png) |
+
+### Accueil
+
+| Sport — Racing | Clair — Rallye | Système |
+| :---: | :---: | :---: |
+| [![Accueil · Sport — Racing](Docs/Gallery/sport-home.png)](Docs/Gallery/sport-home.png) | [![Accueil · Clair — Rallye](Docs/Gallery/light-home.png)](Docs/Gallery/light-home.png) | [![Accueil · Système](Docs/Gallery/system-home.png)](Docs/Gallery/system-home.png) |
+
+### Gestionnaire de véhicules
+
+| Sport — Racing | Clair — Rallye | Système |
+| :---: | :---: | :---: |
+| [![Gestionnaire de véhicules · Sport — Racing](Docs/Gallery/sport-cars.png)](Docs/Gallery/sport-cars.png) | [![Gestionnaire de véhicules · Clair — Rallye](Docs/Gallery/light-cars.png)](Docs/Gallery/light-cars.png) | [![Gestionnaire de véhicules · Système](Docs/Gallery/system-cars.png)](Docs/Gallery/system-cars.png) |
+
+### À propos et CM-ACR
+
+| Sport — Racing | Clair — Rallye | Système |
+| :---: | :---: | :---: |
+| [![À propos et CM-ACR · Sport — Racing](Docs/Gallery/sport-about.png)](Docs/Gallery/sport-about.png) | [![À propos et CM-ACR · Clair — Rallye](Docs/Gallery/light-about.png)](Docs/Gallery/light-about.png) | [![À propos et CM-ACR · Système](Docs/Gallery/system-about.png)](Docs/Gallery/system-about.png) |
+
+### Détails de l’atelier
+
+| Motifs | Perspective |
+| :---: | :---: |
+| [![Motifs](Docs/Gallery/patterns.png)](Docs/Gallery/patterns.png) | [![Perspective](Docs/Gallery/perspective.png)](Docs/Gallery/perspective.png) |
+
+| Gestion avancée des calques | Centre d’aide et glossaire |
+| :---: | :---: |
+| [![Gestion avancée des calques](Docs/Gallery/layers.png)](Docs/Gallery/layers.png) | [![Centre d’aide et glossaire](Docs/Gallery/help.png)](Docs/Gallery/help.png) |
+
+[![Mercedes-AMG GT3 Evo · PX68 · Vue arrière](Docs/Gallery/rear.png)](Docs/Gallery/rear.png)
 
 ## Fonctionnalités
 
