@@ -1,12 +1,38 @@
+<p align="center"><img src="OpenDarkLivery.png" width="146" alt="OpenDarkLivery"></p>
+
 # OpenDarkLivery
 
-[English](README.en.md)
+**Français** · [English](README.en.md) · [Discord · accès membres](https://discord.com/channels/1542774589791404134/1585640689083875408)
 
-OpenDarkLivery permet de créer des livrées personnalisées pour les simulateurs
-automobiles. Vous pouvez travailler à partir d’un gabarit UV, organiser votre
-décoration en calques et exporter la texture pour le véhicule choisi.
+Créez vos propres livrées pour six simulateurs automobiles. Dessinez sur le gabarit 2D, vérifiez les raccords sur la voiture en 3D et exportez votre décoration pour la piste.
+
+[![V1.0.2](https://img.shields.io/badge/stable-V1.0.2-20744a)](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/tag/v1.0.2)
+![Windows 11 x64](https://img.shields.io/badge/Windows_11-x64-1565c0)
+[![GPL-3.0-or-later](https://img.shields.io/badge/GPL-3.0--or--later-555555)](LICENSE)
+[![Télécharger](https://img.shields.io/badge/T%C3%A9l%C3%A9charger-EXE-b21832)](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.2/OpenDarkLivery-Setup-v1.0.2-win-x64.exe)
+
+**[Télécharger la version stable V1.0.2 pour Windows x64](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.2/OpenDarkLivery-Setup-v1.0.2-win-x64.exe)** · [Release V1.0.2](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/tag/v1.0.2) · [Dernière version](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/latest)
+
+Installateur non signé numériquement. Vérifiez son empreinte avant installation. [SHA256SUMS.txt](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.2/SHA256SUMS.txt)
 
 [![Mercedes-AMG GT3 Evo · Paul Bracq Tribute · PX68](Docs/Gallery/front.png)](Docs/Gallery/front.png)
+
+*Mercedes-AMG GT3 Evo · Paul Bracq Tribute — PX68 · Aperçu dans le Studio 3D d’OpenDarkLivery*
+
+## Simulateurs pris en charge
+
+| Le Mans Ultimate | Automobilista 2 | Assetto Corsa (2014) |
+| --- | --- | --- |
+| Assetto Corsa EVO | Assetto Corsa Rally | Project Motor Racing |
+
+Les possibilités d’export et d’installation varient selon le simulateur, le véhicule, le profil, le gabarit UV et les ressources disponibles. Tous les véhicules n’ont pas été vérifiés en jeu.
+
+## Principales fonctionnalités
+
+- **Préparez votre voiture.** Retrouvez le véhicule et sa variante dans le gestionnaire, associez un gabarit UV et choisissez un modèle compatible dans la bibliothèque 3D.
+- **Dessinez en 2D.** Combinez tracés vectoriels et peinture sur pixels. Importez des PSD et XCF multicouches, comme documents libres ou gabarits UV.
+- **Composez votre livrée.** Organisez calques, groupes et masques, choisissez parmi 16 modes de fusion et réglez les éléments à exporter indépendamment de leur visibilité.
+- **Gardez votre travail modifiable.** Enregistrez le projet au format `.odl`, puis reprenez-le dans l’un des trois thèmes. L’interface est disponible en dix langues.
 
 ## Trois thèmes, un même atelier créatif
 
@@ -42,7 +68,9 @@ Du gabarit 2D à la carrosserie, suivez la livrée **Paul Bracq Tribute** de la 
 | :---: | :---: | :---: |
 | [![À propos et CM-ACR · Sport — Racing](Docs/Gallery/sport-about.png)](Docs/Gallery/sport-about.png) | [![À propos et CM-ACR · Clair — Rallye](Docs/Gallery/light-about.png)](Docs/Gallery/light-about.png) | [![À propos et CM-ACR · Système](Docs/Gallery/system-about.png)](Docs/Gallery/system-about.png) |
 
-### Détails de l’atelier
+## Outils de création et fonctions avancées
+
+Prélevez une teinte à la pipette et utilisez les couleurs liées pour harmoniser vos palettes. Répétez un motif paramétrique, ajustez son cisaillement ou sa perspective et contrôlez la symétrie et les raccords UV. Vérifiez les matériaux et finitions dans le Studio 3D.
 
 | Motifs | Perspective |
 | :---: | :---: |
@@ -54,47 +82,36 @@ Du gabarit 2D à la carrosserie, suivez la livrée **Paul Bracq Tribute** de la 
 
 [![Mercedes-AMG GT3 Evo · PX68 · Vue arrière](Docs/Gallery/rear.png)](Docs/Gallery/rear.png)
 
-## Fonctionnalités
+## Installation et premiers pas
 
-- Dessin vectoriel et peinture sur image avec guides UV et zones protégées.
-- Organisation des calques en groupes et choix des éléments à exporter indépendamment de leur visibilité dans l’éditeur.
-- Import de fichiers PSD et XCF avec leurs calques, comme documents libres ou gabarits UV.
-- Enregistrement et réouverture des projets au format `.odl`.
-- Vérification avant export, installation locale et restauration d’une livrée sauvegardée.
+**Windows 11 x64 · .NET 10 x64 · WebView2 Runtime** · GIMP 3 pour certains traitements externes.
 
-## Simulateurs pris en charge
+1. Vérifiez le fichier EXE téléchargé, lancez-le et suivez l’assistant.
+2. Choisissez le simulateur et le véhicule. Importez le gabarit et vérifiez le guide UV. Pour une texture complète, choisissez l’ajustement au cadre UV.
+3. Enregistrez votre projet et lancez la vérification avant export. Si l’installation est disponible, contrôlez la destination et la sauvegarde avant remplacement. **Restaurer une version** propose les sauvegardes compatibles.
 
-Les options d’export et d’installation dépendent du simulateur, du profil
-et du véhicule sélectionnés.
+## Manuel et documentation
 
-- Le Mans Ultimate
-- Automobilista 2
-- Assetto Corsa EVO
-- Assetto Corsa Rally
-- Assetto Corsa (2014)
-- Project Motor Racing
+[Manuel V1.0.2](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.2/MANUEL.md) · [Installation](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.2/INFORMATIONS-INSTALLATION.txt) · [Notes de version](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.2/NOTES-DE-VERSION.txt)
 
-## Créer et installer une livrée 2D
+Le centre d’aide hors connexion et son glossaire détaillé expliquent les outils directement dans l’atelier.
 
-Choisissez le jeu, la catégorie et la variante du véhicule, puis associez
-son gabarit. Pour importer une texture complète, choisissez l’ajustement au
-cadre UV. ODL conserve les proportions et signale les textures connues qui
-utilisent un autre atlas. Une texture seule reste exportable lorsque le profil
-ne dispose pas des ressources nécessaires à l’installation.
+## Découvrez également CM-ACR
 
-Dans **Installer la livrée** pour Automobilista 2, suivez le guide ou choisissez
-**Je le fais manuellement**. Avec `-showLiveryIDs`, ouvrez les livrées de la
-voiture dans le jeu. Importez ou collez une capture dans ODL. Comparez les
-identifiants agrandis aux champs des cartes, corrigez les erreurs et vérifiez
-individuellement les lectures incertaines. Confirmez le lot avant de choisir
-une vignette. Les miniatures restent dans le profil local, associées à la
-variante et au build. Les références du serveur restent indicatives.
+<img src="cm-acr.png" width="64" alt="CM-ACR">
 
-La sélection seule ne modifie aucun fichier du jeu. Avant le remplacement,
-vérifiez la destination proposée et confirmez l’installation. **Restaurer une
-version** propose les sauvegardes compatibles avec les fichiers en place.
+Créez et exportez vos livrées avec OpenDarkLivery. [CM-ACR](https://github.com/LeSireDeGrave/CM-ACR/releases/latest), Content Manager pour Assetto Corsa Rally, vous permet de gérer vos mods, livrées et spéciales. Les deux logiciels fonctionnent indépendamment.
 
-## Licence
+## Discord et communauté
 
-OpenDarkLivery est distribué sous [licence GPL-3.0-or-later](LICENSE).
-Consultez les [licences et notices des composants tiers](Docs/THIRD_PARTY_NOTICES.md).
+[Le Sire de Grave — Software Studio](https://discord.com/channels/1542774589791404134/1585640689083875408) · Accès réservé aux membres du serveur privé. Partagez vos livrées, demandez de l’aide ou proposez une amélioration.
+
+## Limitations connues
+
+La création se fait en 2D. Le Studio 3D sert à visualiser le résultat. Les ressources propriétaires des jeux sont exclues et certains gabarits nécessitent un import manuel. Vérifiez les associations incertaines dans EVO. L’export ZIP de Project Motor Racing a été vérifié sur la Porsche 911 GT3 Cup. [Détails](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.2/LIMITATIONS.txt)
+
+## Licence, auteur et crédits
+
+Logiciel libre développé par Le Sire de Grave avec l’aide de ChatGPT et Codex. [GPL-3.0-or-later](LICENSE)
+
+[Sources OpenDarkLivery](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.2/OpenDarkLivery-v1.0.2-Sources.zip) · [Sources tierces](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.2/OpenDarkLivery-v1.0.2-ThirdParty-Sources.zip) · [Licences et notices](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.2/Licences.zip)
