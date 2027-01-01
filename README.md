@@ -14,6 +14,10 @@ Créez vos propres livrées pour six simulateurs automobiles. Dessinez sur le ga
 
 **[Télécharger la version stable V1.0.2 pour Windows x64](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.2/OpenDarkLivery-Setup-v1.0.2-win-x64.exe)** · [Release V1.0.2](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/tag/v1.0.2) · [Dernière version](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/latest)
 
+## Découvrez le showroom Premium
+
+[![Voir la Ferrari 296 GT3 dans les quatre décors du showroom (MP4, 20 s)](Docs/Gallery/showroom-video.jpg)](https://raw.githubusercontent.com/LeSireDeGrave/OpenDarkLivery/main/Docs/Gallery/OpenDarkLivery-Showroom-Premium.mp4)
+
 Installateur non signé numériquement. Vérifiez son empreinte avant installation. [SHA256SUMS.txt](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.2/SHA256SUMS.txt)
 
 ## Showroom Premium

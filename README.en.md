@@ -14,6 +14,10 @@ Create custom liveries for six racing simulators. Draw on the 2D template, check
 
 **[Download stable V1.0.2 for Windows x64](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.2/OpenDarkLivery-Setup-v1.0.2-win-x64.exe)** · [Release V1.0.2](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/tag/v1.0.2) · [Latest release](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/latest)
 
+## Discover the Premium Showroom
+
+[![Watch the Ferrari 296 GT3 in all four showroom environments (MP4, 20 seconds)](Docs/Gallery/showroom-video.jpg)](https://raw.githubusercontent.com/LeSireDeGrave/OpenDarkLivery/main/Docs/Gallery/OpenDarkLivery-Showroom-Premium.mp4)
+
 The installer is unsigned. Verify its checksum before installation. [SHA256SUMS.txt](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.2/SHA256SUMS.txt)
 
 ## Premium Showroom
