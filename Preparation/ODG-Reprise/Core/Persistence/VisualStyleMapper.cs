@@ -6,6 +6,7 @@ internal static class VisualStyleMapper
 {
     public static ShapeVisualStyleData ToData(ShapeVisualStyle style) => new()
     {
+        Pattern=style.Pattern, FillKey=style.FillKey, StrokeKey=style.Stroke.Key,
         StrokeEnabled = style.Stroke.IsEnabled,
         StrokeColor = style.Stroke.Color.ToHex(),
         StrokeWidth = style.Stroke.Width,
@@ -33,6 +34,7 @@ internal static class VisualStyleMapper
         target.Stroke.MiterLimit = data.StrokeMiterLimit;
         target.FillEnabled = data.FillEnabled;
         target.FillColor = VectorColor.Parse(data.FillColor);
+        data.Pattern?.Validate();target.Pattern=data.Pattern;target.FillKey=data.FillKey;target.Stroke.Key=data.StrokeKey;
         target.Opacity = data.Opacity;
         target.Shadow = FromData(data.Shadow);
         target.FillGradient = FromData(data.FillGradient);
@@ -48,13 +50,13 @@ internal static class VisualStyleMapper
     {
         Kind=paint.Kind, Origin=new(){X=paint.Origin.X,Y=paint.Origin.Y},
         End=new(){X=paint.End.X,Y=paint.End.Y}, Cross=new(){X=paint.Cross.X,Y=paint.Cross.Y},
-        Stops=paint.Stops.Select(s=>new ColorStopData { Position=s.Position, Color=s.Color.ToHex() }).ToList()
+        Stops=paint.Stops.Select(s=>new ColorStopData { Position=s.Position, Color=s.Color.ToHex(),Key=s.Key }).ToList()
     };
     public static GradientFill? FromData(GradientFillData? data)
     {
         if(data==null)return null;
         if(data.Origin==null || data.End==null || data.Cross==null || data.Stops==null || data.Stops.Any(s=>s==null))throw new ArgumentException("Invalid gradient data.");
         return new(data.Kind,new(data.Origin.X,data.Origin.Y),new(data.End.X,data.End.Y),new(data.Cross.X,data.Cross.Y),
-            data.Stops.Select(s=>new ColorStop(s.Position,VectorColor.Parse(s.Color))));
+            data.Stops.Select(s=>new ColorStop(s.Position,VectorColor.Parse(s.Color)){Key=s.Key}));
     }
 }

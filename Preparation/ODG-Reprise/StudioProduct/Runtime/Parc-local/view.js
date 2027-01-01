@@ -1,4 +1,5 @@
 import * as T from 'three';
+const loadTimes={};
 const profileMap=await (await fetch('/profiles.json')).json();
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -27,8 +28,11 @@ const assets=new Map(),environments=new Map(),texLoader=new T.TextureLoader();
 let active,vehicle='zhonghua',liveTexture=null,revision=0,lastLoad=0,lastRefresh=0;
 const views={avant:[-3.45,2.25,4.55],arriere:[-3.4,2.8,-4.6],face:[0,1.3,6.6],dos:[0,1.3,-6.6],
   flanc:[-6.4,1.3,0],gauche:[6.4,1.3,0],dessus:[-.04,7,0]};
-function draw(){renderer.render(scene,camera);}
-function resize(){const box=el('view').getBoundingClientRect();renderer.setSize(box.width,box.height,false);
+// Do not compile and draw transient materials, poses and lighting during initial setup.
+let initializing=true;
+let photo=null;
+function draw(){if(photo){photo.draw();return}if(!initializing)renderer.render(scene,camera);}
+function resize(){if(photo){photo.resize();return}const box=el('view').getBoundingClientRect();renderer.setSize(box.width,box.height,false);
   camera.aspect=Math.max(.01,box.width/Math.max(1,box.height));camera.fov=2*Math.atan(Math.tan(Math.PI/12)*Math.max(1,1.48/camera.aspect))*180/Math.PI;camera.updateProjectionMatrix();draw();}
 new ResizeObserver(resize).observe(el('view'));controls.addEventListener('change',draw);
 function pose(view){
@@ -43,6 +47,12 @@ function pose(view){
   camera.up.set(0,1,0);controls.update();draw();
 }
 async function environment(name){
+  if(name==='direction'||name==='contrast'){
+    scene.environment=environments.get('studio').texture;
+    light.position.set(...(name==='direction'?[-5,3,-2]:[2,2,5]));
+    light.intensity=name==='direction'?4.5:6;
+    scene.environmentIntensity=name==='direction'?.42:.19;draw();return;
+  }
   if(!environments.has(name)){
     const hdr=await new EXRLoader().loadAsync('/'+name+'.exr');
     const rt=pmrem.fromEquirectangular(hdr);hdr.dispose();environments.set(name,rt);
@@ -53,6 +63,24 @@ async function environment(name){
 }
 function repaint(){
   if(!active)return;
+  if(active.decals){
+    for(const mat of active.decals){
+      mat.visible=!!liveTexture;
+      if(liveTexture){
+        const src=mat.userData.base;
+        liveTexture.channel=mat.userData.channel;
+        if(src){
+          liveTexture.wrapS=src.wrapS;liveTexture.wrapT=src.wrapT;
+          liveTexture.offset.copy(src.offset);liveTexture.repeat.copy(src.repeat);
+          liveTexture.center.copy(src.center);liveTexture.rotation=src.rotation;
+          liveTexture.updateMatrix();
+        }
+      }
+      mat.map=liveTexture;
+      mat.needsUpdate=true;
+    }
+    draw();return;
+  }
   for(const entry of active.body){
     paint(entry.mat,entry.color,liveTexture||entry.texture,el('finish').value,+el('rough').value,+el('metal').value);
     // Aurel 28 est un composite de peinture complet. Il remplace la couleur témoin rouge de la GT.
@@ -95,37 +123,83 @@ function atlas(){
 async function loadVehicle(key){
   const start=performance.now();
   if(!assets.has(key)){
+    const personal=/^perso-[a-f0-9]{32}$/.test(key);
+    if(personal){
+      const asset=new URLSearchParams(location.search).get('asset')||'model.glb';
+      if(!/^[a-z0-9_-]+[.]glb$/i.test(asset))throw Error('Modèle GLB invalide');
+      profileMap[key]={mesh:'https://vehicle.odl.local/'+asset,channel:'TEXCOORD_0'};
+    }
     if (!profileMap[key]) {
       if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(key)) throw Error('Profil Studio invalide');
-      const response=await fetch('/vehicles/'+key+'/profile.json');
+      const response=await fetch('https://vehicle.odl.local/profile.json');
       if(!response.ok) throw Error('Profil Studio indisponible');
       const profile=await response.json();
       if(!/^[a-zA-Z0-9_-]+\.glb$/i.test(profile.mesh)) throw Error('Maillage GLB attendu');
-      profile.mesh='vehicles/'+key+'/'+profile.mesh;
+      profile.mesh='https://vehicle.odl.local/'+profile.mesh;
       profileMap[key]=profile;
     }
-    const gltf=await new GLTFLoader().loadAsync('/'+(profileMap[key]?.mesh||key+'.glb')),body=[],surfaces=[],converted=new Map();
+    const meshStart=performance.now();
+const gltf=await new GLTFLoader().loadAsync(profileMap[key]?.mesh||key+'.glb'),body=[],surfaces=[],converted=new Map(),painted=new Map();
+    loadTimes.glbMs=performance.now()-meshStart;
+    if(personal){
+      const decals=[],meshes=[];
+      gltf.scene.traverse(obj=>{if(obj.isMesh)meshes.push(obj)});
+      if(!meshes.length)throw Error('Aucun maillage dans la scène active');
+      for(const obj of meshes){
+        const query=new URLSearchParams(location.search);
+        const slot=Number(query.get('slot')), channel=Number(query.get('uv'));
+        const id=gltf.parser.associations.get(obj.material)?.materials??-1;
+        const source=gltf.parser.associations.get(obj);
+        obj.userData.odl={material:id,primitive:source?.meshes+'/'+(source?.primitives??0)};
+        if(!query.has('slot')||id!==slot||!obj.geometry.attributes[channel?'uv'+channel:'uv'])continue;
+        surfaces.push(obj);
+        const mat=new T.MeshStandardMaterial({transparent:true,depthWrite:false,polygonOffset:true,
+          polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:T.DoubleSide});
+        mat.userData.channel=channel;
+        // Isolate the colour channel. Keep the GLTF normal, roughness and metalness maps.
+        obj.material=obj.material.clone();
+        mat.userData.surface=obj.material;
+        mat.userData.base=obj.material.map;
+        mat.visible=false;decals.push(mat);
+        const overlay=new T.Mesh(obj.geometry,mat);
+        overlay.raycast=()=>{};obj.add(overlay);
+      }
+      const root=new T.Group();root.add(gltf.scene);
+      const box=new T.Box3().setFromObject(root);
+      const span=Math.max(...box.getSize(new T.Vector3()).toArray());
+      if(!(span>0&&Number.isFinite(span)))throw Error('Dimensions du modèle invalides');
+      root.scale.setScalar(4/span);
+      root.position.copy(box.getCenter(new T.Vector3())).multiplyScalar(-4/span);
+      assets.set(key,{root,body,surfaces,decals,meshes});
+    }else{
+    const meshes=[];
     gltf.scene.traverse(obj=>{
-      if(!obj.isMesh)return;obj.castShadow=true;obj.receiveShadow=true;
+      if(!obj.isMesh)return;
+      meshes.push(obj);
+      obj.userData.odl={material:gltf.parser.associations.get(obj.material)?.materials??-1};
+      obj.castShadow=true;obj.receiveShadow=true;
       const apply=old=>{
-        if(!converted.has(old)){
-          const mat=adapt(old);converted.set(old,mat);
-          if((old.name===(profileMap[key]?.material??bodyNames[key])&&(!profileMap[key]?.nodes||profileMap[key].nodes.includes(obj.name))))body.push({mat,color:mat.color.clone(),texture:mat.map});
+        const skin=old.name===(profileMap[key]?.material??bodyNames[key])&&(!profileMap[key]?.nodes||profileMap[key].nodes.includes(obj.name));
+        const slots=skin?painted:converted;
+        if(!slots.has(old)){
+          const mat=adapt(old);slots.set(old,mat);
+          if(skin)body.push({mat,color:mat.color.clone(),texture:mat.map});
         }
         if((old.name===(profileMap[key]?.material??bodyNames[key])&&(!profileMap[key]?.nodes||profileMap[key].nodes.includes(obj.name))))surfaces.push(obj);
-        return converted.get(old);
+        return slots.get(old);
       };
       obj.material=Array.isArray(obj.material)?obj.material.map(apply):apply(obj.material);
     });
-    if(!body.length)throw Error('Matériau de carrosserie absent : '+key);
-    assets.set(key,{root:gltf.scene,body,surfaces});
+    if(!body.length&&!settings.has('photo'))throw Error('Matériau de carrosserie absent : '+key);
+    assets.set(key,{root:gltf.scene,body,surfaces,meshes});
+    }
   }
   if(active){scene.remove(active.root);for(const b of active.body)b.mat.map=b.texture;}
   liveTexture?.dispose();liveTexture=null;lastRefresh=null;active=assets.get(key);vehicle=key;scene.add(active.root);
   floor.position.y=new T.Box3().setFromObject(active.root).min.y-.005;
   el('skins').hidden=key!=='zhonghua';el('project').hidden=key!=='gt';el('camera').value='avant';pose('avant');
   finish(key==='cord'?'vernis':key==='formula'?'satin':'metal');await refresh();atlas();
-  draw();renderer.getContext().finish();lastLoad=performance.now()-start;
+  draw();lastLoad=performance.now()-start;
 }
 let pending=Promise.resolve();
 function enqueue(fn){
@@ -141,7 +215,18 @@ el('light').onchange=()=>enqueue(()=>environment(el('light').value));el('finish'
 el('rough').oninput=el('metal').oninput=repaint;el('exposure').oninput=resetExposure;
 el('camera').onchange=()=>pose(el('camera').value);el('uv').onchange=atlas;
 resetExposure();
-const ready=enqueue(async()=>{await environment('studio');await loadVehicle(settings.get('car'));resize();});
+const ready=enqueue(async()=>{
+  const start=performance.now();
+  await Promise.all([
+    environment('studio').then(()=>{loadTimes.lightMs=performance.now()-start}),
+    loadVehicle(settings.get('car'))
+  ]);
+  initializing=false;
+  resize();
+  loadTimes.drawMs=performance.now()-start;
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  loadTimes.sceneMs=performance.now()-start;
+});
 const gl=renderer.getContext();
 async function bench(n=45){
   const ext=gl.getExtension('EXT_disjoint_timer_query_webgl2'),queries=[],submits=[];
@@ -253,11 +338,11 @@ workshop.canvas=()=>documentCanvas;workshop.restoreTexture=()=>workshop.patches(
 
 workshop.checkPixels=()=>{
  const gl=renderer.getContext(),fb=gl.createFramebuffer(),prior=gl.getParameter(gl.FRAMEBUFFER_BINDING);
- gl.bindFramebuffer(gl.FRAMEBUFFER,fb);const n=documentCanvas.width,out=new Uint8Array(n*n*4);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,fb);const n=documentCanvas.width,h=documentCanvas.height,out=new Uint8Array(n*h*4);
  try{gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,renderer.properties.get(liveTexture).__webglTexture,0);
- if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Framebuffer incomplet');gl.readPixels(0,0,n,n,gl.RGBA,gl.UNSIGNED_BYTE,out)
+ if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Framebuffer incomplet');gl.readPixels(0,0,n,h,gl.RGBA,gl.UNSIGNED_BYTE,out)
  }finally{gl.bindFramebuffer(gl.FRAMEBUFFER,prior);gl.deleteFramebuffer(fb)}
- const expected=documentCanvas.getContext('2d').getImageData(0,0,n,n).data;let different=0;for(let i=0;i<out.length;i++)if(out[i]!==expected[i])different++;return {octets:out.length,different}
+ const expected=active.decals?liveTexture.image.data:documentCanvas.getContext('2d').getImageData(0,0,n,n).data;let different=0;for(let i=0;i<out.length;i++)if(out[i]!==expected[i])different++;return {octets:out.length,different}
 };
 
 
@@ -271,6 +356,10 @@ workshop.backdrop=key=>{
 
 // Seule la vue du laboratoire est hébergée. ODL possède le document et les commandes.
 const send=(type,data={})=>chrome.webview.postMessage({type,...data});
+renderer.debug.onShaderError=(ctx,program,vertex,fragment)=>{
+  const message=[ctx.getShaderInfoLog(vertex),ctx.getShaderInfoLog(fragment),ctx.getProgramInfoLog(program)].filter(Boolean).join(' ');
+  send('error',{message:'Matériau WebGL · '+message.slice(0,1000)});
+};
 let startPointer,marked;
 function marker(){
   const pin=el('pin');
@@ -285,8 +374,57 @@ function hit(h,origin){
   marked=h;marker();send('hit',{h,origin})
 }
 const surf=renderer.domElement;
+let surfaceMode=null,hovered=null,overlays=[],dragged=false;
+const hint=document.createElement('div');
+hint.style.cssText='position:fixed;z-index:10000;pointer-events:none;background:#17191ced;color:white;padding:7px;border-radius:4px;max-width:320px;font:14px sans-serif';
+hint.hidden=true;document.body.appendChild(hint);
+function raySurface(x,y){
+  const caster=new T.Raycaster();
+  caster.setFromCamera(new T.Vector2(x,y),camera);
+  return caster.intersectObjects(active.meshes,false).find(h=>h.object.visible);
+}
+function surfaceUnder(e){
+  const r=surf.getBoundingClientRect();
+  return raySurface((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height)?.object.userData.odl.material;
+}
+function tint(id=null){
+  hovered=id;
+  for(const item of overlays){item.removeFromParent();item.material.dispose()}
+  overlays=[];
+  hint.hidden=id==null;
+  if(surfaceMode)for(const obj of active.meshes){
+    const index=obj.userData.odl.material;
+    const selected=surfaceMode.ids.includes(index);
+    if(!selected&&id!==index)continue;
+    const item=new T.Mesh(obj.geometry,new T.MeshBasicMaterial({color:selected?0xffac1a:0x00bdeb,
+      side:T.DoubleSide,transparent:true,opacity:.54,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+    item.renderOrder=999;item.raycast=()=>{};obj.add(item);overlays.push(item);
+  }
+  draw();
+}
+surf.addEventListener('pointerdown',()=>{if(photo)return;dragged=false;if(surfaceMode)tint()});
+surf.addEventListener('pointerleave',()=>{if(!photo&&surfaceMode)tint()});
+surf.addEventListener('pointermove',e=>{
+  if(photo||!surfaceMode)return;
+  if(e.buttons){if(startPointer&&Math.hypot(e.clientX-startPointer[0],e.clientY-startPointer[1])>=4)dragged=true;return}
+  const id=surfaceUnder(e)??null;
+  if(id!==hovered)tint(id);
+  if(id!=null){
+    hint.textContent=surfaceMode.labels[id]??'Non déterminé';
+    hint.style.left=Math.max(0,Math.min(innerWidth-340,e.clientX+15))+'px';
+    hint.style.top=Math.max(0,Math.min(innerHeight-80,e.clientY+15))+'px';
+  }
+});
 surf.addEventListener('pointerdown',e=>startPointer=e.button===0?[e.clientX,e.clientY]:null);
 surf.addEventListener('click',e=>{
+  if(photo)return;
+  if(surfaceMode){
+    if(startPointer&&!dragged&&Math.hypot(e.clientX-startPointer[0],e.clientY-startPointer[1])<4){
+      const material=surfaceUnder(e);
+      if(material!=null)send('surface',{material,toggle:e.ctrlKey||e.metaKey});
+    }
+    return;
+  }
   if(startPointer&&Math.hypot(e.clientX-startPointer[0],e.clientY-startPointer[1])<4)
     send('place',{h:workshop.pick(e.clientX,e.clientY),...(e.shiftKey?{copy:true}:{})})
 });
@@ -294,7 +432,194 @@ async function digest(a){
   const bytes=await crypto.subtle.digest('SHA-256',a);
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
 }
+const surfaceMap={value:null}, effectMap={value:null}, paletteMap={value:null}, finishGuard={value:null};
+let compareOriginal=false;
+// All three maps hold linear data. vMapUv follows the paint texture's actual UV channel.
+function bindFinish(m){
+  const enabled=!!surfaceMap.value&&!compareOriginal;
+  if(enabled===m.userData.odlFinish)return;
+  m.userData.odlFinish=enabled;
+  // StandardMaterial.copy replaces the defines of the physical wrapper. Restore them only in finish mode.
+  if(enabled){m.userData.odlDefines=m.defines;m.defines={...m.defines,PHYSICAL:''};}
+  else m.defines=m.userData.odlDefines??m.defines;
+  m.customProgramCacheKey=()=>enabled?'odl-paint-1':'';
+  m.onBeforeCompile=enabled?shader=>{
+    Object.assign(shader.uniforms,{odlSurface:surfaceMap,odlEffect:effectMap,odlPalette:paletteMap,odlGuard:finishGuard});
+    const body=T.ShaderChunk.lights_physical_fragment
+      .replace('material.clearcoat = clearcoat;', 'material.clearcoat = odlP.b;')
+      .replace('material.clearcoatRoughness = clearcoatRoughness;', 'material.clearcoatRoughness = odlP.a;')
+      .replace('specularIntensityFactor = specularIntensity;', 'specularIntensityFactor = odlReflect;');
+    shader.fragmentShader='uniform sampler2D odlSurface,odlEffect,odlPalette,odlGuard;\n'+shader.fragmentShader
+      .replace('#include <lights_physical_fragment>',`
+        vec4 odlP=texture2D(odlSurface,vMapUv);
+        vec4 odlFx=texture2D(odlEffect,vMapUv);
+        bool guard=texture2D(odlGuard,vMapUv).r>0.;
+        float odlReflect=guard?1.:odlFx.r*2.;
+        if(guard)odlP=vec4(roughnessFactor,metalnessFactor,clearcoat,clearcoatRoughness);
+        roughnessFactor=odlP.r;metalnessFactor=odlP.g;
+        int idx=int(round(odlFx.g*255.))+256*int(round(odlFx.b*255.));
+        ivec2 addr=ivec2((idx%256)*3,idx/256);
+        vec4 spec=texelFetch(odlPalette,addr,0);
+        vec3 tint=texelFetch(odlPalette,addr+ivec2(1,0),0).rgb;
+        float angle=texelFetch(odlPalette,addr+ivec2(2,0),0).r;
+        int kind=guard?0:int(spec.x);
+        float facing=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+        if(kind==3){
+          vec2 cell=floor(vMapUv*4096./(0.7+spec.z*5.));
+          float seed=fract(sin(dot(mod(cell,4096.),vec2(12.9898,78.233)))*43758.54);
+          float dust=step(1.-spec.w*.55,seed)*spec.y;
+          float sparkle=pow(max(0.,cos(seed*94.+facing*12.)),6.)*dust;
+          roughnessFactor=mix(roughnessFactor,.065,sparkle);
+          normal=normalize(normal+vec3(seed-.5,fract(seed*46.)-.5,0.)*dust*.43);
+          diffuseColor.rgb+=tint*sparkle*.23;
+        }else if(kind==4){
+          diffuseColor.rgb=mix(diffuseColor.rgb,tint,spec.y*pow(1.-facing,1.55));
+        }else if(kind==5){
+          diffuseColor.rgb=mix(diffuseColor.rgb,tint,spec.y);
+        }else if(kind==6){
+          vec2 weave=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*vMapUv*(500./(.45+spec.z*5.));
+          bool vertical=mod(floor(weave.x)+floor(weave.y),4.)<2.;
+          float u=vertical?weave.x:weave.y;
+          float fibre=sin(fract(u)*3.14159);
+          float tone=.014+.052*fibre*fibre+.009*cos(u*25.13);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(tone)*vec3(.94,1.,1.05),spec.y);
+          roughnessFactor+=.09*(.5-fibre)*spec.y;
+        }
+        `+body);
+  }:()=>{};
+  m.needsUpdate=true;
+}
+async function setFinish(q){
+  async function unpack(data,linear,mask=false){
+    const packed=Uint8Array.fromBase64?Uint8Array.fromBase64(data):Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+    const raw=await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    const side=mask?q.side:q.size;
+    if(raw.byteLength!==(mask?1:4)*side*side)throw Error('Carte matière incomplète');
+    const t=new T.DataTexture(new Uint8Array(raw),side,side,mask?T.RedFormat:T.RGBAFormat);
+    if(linear)t.magFilter=t.minFilter=T.LinearFilter;
+    t.wrapS=t.wrapT=T.RepeatWrapping;t.needsUpdate=true;return t;
+  }
+  const prior=[surfaceMap.value,effectMap.value,paletteMap.value];
+  if(q.size){
+    if(q.guard){finishGuard.value?.dispose();finishGuard.value=await unpack(q.guard,false,true);}
+    const h=Math.ceil(q.palette.length/256),p=new Float32Array(768*h*4);
+    q.palette.forEach((f,i)=>p.set([f.kind,f.strength/100,f.size/100,f.density/100,...new T.Color(f.tint).toArray(),1,f.angle*Math.PI/180],12*i));
+    [surfaceMap.value,effectMap.value]=await Promise.all([unpack(q.surface,true),unpack(q.effects,false)]);
+    paletteMap.value=new T.DataTexture(p,768,h,T.RGBAFormat,T.FloatType);
+    paletteMap.value.needsUpdate=true;
+  }else surfaceMap.value=effectMap.value=paletteMap.value=null;
+  for(const entry of active.body)bindFinish(entry.mat);
+  draw();prior.forEach(t=>t?.dispose());await new Promise(r=>requestAnimationFrame(r));send('finish');
+}
+controls.addEventListener('end',()=>{if(active?.decals)send('orbit',{eye:camera.position.toArray(),aim:controls.target.toArray()})});
+let islandPicker=false,islandMethod=0;
+function markIslands(q){
+  if(!active?.decals)return;
+  islandPicker=q.pick;islandMethod=q.mode;
+  const ids=new Set(q.ids);let marked=0;
+  for(const mesh of active.surfaces){
+    const data=mesh.userData.odl;
+    if(data.light){mesh.remove(data.light);data.light.geometry.dispose();data.light.material.dispose();data.light=null}
+    if(!ids.size||!data.labels)continue;
+    const geometry=new T.BufferGeometry(),indices=[];
+    geometry.setAttribute('position',mesh.geometry.attributes.position);
+    const index=mesh.geometry.index;
+    data.labels.forEach((id,j)=>{
+      if(ids.has(id))for(let k=3*j;k<3*j+3;k++)indices.push(index?index.getX(k):k);
+    });
+    marked+=indices.length/3;if(!indices.length)continue;
+    geometry.setIndex(indices);
+    const mat=new T.MeshBasicMaterial({color:0xffab22,transparent:true,opacity:.5,depthWrite:false,
+      side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
+    data.light=new T.Mesh(geometry,mat);data.light.renderOrder=10;
+    data.light.raycast=()=>{};mesh.add(data.light);
+  }
+  draw();send("marked",{marked});
+}
+let startPick=null;
+renderer.domElement.addEventListener('pointerdown',e=>{startPick=[e.clientX,e.clientY]},true);
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(photo||surfaceMode||!active?.decals||(!islandPicker&&!e.altKey)||!startPick||Math.hypot(startPick[0]-e.clientX,startPick[1]-e.clientY)>5)return;
+  const r=renderer.domElement.getBoundingClientRect();
+  pickIsland((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height,e.ctrlKey);
+},true);
+function pickIsland(x,y,toggle,proof=false){
+  const hit=raySurface(x,y);
+  if(!hit)return false;
+  const data=hit.object.userData.odl;
+  if(proof&&!data.labels?.[hit.faceIndex])return false;
+  const ids=islandMethod===1?active.surfaces.flatMap(o=>o.userData.odl.labels||[]):
+    islandMethod===2?data.labels||[]:[data.labels?.[hit.faceIndex]].filter(Boolean);
+  send('island',{material:data.material,ids:[...new Set(ids)],toggle});
+  return true;
+}
+
 async function processMessage(q){
+  if(q.op==='photoOpen'&&!photo){
+    try{
+      const {openRoom}=await import('./photo.js');
+      controls.enabled=false;
+      photo=openRoom({renderer,active,studio:environments.get('studio').texture,pmrem,views,vehicle,send,q});
+      photo.resize();
+    }catch(error){controls.enabled=true;send('error',{message:String(error)});send('photoExit')}
+    return;
+  }
+  if(q.op==='photoClose'&&photo){
+    photo.dispose();photo=null;controls.enabled=true;resize();return;
+  }
+  if(q.op.startsWith('photo')){photo?.message(q);return}
+  if(q.op==='surfaceMode'){surfaceMode=q.enabled?q:null;tint();return}
+  if(q.op==='teamImage'){
+    for(const o of overlays)o.visible=false;
+    let png='',temporary;
+    try{
+      const packed=Uint8Array.fromBase64?Uint8Array.fromBase64(q.data):Uint8Array.from(atob(q.data),c=>c.charCodeAt(0));
+      if(active.decals){
+        const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
+        const rgba=new Uint8Array(await new Response(stream).arrayBuffer());
+        if(rgba.length!==4*q.width*q.height)throw Error('Dimensions UV');
+        temporary=new T.DataTexture(rgba,q.width,q.height);
+      }else{
+        const bitmap=await createImageBitmap(new Blob([packed],{type:'image/png'}));
+        temporary=new T.Texture(bitmap);
+      }
+      temporary.flipY=false;
+      temporary.channel=liveTexture.channel;
+      temporary.wrapS=temporary.wrapT=T.RepeatWrapping;
+      temporary.magFilter=temporary.minFilter=T.LinearFilter;
+      temporary.generateMipmaps=false;
+      temporary.colorSpace=T.SRGBColorSpace;
+      temporary.needsUpdate=true;
+      const saved=liveTexture;
+      try{
+        liveTexture=temporary;repaint();draw();
+        png=renderer.domElement.toDataURL('image/png').split(',')[1];
+      }finally{liveTexture=saved;repaint();draw()}
+    }catch{png=''}
+    finally{
+      temporary?.image?.close?.();temporary?.dispose();
+      for(const o of overlays)o.visible=true;draw();send('teamImage',{id:q.id,png});
+    }
+    return;
+  }
+  if(q.op==='orbit'){
+    camera.position.fromArray(q.eye);controls.target.fromArray(q.aim);controls.update();draw();return;
+  }
+  if(q.op==='pickProof'){
+    for(let y=0;y<.8;y+=.08)for(let x=0;x<.9;x+=.08)
+      for(const sign of [-1,1])if(pickIsland(sign*x,-y,false,true))return;
+    return;
+  }
+  if(q.op==='islands'){
+    if(q.faces)for(const obj of active.surfaces)obj.userData.odl.labels=q.faces[obj.userData.odl.primitive];
+    markIslands(q);return;
+  }
+  if(q.op==='materialView'){
+    for(const obj of active.meshes)obj.visible=q.slot==null||(obj.userData.odl.material===q.slot)!==!!q.hide;
+    draw();return;
+  }
+  if(q.op==='finish')await setFinish(q);
+  if(q.op==='compare'){compareOriginal=q.original;for(const entry of active.body)bindFinish(entry.mat);draw();send('finish')}
   if(q.op==='showroom'){box.style.display=q.value?'none':'';if(q.value)el('pin').hidden=true}
   if(q.op==='diagnostic'){
     for(const entry of active.body){
@@ -325,14 +650,33 @@ async function processMessage(q){
   if(q.op==='drop' && q.x>=0&&q.x<=1&&q.y>=0&&q.y<=1)send('place',{h:workshop.pick(q.x*innerWidth,q.y*innerHeight)});
   if(q.op==='texture'){
     const t=performance.now();
-    await workshop.patches({size:q.size,full:true,tiles:[[0,0,q.size,q.size,q.data]]});
+    if(active.decals){
+      const packed=Uint8Array.fromBase64?Uint8Array.fromBase64(q.data):Uint8Array.from(atob(q.data),c=>c.charCodeAt(0));
+      const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
+      const rgba=new Uint8Array(await new Response(stream).arrayBuffer());
+      for(const decal of active.decals){
+        const surface=decal.userData.surface;
+        surface.map=q.sourceVisible===false?null:decal.userData.base;
+        surface.needsUpdate=true;
+      }
+      if(rgba.length!==4*q.size*q.height)throw Error('Texture incomplète');
+      documentCanvas={width:q.size,height:q.height};
+      const old=liveTexture;
+      liveTexture=new T.DataTexture(rgba,q.size,q.height);
+      liveTexture.colorSpace=T.SRGBColorSpace;
+      liveTexture.wrapS=liveTexture.wrapT=T.RepeatWrapping;
+      liveTexture.magFilter=liveTexture.minFilter=T.LinearFilter;
+      liveTexture.needsUpdate=true;
+      if(q.verify)renderer.initTexture(liveTexture);
+      repaint();old?.dispose();
+    }else await workshop.patches({size:q.size,full:true,tiles:[[0,0,q.size,q.size,q.data]]});
     const result={id:q.id,ms:performance.now()-t};
     if(released!=null){result.releaseToTextureMs=performance.now()-released;released=null}
     if(q.verify){
-      const ctx=workshop.canvas().getContext('2d');
-      result.digest=await digest(ctx.getImageData(0,0,q.size,q.size).data);
+      result.digest=await digest(active.decals?liveTexture.image.data:workshop.canvas().getContext('2d').getImageData(0,0,q.size,q.size).data);
       result.gpu=workshop.checkPixels()
     }
+    if(q.id===1)await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     send('texture',result)
   }
   if(q.op==='pose'){pose(q.name);send('pose',{name:q.name,position:camera.position.toArray()})}
@@ -386,16 +730,27 @@ for(const [kind,title,icon,left,top] of [['move','Déplacer','✥','50%','50%'],
  b.onpointercancel=()=>{workshop.endPreview();if(gesture)link=gesture.old;gesture=null;layout()};
 }
 controls.addEventListener('change',layout);addEventListener('resize',layout);layout();
-await ready;
+try{await ready}catch(error){send('error',{message:String(error)});throw error}
 workshop.backdrop('gray');
+if(active.decals){
+  const thumb=document.createElement('canvas');
+  thumb.width=360;thumb.height=204;
+  const k=Math.min(360/renderer.domElement.width,204/renderer.domElement.height);
+  const w=renderer.domElement.width*k,h=renderer.domElement.height*k;
+  draw();
+  thumb.getContext('2d').drawImage(renderer.domElement,(360-w)/2,(204-h)/2,w,h);
+  send('thumbnail',{png:thumb.toDataURL('image/png').split(',')[1]});
+}
 chrome.webview.addEventListener('message',e=>{
   pending=pending.then(()=>processMessage(e.data)).catch(err=>send('error',{message:err.stack||String(err)}))
 });
 const count=obj=>(obj.geometry.index?.count??obj.geometry.attributes.position.count)/3;
-send('ready',{vehicle,triangles:active.surfaces.reduce((s,o)=>s+count(o),0),nodes:active.surfaces.map(o=>o.name)});
+const rendererInfo=gl.getExtension('WEBGL_debug_renderer_info');
+send('ready',{vehicle,loadTimes,renderer:gl.getParameter(rendererInfo?.UNMASKED_RENDERER_WEBGL??gl.RENDERER),
+  triangles:active.surfaces.reduce((s,o)=>s+count(o),0),nodes:active.surfaces.map(o=>o.name)});
 
-addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='F11'){e.preventDefault();send('exit')}});
-addEventListener('dblclick',()=>send('exit'));
+addEventListener('keydown',e=>{if(photo)return;if(e.key==='Escape'&&surfaceMode){surfaceMode=null;tint();send('surfaceExit');return}if(e.key==='Escape'||e.key==='F11'){e.preventDefault();send('exit')}});
+addEventListener('dblclick',()=>{if(!photo&&!surfaceMode)send('exit')});
 
 async function studies(){
  const b=new T.Box3().setFromObject(active.root),span=b.getSize(new T.Vector3());

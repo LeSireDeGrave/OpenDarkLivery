@@ -90,6 +90,36 @@ internal static class Ams2GameLiveries
         return index.Rows;
     }
 
+    internal static IReadOnlyList<Row> VerifiedRows(string root, Ams2Vehicle car,
+        params Ams2SlotObservation?[] observations)
+    {
+        var game = Ams2LiveryCatalogue.ReadGame(root);
+        var rows = Read(game, car).ToDictionary(row => row.Id);
+        if (!car.AcceptObservedSlots) return rows.Values.ToArray();
+        foreach (var slot in Ams2SlotCatalog.Read(root, car))
+            rows.TryAdd(slot.Id, new(slot.Id, null, null, null, "Identifiant vérifié pour ce build AMS2"));
+        foreach (var observation in observations)
+            if (observation is { IsValid: true } && observation.Vehicle == car.Id && observation.Build == game.Build
+                && Ams2SlotCatalog.Read(root, car, observation).Any(slot => slot.Id == observation.Slot))
+                rows.TryAdd(observation.Slot, new(observation.Slot, null, null, null, "Identifiant déjà relevé pour cette variante"));
+        return rows.Values.OrderBy(row => row.Id).ToArray();
+    }
+
+    internal static Ams2SlotObservation? SelectVerified(string root, Ams2Vehicle car, int id,
+        params Ams2SlotObservation?[] observations)
+    {
+        if (!car.AcceptObservedSlots) return null;
+        var game = Ams2LiveryCatalogue.ReadGame(root);
+        if (!VerifiedRows(root, car, observations).Any(row => row.Id == id))
+            throw new IOException("Le relevé a changé. Rouvrez la liste des livrées.");
+        var selected = Ams2SlotCatalog.Observe(root, car, id);
+        if (game != Ams2LiveryCatalogue.ReadGame(root))
+            throw new IOException("La version d’AMS2 a changé. Rouvrez la liste des livrées.");
+        RecordManual(root, car, selected);
+        EnsureVerifiedForWrite(root, car, id);
+        return selected;
+    }
+
     internal static void RecordManual(string root, Ams2Vehicle car, Ams2SlotObservation observation)
     {
         var game = Ams2LiveryCatalogue.ReadGame(root);

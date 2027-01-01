@@ -27,6 +27,8 @@ public partial class MainWindow
         var dialog = page.Dialog;
         var content = page.Content;
         var next = page.Next;
+        var remembered = document == null || project == null ? new GuidedDeliveryChoice() : LiveryGuideJournal.ReadDeliveryChoice(document.OdlId, project);
+        draft = draft with { Root = draft.Root ?? remembered.Root, Variant = draft.Variant ?? remembered.Variant };
         var root = draft.Root ?? profile.DetectRoot();
         var selector = project == null ? null : LiveryVariantChoice(project);
         if (selector != null && draft.Variant != null)
@@ -38,6 +40,7 @@ public partial class MainWindow
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         var busy = false;
         var manual = false;
+        var autoProceed = document != null;
         Func<Task>? edit = null;
         Func<Task> advance = Prepare;
         Func<Task> back = Choose;
@@ -54,11 +57,11 @@ public partial class MainWindow
         return switchToManual && project != null ? new(root, Variant()?.Name) : null;
 
         LiveryVariant? Variant() => project == null ? null : SelectedLiveryVariant(project, selector!);
-        string Title() => source?.Name ?? Variant()?.Name ?? document?.Title ?? "Showroom LMU";
+        string Title() => source?.Name ?? Variant()?.LiveryName ?? document?.LiveryName ?? "Showroom LMU";
         string Destination() => Showroom(root ?? throw new IOException("LMU introuvable. Utilisez le mode manuel."));
         void Current()
         {
-            if (document != null && (!ReferenceEquals(document, _viewModel?.Document) || !ReferenceEquals(document.Livery, project)))
+            if (document != null && (!ReferenceEquals(document, DeliveryDocument) || !ReferenceEquals(document.Livery, project)))
                 throw new IOException("Le projet a changé. Rouvrez l’installation.");
         }
         void ClearPreviews()
@@ -152,7 +155,13 @@ public partial class MainWindow
                 if (selector!.IsVisible) content.Children.Add(selector);
             }
             content.Children.Add(Ams2Page.Caption("Le showroom partage une seule paire de textures. Sélectionnez la même voiture dans LMU."));
-            if (manual || root == null)
+            string? verifiedDestination = null;
+            if (root != null)
+            {
+                try { verifiedDestination = Destination(); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { page.Notice.Text = error.Message; }
+            }
+            if (manual || verifiedDestination == null)
             {
                 content.Children.Add(LiveryLabel(root ?? "Installation Steam non détectée."));
                 content.Children.Add(ActionButton("Choisir le dossier du jeu…", async () =>
@@ -160,16 +169,33 @@ public partial class MainWindow
                     if (await PickLiveryDirectory(dialog, "Dossier de Le Mans Ultimate", root) is not { } chosen) return;
                     Showroom(chosen);
                     root = chosen;
+                    autoProceed = document != null;
                     await Choose();
                 }));
             }
-            if (root == null) return;
-            var destination = Destination();
+            if (verifiedDestination == null)
+            {
+                content.Children.Add(ActionButton("Actualiser le dossier du showroom", Choose));
+                content.Children.Add(ActionButton("Ouvrir LMU pour préparer le showroom", () =>
+                {
+                    if (!LiveryProcessGuard.IsRunning("Le Mans Ultimate")) WorkshopCatalog.LaunchSteamGame("lmu");
+                    page.Notice.Text = "Ouvrez Teams › Liveries › Apply to a New Car, puis actualisez le dossier.";
+                    return Task.CompletedTask;
+                }));
+                return;
+            }
+            var destination = verifiedDestination;
             page.Details(LiveryLabel(destination + "\n" + string.Join("\n", Pair)));
             next.IsEnabled = target != null;
-            var backups = await RunLiveryIo(() => LiveryDelivery.CompatibleBackups(destination, [Pair]));
+            var backups = await RunLiveryIo(() => LmuDirectDelivery.Backups(destination, LmuDirectDelivery.BackupStore)
+                .Concat(LiveryDelivery.CompatibleBackups(destination, [Pair])).ToArray());
             if (backups.Length != 0)
                 content.Children.Add(ActionButton("Restaurer la livrée précédente", Restore));
+            if (autoProceed && project != null && target != null && GuidedInstallationPolicy.HasDefiniteVariant(project, draft.Variant))
+            {
+                autoProceed = false;
+                await Prepare();
+            }
         }
 
         async Task Prepare()
@@ -184,14 +210,12 @@ public partial class MainWindow
             string? key = null;
             if (document != null && project != null)
             {
-                if ((project.Width, project.Height) != (4096,4096))
-                    throw new IOException("Le showroom LMU attend un atlas de 4 096 × 4 096 px.");
                 if (Variant() == null)
                     try { key = LiveryGuideJournal.Key(document); } catch (InvalidDataException) { }
                 var errors = PrepareLiveryPaint(document,project,profile,Variant(),out var paint,out var regions);
                 if (errors.Count != 0 || paint == null || regions == null) throw new IOException(string.Join("\n",errors));
-                files = await RunLiveryIo(() => profile.Encode(project with { LmuShowroomFormat = false },paint,regions));
-                await CheckInstallationInSandbox(document,project,profile,root,destination,files,key);
+                var output=await FinishOutput(document,project,Variant(),regions,null);
+                files = await RunLiveryIo(() => LmuDirectDelivery.EncodePair(project, paint, output.Regions));
             }
             else if (item != null && package != null)
             {
@@ -199,7 +223,6 @@ public partial class MainWindow
                 {
                     package.Verify(destination);
                     var prepared = item.Prepare(selected,root!);
-                    LiveryGuideTransfer.VerifyPair(destination,prepared);
                     return prepared;
                 });
             }
@@ -210,31 +233,44 @@ public partial class MainWindow
             page.Vehicle.Text += "  ·  " + selected.Car.Label;
             var replace = before.Values.Any(hash => hash != null);
             content.Children.Add(WorkshopHeading(replace ? "Mettre à jour le showroom ?" : "Installer ma livrée ?",18));
-            content.Children.Add(Ams2Page.Line("car",LiveryLabel($"{title}\n{selected}"),Image(preview)));
+            if(document?.Finishes!=null)content.Children.Add(LiveryLabel(FinishNotice("lmu")));
+            content.Children.Add(Ams2Page.Line("car",LiveryLabel(document == null ? $"{title}\n{selected}" : $"{selected}"),Image(preview)));
+            page.EditName(document,Variant());
             var description = destination + "\n" + LiveryGuideTransfer.Describe(Pair,before);
             page.Details(LiveryLabel(description));
-            if (manual) content.Children.Add(LiveryLabel(description));
-            if (replace) content.Children.Add(Ams2Page.Line("shield",LiveryLabel("La paire actuelle sera sauvegardée avant son remplacement.")));
+            content.Children.Add(DeliveryDestination(destination));
+            if (replace) content.Children.Add(Ams2Page.Line("shield",LiveryLabel("La paire actuelle sera sauvegardée dans ODL avant son remplacement.")));
             content.Children.Add(LiveryLabel("Installation locale uniquement. La publication en ligne est une démarche distincte dans LMU."));
             Confirm(replace ? "Mettre à jour ma livrée" : "Installer ma livrée", async () =>
             {
+                var displayName = page.ReadName();
                 if (Destination() != destination) throw new IOException("La destination a changé.");
                 var backup = await RunLiveryIo(() =>
                 {
                     package?.Verify(destination);
-                    EnsureLmuClosed();
-                    return LiveryDelivery.Install(destination,files,before);
+                    return LmuDirectDelivery.Install(destination, files, LmuDirectDelivery.BackupStore, received: item != null);
                 });
-                var details = destination + "\nSauvegarde · " + backup;
-                var warning = document != null && project != null ? RecordGuideInstall(document,project,key,details) : "";
+                timer.Stop();
+                await page.CompleteInstallation(destination, () =>
+                {
+                var nameWarning = Ams2Page.RememberInstallation(() => page.RememberName(this,document,displayName));
+                project = document?.Livery ?? project;
+                if (key != null && document != null) key = LiveryGuideJournal.Key(document);
+                var details = destination + (backup == null ? "" : "\nSauvegarde ODL · " + backup);
+                var warning = nameWarning + (document != null && project != null ? RecordGuideInstall(document,project,key,details) : "");
+                if (document != null && project != null)
+                    warning += SaveGuidedChoice(document, project, new(root, Variant()?.Name ?? ""));
                 Finish("Fichiers installés",details,preview,selected,warning);
+                return Task.CompletedTask;
+                });
             });
         }
 
         async Task Restore()
         {
             var destination = Destination();
-            var versions = await RunLiveryIo(() => LiveryDelivery.CompatibleBackups(destination,[Pair]));
+            var versions = await RunLiveryIo(() => LmuDirectDelivery.Backups(destination, LmuDirectDelivery.BackupStore)
+                .Concat(LiveryDelivery.CompatibleBackups(destination,[Pair])).OrderByDescending(item => item.Date).ToArray());
             if (versions.Length == 0) throw new IOException("Aucune sauvegarde compatible avec les fichiers en place.");
             Page(1);
             var picker = new ComboBox { ItemsSource = versions, SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -248,6 +284,8 @@ public partial class MainWindow
                 var backup = (picker.SelectedItem as LiveryDelivery.Backup) ?? throw new IOException("Choisissez une sauvegarde.");
                 var recovery = await RunLiveryIo(() =>
                 {
+                    if (LmuDirectDelivery.IsLocalBackup(destination, LmuDirectDelivery.BackupStore, backup.Path))
+                        return LmuDirectDelivery.Restore(destination, LmuDirectDelivery.BackupStore, backup.Path);
                     EnsureLmuClosed();
                     return LiveryDelivery.Restore(destination,backup.Path,Pair);
                 });
@@ -270,19 +308,23 @@ public partial class MainWindow
         {
             advance = action;
             next.Content = text;
-            CheckGame();
-            timer.Start();
+            // LMU reloads these local textures in the live showroom. No game closure
+            // is required for the transactional pair written by the current installer.
+            next.IsEnabled = true;
+            page.Status.Text = "";
         }
         void Finish(string title, string details, byte[]? preview, LmuReceivedLivery.Target? car, string warning)
         {
             Page(2);
             next.Content = "Voir ma voiture dans LMU";
             page.Details(LiveryLabel(details));
+            content.Children.Add(DeliveryDestination(details.Split('\n')[0]));
             content.Children.Add(Ams2Page.Line("ok", WorkshopHeading(title,18)));
             if (car != null) content.Children.Add(Ams2Page.Line("car", LiveryLabel($"{Title()}\n{car}"),Image(preview)));
             content.Children.Add(LiveryLabel("Teams → Liveries → Apply to a New Car. Sélectionnez le modèle dans le showroom puis cliquez sur Reload. Vérifiez la peinture et les matériaux."));
             content.Children.Add(Ams2Page.Caption("Upload envoie la livrée pour approbation. La publication et l’accès en course dépendent des conditions de LMU."));
-            content.Children.Add(ActionButton("Restaurer la livrée précédente",Restore));
+            if (LmuDirectDelivery.Backups(Destination(), LmuDirectDelivery.BackupStore).Length != 0)
+                content.Children.Add(ActionButton("Restaurer la livrée précédente",Restore));
             if (car != null && source is { } copy)
                 content.Children.Add(LiveryButton("Modifier dans ODL", () =>
                 {

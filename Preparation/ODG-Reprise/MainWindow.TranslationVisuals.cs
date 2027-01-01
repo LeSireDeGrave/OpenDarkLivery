@@ -29,8 +29,8 @@ public partial class MainWindow
         using var hierarchy=new DocumentHierarchyReadScope();
         var selected=_groupDrag.DragShapes;
         var leaves=selected.SelectMany(GroupHierarchy.Leaves).ToArray();
-        return !leaves.Any(s=>s is ImageShape image&&(!allowImages||image.Clip!=null)||
-                s is ITextShape or LinkedCloneShape or DynamicArrayShape or VectorMasterShape||s.VisualStyle.StainedGlass!=null)&&
+        return !leaves.Any(s=>s is ImageShape image&&(!(allowImages||_independentCanvas)||image.Clip!=null)||
+                s is ITextShape && !_independentCanvas || s is LinkedCloneShape or DynamicArrayShape or VectorMasterShape||s.VisualStyle.StainedGlass!=null)&&
             // HasClones already walks descendants. Reuse one document index,
             // rather than scanning the entire document once per selected leaf.
             !selected.Any(s=>LinkedCloneService.HasClones(_viewModel.Document,s))&&
@@ -46,7 +46,8 @@ public partial class MainWindow
         bool Selected(IShape shape)
         {for(IShape? current=shape;current!=null;current=AffineGeometry.Parent(current))if(selected.Contains(current))return true;return false;}
         var candidates=DrawingCanvas.Children.SelectMany(c=>c.GetVisualDescendants().OfType<Control>().Prepend(c))
-            .Where(c=>c.Tag is IShape shape&&shape is not IGroupShape&&Selected(shape)).ToHashSet();
+            .Where(c=>c.Tag is IShape shape&&(shape is not IGroupShape||c is ProjectedCanvas)&&Selected(shape)).ToHashSet();
+        if(candidates.Any(c=>c.GetVisualAncestors().OfType<ProjectedCanvas>().Any(p=>!candidates.Contains(p))))return;
         var controls=candidates.Where(c=>!c.GetVisualAncestors().OfType<Control>().Any(candidates.Contains)).ToArray();
         if(controls.Length==0)return;
         _translationVisuals=controls.Select(control=>
@@ -75,6 +76,8 @@ public partial class MainWindow
 
     private void ClearTranslationVisuals()
     {
+        if(_axisDistance!=null)CanvasViewport.InteractionSurface.Children.Remove(_axisDistance);
+        _axisDistance=null;
         foreach(var item in _translationVisuals)item.Control.RenderTransform=item.Original;
         _translationVisuals=Array.Empty<TranslationVisual>();
     }

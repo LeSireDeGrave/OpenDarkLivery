@@ -644,6 +644,7 @@ public partial class MainWindow
         document.Livery = new("studio3d", $"{source.Sha256}-{model.UvSet}-{model.Material}", "Modèle local", title, width, height,
             guideLayer.Id, null, null, true, [], model, [], guide.ContentKey, null, null, UvCoverage: coverageMetadata);
         document.Livery.Validate();
+        ShapeEditPolicy.LockInitialArtwork(document);
         return document;
     }
 

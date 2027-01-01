@@ -38,6 +38,7 @@ internal static class RenderProvider
 }
 internal sealed class StudioHost(string key, Action<JsonElement> receive, Action<string> fail) : StudioRenderer
 {
+    internal bool PhotoOnly {get;set;}
     private const string Origin = "https://studio.odl.local/";
     private CoreWebView2Controller? controller;
     private int generation;
@@ -69,7 +70,21 @@ internal sealed class StudioHost(string key, Action<JsonElement> receive, Action
             view.Settings.AreHostObjectsAllowed = false;
             view.Settings.IsStatusBarEnabled = false;
             view.SetVirtualHostNameToFolderMapping("studio.odl.local", Studio007Start.Pack, CoreWebView2HostResourceAccessKind.DenyCors);
-            string page = Origin+"index.html?car="+key;
+            // WebView2 rejects junctions below a virtual host. Map only this vehicle's directory.
+            if (StudioRegistry.IsKey(key) && key is not ("formula" or "zhonghua"))
+            {
+                var root = new DirectoryInfo(Path.Combine(Studio007Start.Pack,"vehicles"));
+                var folder = PersonalModel.IsPersonal(key)?PersonalModel.Read(key).Assets:
+                    Path.Combine(root.ResolveLinkTarget(true)?.FullName ?? root.FullName,key);
+                view.SetVirtualHostNameToFolderMapping("vehicle.odl.local",folder,CoreWebView2HostResourceAccessKind.Allow);
+            }
+            string page = Origin+"index.html?car="+key+(PhotoOnly?"&photo=1":"");
+            if(PersonalModel.IsPersonal(key))
+            {
+                var model=PersonalModel.Read(key);
+                page+="&asset="+Uri.EscapeDataString(Path.GetFileName(model.Mesh));
+                if(!PhotoOnly && model.Atlas is {} atlas)page+="&slot="+atlas.Index+"&uv="+atlas.Current.Channel;
+            }
             view.NavigationStarting += (_,e) => e.Cancel = e.Uri != page;
             view.NewWindowRequested += (_,e) => e.Handled = true;
             view.PermissionRequested += (_,e) => e.State = CoreWebView2PermissionState.Deny;

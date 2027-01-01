@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using OpenDarkLivery.Candidate.Services;
+using OpenDarkLivery.Candidate.Core.Persistence;
 
 namespace OpenDarkLivery.Candidate.Core;
 
@@ -26,7 +27,27 @@ internal static class PersonalLibraryContent
     }
     internal static IShape[] Decode(byte[] bytes)
     {
+        if(bytes.AsSpan().StartsWith("PK\x03\x04"u8))
+        {
+            using var stream=new MemoryStream(bytes,false);
+            var doc=OdlArchive.Read(stream,allowAtlases:false).Document;
+            if(doc.Livery!=null || doc.Layers.Count!=1)throw new InvalidDataException("La bibliothèque attend un seul calque graphique.");
+            var objects=doc.ActiveLayer.Shapes.ToArray();
+            Validate(objects);
+            return objects;
+        }
         var shapes = ClipboardContent.Decode(bytes, rejectLinkedImages: true, shareVerifiedPixels: true); Validate(shapes); return shapes;
+    }
+    internal static byte[] Encode(IShape[] shapes)
+    {
+        if(!shapes.SelectMany(ObjectClipboard.Nodes).OfType<ImageShape>().Any(i=>i.DdsOriginal!=null))
+            return ClipboardContent.Encode(shapes);
+        var doc=new Document();
+        foreach(var shape in shapes)doc.ActiveLayer.Shapes.Add(shape.Clone());
+        doc.GlobalColors=LinkedInks.Import(doc,doc.ActiveLayer.Shapes.ToArray());
+        using var buffer=new MemoryStream();
+        OdlArchive.Write(buffer,OdlGraphMapper.CaptureForSave(doc));
+        return buffer.ToArray();
     }
     internal static byte[] Thumbnail(IShape[] shapes, CancellationToken token)
     {

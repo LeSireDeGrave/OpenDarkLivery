@@ -130,7 +130,8 @@ internal static class OdlGraphMapper
                 OwnedPaths = shape is VectorMasterShape master ? new[] { master.Geometry }.Concat(master.Appearance).Select(CaptureOwned).ToList()
                     : shape is CompoundPathShape compound ? compound.Contours.Select(CaptureOwned).ToList() : new(),
                 VectorizationProfile = data.ExperimentalVectorizationProfile, ImportedColorIndex = data.LightBurnCutIndex,
-                V1TextBox = (shape as TextShape)?.OdlV1Box, OriginalImage = originalImage
+                V1TextBox = (shape as TextShape)?.OdlV1Box, OriginalImage = originalImage,
+                DdsSource = (shape as ImageShape)?.DdsOriginal?.Capture(captureBlobs ? originalBlobs : null)
             });
             if (shape is IGroupShape children) foreach (var child in children.Children) Visit(child, depth + 1);
         }
@@ -182,6 +183,8 @@ internal static class OdlGraphMapper
         return new(new OdlScene
         {
             Livery = doc.Livery,
+            GlobalColors=LinkedInks.ForSave(doc),
+            Finishes = doc.Finishes?.Active(doc),
 #if ODL_INTEGRATION_007B
             Studio007B = standaloneAtlas ? null : doc.CaptureLinks(),
 #endif
@@ -192,10 +195,12 @@ internal static class OdlGraphMapper
             Presentation = standaloneAtlas || doc.Presentation == null ? null : OdlStoredStudio.Capture(doc.Presentation, captureBlobs ? blobs : null),
             LayeredSource = doc.LayeredSource,
             BrowserFolders = doc.BrowserFolders.Length == 0 ? null : doc.BrowserFolders,
+            BrowserFolderSlots = doc.BrowserFolderSlots.Count == 0 ? null : doc.BrowserFolderSlots,
+            TransformationLinks = doc.TransformationLinks.ForSave(doc),
             Id = doc.OdlId, Title = doc.Title, Author = doc.Author, Created = doc.Created, Modified = doc.Modified,
             Page = new(doc.PageBounds.MinX, doc.PageBounds.MinY, doc.WidthMm, doc.HeightMm), ActiveLayer = doc.ActiveLayerId,
             Layers = doc.Layers.Select(l => new OdlLayer(l.Id, l.Name, l.Color, l.IsVisible, l.IsLocked,
-                l.Shapes.Select(s => s.Id).ToArray(), l.ExportVisibility, l.BrowserFolder)).ToList(),
+                l.Shapes.Select(s => s.Id).ToArray(), l.ExportVisibility, l.BrowserFolder, (l as Layer)?.Fill)).ToList(),
             Objects = nodes, Resources = resources,
             Guides = doc.Guides.Select(WorkspaceGuideData.FromGuide).ToList()
         }, blobs) { Raw = rawBlocks };
@@ -326,6 +331,17 @@ internal static class OdlGraphMapper
             var dimensions = output.Width > 4096 || output.Height > 4096 ? output : (s.Livery.Width, s.Livery.Height);
             _ = WorkshopUvProfile.Read(new MemoryStream(uvProfile.Bytes, false), UvProfileKey.For(s.Livery, dimensions), decode: false);
         }
+        var ddsSources = new Dictionary<string,OdlAttachment>(StringComparer.Ordinal);
+        foreach (var node in s.Objects)
+        {
+            if (node?.DdsSource is not { } blocks) continue;
+            OdlArchive.Require(node.Kind == "image" && blocks.Length > 0 && blocks.All(b=>b is {Length:75}), "Source DDS invalide.");
+            var key = string.Join("/",blocks);
+            if (ddsSources.ContainsKey(key)) continue;
+            var original = OdlAttachment.Restore(blocks,snapshot.Blobs,used)!;
+            _ = DdsTexture.Inspect(original.Bytes);
+            ddsSources.Add(key,original);
+        }
         OdlArchive.Require(used.Count == snapshot.Blobs.Count + (snapshot.Raw?.Count ?? 0), "Ressource non déclarée.");
         var table = new Dictionary<Guid, OdlNode>();
         foreach (var n in s.Objects)
@@ -346,6 +362,7 @@ internal static class OdlGraphMapper
                 case "text": d.Text = State<TextShapeData>(n); break;
                 case "image":
                     d.Image = State<ImageShapeData>(n);
+                    if (n.DdsSource != null) d.Image.DdsOriginal=ddsSources[string.Join("/",n.DdsSource)];
                     OdlArchive.Require(d.Image.Link == null && d.Image.RasterAssetId != null && d.Image.Rgba is not { Length: > 0 } && d.Image.PixelWidth == 0 && d.Image.PixelHeight == 0,
                         "Seules les ressources image incorporées V2 sont acceptées.");
                     break;
@@ -426,10 +443,11 @@ internal static class OdlGraphMapper
         }
         var doc = new Document { Title = s.Title, Author = s.Author };
         doc.Clear();
+        var fills = s.Layers.ToDictionary(layer => layer.Id, layer => layer.Fill);
         foreach (var l in validation.Layers)
         {
             var layer = new Layer(l.Name, l.Color, l.Id)
-            { IsVisible = l.IsVisible, IsLocked = l.IsLocked, ExportVisibility = l.ExportVisibility, BrowserFolder = l.BrowserFolder };
+            { Fill = fills[l.Id], IsVisible = l.IsVisible, IsLocked = l.IsLocked, ExportVisibility = l.ExportVisibility, BrowserFolder = l.BrowserFolder };
             foreach (var data in l.Nodes!)
             {
                 var root = RestoreNode(data);
@@ -455,6 +473,11 @@ internal static class OdlGraphMapper
         doc.ActiveLayerId = s.ActiveLayer;
         doc.LayeredSource = s.LayeredSource;
         doc.BrowserFolders = s.BrowserFolders ?? [];
+        doc.BrowserFolderSlots = s.BrowserFolderSlots ?? new(StringComparer.Ordinal);
+        OdlArchive.Require(s.TransformationLinks is null or { IsValid: true }, "Liaisons de transformation invalides.");
+        doc.TransformationLinks = s.TransformationLinks ?? TransformLinks.Empty;
+        OdlArchive.Require(doc.BrowserFolderSlots.All(item => doc.BrowserFolders.Contains(item.Key) && item.Value >= 0),
+            "Positions des groupes de calques invalides.");
         OdlArchive.Require(doc.BrowserFolders.All(name => !string.IsNullOrWhiteSpace(name) && !name.Contains('\0'))
             && doc.BrowserFolders.Distinct(StringComparer.Ordinal).Count() == doc.BrowserFolders.Length
             && doc.Layers.All(layer => layer.BrowserFolder?.Contains('\0') != true), "Dossiers de calques invalides.");
@@ -468,6 +491,16 @@ internal static class OdlGraphMapper
         doc.SetOdlMetadata(s.Id, s.Created, s.Modified);
         s.Livery?.Validate();
         doc.Livery = s.Livery;
+        doc.Finishes = s.Finishes?.Checked();
+        if(s.Finishes?.Areas is {} areas)
+        {
+            foreach(var area in areas)
+            {
+                using var reservation=RasterMemoryBudget.Reserve((long)area.Mask.Width*area.Mask.Height,area.Mask.Width,area.Mask.Height);
+                area.Mask.Decode();
+            }
+        }
+        LinkedInks.Restore(doc,s.GlobalColors);
 #if ODL_INTEGRATION_007B
         doc.Links007B = s.Studio007B ?? [];
 #endif
@@ -502,9 +535,9 @@ internal static class OdlGraphMapper
         result.DocumentTransform = p.Transform; result.EditingLocks = p.EditingLocks; result.IsFlattened = p.Flattened;
         return result;
     }
-    private static LineShapeData CaptureStroke(StrokeStyle s) => new() { Width = s.Width, Cap = s.Cap, DashStyle = s.DashStyle,
+    internal static LineShapeData CaptureStroke(StrokeStyle s) => new() { Width = s.Width, Cap = s.Cap, DashStyle = s.DashStyle,
         DashPattern = s.DashPattern.ToArray(), DashOffset = s.DashOffset, StartMarker = s.StartMarker, EndMarker = s.EndMarker, MarkerSize = s.MarkerSize };
-    private static void ApplyStroke(LineShapeData d, StrokeStyle s)
+    internal static void ApplyStroke(LineShapeData d, StrokeStyle s)
     {
         s.Width = d.Width; s.Cap = d.Cap; s.DashStyle = d.DashStyle;
         OdlArchive.Require(d.DashPattern != null, "Motif de trait absent.");

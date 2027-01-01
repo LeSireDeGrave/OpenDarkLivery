@@ -33,19 +33,19 @@ public partial class MainWindow
                 throw new InvalidDataException(iRacingConflict);
             WorkshopCatalog.ValidateLmuPsd(vehicle, path);
             var info = NativeWorkshopPsd.Inspect(path, vehicle);
-            return (info, NativeWorkshopPsd.FindGuide(info.Index, path, vehicle),
+            return (info, info.Guide,
                 vehicle.Game == "lmu" ? FindTemplateCompanions(path, discovered, info.Index.Width, info.Index.Height) : []);
         });
         if (_workshopDraft != draft || draft.Step != 3) return;
 
         panel.Children.Clear();
-        var (index, preview) = info;
+        var (index, preview, _) = info;
         panel.Children.Add(WorkshopHeading(Path.GetFileName(path), 20));
         panel.Children.Add(WorkshopSecondary($"Véhicule associé · {vehicle.Label} ({vehicle.DisplayCategory})"));
         var groups = index.Layers.Count(layer => layer.GroupKind is 1 or 2);
         var masks = index.Layers.Count(layer => layer.Mask);
         panel.Children.Add(WorkshopSecondary($"{index.Width} × {index.Height} px · RVB 8 bits · "
-            + $"{index.Layers.Length} entrées · {groups} groupes · {masks} masques raster · "
+            + $"{index.Layers.Length} entrées · {groups} groupes · {masks} masques de pixels · "
             + (index.Icc != null ? "profil ICC converti en sRGB" : "RVB traité comme sRGB, sans profil ICC incorporé")));
         using var stream = new MemoryStream(preview, writable: false);
         var bitmap = new Bitmap(stream);
@@ -56,20 +56,20 @@ public partial class MainWindow
 
         var features = index.Layers.Where(layer => layer.GroupKind != 3).SelectMany(layer => layer.Features).Distinct().ToArray();
         var modes = index.Layers.Select(layer => layer.Blend).Where(mode => mode is not ("norm" or "pass")).Distinct().ToArray();
-        panel.Children.Add(WorkshopSecondary("L’aperçu montre un calque raster du PSD. Les calques retenus sont incorporés comme ressources UV séparées."
+        panel.Children.Add(WorkshopSecondary("L’aperçu montre un calque de peinture du PSD. Les calques retenus sont incorporés comme ressources UV séparées."
             + (features.Length == 0 && modes.Length == 0 ? "" : " Les effets et fusions Photoshop restent dans le PSD · "
                 + string.Join(", ", features.Concat(modes.Select(mode => "fusion " + mode))))));
         var layerList = new StackPanel { Spacing = 4 };
         foreach (var layer in index.Layers.Where(layer => layer.GroupKind != 3))
             layerList.Children.Add(WorkshopSecondary(layer.Name + (layer.GroupKind is 1 or 2 ? " · Groupe" : "")
-                + (layer.Mask ? " · Masque raster" : "") + (layer.Levels != null ? " · Niveaux RVB" : "")));
+                + (layer.Mask ? " · Masque de pixels" : "") + (layer.Levels != null ? " · Niveaux RVB" : "")));
         panel.Children.Add(new Expander { Header = "Inventaire des calques et groupes", Content = layerList });
 
         var guides = index.Layers.Where(PsdArtworkReader.HasPixels).ToArray();
         var guide = new ComboBox
         {
             ItemsSource = guides, SelectedItem = defaultGuide,
-            PlaceholderText = "Choisir le calque raster du guide UV",
+            PlaceholderText = "Choisir le calque de peinture du guide UV",
             ItemTemplate = new FuncDataTemplate<PsdTemplateLayer>((layer, _) => LiveryLabel(layer?.Name ?? ""))
         };
         panel.Children.Add(guide);
@@ -99,7 +99,7 @@ public partial class MainWindow
                     other.Selector.IsChecked = false;
             };
         }
-        var attach = WorkshopButton(draft.Derive ? "Associer le PSD au projet" : "Importer et ouvrir l’atelier", async () => await run(async () =>
+        var attach = WorkshopButton(draft.ResourcesOnly ? "Utiliser ces ressources" : draft.Derive ? "Associer le PSD au projet" : "Importer et ouvrir l’atelier", async () => await run(async () =>
         {
             if (guide.SelectedItem is not PsdTemplateLayer selected) return;
             var (data, confirmed) = await Task.Run(() =>

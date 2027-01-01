@@ -29,7 +29,9 @@ public sealed class StrokeStyle
     private double[] _dashPattern = Array.Empty<double>();
 
     public bool IsEnabled { get; set; } = true;
-    public VectorColor Color { get; set; } = VectorColor.Black;
+    internal InkKey? Key {get;set;}
+    private VectorColor _color=VectorColor.Black;
+    public VectorColor Color {get=>_color;set{_color=value;Key=null;}}
 
     public double Width { get => _width; set => _width = ValidateRange(value, MinWidth, MaxWidth, nameof(Width)); }
     public StrokeCap Cap { get; set; } = StrokeCap.Round;
@@ -68,7 +70,7 @@ public sealed class StrokeStyle
 
     public StrokeStyle Clone()
     {
-        var clone = new StrokeStyle { IsEnabled = IsEnabled, Color = Color, Width = Width, Cap = Cap, LineJoin = LineJoin, MiterLimit = MiterLimit, DashStyle = DashStyle,
+        var clone = new StrokeStyle { IsEnabled = IsEnabled, Color = Color, Key=Key, Width = Width, Cap = Cap, LineJoin = LineJoin, MiterLimit = MiterLimit, DashStyle = DashStyle,
             DashOffset = DashOffset, StartMarker = StartMarker, EndMarker = EndMarker, MarkerSize = MarkerSize };
         if (_dashPattern.Length > 0) clone.DashPattern = _dashPattern;
         return clone;

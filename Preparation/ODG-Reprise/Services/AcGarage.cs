@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 
 namespace OpenDarkLivery.Candidate.Services;
 
@@ -46,9 +47,26 @@ internal sealed class AcGarage
         tatuusfa1
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), Names);
 
-    private static AcGarage? current;
+    private static volatile AcGarage? current;
+    private static readonly object InventoryLock=new();
+    private static Task? inventory;
+    internal static Task PrepareAsync()
+    {
+        lock(InventoryLock)
+        {
+            if(current!=null)return Task.CompletedTask;
+            if(inventory==null || inventory.IsCompleted)
+                inventory=Task.Run(()=>
+                {
+                    var scanned=Scan();
+                    System.Threading.Interlocked.CompareExchange(ref current,scanned,null);
+                });
+            return inventory;
+        }
+    }
     internal static AcGarage Current => current ??= Scan();
     internal static void Refresh(string? root = null) => current = Scan(root);
+    internal static void UseInventory(AcGarage garage) => current = garage;
     internal string? Root { get; }
     internal CatalogSnapshot Catalog { get; }
     internal Dictionary<string, Car> Cars { get; } = new(Names);
@@ -56,10 +74,12 @@ internal sealed class AcGarage
     private static AcGarage Scan(string? root = null)
     {
         var steam = WorkshopCatalog.SteamInstallation("ac");
+        if (root == null && (Avalonia.Application.Current as App)?.FirstRun?.Roots?.GetValueOrDefault("ac") is { } saved
+            && WorkshopCatalog.IsInstallation("ac", saved)) root = saved;
         return new(root ?? steam?.Root, root == null || Names.Equals(root, steam?.Root) ? steam?.Build : null);
     }
 
-    internal AcGarage(string? root, string? build = null)
+    internal AcGarage(string? root, string? build = null, System.Threading.CancellationToken cancel = default)
     {
         Root = root;
         var entries = new List<(string Group, CatalogCar Car)>();
@@ -69,6 +89,7 @@ internal sealed class AcGarage
                 path => Key(Regex.Replace(Path.GetFileName(path), @"^(template |(ks|tp|bp|pp|rtr|rp|fp)_)", "", RegexOptions.IgnoreCase)));
             foreach (var dir in Dirs(Path.Combine(root, "content", "cars")))
             {
+                cancel.ThrowIfCancellationRequested();
                 try
                 {
                     if (!Installed(dir)) continue;
@@ -154,14 +175,19 @@ internal sealed class AcGarage
                 || Regex.IsMatch(Path.GetFileNameWithoutExtension(f), @"(?i)(^|[_ -])(uv|template|wireframe)($|[_ -])")))
             .Where(IsGuide).Distinct(Names).OrderByDescending(f => LikelyBody(Path.GetFileName(f))).ThenBy(f => f).ToArray();
     }
-    private static bool IsGuide(string path) => Path.GetExtension(path).ToLowerInvariant() is ".psd" or ".xcf" or ".png"
+    internal static bool IsGuide(string path) => Path.GetExtension(path).ToLowerInvariant() is ".psd" or ".xcf" or ".png"
         && !Regex.IsMatch(Path.GetFileNameWithoutExtension(path), @"(?i)(glass|banner|rims?|tyres?|wheels?|helmets?|gloves?|suit|crew|preview|_map$|_nm$)");
-    internal string[] Templates(string id, string? additional)
+    internal string[] Templates(string id, string? additional, bool includeLibrary = false)
     {
         if (!Cars.TryGetValue(id, out var car)) return [];
-        if (additional == null) return car.Guides;
-        return car.Guides.Concat(Files(Path.Combine(additional, car.Id)).Where(IsGuide))
-            .Concat(Files(additional).Where(f => IsGuide(f) && Names.Equals(Path.GetFileNameWithoutExtension(f), id)))
+        IEnumerable<string> guides = car.Guides;
+        if (additional != null)
+            guides = guides.Concat(Files(Path.Combine(additional, car.Id)).Where(IsGuide))
+                .Concat(Files(additional).Where(f => IsGuide(f) && Names.Equals(Path.GetFileNameWithoutExtension(f), id)));
+        if (includeLibrary)
+            guides = guides.Concat(UvLibrary.KnownPaths().Where(f => File.Exists(f) && IsGuide(f)
+                && (Names.Equals(Path.GetFileNameWithoutExtension(f), id) || Names.Equals(Path.GetFileName(Path.GetDirectoryName(f)), id))));
+        return guides
             .Distinct(Names).ToArray();
     }
     internal static bool LikelyBody(string name) =>

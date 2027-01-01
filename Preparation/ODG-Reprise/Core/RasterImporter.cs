@@ -11,8 +11,8 @@ namespace OpenDarkLivery.Candidate.Core;
 public sealed class RasterImporter : IImporter
 {
     public string FormatName => "Image";
-    public string[] SupportedExtensions => new[] { ".png", ".jpg", ".jpeg", ".bmp", ".webp" };
-    internal static bool Supports(DocumentFormat format) => format is DocumentFormat.Png or DocumentFormat.Jpeg or DocumentFormat.Bmp or DocumentFormat.WebP;
+    public string[] SupportedExtensions => new[] { ".png", ".jpg", ".jpeg", ".bmp", ".webp", ".dds" };
+    internal static bool Supports(DocumentFormat format) => format is DocumentFormat.Png or DocumentFormat.Jpeg or DocumentFormat.Bmp or DocumentFormat.WebP or DocumentFormat.Dds;
     public bool CanImport(string path) => File.Exists(path) && Supports(DocumentFormatDetector.Detect(path).Format);
     internal const string SizeError = "L’image dépasse la capacité du tampon natif de décodage. Aucune image n’a été ajoutée.";
     internal const string UnsupportedFormatError = "Ce format d'image n'est pas encore pris en charge.";
@@ -28,6 +28,10 @@ public sealed class RasterImporter : IImporter
         var sourceLength = stream.Length;
         var sourceWrite = File.GetLastWriteTimeUtc(filePath).Ticks;
         if (sourceLength > Array.MaxLength) throw new RasterImportException(SizeError, kind: RasterImportFailure.Limit);
+        Span<byte> signature=stackalloc byte[4];
+        var dds=stream.Read(signature)==4 && signature.SequenceEqual("DDS "u8);
+        stream.Position=0;
+        if (dds) return OpenDarkLivery.Candidate.Services.DdsTexture.Import(filePath,stream,token);
         var peak = checked(2 * sourceLength + RasterMemoryBudget.WorkspaceBytes);
         RasterMemoryBudget.Ensure(peak);
         int? headerWidth = null, headerHeight = null;
@@ -90,7 +94,7 @@ public sealed class RasterImporter : IImporter
                 : ImagePixels.FromRgba(width, height, rgba, dpi.X, dpi.Y, orientation);
             ImageLinkResolver.RecordDecoded(filePath,pixels,sourceLength,sourceWrite,format);
             var document = new Document { Title = Path.GetFileNameWithoutExtension(filePath), Author = "Import image" };
-            var image=new ImageShape(pixels,new(document.WidthMm/2,document.HeightMm/2));
+            var image=new ImageShape(pixels,new(document.WidthMm/2,document.HeightMm/2),name:Path.GetFileNameWithoutExtension(filePath));
             image.ReferencePath=Path.GetFullPath(filePath);image.SetEmbedded(pixels,Path.GetFileName(filePath),format);
             document.ActiveLayer.AddShape(image);
             InteractionPerformance.Mark("Raster.ImageShapeReady");

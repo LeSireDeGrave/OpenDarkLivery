@@ -27,7 +27,7 @@ public partial class MainWindow
         content.Children.Add(WorkshopHeading(Path.GetFileName(path), 20));
         content.Children.Add(WorkshopSecondary("Choisissez l’usage du document dans OpenDarkLivery."));
         content.Children.Add(WorkshopButton("Document graphique libre", () => dialog.Close("artwork"), true));
-        content.Children.Add(WorkshopButton("Template UV pour une voiture", () => dialog.Close("uv")));
+        content.Children.Add(WorkshopButton("Gabarit UV pour une voiture", () => dialog.Close("uv")));
         content.Children.Add(WorkshopButton("Annuler", () => dialog.Close()));
         dialog.Content = content;
         var usage = await dialog.ShowDialog<string?>(this);

@@ -1,5 +1,29 @@
 [
   {
+    "id": "porsche_991_gt3",
+    "catalogId": "porsche-911-gt3-cup-3-8",
+    "name": "Porsche 911 GT3 Cup 3.8",
+    "template": "AMS2_porsche991_gt3_cup1_template",
+    "officialPsdHash": "B646D3E74FB7228A96223AE80B0793A4BF5BCB911BD144B35BA00807D9505427",
+    "bodyWidth": 4096,
+    "bodyHeight": 4096,
+    "guideWidth": 4096,
+    "guideHeight": 6144,
+    "officialGuideScene": 2,
+    "package": "https://downloads.game-automobilista2.com/AMS2/templates/AMS2_porsche991_gt3_cup1_template.rar"
+  },
+  {
+    "id": "porsche_963_gtp",
+    "catalogId": "porsche-963",
+    "name": "Porsche 963",
+    "template": "AMS2_porsche_963_template",
+    "package": "https://downloads.game-automobilista2.com/AMS2/templates/AMS2_porsche_963_template.rar",
+    "officialPsdHash": "EC5F90B6DA5DA975F4DA9EC7910870B5E4F45DD5FF6DAC98E63C158CCDF80265",
+    "officialGuideScene": 2,
+    "guideWidth": 4096, "guideHeight": 6144,
+    "bodyWidth": 4096, "bodyHeight": 4096
+  },
+  {
     "id": "alpine_a424",
     "catalogId": "alpine-a424",
     "name": "Alpine A424",

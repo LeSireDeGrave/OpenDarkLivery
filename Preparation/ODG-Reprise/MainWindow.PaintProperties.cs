@@ -75,6 +75,31 @@ public partial class MainWindow
     {
         _paintColor = new CompactColorPickerControl();
         _paintColor.UseBodyPaintFields();
+        _paintColor.UseEditor(async () =>
+        {
+            var owner = _paintPropertiesDocument;
+            if (owner == null || !VectorColor.TryParse(_paintColor.ColorHex, out var initial)) return;
+            var layer = owner.Layers.FirstOrDefault(l => l.Id == owner.Livery?.Paint?.Layer);
+            var timer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(35) };
+            timer.Tick += (_, _) => { timer.Stop(); RefreshColorDraft(owner); };
+            void Preview(VectorColor color)
+            {
+                if (layer == null || owner != _paintPropertiesDocument) return;
+                _fillDraft = new(layer, null, color);
+                if (!timer.IsEnabled) timer.Start();
+            }
+            try
+            {
+                if (await ChooseColor("Couleur de base", initial, Preview, true) is {} selected &&
+                    owner == _paintPropertiesDocument && selected != initial)
+                    _paintColor.ColorHex = selected.ToHex();
+            }
+            finally
+            {
+                timer.Stop();
+                if (_fillDraft != null) { _fillDraft = null; RefreshColorDraft(owner); }
+            }
+        });
         _paintColor.SetCaption("Couleur de base");
         _paintColor.PropertyChanged += (_, change) =>
         {

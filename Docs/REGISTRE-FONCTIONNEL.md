@@ -1,8 +1,110 @@
-﻿# Registre fonctionnel OpenDarkLivery
+# Registre fonctionnel OpenDarkLivery
+
+## Showroom Premium — V1.0.3
+
+Le propriétaire a validé le showroom sur la candidate locale 1.0.2-showroom.1 issue de v1.0.2. La scène partage les géométries, les matériaux et la livrée active avec le Studio. La caméra est indépendante du plateau. Le mode bibliothèque ne crée pas de document. Les vues non calibrées restent des aperçus.
+
+Les contrôles locaux antérieurs couvrent la Ferrari 296 GT3 2025 d’Assetto Corsa 2014, les quatre décors, la caméra, le plein écran, la rotation dans les deux sens, la pause, l’enseigne affichée ou masquée, les captures PNG 4K et les vignettes. Le retour en 2D a conservé l’identité du document, sa révision et l’empreinte du composite. Aucune conclusion en jeu ni qualification générale du catalogue. [Manuel](MANUEL.md#showroom-premium) · [Notes](RELEASE-v1.0.3.md)
+
+## V1.0.2 stable · 28 décembre 2026
+
+Recettes FIX3, FIX4 et À propos avec CM-ACR validées par le propriétaire. Deux compilations successives sans erreur ni avertissement sur les deux lots. La seconde change uniquement la DLL applicative pour la rubrique, son logo officiel et dix traductions. Lien GitHub ouvert dans Brave. Installation PC Gaming confirmée, V1.0.1 de secours. [Qualification initiale](ODL-V1.0.2-AUTONOMIE-FINALE-001.md) conservée comme historique. La référence finale est l’EXE non signé de 72 905 945 octets, SHA-256 `76e44d3d1fe17a0ed282f5331454507c3a26866a1f50ce0e88badc9c8a54c2c5`. [Notes et limites](RELEASE-v1.0.2.md). Gel fonctionnel maintenu.
+
+## Candidate locale 1.0.2-rc.1 · première ouverture
+
+La Release Windows x64 installée a compilé avec zéro erreur et les six avertissements historiques du Studio 3D. Sur profil isolé, le contrôle du premier démarrage a révélé que le journal de diagnostic créait un dossier avant la reconnaissance du profil. La vérification a été déplacée en amont et le déclenchement automatique a été confirmé sur un nouveau profil vide.
+
+La détection a trouvé six installations Steam. L’assistant a compté 694 références de catalogue, 244 gabarits UV et aucun modèle personnel dans le profil témoin. La sélection, le refus d’un dossier iRacing invalide, la configuration sans simulateur, le redémarrage et la réouverture depuis Aide ont été contrôlés. Sur la copie d’un profil antérieur, les préférences, le favori UV témoin et le catalogue d’associations ont été conservés après accès à la bibliothèque 3D et au parcours de design libre.
+
+Les quatre captures locales correspondent au parcours de la deuxième compilation, à 96 PPP. Le correctif final concerne le moment de la détection du profil. Un changement de DPI envoyé à la seule fenêtre de qualification a également permis de vérifier la mise à l’échelle de ses commandes à 150 %.
+
+L’assistant facultatif utilise les préférences du profil, les manifestes Steam, les catalogues véhicules, les associations de l’atelier, la bibliothèque UV et les modèles personnels. Les choix de dossiers et de simulateurs se valident ensemble. Ignorer ou terminer la configuration met fin à l’ouverture automatique. Fermer la fenêtre sur un profil vierge permet de retrouver la configuration au prochain lancement normal. La commande reste disponible depuis l’accueil et l’aide. La recette utilisateur est en attente.
+
+## Stabilisation 1.0.1-rc.3 · 27 décembre 2026
+
+**Validation utilisateur.** La V1.0.0 Windows (finalisation001) reste la référence validée. La 1.0.1-rc.3 est installée et ouverte pour recette sur PC Gaming. La validation du propriétaire est en attente. Les résultats ci-dessous reprennent les lots de stabilisation 001 (rc.2) et 002 (rc.3). Un contrôle technique réussi vaut pour le scénario et la version indiqués.
+
+| Domaine et fonctions à préserver | Correction, dépendance sensible et contrôle minimal à reprendre si elle change | Niveau de preuve acquis |
+|---|---|---|
+| Bibliothèque de modèles · retrait, restauration et effacement | **A01** Contrôler la propriété physique du dossier et de ses ressources. Sur copies jetables, interrompre un lot par une jonction et vérifier la remise en place du premier dossier et l’intégrité de la cible. | Contrôle technique réussi en rc.2 |
+| Fiches et compatibilité par simulateur | **A02** Renommer après une modification d’association concurrente, puis relire le nom, le véhicule et la variante. **A04** Comparer les quatre états métier aux filtres et libellés, dont « Partiel ». | Contrôles techniques réussis en rc.2 |
+| Bibliothèque graphique et sauvegardes | **A03** Sauvegarde et restauration utilisent les mêmes limites. Restaurer une entrée à l’identique et comparer l’empreinte de la sauvegarde précédente après refus d’une nouvelle archive. | Contrôle technique réussi en rc.2 |
+| Import et incorporation des modèles personnels | **A05** Modifier un matériau compagnon et vérifier la nouvelle révision, la conservation de l’ancienne et la déduplication d’un GLB autonome. **A06** Relire un modèle incorporé depuis un sous-dossier autorisé et vérifier le refus d’une ressource extérieure à la lecture et à l’incorporation. | Contrôles techniques réussis en rc.2 |
+| Matériaux et outils de carrosserie | **A07** L’atlas, la sélection et la commande partagent la règle d’admissibilité. Confirmer une catégorie aérodynamique, vérifier qu’elle reste éditable et qu’un vitrage reste protégé. Conserver la catégorie historique « Ailerons ». | Contrôle technique réussi en rc.3 |
+| Images, textures et aperçus | **A08** Le décodage et le redimensionnement dépendent du budget mémoire 2D. Comparer les pixels d’une image non carrée avec alpha et vérifier un refus sur budget simulé. | Contrôle technique réussi en rc.3 sur TGA |
+| Composition 2D et export image | **A09** Conserver l’instantané, les codecs, la confirmation et le remplacement atomique. Comparer les octets d’un export témoin, la disponibilité du fil d’interface pendant l’écriture et la remontée d’une erreur de destination. | Contrôle technique réussi en rc.3 sur PNG, comparé à rc.2 |
+| Gabarits UV, index et favoris | **A10** Distinguer identité du chemin et empreinte du contenu. Relire l’index Windows et ses favoris, vérifier les alias sur volume insensible et deux fichiers réels différant uniquement par la casse sur volume sensible. | **Qualification partielle** en rc.3. Index et alias Windows contrôlés. Création du répertoire NTFS sensible refusée sur ce poste. Cas physique sensible et validations natives Linux/macOS ouverts. |
+| Îlots UV, sélection et projection | **A11** Comparer liste et bande de triangles équivalentes, puis une inversion réelle. Après actualisation du diagnostic d’un ancien atlas, vérifier les identifiants de faces et les fichiers de projection. | Contrôle technique réussi en rc.3 |
+| Persistance et rétrocompatibilité | **A12** Aligner la documentation sur le lecteur V1 à V12 et sur le choix du schéma selon le contenu, notamment remplissages V11 et certains effets ou masques V12. Relire ces conditions si le format évolue. | Vérification documentaire réussie en rc.3 |
+
+**Studio 3D.** L’extension officielle évolue à partir de l’existant. Le socle garde le document, son historique, la composition 2D et la persistance. Le raccourci rc.3 démarre avec `--no-desktop-extension` et conserve l’atelier de projection intégré. Avant toute extraction du rendu, vérifier qu’un ancien projet de projection peut être édité en 2D, sauvegardé et rouvert entre sessions en conservant ses pièces, canaux et recettes. Cette parité reste **non qualifiée**. La suppression de l’atelier intégré dépend aussi d’une parité fonctionnelle démontrée.
+
+**Fonction expérimentale.** L’aperçu d’un modèle personnel dont la correspondance avec le gabarit officiel reste à établir conserve ce statut. Le gabarit officiel associé fait référence pour la création et l’export. Une incompatibilité doit être visible et préserver le guide, les cartes techniques et la sortie. La vérification en jeu relève de chaque couple véhicule–simulateur.
+
+Pour les objets, calques, groupes, masques, effets et commandes d’historique, reprendre les témoins documentés d’édition, d’annulation et de réouverture selon la dépendance modifiée. Les rapports détaillent les autres contrôles minimaux par domaine. [Inventaire et dépendances de l’audit](ODL-V1-CODE-AUDIT-001.md#inventaire-à-préserver-dépendances-sensibles-et-contrôles-minimaux) · [Matrice de non-régression du Studio](ODL-STUDIO3D-EXTENSION-ARCHITECTURE-001.md#6-matrice-de-non-régression)
+
+## Référence consolidée du 26 décembre 2026
+
+La référence validée est finalisation001. Les [notes de version](RELEASE-v1.0.0.md) complètent le [bilan de finalisation](ODL-V1-FINALISATION-001.md) ; les sections ci-dessous restent les preuves historiques de leurs lots. L'édition directe sur carrosserie 3D est reportée. Les six profils actifs ne constituent pas une qualification exhaustive en jeu.
+
+## local016 - 20 décembre 2026
+
+Assistant historique restauré pour les six profils actifs, vérifications et assistance communes. Installation LMU transactionnelle avec sauvegarde externe et remplacement EVO explicite, restauration contrôlée. Quatre contrôles techniques ciblés réussis. Recette réelle en jeu ouverte. [Suivi](ODL-V1-INSTALL-UX-CORRECTION-001.md).
+
+## local015 - 20 décembre 2026
+
+Liaisons de transformation intercalques, persistance et historique contrôlés. Installation AMS2 et LMU par le récapitulatif commun, avec preuves de gabarit et commandes de correction ; essais réels en jeu ouverts. Quatre contrôles ciblés réussis. [Suivi](ODL-V1-UX-IMPROVEMENTS-003.md).
+
+## local014 - 20 décembre 2026
+
+Réorganisation native du panneau Calques, transfert des objets et groupes et persistance de la composition. Tests ciblés A, B et C réussis. Vérification ergonomique à la souris et rendu réel Studio en attente de recette utilisateur. [Suivi](ODL-V1-LAYERS-UX-002.md).
+
+## local013 — 20 décembre 2026
+
+Composition des calques et groupes, masques liés et dissociés et égalité avec le PNG contrôlées sur trois scénarios techniques. Export LMU direct contrôlé précédemment en dossier isolé. Candidate installée, recette graphique et validation dans le jeu ouvertes. [Suivi](ODL-V1-LAYERS-BLEND-001.md).
+
+## local012 — 20 décembre 2026
+
+Associations indépendantes et persistantes avec récupération des profils du catalogue. Un DDS AC relu, une variante UV refusée. Export simultané non démontré. [Contrôles](ODL-V1-VEHICLE-IMPORT-002A.md).
+
+## local011 — 20 décembre 2026
+
+Import et export génériques en recette ciblée. Contours, surbrillance croisée, masques, textures rectangulaires, DDS et GLB à deux matériaux contrôlés. Sorties multijeux sous conditions, sans validation en jeu. [Détails](ODL-V1-VEHICLE-IMPORT-002.md).
+
+## Candidate local010 du 20 décembre 2026
+
+| Fonction | Preuve disponible | Limite |
+| --- | --- | --- |
+| Import et bibliothèque | Trois GLB en lot, deux véhicules réouverts, observation sans UV | OBJ simple et glTF externe contrôlés sur données synthétiques |
+| Décoration | Guides et synchronisation sur deux matériaux de deux modèles différents | Pas de verdict général sur les îlots, superpositions ou proportions |
+| Associations | Deux profils enregistrés, variante distincte, retour libre | Une déclaration utilisateur reste distincte d’une preuve en jeu |
+| Export | PNG et GLB du matériau actif produits sur les deux véhicules | DDS personnel, cumul multimatériau, sorties multijeux et rendu en jeu à qualifier |
+
+Voir le [bilan détaillé](ODL-V1-VEHICLE-IMPORT-001.md). Le parc de 777 dossiers a été conservé. Un profil existant a fait l’objet d’un contrôle ciblé.
+
+## Candidate local009 du 20 décembre 2026
+
+L’écriture sélectionne le schéma selon les données du projet. Les essais de [local009](ODL-PARAMETRIC-PATTERNS-001.md) ont couvert les cas suivants.
+
+| Schéma | Fonction | Contrôle |
+| --- | --- | --- |
+| V6 | Groupes et participation à l’export | Ouverture d’un témoin |
+| V7 | DDS | Ouverture d’un témoin |
+| V8 | Finitions | Ouverture d’un témoin |
+| V9 | Couleurs liées | Ouverture d’un témoin |
+| V10 | Motifs et distributions étendues | Enregistrement et relecture d’un chemin avec clone et d’un remplissage |
+
+Conserver une copie avant édition pour revenir à une ancienne version du logiciel. Un ancien lecteur peut refuser un schéma plus récent.
+
+Les contrôles ciblés des motifs ont couvert quatre modes et 23 motifs. Le parcours Studio sur une Corvette C7 Stingray du profil Assetto Corsa 2014 a contrôlé la synchronisation et la relecture DDS. Aucun verdict en jeu pour ce lot, y compris pour ce véhicule. Les autres profils (LMU, AMS2, Rally, EVO et PMR) restent à qualifier pour ces nouveautés. L’aperçu échantillonné reste approximatif, le Studio se met à jour à la validation et la grille se recalcule sur demande.
+
+## Historique des candidates
 
 La candidate `1.0.0-consolidation2d001` réunit la sauvegarde V6, les matériaux de vitrage ACR et les trois évolutions d’atelier sur le checkpoint des clones `8f34347f`. La recette a observé le passage physique entre 120 et 96 DPI, puis la restauration des deux écrans à 96 DPI. [Bilan de consolidation](ODL-2D-CONSOLIDATION-001.md).
 
-**V1 — Création et installation des livrées 2D : PRIORITÉ ABSOLUE.**
+**LMU · Porsche 911 RSR-19.** L’Édition 02 associe un rendu de carrosserie V6 à une carte de matériaux installée séparément. Après Reload, le propriétaire confirme la disparition des empreintes et le raccord des custodes. La candidate Heritage Endurance retire les six portraits et place les millésimes sur des bandes bordeaux en flanc. Les sources et le profil UV qualifié sont conservés. [Mesures, fichiers et état du lanceur](../Qualification/Porsche-LMU-Cartographie-001/Audit-materiaux.md).
+
+**V1 - Création et installation des livrées 2D : PRIORITÉ ABSOLUE.**
 
 **Studio 3D et AutoMesh suspendus.** Les résultats 3D ci-dessous décrivent les travaux antérieurs.
 
@@ -25,6 +127,19 @@ La fenêtre propose la liste permanente des pilotes, le maître en tête, des fi
 Sur la candidate 2D locale, les variantes héritent du maître avec des écarts par objet et propriété, des calques personnels, une réinitialisation et une dissociation annulable. Trois pilotes ont été relus en V6. La sélection, l’interruption et la reprise ont été exercées dans le dialogue de série. Les six profils ont produit 18 sorties contrôlées. Les 568 tests généraux et les 42 contrôles graphiques Q1 passent.
 
 Les preuves d’installation et de restauration portent sur des destinations isolées. La sélection et le rendu réels dans les jeux restent soumis au contrôle en jeu. La Release canonique conserve le comportement de Q1. Studio 3D et AutoMesh restent suspendus.
+
+## Q1 - Qualification graphique du 15 décembre 2026
+
+[Rapport interactif et 12 captures](ODL-V1-FUNCTIONAL-AUDIT-001.html) · [Matrice des 67 scénarios](ODL-V1-GRAPHIC-QUALIFICATION-001.csv) · [Corpus et méthode](../Qualification/V1-2D/GraphicQ1/README.md)
+
+Sur la Release optimisée du checkpoint `8f34347`, 52 entrées sont opérationnelles pour les témoins décrits, dont 21 nouvellement qualifiées. Six restent incomplètes, deux non qualifiées, cinq absentes et deux hors V1.
+
+- Les 567 scénarios de référence ont réussi, dont 41 avec données contrôlées séparément. Le contrôle supplémentaire de redessin des clones et les 42 contrôles graphiques Q1 ont réussi.
+- Les trois projets V6 conservent leurs objets et donnent zéro différence RGBA sur 50 331 648 positions après réouverture. TGA et PNG conformes. Après encodage DDS BC3, trois pixels alpha diffèrent de 1 sur 255. Les écarts RVB sont détaillés dans le rapport.
+- Q1-08 reste à vérifier avec un stylet physique. Q1-51 reste à exercer sur une série complète. Q1-56 identifie un import CDR déclaré mais indisponible faute de convertisseur installé.
+- Q1-16, 40, 45, 57 et 58 restent limités aux modes de fusion, ressources, transferts UV et formats décrits. Les opérations externes et propositions de correction figurent dans la matrice.
+
+## Périmètre du registre
 
 Périmètre actif du 15 décembre 2026. La V1 privilégie la création sans modèle 3D, l'export natif et le transfert réversible. [Feuille de route](FEUILLE-DE-ROUTE.md)
 

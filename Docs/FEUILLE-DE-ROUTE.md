@@ -1,5 +1,26 @@
 ﻿# Feuille de route OpenDarkLivery
 
+## 20 décembre 2026 — local012
+
+Valider la commande Configurer en utilisation réelle. Démontrer la sortie vers deux jeux lorsque deux profils indépendants disposeront de références UV concordantes. Conserver une qualification séparée dans chaque simulateur. [Bilan](ODL-V1-VEHICLE-IMPORT-002A.md).
+
+## 20 décembre 2026 — local011 installée
+
+Reste à valider le parcours manuel des îlots, les grandes textures, les variantes complexes et les exports personnels mono puis multijeux sur profils réels. Qualification en simulateur distincte. [Bilan](ODL-V1-VEHICLE-IMPORT-002.md).
+
+## 20 décembre 2026 — Checkpoint local010
+
+[Import de véhicules](ODL-V1-VEHICLE-IMPORT-001.md) installé pour recette. Avant validation V1, compléter la sélection par îlot et la détection des recouvrements, préserver les proportions rectangulaires et traiter les formats complexes. Qualifier les DDS personnels, le GLB combinant plusieurs matériaux modifiés et les exports simultanés. Vérifier ensuite les résultats dans les jeux accessibles par profil et couple véhicule–atlas. iRacing reste suspendu.
+
+## 20 décembre 2026 — Checkpoint local009
+
+La [candidate local009](ODL-PARAMETRIC-PATTERNS-001.md) attend la recette utilisateur. Conserver rc.1 en production.
+Avant la V1, vérifier les gestes et la disposition à plusieurs échelles d’affichage, compléter les aperçus et les exceptions locales des motifs, puis contrôler la synchronisation 3D et les exports sur les couples véhicule–atlas éligibles. Au jalon final, consolider les résultats des six profils et distinguer les essais en jeu des relectures de fichiers. Voir les [règles de qualification](../AGENTS.md).
+
+## Jalons antérieurs
+
+**20 décembre 2026 · Matériaux et finitions en recette.** La [candidate Windows x64 rc.2.local006](ODL-MATERIALS-004.md) reprend [local005 validée](ODL-V1-STABILISATION-GLOBALE-003.md). Utiliser **OpenDarkLivery - Recette** sur le Bureau. La Release rc.1 et son raccourci restent en place.
+
 **Release 2D consolidée.** [Bilan de consolidation](ODL-2D-CONSOLIDATION-001.md).
 
 **V1 — Création et installation des livrées 2D : PRIORITÉ ABSOLUE.**
@@ -7,6 +28,8 @@
 **Studio 3D et AutoMesh suspendus.**
 
 ## Parcours V1
+
+**Porsche RSR-19.** Recueillir les vues de profil et de trois-quarts de la candidate Heritage Endurance en finition satinée. Le propriétaire a validé les matériaux de l’Édition 02 en showroom. Suivre séparément le chemin périmé du relais d’ouverture des documents ODL. [Dossier de qualification](../Qualification/Porsche-LMU-Cartographie-001/Audit-materiaux.md).
 
 ### Q2C · 18 validations visuelles en attente sur 18
 
@@ -25,6 +48,29 @@ La candidate 2D regroupe les fonctions de la maquette approuvée et l’édition
 [Résultats, captures et procédure de verdict](ODL-V1-MULTIDRIVER-DELIVERY-001.md)
 
 Architecture et disposition approuvées. Le modèle existant et la fenêtre Variantes d’équipe ont été étendus sur la candidate 2D. La recette couvre trois pilotes, les six profils, la série de 1 à 32 pilotes et les transactions en environnement isolé. Le verdict en jeu reste à consigner séparément pour chaque simulateur avant de statuer sur la promotion. La Release canonique reste inchangée. Aucun démarrage de S1, U1, P1 ou P2.
+
+### ODL-V1-GRAPHIC-QUALIFICATION-001 — Q1 exécuté le 15 décembre 2026
+
+[Rapport interactif et captures](ODL-V1-FUNCTIONAL-AUDIT-001.html) · [Matrice Q1](ODL-V1-GRAPHIC-QUALIFICATION-001.csv) · [Corpus et preuves](../Qualification/V1-2D/GraphicQ1/README.md)
+
+Trois livrées de 4 096 × 4 096 px relues à l’identique en V6. La qualification ajoute 21 entrées opérationnelles. La pression matérielle et la série multipilote restent à vérifier. L’import CDR est bloqué sur cette installation. Aucun changement de code produit ou de charte UX.
+
+### ODL-V1-FUNCTIONAL-AUDIT-001 — Arbitrages après Q1
+
+67 entrées, 17 domaines et 9 cas d’usage. **Aucun lot suivant lancé.** S1 et U1 restent prioritaires pour les compositions complexes. P1 et P2 concernent la fidélité des effets et la réutilisation entre projets. Toute suite attend l’arbitrage du propriétaire.
+
+| Priorité proposée | Lot | Décision à prendre | Dépendance et recette proposée |
+|---|---|---|---|
+| Indispensable | Q2 | Candidate réalisée, verdict visuel attendu | Voir le rapport Q2 pour la sélection et le rendu en jeu par véhicule |
+| Indispensable | S1 | Étendre le remplacement collectif aux logos vectoriels | Après Q1 et contrôle du PNG, 128 occurrences, verrous et corrections locales préservés |
+| Indispensable | U1 | Contrôler les raccords entre bords UV en 2D | Après Q1, paires confirmées sur trois gabarits, décalage maximal proposé de 1 px à 4 096 px |
+| Premium | P1 | Prioriser masques, fusion et déformations selon les écarts observés | Après Q1, comparer les composites PSD et XCF aux témoins |
+| Premium | P2 | Évaluer la réutilisation entre projets et les gestes répétitifs | Après Q1 et S1, deux projets, dix logos et parcours clavier en fenêtre étroite |
+| Facultative | F1 | Arbitrer séparément CDR, empreintes de brosse et filets de dégradé | Selon les besoins et les composants livrables, vérifier sur installation vierge |
+
+Conserver la charte UX validée, les six profils actifs et la suspension de Studio 3D et AutoMesh.
+
+### Jalons validés
 
 **ODL-V1-STABILISATION-001 — Clôturé le 14 décembre 2026.** Les 20 écarts de la baseline sont résolus. La Release 2D `1.0.0-stabilisation001` a réussi les 567 scénarios applicables, dont les 41 recettes conditionnelles avec données. Les 102 empreintes sont identiques entre reconstruction, banc et installation. [Rapport](ODL-V1-STABILISATION-001.md) · [Matrice](ODL-V1-STABILISATION-001-matrice.csv)
 

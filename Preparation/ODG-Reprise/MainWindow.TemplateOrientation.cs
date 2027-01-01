@@ -17,6 +17,7 @@ public partial class MainWindow
     private void RestoreTemplateOrientation(Document? document)
     {
         var key = TemplateOrientationKey(document);
+        CanvasViewport.ViewportState.UsePageDisplayOrigin=key!=null;
         if (key == _orientationTemplateKey) return;
         _orientationTemplateKey = key;
         CanvasViewport.SetTemplateOrientationControls(key == null ? null : _templateOrientationButtons ??= CreateTemplateOrientationButtons());

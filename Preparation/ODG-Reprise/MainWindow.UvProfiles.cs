@@ -336,6 +336,26 @@ public partial class MainWindow
             RecallUvEntry(document, project, profile, entry);
             status.Text = "Sélection rappelée.";
         }));
+        var manage=LiveryRow(WorkshopButton("Renommer",()=>Run((_,_,profile)=>
+        {
+            if(entries.SelectedItem is not UvProfileEntry {Role:UvEntryRole.Selection} item)return;
+            var next=name.Text?.Trim();
+            if(string.IsNullOrEmpty(next)||profile.Entries.Any(e=>e.Id!=item.Id&&string.Equals(e.Name,next,StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException("Choisissez un nom unique.");
+            PersistUvProfile(profile with {Entries=profile.Entries.Select(e=>e.Id==item.Id?e with {Name=next}:e).ToArray()});
+            RefreshEntries();
+        })),WorkshopButton("Supprimer",()=>Run((_,_,profile)=>
+        {
+            if(entries.SelectedItem is not UvProfileEntry {Role:UvEntryRole.Selection} item)return;
+            PersistUvProfile(profile with {Entries=profile.Entries.Where(e=>e.Id!=item.Id).ToArray()});
+            RefreshEntries();
+        })));
+        var combine=LiveryRow(new[]{"Ajouter","Soustraire","Intersection"}.Select((label,index)=>
+            WorkshopButton(label,()=>Run((_,_,profile)=>
+            {
+                if(entries.SelectedItem is UvProfileEntry item && _pixelSelection is {} current)
+                    SetPixelSelection(current.Combine(ExpandUvEntry(profile,item),(PixelSelectionOperation)(index+1)));
+            }))).ToArray());
         var pair = WorkshopButton("Associer les deux repères", () => Run((_, _, profile) =>
         {
             if (entries.SelectedItem is not UvProfileEntry first || partner.SelectedItem is not UvProfileEntry second) return;
@@ -361,7 +381,7 @@ public partial class MainWindow
         var content = new StackPanel { Width = 370, Spacing = 6, Children =
         {
             WorkshopHeading("Profil UV du véhicule", 15),
-            entries, details, recall, name, role, save, partner, pair,
+            entries, details, recall, combine, name, role, save, manage, partner, pair,
             LiveryRow(WorkshopButton("Importer et remplacer…", () => _ = TransferUvProfile(false, status, RefreshEntries)),
                 WorkshopButton("Exporter…", () => _ = TransferUvProfile(true, status, RefreshEntries))),
             status

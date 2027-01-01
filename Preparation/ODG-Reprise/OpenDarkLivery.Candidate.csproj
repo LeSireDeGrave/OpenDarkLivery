@@ -2,10 +2,14 @@
   <Import Project="OpenDarkLivery.Desktop.props" />
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>1.0.0-stabilisation001</Version>
+    <Version>1.0.2</Version>
+    <ApplicationIcon>../../LocalData/OpenDarkLivery.ico</ApplicationIcon>
     <!-- UTC de référence du checkpoint, indépendant de l'horloge de compilation. -->
     <OdlReferenceUtc Condition="'$(OdlReferenceUtc)' == ''">2026-12-14T22:07:25Z</OdlReferenceUtc>
     <AssemblyName>OpenDarkLivery.Candidate</AssemblyName>
+    <Product>OpenDarkLivery</Product>
+    <Company>Le Sire de Grave</Company>
+    <Description>Création et préparation de livrées automobiles</Description>
     <OdlMeshoptDirectory>$(MSBuildProjectDirectory)/Native/Meshoptimizer</OdlMeshoptDirectory>
     <OdlMeshoptBinary>$(BaseIntermediateOutputPath)native/$(Configuration)/OdlMeshNative.dll</OdlMeshoptBinary>
   </PropertyGroup>
@@ -15,6 +19,9 @@
     <AssemblyMetadata Include="OdlTarget" Value="2D" />
     <Compile Include="*.cs;Core/**/*.cs;Services/**/*.cs;Views/**/*.cs;ViewModels/**/*.cs;Viewport/**/*.cs"
              Exclude="MainWindow.StainedGlassDemo.cs;TestVisibility.cs" />
+    <EmbeddedResource Include="Resources/cm-acr.ico" LogicalName="ODL.CmAcr.ico" />
+    <EmbeddedResource Include="../../LocalData/OpenDarkLivery.ico" LogicalName="ODL.Application.ico" />
+    <Content Include="DirectXTex/texconv.exe;DirectXTex/DirectXTex-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Notices/**/*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(OdlMeshoptDirectory)/LICENSE.md" Link="Notices/meshoptimizer-LICENSE.md"

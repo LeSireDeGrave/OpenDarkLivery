@@ -202,6 +202,12 @@ internal sealed class VectorTextControl : Control
             return count == 0 ? null : _formatted.BuildHighlightGeometry(new Avalonia.Point(_padding, _padding), start, count);
         }
     }
+    internal int EditingIndexAt(Avalonia.Point local)
+    {
+        using var layout=CreateEditingLayout();
+        return layout.HitTestPoint(new(local.X-_padding,local.Y-_padding-TextSpacingLayout.BaselineOffset(_text))).TextPosition;
+    }
+
     internal Rect EditingCaretBounds
     {
         get
@@ -353,7 +359,7 @@ internal sealed class VectorTextControl : Control
         _decorationSegments = Array.Empty<TextDecorationSegment>();
         var bounds = _pathLayout.VisualBounds;
         text.PathVisualState = new(new ShapeBounds(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom),
-            _pathLayout.Anchor.Position, _pathLayout.Anchor.Tangent, _pathLayout.DistanceToInk, _pathLayout.Overflows);
+            _pathLayout.Anchor.Position, _pathLayout.Anchor.Tangent, _pathLayout.DistanceToInk, _pathLayout.Overflows, _pathLayout.AdvanceMm);
     }
 
     private IReadOnlyList<TextDecorationSegment> BuildDecorationSegments(Typeface typeface, double fontSize, Avalonia.Point origin)

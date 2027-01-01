@@ -25,6 +25,19 @@ public partial class MainWindow
     private bool CanPlaceRepeatCentre => SelectedDynamicArray is { Parameters.Mode: DynamicRepeatMode.Circular } a && !IsEffectivelyLocked(a);
     private bool RepeatCentrePress(Avalonia.Input.PointerPressedEventArgs e)
     {
+        if(!_point9&&SelectedDynamicArray is {Parameters.Layout.Mode:"Ligne"} line&&
+           !IsEffectivelyLocked(line)&&e.GetCurrentPoint(CanvasViewport.InteractionSurface).Properties.IsLeftButtonPressed){
+            var b=line.SourceBounds;var layout=line.Parameters.Layout;
+            var step=DocumentAffine.Rotation(layout.Angle).Apply(new Core.Point(layout.Step,0));
+            var handle=AffineGeometry.ToWorld(line,new(b.CenterX+step.X,b.CenterY+step.Y));
+            var world=GetWorldPointerPosition(e);
+            if(double.Hypot(world.X-handle.X,world.Y-handle.Y)*CanvasViewport.ViewportState.EffectivePixelsPerMillimeter<10){
+                _drag9=line;_prior9=line.Parameters;e.Pointer.Capture(CanvasViewport.InteractionSurface);e.Handled=true;return true;
+            }
+        }
+        if(_point9&&e.GetCurrentPoint(CanvasViewport.InteractionSurface).Properties.IsLeftButtonPressed){
+            var where=GetWorldPointerPosition(e);Run9(()=>Pick9(new(where.X,where.Y)));e.Handled=true;return true;
+        }
         if(_repeatCentrePlacement is not { } repeat)return false;
         if(!e.GetCurrentPoint(CanvasViewport.InteractionSurface).Properties.IsLeftButtonPressed)return false;
         _repeatCentrePlacement=null;
@@ -82,8 +95,8 @@ public partial class MainWindow
         UiCommands.Register("array.centreSource",centre,WindowUx.Text("DynamicArray.CentreSource"),WindowUx.Text("DynamicArray.Title"));
         UiCommands.Register("array.adjustRadius",adjust,WindowUx.Text("DynamicArray.AdjustRadius"),WindowUx.Text("DynamicArray.Title"));
         _arrayPanel = new DynamicArrayPanelControl(ChangeDynamicArrayParameters, create, independent,place,centre,adjust);
-        DockShell.AddPanel("array", WindowUx.Text("DynamicArray.Title"), _arrayPanel);
-        DockShell.LocalizePanelTitle("array", "DynamicArray.Title", "DynamicArray.Title");
+        DockShell.AddPanel("array",PatternTitle,BuildPatterns());
+
         App.LanguageChanged += RefreshDynamicArrayLanguage;
         Closed += (_, _) => App.LanguageChanged -= RefreshDynamicArrayLanguage;
         _selectionService.SelectionChanged += RefreshDynamicArraySelection;
@@ -92,12 +105,14 @@ public partial class MainWindow
     }
     private void RefreshDynamicArrayLanguage()
     {
-        DockShell.LocalizePanelTitle("array", "DynamicArray.Title", "DynamicArray.Title"); UpdatePanelMenu();
+         UpdatePanelMenu();
         RefreshRepeatWarnings();
     }
     private void RefreshDynamicArraySelection()
     {
+        _point9=false;
         _arrayPanel?.SetArray(SelectedDynamicArray);
+        LoadPatternSelection();
         _repeatCentrePlacement=null;_arrayPanel?.SetPlacementPending(false);RefreshRepeatWarnings();
         (UiCommands.FindCommand("array.create") as UiCommand)?.RaiseCanExecuteChanged();
         (UiCommands.FindCommand("array.independent") as UiCommand)?.RaiseCanExecuteChanged();
@@ -195,7 +210,7 @@ public partial class MainWindow
             () => { DocumentHierarchyLocator.Find(_viewModel.Document, array)?.RemoveAtIndex(); for (var i = 0; i < objects.Length; i++) location.Insert(location.Index + i, objects[i]); SelectHistoryShapes(objects); }));
         RedrawShapes(); UpdateSelectionUI();
     }
-    private Control? CreateDynamicArrayControl(DynamicArrayShape array, Func<ITextShape, ITextShape>? renderText)
+    private Control? CreateDynamicArrayControl(DynamicArrayShape array, Func<IShape, IShape>? renderText)
     {
         if (array.Children.Count != 1) return null;
         DynamicArrayPolicy.Require(array.Source, array.Parameters);
@@ -219,6 +234,7 @@ public partial class MainWindow
             new Size(bounds.Width + 2 * padding, bounds.Height + 2 * padding), origin, _groupEditPath.Contains(array)) { Tag = array };
         Canvas.SetLeft(control, origin.X); Canvas.SetTop(control, origin.Y);
         control.SetSources(sources);
+        control.Recipe=array.Parameters;
         if (renderText == null && _inlineEditedText is IShape edited && _inlineTextEditor != null && GroupHierarchy.Contains(array, edited))
         {
             var source = sources.FirstOrDefault(c => ReferenceEquals(c.Tag, edited));

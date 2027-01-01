@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.IO;
+using System.Linq;
+using OpenDarkLivery.Candidate.Core;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -17,6 +20,7 @@ public partial class MainWindow
     // All colours follow the active ODL palette, including changes while the guide is open.
     private sealed class Ams2Page
     {
+        private readonly MainWindow owner;
         internal readonly Window Dialog;
         internal readonly StackPanel Content = new() { Spacing = 10 };
         internal readonly TextBlock Notice = LiveryLabel("");
@@ -40,6 +44,7 @@ public partial class MainWindow
 
         internal Ams2Page(MainWindow owner, string vehicle, string game = "Automobilista 2", string prefix = "Ams2")
         {
+            this.owner = owner;
             Dialog = LiveryDialog("Installer ma livrée", out body);
             var screen = owner.Screens.ScreenFromWindow(owner);
             Dialog.MinWidth = 510;
@@ -153,8 +158,98 @@ public partial class MainWindow
             }
         }
 
+        private TextBox? nameField;
+        private LiveryVariant? namedVariant;
+
+        // A committed transfer must never become an install action again because
+        // a local journal, thumbnail or document metadata update failed.
+        internal async System.Threading.Tasks.Task CompleteInstallation(string destination,
+            Func<System.Threading.Tasks.Task> finish)
+        {
+            var field = nameField;
+            var variant = namedVariant;
+            Step(2);
+            nameField = field;
+            namedVariant = variant;
+            Next.IsVisible = Back.IsVisible = false;
+            Close.Content = "Terminer";
+            Content.Children.Clear();
+            Content.Children.Add(Line("ok", WorkshopHeading("Fichiers installés", 18)));
+            Content.Children.Add(owner.DeliveryDestination(destination));
+            Scroll.Offset = default;
+            try { await finish(); }
+            catch (Exception error)
+            {
+                Step(2);
+                Next.IsVisible = Back.IsVisible = false;
+                Content.Children.Clear();
+                Content.Children.Add(Line("ok", WorkshopHeading("Fichiers installés", 18)));
+                Content.Children.Add(owner.DeliveryDestination(destination));
+                Content.Children.Add(Link("Options et sauvegardes…", "Ouvrir les options de l’installation existante.",
+                    () => { if (Manual != null) Manual(); else Dialog.Close(true); }));
+                Notice.Text = "Les fichiers sont installés. La finalisation locale nécessite une vérification : " + error.Message;
+            }
+            Fit();
+        }
+
+        internal static string RememberInstallation(Action update)
+        {
+            try { update(); return ""; }
+            catch (Exception error)
+            { return "\nFichiers installés ; mémorisation locale incomplète : " + error.Message; }
+        }
+
+        internal TextBox? EditName(Document? document, LiveryVariant? variant, string? initial = null)
+        {
+            if (document == null) return null;
+            namedVariant = variant;
+            nameField = new TextBox { Name = "InstallLiveryName", MaxLength = 80,
+                Text = initial ?? variant?.LiveryName ?? document.LiveryName };
+            AutomationProperties.SetName(nameField, "Nom de la livrée");
+            Content.Children.Add(new StackPanel { Spacing = 4,
+                Children = { LiveryLabel("Nom de la livrée"), nameField } });
+            return nameField;
+        }
+
+        internal string ReadName()
+        {
+            var name = nameField?.Text?.Trim() ?? "";
+            if (nameField != null && (name.Length is 0 or > 80 || name.Any(char.IsControl)))
+            {
+                nameField.Focus();
+                throw new IOException("Saisissez un nom de livrée de 1 à 80 caractères.");
+            }
+            return name;
+        }
+
+        internal void RememberName(MainWindow owner, Document? document, string name)
+        {
+            if (document == null || nameField == null) return;
+            var target = document == owner._deliveryCopy ? owner._deliveryOwner : document;
+            if (target?.Livery is not { } p) return;
+            if (namedVariant is { } v)
+            {
+                var index = Array.FindIndex(p.Variants, candidate => v.VariantId is { } id
+                    ? candidate.VariantId == id : candidate.Name == v.Name);
+                if (index < 0 || p.Variants[index].LiveryName == name) return;
+                var variants = p.Variants.ToArray();
+                variants[index] = variants[index] with { DisplayName = name };
+                p = p with { Variants = variants };
+            }
+            else
+            {
+                if (target.LiveryName == name && p.Identity != null) return;
+                var identity = p.Identity ?? new LiveryIdentity(1,name,"","","","","",null);
+                p = p with { Identity = identity with { Name = name } };
+            }
+            UpdateLiveryMetadata(target,p,"Nom de la livrée");
+        }
+
         internal void Step(int current)
         {
+            Next.IsVisible = true;
+            nameField = null;
+            namedVariant = null;
             Details(null);
             steps.Children.Clear();
             foreach (var title in new[] { "1. Choisir", "2. Installer", "3. Visualiser" })

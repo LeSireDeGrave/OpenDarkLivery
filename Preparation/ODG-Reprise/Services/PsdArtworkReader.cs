@@ -93,12 +93,12 @@ internal static class PsdArtworkReader
                 LayeredArtwork.ApplyMask(rgba, source.Width, source.Height, plane, mask.Width, mask.Height,
                     (long)mask.Left - (relative ? 0 : source.Left), (long)mask.Top - (relative ? 0 : source.Top),
                     mask.Outside, (mask.Flags & 4) != 0);
-                note?.Invoke("masque raster intégré à la transparence.");
+                note?.Invoke("masque de pixels intégré à la transparence.");
             }
-            else note?.Invoke("masque raster désactivé, non importé.");
+            else note?.Invoke("masque de pixels désactivé, non importé.");
             if ((mask.Flags & 16) != 0) note?.Invoke("densité et contour progressif du masque non transposés.");
         }
-        else if (source.Mask) note?.Invoke("masque sans canal raster non transposé.");
+        else if (source.Mask) note?.Invoke("masque sans canal de pixels non transposé.");
         if (source.Channels.Any(c => c.Id == -3)) note?.Invoke("masque utilisateur secondaire non transposé.");
         return LayeredArtwork.Pixels(source.Width, source.Height, rgba, icc, compact);
     }

@@ -38,8 +38,8 @@ public partial class MainWindow
         var guide = new ComboBox
         {
             ItemsSource = candidates,
-            SelectedItem = candidates.FirstOrDefault(XcfWorkshopTemplate.IsGuide),
-            PlaceholderText = "Choisir le calque raster du guide UV",
+            SelectedItem = XcfWorkshopTemplate.FindGuide(source),
+            PlaceholderText = "Choisir le calque de peinture du guide UV",
             ItemTemplate = new FuncDataTemplate<ArtworkLayer>((layer, _) => LiveryLabel(layer?.Name ?? ""))
         };
         panel.Children.Add(guide);
@@ -54,7 +54,7 @@ public partial class MainWindow
             panel.Children.Add(selector);
             return (Companion: companion, Selector: selector);
         }).ToArray();
-        var attach = WorkshopButton(draft.Derive ? "Associer le XCF au projet" : "Importer et ouvrir l’atelier",
+        var attach = WorkshopButton(draft.ResourcesOnly ? "Utiliser ces ressources" : draft.Derive ? "Associer le XCF au projet" : "Importer et ouvrir l’atelier",
             async () => await run(async () =>
             {
                 if (guide.SelectedItem is not ArtworkLayer selected) return;

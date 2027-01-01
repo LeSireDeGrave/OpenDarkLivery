@@ -13,10 +13,13 @@ internal sealed record Ams2Vehicle(string Id, string CatalogId, string Name, str
     int? GuideWidth = null, int? GuideHeight = null, string? Package = null)
 {
     internal static readonly Ams2Vehicle Mercedes = new(Automobilista2Profile.Vehicle, "mercedes-amg-gt3-evo",
-        "Mercedes-AMG GT3 Evo", "AMS2_merc_amg_gt3_evo_template");
+        "Mercedes-AMG GT3 Evo", "AMS2_merc_amg_gt3_evo_template",
+        "0C6AD601B727F5F952D26A8C7FAF766405D6A60F49290A019B9AA70635A6D9B6",
+        BodyHeight: 4096, AcceptObservedSlots: true, OfficialGuideScene: 6, GuideWidth: 4096, GuideHeight: 6144);
     internal static readonly Ams2Vehicle McLaren = new("mclaren_720s_gt3_evo", "mclaren-720s-gt3-evo",
         "McLaren 720S GT3 Evo", "AMS2_mclaren_720s_gt3_evo_template",
-        "5C85DBE45D59AE42F152C1A108B8F086CC79B5B45B027F6C19632CA3BB1D8735");
+        "5C85DBE45D59AE42F152C1A108B8F086CC79B5B45B027F6C19632CA3BB1D8735",
+        BodyHeight:4096, GuideWidth:4096, GuideHeight:6144, AcceptObservedSlots:true);
     internal static readonly Ams2Vehicle Oreca = new("oreca_07", "oreca-07", "Oreca 07",
         "AMS2_oreca_07_template", "9F1763DEF9A460C189781B0A26E75E9E0F0A64F9E9F4DD486B9E17BA141A1FBA",
         BodyHeight: 4096, AcceptObservedSlots: true, OfficialGuideScene: 5,
@@ -40,6 +43,29 @@ internal sealed record Ams2Vehicle(string Id, string CatalogId, string Name, str
         id.Equals(Id, StringComparison.OrdinalIgnoreCase) || id.Equals(CatalogId, StringComparison.OrdinalIgnoreCase);
 
     internal static Ams2Vehicle? Find(string id) => OrecaGen1.MatchesId(id) ? OrecaGen1 : Supported.FirstOrDefault(car => car.MatchesId(id));
+
+    internal static Ams2Vehicle? ForProject(Core.LiveryProject project)
+    {
+        if (Find(project.Vehicle) is { } known) return known;
+        if (!project.LevelsPrepared || project.OfficialTemplateHash == null) return null;
+        var vehicle = VehicleCatalog.Find("ams2", project.VehicleClass, project.Vehicle);
+        if (vehicle?.Car.NativeId is not { Length: > 0 } id || !id.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-'))
+            return null;
+        var reference = new WorkshopCatalog().Find(WorkshopCatalog.Describe(vehicle));
+        if (reference is not { Prepared: true, Template: { } source } || source.Sha256 != project.OfficialTemplateHash ||
+            reference.GuideContentKey != project.GuideHash || (project.Width, project.Height) != (reference.Width, reference.Height))
+            return null;
+        if (WorkshopCatalog.SteamInstallation("ams2") is not { } game) return null;
+        var directory = Path.Combine(game.Root, "Vehicles", "Textures", "CustomLiveries", "Overrides", id);
+        try
+        {
+            var size = Ams2SlotCatalog.ReadBodySpec(Path.Combine(directory, id + "_dist.xml"));
+            return new(id, vehicle.Car.Id, vehicle.Car.Name, Path.GetFileNameWithoutExtension(source.Path),
+                BodyWidth: size.Width, BodyHeight: size.Height, GuideWidth: project.Width, GuideHeight: project.Height,
+                AcceptObservedSlots: true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }
 
     internal static Ams2Vehicle? TemplateOwner(string path)
     {

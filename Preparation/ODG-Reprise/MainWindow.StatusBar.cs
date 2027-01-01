@@ -34,6 +34,21 @@ public partial class MainWindow
             if (_workshops.Pages.Count == 1) ReturnToEmptyHome();
             else
             {
+                // Activate the surviving editor while the old native window still exists.
+                if (_workshops.Active == this)
+                {
+                    var pages = _workshops.Pages;
+                    var index = pages.IndexOf(this);
+                    var next = !_workshopEditorOpened && _previousWorkshop is { } previous && pages.Contains(previous)
+                        ? previous : pages.Skip(index+1).Concat(pages.Take(index).Reverse())
+                            .FirstOrDefault(p => !p.IsHomePage) ?? pages.First(p => p != this);
+                    SelectTab(next,keepBehind:true);
+                    // Keep the last frame behind the successor through its first render.
+                    var rendered=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    next.RequestAnimationFrame(_=>next.RequestAnimationFrame(_=>rendered.TrySetResult(true)));
+                    await Task.WhenAny(rendered.Task,Task.Delay(300));
+                    if(!_workshops.Pages.Contains(this) || _workshops.Active==this)return;
+                }
                 _allowWindowClose = true;
                 Close();
             }
@@ -49,9 +64,7 @@ public partial class MainWindow
         var close=new UiCommand(()=>_ = CloseCurrentDocumentAsync(),CanCloseCurrentDocument);
         UiCommands.Register("file.closeDocument",close,WindowUx.Text("StatusBar.CloseDocument"),"Fichier");
         WorkspaceStatusBar.FindControl<Button>("CloseDocumentButton")!.Command=close;
-        // The reference layout starts with both sides available. Hiding remains
-        // possible during this session, independently of old shell preferences.
-        DockShell.SetHiddenSides(Array.Empty<DockSide>());
+        DockShell.SetHiddenSides((Application.Current as App)?.HiddenDockSides ?? Array.Empty<DockSide>());
         foreach(var (side,name,key) in new[]{(DockSide.Left,"LeftPanelsButton","StatusBar.LeftPanels"),(DockSide.Bottom,"BottomPanelsButton","StatusBar.BottomPanels"),(DockSide.Right,"RightPanelsButton","StatusBar.RightPanels")})
         {
             var command=new UiCommand(()=>DockShell.ToggleSide(side),()=>DockShell.CanToggleSide(side)&&!OperationPaletteDecisionPending);
@@ -64,7 +77,11 @@ public partial class MainWindow
         UiCommands.Register("view.zoom.page",new UiCommand(()=>{if(_viewModel is{} model)CanvasViewport.FitWorldBounds(model.Document.PageBounds);},()=>_viewModel!=null),WindowUx.Text("StatusBar.FitPage"),"Vue");
         UiCommands.Register("view.zoom.selection",new UiCommand(()=>{if(ZoomSelectionBounds() is{} bounds)CanvasViewport.FitWorldBounds(bounds);},()=>ZoomSelectionBounds()!=null),WindowUx.Text("StatusBar.FitSelection"),"Vue");
         AttachZoomFlyout();
-        DockShell.LayoutChanged+=()=>{(Application.Current as App)?.SetHiddenDockSides(DockShell.HiddenSides);RefreshStatusBarPremium();};
+        DockShell.LayoutChanged+=()=>{
+            if(_freeWorkshopLayout==null && _workshops.Active==this)
+                (Application.Current as App)?.SetHiddenDockSides(DockShell.HiddenSides);
+            RefreshStatusBarPremium();
+        };
         DockShell.SizeChanged+=(_,_)=>RefreshStatusBarPremium();
         App.LanguageChanged+=RefreshStatusBarPremium;
         Closed+=(_,_)=>{App.LanguageChanged-=RefreshStatusBarPremium;_zoomFlyout?.Hide();};

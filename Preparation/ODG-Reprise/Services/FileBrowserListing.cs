@@ -51,7 +51,7 @@ internal static class FileBrowserListing
             if (available.Length > 0) filters.Add(new(name, available));
         }
         Add("Projet ODG", ".odg"); Add("SVG", ".svg"); Add("PDF", ".pdf"); Add("Illustrator — dessins compatibles (*.ai)", ".ai");
-        Add("DXF", ".dxf"); Add("CDR", ".cdr"); Add("Images", ".png", ".jpg", ".jpeg", ".bmp", ".webp");
+        Add("DXF", ".dxf"); Add("CDR", ".cdr"); Add("Images", ".png", ".jpg", ".jpeg", ".bmp", ".webp", ".dds");
         Add("Projets LightBurn (*.lbrn;*.lbrn2)", ".lbrn", ".lbrn2");
         return filters;
     }

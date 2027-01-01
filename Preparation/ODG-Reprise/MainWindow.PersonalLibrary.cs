@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -50,10 +51,31 @@ public partial class MainWindow
         LibraryPanel.Start(LibraryPanel.ReloadAsync);
     }
     private bool CanInsertPersonalLibrary() => !_personalLibraryBusy && !_fileOperationActive && !OperationPaletteDecisionPending &&
-        _viewModel != null && ActiveLayerNavigation.IsValidCreationDestination(_viewModel.Document.ActiveLayer) && EditingCommandContext();
+        _viewModel != null && !IsFinalArtworkPreview && EditingCommandContext();
     private void InitializePersonalLibrary()
     {
         LibraryPanel.Configure(() => PersonalLibrary, CanInsertPersonalLibrary);
+        LibraryPanel.OpenFamily=id=>{
+            switch(id)
+            {
+                case "colors": DockShell.ShowPanel("colors");break;
+                case "patterns": OpenPatterns();break;
+                case "finishes":
+                    OpenFinishes();
+                    if(_materialShelf!=null)_materialShelf.IsExpanded=true;
+                    break;
+                case "tools":
+                    var dialog=LiveryDialog("Bibliothèque personnelle",out var panel);
+                    var targets=_selectionService.GetSelectedShapes().ToArray();
+                    panel.Children.Add(PresetShelf(true));
+                    panel.Children.Add(PresetShelf(false,()=>targets.Length==0?_styleClipboard??new([]):
+                        (_viewModel?.Document as Document)?.Livery?.ObjectGraphics?.GetValueOrDefault(targets[0].Id)??new([]),
+                        value=>{_styleClipboard=value;dialog.Close(true);}));
+                    panel.Children.Add(WorkshopSecondary("Utiliser un style le copie pour les calques ou objets sélectionnés. Choisissez Coller les effets pour l’appliquer."));
+                    dialog.ShowDialog<bool>(this);
+                    break;
+            }
+        };
         LibraryPanel.ImportGraphic = () => AddPersonalLibraryAsync(importGraphic: true);
         var add = new UiCommand(() => PersonalLibraryCompletion = AddPersonalLibraryAsync(),
             () => CanInsertPersonalLibrary() && _selectionService.HasSelection);
@@ -180,7 +202,7 @@ public partial class MainWindow
             var content = await PersonalLibrary.LoadAsync(id, _personalLibraryLifetime.Token);
             InteractionPerformance.Mark("Library.ContentReady", content.Length);
             if (_personalLibraryLifetime.IsCancellationRequested) return;
-            if (!ReferenceEquals(_viewModel.Document, document) || !ReferenceEquals(layer, document.ActiveLayer) || !ActiveLayerNavigation.IsValidCreationDestination(layer))
+            if (!ReferenceEquals(_viewModel.Document, document) || !ReferenceEquals(layer, document.ActiveLayer))
                 throw new IOException("Le document ou le calque actif a changé. Relancez l’insertion dans la destination souhaitée.");
             var page = document.PageBounds;
             var placement = PersonalLibraryContent.PreparePlacement(content, PreparePersonalLibraryText);
@@ -194,6 +216,7 @@ public partial class MainWindow
 
     private void CommitLibraryPlacement(IDocument document, PersonalLibraryContent.Placement placement, DocumentAffine translation)
     {
+        SelectCreationTool();
         placement.Insert(document, translation, _selectionService.GetSelectedShapes(), SelectHistoryShapes);
         InteractionPerformance.Mark("Library.InsertAndHistory.End");
         RefreshAfterHistory();

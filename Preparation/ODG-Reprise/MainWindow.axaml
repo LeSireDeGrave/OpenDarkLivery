@@ -229,6 +229,7 @@
                     <MenuItem x:Name="ExportPdfMenu" Header="PDF…" />
                     <MenuItem x:Name="ExportDxfMenu" Header="DXF…" />
                     <MenuItem x:Name="ExportRasterMenu" Header="{DynamicResource Menu.File.ExportImage}" />
+                    <MenuItem Header="Texture DDS…" Click="OnExportDds" />
                 </MenuItem>
                 <Separator />
                 <MenuItem Header="Fermer le projet" Click="OnCloseWorkshopProject" />
@@ -236,9 +237,9 @@
             </MenuItem>
             <MenuItem x:Name="LiveryEditingMenu" Header="Livrée">
                 <MenuItem Header="Accueil et bibliothèque…" Click="OnLiveryHome" />
-                <MenuItem Header="Appliquer le design à une voiture…" Click="OnApplyDesignToVehicle" />
+                <MenuItem Header="Associer à un véhicule…" Click="OnApplyDesignToVehicle" />
                 <Separator />
-                <MenuItem x:Name="LiveryMaterialsMenu" Header="Template et matériaux…" Click="OnLiveryMaterials" />
+                <MenuItem x:Name="LiveryMaterialsMenu" Header="Gabarit et matériaux…" Click="OnLiveryMaterials" />
                 <MenuItem Header="Options du jeu…" Click="OnLiveryGameOptions" />
                 <MenuItem Header="Zones UV…" Click="OnLiveryZones" />
                 <MenuItem Header="Positionner la sélection en pixels…" Click="OnLiveryPosition" />
@@ -294,14 +295,15 @@
                 <MenuItem x:Name="RemoveTextFromPathMenuItem" Header="{DynamicResource TextPath.Remove}" />
                 <MenuItem x:Name="ReverseTextOnPathMenuItem" Header="{DynamicResource TextPath.Reverse}" />
             </MenuItem>
-            <MenuItem x:Name="LayerEditingMenu" Header="Calque">
+        <MenuItem Header="Finitions" Click="OnOpenFinishes" />
+        <MenuItem x:Name="LayerEditingMenu" Header="Calque">
                 <MenuItem x:Name="MergeLayersMenuItem" Header="Fusionner les calques sélectionnés" />
                 <MenuItem x:Name="MergeLayerContentMenuItem" Header="{DynamicResource Layer.MergeContent.Command}" />
             </MenuItem>
             <MenuItem x:Name="ObjectEditingMenu" Header="Objet">
                 <MenuItem x:Name="ImageToolsMenu" Header="{DynamicResource Image.Title}" />
                 <MenuItem Header="Préférences des images">
-                    <MenuItem x:Name="ImageImportPreference" Header="Demander les réglages à l'importation" ToggleType="CheckBox" IsChecked="True" />
+                    <MenuItem x:Name="ImageImportPreference" Header="Importation avancée…" />
                 </MenuItem>
                 <MenuItem x:Name="SmartCutObjectMenu" Header="{DynamicResource SmartCut.CutMenu}">
                     <MenuItem x:Name="SmartCutDirectMenu" Header="{DynamicResource SmartCut.Scissors}" />
@@ -329,7 +331,7 @@
                     <MenuItem Header="Miroir horizontal (haut/bas)" Command="{Binding #RootWindow.UiCommands.MirrorHorizontal}" />
                     <MenuItem Header="Miroir vertical (gauche/droite)" Command="{Binding #RootWindow.UiCommands.MirrorVertical}" />
                 </MenuItem>
-                <MenuItem Header="Symétrie assistée">
+                <MenuItem Header="Dessin symétrique">
                     <MenuItem Header="Dessiner une moitié" Command="{Binding #RootWindow.UiCommands.CreateSymmetry}" />
                     <MenuItem Header="Éditer le chemin sélectionné comme moitié" Command="{Binding #RootWindow.UiCommands.EditSymmetry}" />
                 </MenuItem>
@@ -339,7 +341,7 @@
                 <MenuItem Header="Grouper" Command="{Binding #RootWindow.UiCommands.GroupSelection}" InputGesture="Ctrl+G" />
                 <MenuItem Header="Dégrouper" Command="{Binding #RootWindow.UiCommands.UngroupSelection}" InputGesture="Ctrl+Shift+G" />
             </MenuItem>
-            <MenuItem Header="Affichage"><MenuItem Header="Afficher / masquer la navigation" Click="OnToggleStudioNavigation" /><MenuItem x:Name="AgentMenu" Header="Agent IA…" Classes="od-navigation" /><MenuItem x:Name="WorkspacePanelsMenu" Header="Panneaux" Classes="od-navigation" /><MenuItem x:Name="WorkspaceToolbarsMenu" Header="Barres d’outils" Classes="od-navigation" /><MenuItem Header="Réinitialiser la disposition" Classes="od-navigation" Click="OnResetWorkspaceLayout" /><Separator />
+            <MenuItem Header="Affichage"><MenuItem Header="Afficher / masquer la navigation" Click="OnToggleStudioNavigation" /><MenuItem x:Name="AgentMenu" Header="Agent IA…" Classes="od-navigation" /><MenuItem x:Name="WorkspacePanelsMenu" Header="Panneaux" Classes="od-navigation" /><MenuItem x:Name="WorkspaceToolbarsMenu" Header="Barres d’outils" Classes="od-navigation" /><MenuItem Header="Réinitialiser l’espace de travail" Classes="od-navigation" Click="OnResetWorkspaceLayout" /><Separator />
                 <MenuItem x:Name="EditingGuidesMenu" Header="Repères d’édition">
                     <MenuItem x:Name="ShowAnglesMenuItem" Header="Afficher les angles" ToggleType="CheckBox" IsChecked="True" Click="OnAngleOptionsClick" />
                     <MenuItem x:Name="SnapAnglesMenuItem" Header="Snap angulaire" ToggleType="CheckBox" IsChecked="True" Click="OnAngleOptionsClick" />
@@ -351,6 +353,7 @@
                 </MenuItem>
                 <MenuItem x:Name="MeasurementMenu" Header="Mesure" />
                 <MenuItem x:Name="MeasurementGridMenu" Header="Magnétisme grille" ToggleType="CheckBox" Click="OnMeasurementGridClick" />
+                <MenuItem x:Name="AxesMenu" Header="Axes de symétrie" />
                 <MenuItem x:Name="ShowGuidesMenuItem" Header="Afficher les guides" ToggleType="CheckBox"
                           IsChecked="True" Click="OnShowGuidesClick" />
                 <MenuItem Header="Verrouiller tous les guides" Click="OnLockAllGuidesClick" />
@@ -363,13 +366,16 @@
                           IsChecked="True" Click="OnContextualInformationClick" ToolTip.Tip="Afficher les dimensions et positions près de la sélection" />
                 <Separator />
                 <MenuItem Header="{DynamicResource Theme.Title}">
+                    <MenuItem Header="{DynamicResource FirstRun.Title}" Click="OnFirstRun" />
                     <MenuItem x:Name="ThemeSystemMenuItem" Header="{DynamicResource Theme.System}" ToggleType="Radio" Click="OnThemeSystemClick" />
                     <MenuItem x:Name="ThemeLightMenuItem" Header="{DynamicResource Theme.Light}" ToggleType="Radio" Click="OnThemeLightClick" />
                     <MenuItem x:Name="ThemeSportMenuItem" Header="{DynamicResource Theme.Sport}" ToggleType="Radio" Click="OnThemeSportClick" />
                 </MenuItem>
             </MenuItem>
             <MenuItem x:Name="HelpMenu" Header="{DynamicResource Menu.Help}">
-                <MenuItem Header="A propos" />
+                <MenuItem Header="{DynamicResource FirstRun.Title}" Click="OnFirstRun" />
+                <MenuItem Header="Centre d’aide et glossaire" Click="OnCreatorHelp" />
+                <MenuItem Header="A propos" Click="OnProductAbout" />
                 <MenuItem x:Name="CrashReportMenu" Header="{DynamicResource Crash.Menu}" />
             </MenuItem>
 

@@ -17,7 +17,7 @@ internal sealed record ImageValueChange(string Key,double Value);
 /// <summary>One image editing session shared by every view of a window.</summary>
 internal sealed class ImagePaletteViewModel : INotifyPropertyChanged, IDisposable
 {
-    internal static readonly string[] ValueKeys={"Brightness","Contrast","Gamma","Saturation","LevelsBlack","LevelsMid","LevelsWhite","ThresholdValue"};
+    internal static readonly string[] ValueKeys={"Brightness","Contrast","Gamma","Saturation","LevelsBlack","LevelsMid","LevelsWhite","ThresholdValue","FadeLeft","FadeRight","FadeTop","FadeBottom","FadeLeftPixels","FadeRightPixels","FadeTopPixels","FadeBottomPixels","FadeStrength","FadeSoftness","ColorAlphaTolerance"};
     private readonly Action<string,double> _preview;
     private readonly Action _commit;
     private readonly DispatcherTimer _timer=new(){Interval=TimeSpan.FromMilliseconds(400)};
@@ -32,6 +32,13 @@ internal sealed class ImagePaletteViewModel : INotifyPropertyChanged, IDisposabl
     internal bool BeforeAfter { get; private set; }
     internal string StatusText { get; private set; }="";
     internal int[]? HistogramBins { get; private set; }
+    internal static readonly string[] BlendNames = ["Normal", "Multiplier", "Écran", "Superposition", "Assombrir", "Éclaircir",
+        "Lumière douce", "Lumière dure", "Addition", "Soustraction", "Différence", "Exclusion", "Teinte", "Saturation", "Couleur", "Luminosité"];
+    internal static readonly string[] BlendKeys = ["norm", "mul ", "scrn", "over", "dark", "lite", "sLit", "hLit",
+        "odl.add", "odl.subtract", "diff", "smud", "odl.hue", "odl.saturation", "odl.color", "odl.luminosity"];
+    internal Action<string>? SetImageBlend { get; set; }
+    internal Action<string?>? SetColorAlpha { get; set; }
+    internal Action? PickColorAlpha { get; set; }
     internal IReadOnlyDictionary<string,ICommand> Commands { get; }
     internal IReadOnlyDictionary<string,UiCommand> Resets { get; }
     internal ICommand ValueCommand=>_valueCommand;
@@ -77,7 +84,10 @@ internal sealed class ImagePaletteViewModel : INotifyPropertyChanged, IDisposabl
         Commands["Invert"].CanExecute(null)&&(key!="ThresholdValue"||_values.All(v=>v.ThresholdEnabled));
     private static double Value(ImageAdjustments v,string key)=>key switch{
         "Brightness"=>v.Brightness,"Contrast"=>v.Contrast,"Gamma"=>v.Gamma,"Saturation"=>v.Saturation,
-        "LevelsBlack"=>v.LevelsBlack,"LevelsMid"=>v.LevelsMid,"LevelsWhite"=>v.LevelsWhite,_=>v.ThresholdValue};
+        "LevelsBlack"=>v.LevelsBlack,"LevelsMid"=>v.LevelsMid,"LevelsWhite"=>v.LevelsWhite,
+        "FadeLeft"=>v.FadeLeft,"FadeRight"=>v.FadeRight,"FadeTop"=>v.FadeTop,"FadeBottom"=>v.FadeBottom,
+        "FadeLeftPixels"=>v.FadeLeftPixels,"FadeRightPixels"=>v.FadeRightPixels,"FadeTopPixels"=>v.FadeTopPixels,"FadeBottomPixels"=>v.FadeBottomPixels,
+        "FadeStrength"=>v.FadeStrength,"FadeSoftness"=>v.FadeSoftness,"ColorAlphaTolerance"=>v.ColorAlphaTolerance,_=>v.ThresholdValue};
     private void UpdateValue(ImageValueChange change)
     {
         if(!CanValue(change.Key))return;

@@ -6,6 +6,7 @@
 
 Create custom liveries for six racing simulators. Draw on the 2D template, check how the artwork lines up on the car in 3D and export your design for the track.
 
+[![V1.0.3 preview](https://img.shields.io/badge/V1.0.3-Premium_Showroom-b21832)](Docs/RELEASE-v1.0.3.md)
 [![V1.0.2](https://img.shields.io/badge/stable-V1.0.2-20744a)](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/tag/v1.0.2)
 ![Windows 11 x64](https://img.shields.io/badge/Windows_11-x64-1565c0)
 [![GPL-3.0-or-later](https://img.shields.io/badge/GPL-3.0--or--later-555555)](LICENSE)
@@ -15,9 +16,25 @@ Create custom liveries for six racing simulators. Draw on the 2D template, check
 
 The installer is unsigned. Verify its checksum before installation. [SHA256SUMS.txt](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.2/SHA256SUMS.txt)
 
-[![Mercedes-AMG GT3 Evo · Paul Bracq Tribute · PX68](Docs/Gallery/front.png)](Docs/Gallery/front.png)
+## Premium Showroom
 
-*Mercedes-AMG GT3 Evo · Paul Bracq Tribute — PX68 · Preview in OpenDarkLivery’s 3D Studio*
+[![Ferrari 296 GT3 on the Premium Showroom turntable beneath the illuminated OpenDarkLivery sign](Docs/Gallery/showroom-salon.jpg)](Docs/Gallery/showroom-salon.jpg)
+
+**New in the upcoming [V1.0.3](Docs/RELEASE-v1.0.3.md).** Open **Showroom** from the 3D Studio to photograph your current livery, or from the vehicle library to inspect a model even if its UVs are uncalibrated.
+
+Keep the camera steady while the car turns. Choose the speed and direction, hide the illuminated sign if you wish and take the shot without stopping the platform. For an outdoor shoot, switch from the snowy Alps to sunset in Paris or the fishing harbour in Barfleur.
+
+| Rotating platform · rear three-quarter view | Snowy Alps |
+| :---: | :---: |
+| [![Rotating platform · rear three-quarter view](Docs/Gallery/showroom-rotation.jpg)](Docs/Gallery/showroom-rotation.jpg) | [![Snowy Alps](Docs/Gallery/showroom-alpes.jpg)](Docs/Gallery/showroom-alpes.jpg) |
+
+| Paris · Eiffel Tower | Barfleur · Normandy |
+| :---: | :---: |
+| [![Paris · Eiffel Tower](Docs/Gallery/showroom-paris.jpg)](Docs/Gallery/showroom-paris.jpg) | [![Barfleur · Normandy](Docs/Gallery/showroom-barfleur.jpg)](Docs/Gallery/showroom-barfleur.jpg) |
+
+Adjust field of view, lighting, exposure, reflections and shadows. **Capture** saves a clean PNG or JPEG in resolutions including 4K and custom sizes. Browse thumbnails in the gallery for your selected folder.
+
+*All five images were captured in OpenDarkLivery. The vehicle shown is not included.*
 
 ## Supported simulators
 
@@ -35,6 +52,10 @@ Export and installation options depend on the simulator, vehicle, profile, UV te
 - **Keep your work editable.** Save a `.odl` project and reopen it in any of three themes. The interface supports ten languages.
 
 ## Three themes, one creative studio
+
+[![Mercedes-AMG GT3 Evo · Paul Bracq Tribute · PX68](Docs/Gallery/front.png)](Docs/Gallery/front.png)
+
+*Mercedes-AMG GT3 Evo · Paul Bracq Tribute — PX68 · Preview in OpenDarkLivery’s 3D Studio*
 
 Follow the **Paul Bracq Tribute** livery from the 2D template to the bodywork of the Mercedes-AMG GT3 Evo. Click any screenshot to view it at full resolution.
 
@@ -85,6 +106,8 @@ Sample a colour with the eyedropper and use linked colours to coordinate your pa
 ## Installation and first steps
 
 **Windows 11 x64 · .NET 10 x64 · WebView2 Runtime** · GIMP 3 for certain external operations.
+
+The V1.0.3 installer includes .NET 10 x64 and WebView2. The download links above still point to the published stable release.
 
 1. Verify the downloaded EXE, run it and follow the setup wizard.
 2. Choose a simulator and vehicle. Import the template and check the UV guide. Fit full textures to the UV frame.

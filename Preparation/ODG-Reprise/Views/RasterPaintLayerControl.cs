@@ -31,7 +31,7 @@ internal sealed class RasterPaintLayerControl : Control
     internal RasterPaintLayerControl(Document document, ILayer layer, LiveryLayerSettings settings, IEnumerable<IShape> roots)
     {
         _raster = settings.Raster!;
-        _mask = RasterPaintLayers.Mask(layer)?.AvailablePixels;
+        _mask = settings.MaskDisabled ? null : RasterPaintLayers.Mask(layer)?.AvailablePixels;
         _opacity = settings.Opacity;
         _pixels = RasterPaintLayers.Read(document, roots, _raster.Width, _raster.Height)
             .Where(entry => entry.Value.IsVisible).ToDictionary(entry => entry.Key, entry => entry.Value.Pixels);
@@ -88,6 +88,7 @@ internal sealed class RasterPaintLayerControl : Control
                 if (mask != null || alpha != 255 || raster.Blend != RasterBlend.Normal)
                 {
                     using var layer = new SKPaint { Color = SKColors.White.WithAlpha(alpha), BlendMode = RasterPaintLayers.SkiaBlend(raster.Blend) };
+                    if (RasterPaintLayers.Blender(raster.Blend) is {} blender) layer.Blender = blender;
                     canvas.SaveLayer(extent, layer);
                 }
                 foreach (var (tile, image) in pixels)

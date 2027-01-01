@@ -8,6 +8,7 @@ artifacts/
 *.snupkg
 *.dll
 *.exe
+!Preparation/ODG-Reprise/DirectXTex/texconv.exe
 
 # Generated diagnostics, coverage and per-user IDE state.
 *.trx
@@ -29,6 +30,19 @@ game-logos/
 /Private/
 /Exemples/
 AGENTS.md
+!/AGENTS.md
+__pycache__/
+*.pyc
+*.pdb
+*.pfx
+*.key
+/Integration/Studio007*/interventions-v1.*
+/Integration/Studio007*/Captures.html
+/Integration/Studio007*/probe.txt
+/Docs/ODL-V1-FUNCTIONAL-AUDIT-001.html
+/Docs/ODL_Workflow_Utilisateur_V1.docx
+/Qualification/Porsche-*/
+/Qualification/ODL-AMS2-EXPORT-RSR-001/
 /.agents/
 /.codex/
 /.aws/
@@ -53,8 +67,14 @@ AGENTS.md
 .*.[oO][dD][lL].*.recovery
 
 # Local qualification sources, projects, fixtures and recipes.
-/tests/
+/tests/*
+!/tests/OpenDarkLivery.Tests/
+/tests/OpenDarkLivery.Tests/*
+!/tests/OpenDarkLivery.Tests/*.cs
+!/tests/OpenDarkLivery.Tests/*.csproj
+!/tests/OpenDarkLivery.Tests/packages.lock.json
 /Preparation/ODG-Reprise/Tests/*
+!/Preparation/ODG-Reprise/Tests/*.cs
 !/Preparation/ODG-Reprise/Tests/Ams2LiveryCatalogueTests.cs
 !/Preparation/ODG-Reprise/Tests/Ams2SelectorTests.cs
 !/Preparation/ODG-Reprise/Tests/Ams2PremiumTests.cs

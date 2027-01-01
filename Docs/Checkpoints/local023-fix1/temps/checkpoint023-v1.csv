@@ -1,0 +1,3 @@
+﻿version,policy,project,lot,phase,start_utc,end_utc,source,agent_seconds,elapsed_seconds,aggregate
+1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-CHECKPOINT-023,intervention,,,intervention_complete_non_attestee,,,false
+1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-CHECKPOINT-023,preparation_git,2026-12-21T17:43:18.1513555Z,2026-12-21T17:45:36.3648056Z,command_timestamps,,138.213,false

@@ -16,7 +16,7 @@ internal sealed record LiveryGuideInstructions(string Template, string Verify, s
     internal static LiveryGuideInstructions For(string game) => game switch
     {
         "pmr" => new(
-            "Choisissez une voiture accessible dans votre garage PMR et son guide UV GIANTS correspondant.",
+            "Choisissez une voiture accessible dans votre garage PMR et son guide UV GIANTS 4096 × 4096. Pour Ford et Holden, importez aussi le ZIP AusV8 intact. Pour BMW et Porsche, localisez le jeu et ses matériaux d’origine.",
             "Vérifiez le modèle et la carrosserie au format natif de 4096 × 4096.",
             "ODL prépare le ZIP PMR avec son descripteur XML, ses matériaux DDS et sa miniature.",
             "Installez le ZIP dans le dossier mods du profil ProjectMotorRacing. Une mise à jour sauvegarde le paquet précédent.",
@@ -34,13 +34,13 @@ internal sealed record LiveryGuideInstructions(string Template, string Verify, s
             "Le dossier UserData/Liveries est partagé par le showroom. Vérifiez le modèle sélectionné dans LMU avant de remplacer les deux fichiers.",
             "Dans LMU, ouvrez Teams → Liveries, sélectionnez votre équipe puis Apply to a New Car. Choisissez le modèle exact et cliquez sur RELOAD dans le showroom. Examinez les faces et les matériaux. Statut de publication ODL : non publiée. L’upload, son approbation et l’assignation à la course se font dans LMU."),
         "ams2" => new(
-            "Utilisez le gabarit BODY Reiza du modèle exact. Pour l’Oreca 07, « Utiliser le gabarit officiel Reiza » associe le PSD et son filaire vérifié.",
+            "Sélectionnez le gabarit BODY Reiza du modèle exact. Hors liste assistée, extrayez le RAR puis importez le PSD ou le filaire PNG. Vérifiez le profil XML et le numéro de livrée. Pour l’Oreca 07, « Utiliser le gabarit officiel Reiza » associe le PSD et son filaire vérifié.",
             "Gardez le filaire visible dans Création pour vérifier le placement. Dans Installer la livrée, choisissez un slot attesté pour la voiture et le build. Le bouton ? explique comment afficher les identifiants en jeu.",
             "Préparez le BODY DDS. L’export d’un slot vérifié peut aussi inclure le XML et une vignette.",
             "Fermez AMS2. Relisez le slot, le dossier Overrides de cette voiture et le lien BODY qui sera remplacé. ODL conserve les fichiers précédents.",
             "Relancez AMS2. Ouvrez la sélection de véhicules, choisissez la catégorie et le modèle indiqués ici, puis sélectionnez la livrée du slot remplacé. Ouvrez le showroom et examinez l’avant, les deux flancs et l’arrière."),
         "acevo" => new(
-            "Utilisez le PSD Kunos de ce modèle. Dans AC EVO, choisissez une livrée de course unie sur la bonne voiture, personnalisez-la et enregistrez-la dans Mes voitures.",
+            "Importez le dossier Kunos du modèle en conservant EXT_Skin.psd dans son dossier d’origine. Ne fusionnez pas les dossiers. Dans AC EVO, choisissez une livrée de course unie sur la bonne voiture, personnalisez-la et enregistrez-la dans Mes voitures.",
             "Dans Options du jeu, associez le vrai SavedCar au template. Vérifiez les PNG de couleur, détail et matériaux et leur liaison dans le manifeste.",
             "Le paquet natif contient external_livery.json et EXT_Skin_C.png. Joignez EXT_Skin_D.png et les autres cartes prévues pour cette livrée si vous les utilisez. Le ZIP est facultatif.",
             "Fermez AC EVO. Relisez le GUID de la voiture et le dossier ExternalLiveries de cette livrée avant de confirmer.",
@@ -80,6 +80,12 @@ internal sealed record Ams2InstallProgress(Ams2InstallStep Step = Ams2InstallSte
     string? ThumbnailSource = null, string? ThumbnailBackup = null, Ams2LiveryCatalogue.Choice? CatalogueChoice = null,
     bool ManualSlot = false, bool CatalogueBatch = false);
 
+internal sealed record GuidedDeliveryChoice(string? Root = null, string? Variant = null, AceEvoTarget? EvoTarget = null,
+    string? Destination = null, string? Texture = null);
+
+internal sealed record DeliveryBinding(string Game, string Category, string Vehicle, string Material,
+    WorkshopResources Resources, int Width, int Height, string[] Outputs, AceEvoTarget? Evo, string? BodyMaterial = null);
+
 internal static class LiveryGuideJournal
 {
     internal static string Key(Document document, bool ignoreAms2Slot = false)
@@ -98,6 +104,25 @@ internal static class LiveryGuideJournal
     private static string FilePath(Guid project, string key) => Path.Combine(Folder(project), key + ".json");
     private static string PositionKey(LiveryProject project) => "position-" + Convert.ToHexString(SHA256.HashData(
         JsonSerializer.SerializeToUtf8Bytes(new { project.Game, project.Vehicle, project.VehicleClass, project.GuideHash })));
+
+    private static string DeliveryKey(LiveryProject source, string material) =>
+        "destinations-" + PositionKey(source) + "-" + Convert.ToHexString(SHA256.HashData(
+            JsonSerializer.SerializeToUtf8Bytes(new { source.Model?.Sha256, source.Width, source.Height, material })));
+
+    internal static DeliveryBinding[] Destinations(Guid id, LiveryProject source, string material)
+    {
+        var path = FilePath(id, DeliveryKey(source, material));
+        try { return File.Exists(path) ? JsonSerializer.Deserialize<DeliveryBinding[]>(File.ReadAllBytes(path)) ?? [] : []; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return []; }
+    }
+
+    internal static void SaveDestination(Guid id, LiveryProject source, DeliveryBinding value)
+    {
+        var prior = Destinations(id,source,value.Material);
+        Write(id,DeliveryKey(source,value.Material),new[]{value}.Concat(prior.Where(x =>
+            x.Game!=value.Game || x.Vehicle!=value.Vehicle || x.Category!=value.Category ||
+            x.Resources.GuideContentKey!=value.Resources.GuideContentKey)).ToArray());
+    }
 
     internal static int ReadStep(Guid id, LiveryProject project) => Read(id, PositionKey(project)).Step;
     internal static void SaveStep(Guid id, LiveryProject project, int step) =>
@@ -149,6 +174,16 @@ internal static class LiveryGuideJournal
 
     internal static void SaveAms2Install(Guid id, LiveryProject project, Ams2InstallProgress install) =>
         Write(id, "ams2-install-" + PositionKey(project), install);
+
+    internal static GuidedDeliveryChoice ReadDeliveryChoice(Guid id, LiveryProject project)
+    {
+        var path = FilePath(id, "delivery-choice-" + PositionKey(project));
+        try { return File.Exists(path) ? JsonSerializer.Deserialize<GuidedDeliveryChoice>(File.ReadAllBytes(path)) ?? new() : new(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return new(); }
+    }
+
+    internal static void SaveDeliveryChoice(Guid id, LiveryProject project, GuidedDeliveryChoice choice) =>
+        Write(id, "delivery-choice-" + PositionKey(project), choice);
 
     internal static LiveryGuideEvidence Read(Guid project, string key)
     {

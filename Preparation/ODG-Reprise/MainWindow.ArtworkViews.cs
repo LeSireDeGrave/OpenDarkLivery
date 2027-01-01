@@ -45,6 +45,7 @@ public partial class MainWindow
         }
         CanvasViewport.PreferDirectObjectMove = document?.Livery != null;
         ClearCreationReference();
+        _uvReferenceOpacity = .78;
         ClosePaintProperties();
         ShowStudioLayerProperties(null, null);
         _artworkTechnicalViews = null;
@@ -70,7 +71,7 @@ public partial class MainWindow
         _artworkViewButtons =
         [
             WorkshopButton("Création", ShowStudioCreation),
-            WorkshopButton(document?.Livery != null ? "UV seuls" : "Template UV", () => SetArtworkView(ArtworkView.TemplateUv)),
+            WorkshopButton(document?.Livery != null ? "UV seuls" : "Gabarit UV", () => SetArtworkView(ArtworkView.TemplateUv)),
             WorkshopButton("Texture finale", () => SetArtworkView(ArtworkView.FinalExport))
         ];
         _artworkViewButtons[0].Classes.Add("accent");
@@ -91,6 +92,14 @@ public partial class MainWindow
             _referenceOptions = CreateReferenceOptions(document, livery);
             row.Children.Add(_referenceOptions);
             var maps = new MenuFlyout();
+            var generated=new MenuItem{Header="Finitions · cartes générées"};
+            generated.Click+=(_,_)=>{
+                OpenFinishes();
+                Avalonia.Threading.Dispatcher.UIThread.Post(()=>{
+                    if(_mapShelf!=null){_mapShelf.IsExpanded=true;_mapShelf.BringIntoView();}
+                },Avalonia.Threading.DispatcherPriority.Loaded);
+            };
+            maps.Items.Add(generated);
             AddMap("Carte de régions", WorkshopDisplay.Regions, livery.RegionLayer != null);
             AddMap("Carte de matériaux", WorkshopDisplay.Materials, document.Layers.Any(layer =>
                 layer.Id != livery.RegionLayer && ArtworkLayerRoles.ForLayer(document, layer) == ArtworkLayerRole.Material));
@@ -112,7 +121,18 @@ public partial class MainWindow
                 maps.Items.Add(item);
             }
         }
-        bar.Children.Add(row);
+        if(document?.Livery!=null)
+        {
+            var line=new Grid{ColumnDefinitions=new("*,Auto,Auto"),ColumnSpacing=8};
+            var viewport=new ScrollViewer{Content=row,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled};
+            line.Children.Add(viewport);
+            var divider=new Border{Width=1,Background=Brushes.Gray,Opacity=.5,Margin=new Thickness(0,4)};
+            Grid.SetColumn(divider,1);line.Children.Add(divider);
+            var actions=WorkshopDeliveryActions(document);
+            Grid.SetColumn(actions,2);line.Children.Add(actions);
+            bar.Children.Add(line);
+        }
+        else bar.Children.Add(row);
         bar.Children.Add(_artworkInteractionHint);
         _artworkVariant = document!.Livery is { } project ? LiveryVariantChoice(project) : null;
         if (_artworkVariant != null)
@@ -234,9 +254,11 @@ public partial class MainWindow
 #if ODL_INTEGRATION_007A
             if (_studio007 is { } studio)
             {
-                var n = studio.Car.Size;
-                png = LiveryTextures.EncodePng(n, n, StudioPixels(document, studio.Car, true));
-                label = $"{studio.Car.Label} · {n} × {n} px · atlas protégé avant encodage · bouton DDS pour {studio.Car.Codec}";
+                var atlas = document.Livery!;
+                if (studio.Doc != document || atlas.Width != studio.Car.Size || atlas.Height != studio.Car.Height)
+                    throw new InvalidDataException("Le matériau actif ne correspond plus à l’atlas du projet. Rouvrez ce matériau.");
+                png = LiveryTextures.EncodePng(atlas.Width, atlas.Height, StudioPixels(document, studio.Car, true));
+                label = $"{studio.Car.Label} · {atlas.Width} × {atlas.Height} px · atlas protégé · {studio.Car.Codec}";
             }
             else
 #endif
@@ -322,6 +344,18 @@ public partial class MainWindow
                     && ArtworkLayerRoles.ForLayer(document, layer) == ArtworkLayerRole.Material).SelectMany(layer => layer.Shapes);
         }
         var visibleLayers = document.Layers.Where(layer => layer.IsVisible);
+#if ODL_STUDIO_PRODUCT
+        if (_studio007 is {Car.Islands: not null} studio && studio.Doc==document)
+        {
+            if (studio.Settings.Mode==5) return [];
+            if (studio.Settings.Mode==3)
+            {
+                var original = studio.Car.Original(document);
+                visibleLayers=visibleLayers.Where(l=>original != null && l.Shapes.Contains(original));
+            }
+            if (studio.Settings.Mode==4) visibleLayers=visibleLayers.Where(l=>l.Id!=document.Livery!.ProtectedLayer && l.Id!=document.Livery.GuideLayer);
+        }
+#endif
         if (document.Livery?.Paint is { } paint)
             visibleLayers = visibleLayers.OrderBy(layer => layer.Id != paint.Layer);
         var layers = visibleLayers.SelectMany(layer => layer.Shapes);
@@ -353,8 +387,7 @@ public partial class MainWindow
             return false;
         if (document.Livery is { } project && DocumentHierarchyLocator.Find(document, shape) is { } rasterLocation
             && (project.IsRasterLayer(rasterLocation.Layer.Id) || ActivePilot(document) is { } pilot && !pilot.Owns(rasterLocation.Layer.Id))) return false;
-        return ArtworkRole(document, shape) == ArtworkLayerRole.Decoration &&
-            (document.Livery == null || !ShapeEditPolicy.IsGloballyLocked(document, shape));
+        return ArtworkRole(document, shape) == ArtworkLayerRole.Decoration;
     }
 
     private static ArtworkLayerRole ArtworkRole(Document document, IShape shape) =>

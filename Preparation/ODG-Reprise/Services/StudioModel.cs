@@ -79,6 +79,7 @@ internal sealed record ModelTriangle(ModelCorner A, ModelCorner B, ModelCorner C
 internal sealed partial class StudioModel
 {
     private readonly string _resourceRoot;
+    private readonly string? _physicalRoot;
     private readonly Dictionary<string, byte[]> _files;
     private Dictionary<string, byte[]>? _embeddedFiles;
     private readonly List<Vector3> _positions = [];
@@ -104,6 +105,7 @@ internal sealed partial class StudioModel
     {
         Name = Path.GetFileNameWithoutExtension(path);
         _resourceRoot = Path.GetDirectoryName(path)!;
+        if(embeddedFiles==null)_physicalRoot=PhysicalPath(_resourceRoot);
         _files = new(OperatingSystem.IsWindows() || embeddedFiles != null ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         _embeddedFiles = embeddedFiles;
         SourcePath = embeddedFiles == null ? path : null;
@@ -160,6 +162,12 @@ internal sealed partial class StudioModel
     }
 
     internal LiveryObjMesh Mesh(int uvSet, int? material, bool enablePainting = true)
+        => BuildMesh(uvSet,material,enablePainting,0);
+
+    // Studio catalogue profiles address a repeated vertical tile in glTF coordinates.
+    internal LiveryObjMesh CatalogMesh(int material,int tile) => BuildMesh(0,material,true,tile);
+
+    private LiveryObjMesh BuildMesh(int uvSet,int? material,bool enablePainting,int tile)
     {
         var positions = new List<Vector3>();
         var byPosition = new Dictionary<(string, Vector3), int>();
@@ -167,7 +175,8 @@ internal sealed partial class StudioModel
         var uvMapping = new int[_uvs.Count];
         for (var i = 1; i < _uvs.Count; i++)
         {
-            if (!uvIndices.TryGetValue(_uvs[i], out var mapped)) uvIndices.Add(_uvs[i], mapped = uvIndices.Count);
+            var uv=_uvs[i]+new Vector2(0,tile);
+            if (!uvIndices.TryGetValue(uv, out var mapped)) uvIndices.Add(uv, mapped = uvIndices.Count);
             uvMapping[i] = mapped;
         }
         var faces = new List<MeshFace>(_triangles.Count);
@@ -182,7 +191,7 @@ internal sealed partial class StudioModel
             var b = Corner(triangle.B);
             var c = Corner(triangle.C);
             var active = enablePainting && (material == null || material == triangle.Material)
-                && UsableUvTriangle(triangle, uvSet);
+                && UsableUvTriangle(triangle, uvSet,tile);
             var surface = uvSet == triangle.GeneratedUv ? triangle.GeneratedRegion ?? triangle.Surface : triangle.Surface;
             faces.Add(new(a, b, c, surface, triangle.Material, active, index,
                 active && uvSet == triangle.GeneratedUv ? triangle.GeneratedPanel : null));
@@ -212,7 +221,7 @@ internal sealed partial class StudioModel
     internal bool HasUsableAtlas(int set, int material) =>
         _triangles.Any(triangle => triangle.Material == material && UsableUvTriangle(triangle, set));
 
-    private bool UsableUvTriangle(ModelTriangle triangle, int uvSet)
+    private bool UsableUvTriangle(ModelTriangle triangle, int uvSet,int tile=0)
     {
         var a = Map(triangle.A, uvSet);
         var b = Map(triangle.B, uvSet);
@@ -220,7 +229,7 @@ internal sealed partial class StudioModel
         return a != 0 && b != 0 && c != 0 && InTile(_uvs[a]) && InTile(_uvs[b]) && InTile(_uvs[c])
             && Math.Abs(Cross(_uvs[a], _uvs[b], _uvs[c])) > 1e-12f;
 
-        static bool InTile(Vector2 uv) => uv.X is >= 0 and <= 1 && uv.Y is >= 0 and <= 1;
+        bool InTile(Vector2 uv) => uv.X is >= 0 and <= 1 && uv.Y+tile is >= 0 and <= 1;
     }
 
     internal Vector3 Normal(int index) => _normals[index];
@@ -248,6 +257,22 @@ internal sealed partial class StudioModel
     internal static float Cross(Vector2 a, Vector2 b, Vector2 c) =>
         (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
 
+    private static string PhysicalPath(string path,int links=0)
+    {
+        var current=Path.GetPathRoot(path)!;
+        foreach(var part in path[current.Length..].Split(Path.DirectorySeparatorChar,StringSplitOptions.RemoveEmptyEntries))
+        {
+            current=Path.Combine(current,part);
+            var attributes=File.GetAttributes(current);
+            if(!attributes.HasFlag(FileAttributes.ReparsePoint))continue;
+            FileSystemInfo info=attributes.HasFlag(FileAttributes.Directory)?new DirectoryInfo(current):new FileInfo(current);
+            if(links>=40 || info.ResolveLinkTarget(false) is not {} destination)
+                throw new InvalidDataException("Destination physique du modèle indéterminée.");
+            current=PhysicalPath(destination.FullName,links+1);
+        }
+        return current;
+    }
+
     private byte[] ReadFile(string path)
     {
         if (_files.TryGetValue(path, out var known)) return known;
@@ -259,7 +284,11 @@ internal sealed partial class StudioModel
             _files.Add(path, content);
             return content;
         }
-        using var file = File.OpenRead(path);
+        var physical=PhysicalPath(path);
+        var relativePath=Path.GetRelativePath(_physicalRoot!,physical);
+        if(Path.IsPathRooted(relativePath)||relativePath==".."||relativePath.StartsWith(".."+Path.DirectorySeparatorChar,StringComparison.Ordinal))
+            throw new InvalidDataException("Ressource extérieure au dossier physique du modèle.");
+        using var file = File.OpenRead(physical);
         if (file.Length > System.Array.MaxLength)
             throw new InvalidDataException("Ce fichier de modèle dépasse la capacité du tampon contigu du lecteur.");
         using var memory = RasterMemoryBudget.Reserve(file.Length);

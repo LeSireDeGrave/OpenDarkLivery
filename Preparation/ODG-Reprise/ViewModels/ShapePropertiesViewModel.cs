@@ -26,6 +26,8 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
     private readonly Func<IShape, bool> _canEditPaint;
     private readonly Func<IShape, ShapeEditingLocks, bool> _canEditOperation;
     private readonly Action<string, IReadOnlyList<IShapeStateSnapshot>, IReadOnlyList<IShapeStateSnapshot>>? _recordHistory;
+    internal Func<IShape, string, double?>? LinkedNumericValue { get; set; }
+    internal Func<IShape, string, double, bool>? LinkedNumericTransform { get; set; }
     private string _errorMessage = "";
     private ITypedPathShape? _editedPath;
     private IReadOnlyCollection<Guid> _selectedPathNodeIds = Array.Empty<Guid>();
@@ -116,7 +118,9 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
         ApplySelection(shape =>
         {
             var style = shape.VisualStyle;
+            var keys=(style.FillKey,style.Stroke.Key);
             (style.FillColor, style.Stroke.Color) = (style.Stroke.Color, style.FillColor);
+            (style.Stroke.Key,style.FillKey)=keys;
             (style.FillEnabled, style.Stroke.IsEnabled) = (style.Stroke.IsEnabled, style.FillEnabled);
         }, "Permuter Contour ↔ Remplissage", _canEditPaint);
     }
@@ -510,13 +514,13 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
 
     public string PositionX
     {
-        get => Format(GetSelectedShape()?.PositionX);
+        get => Format(GetSelectedShape() is { } shape ? LinkedNumericValue?.Invoke(shape, nameof(PositionX)) ?? shape.PositionX : null);
         set => ApplyNumber(value, (shape, number) => shape.PositionX = number, nameof(PositionX));
     }
 
     public string PositionY
     {
-        get => Format(GetSelectedShape()?.PositionY);
+        get => Format(GetSelectedShape() is { } shape ? LinkedNumericValue?.Invoke(shape, nameof(PositionY)) ?? shape.PositionY : null);
         set => ApplyNumber(value, (shape, number) => shape.PositionY = number, nameof(PositionY));
     }
 
@@ -536,10 +540,10 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
 
     public string Width
     {
-        get => Format(GetSelectedShape() is { } shape ? PathPropertyDimensions.Width(shape) : null);
+        get => Format(GetSelectedShape() is { } shape ? LinkedNumericValue?.Invoke(shape, nameof(Width)) ?? PathPropertyDimensions.Width(shape) : null);
         set => ApplyPositiveDimension(value, (shape, number) =>
         {
-            if (shape is ITextShape && IsAspectRatioLocked)
+            if (shape is (ITextShape or ImageShape) && IsAspectRatioLocked)
             {
                 var factor = number / shape.Width;
                 shape.Resize(number, shape.Height * factor);
@@ -552,10 +556,10 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
 
     public string Height
     {
-        get => Format(GetSelectedShape() is { } shape ? PathPropertyDimensions.Height(shape) : null);
+        get => Format(GetSelectedShape() is { } shape ? LinkedNumericValue?.Invoke(shape, nameof(Height)) ?? PathPropertyDimensions.Height(shape) : null);
         set => ApplyPositiveDimension(value, (shape, number) =>
         {
-            if (shape is ITextShape && IsAspectRatioLocked)
+            if (shape is (ITextShape or ImageShape) && IsAspectRatioLocked)
             {
                 var factor = number / shape.Height;
                 shape.Resize(shape.Width * factor, number);
@@ -626,9 +630,9 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
 
     public string RotationDegrees
     {
-        get => Format(GetSelectedShape() is IGroupShape group
+        get => Format((GetSelectedShape() is { } selected ? LinkedNumericValue?.Invoke(selected, nameof(RotationDegrees)) : null) ?? (GetSelectedShape() is IGroupShape group
             ? ReferenceEquals(_propertyRotation?.Shape, group) ? _propertyRotation.Angle : 0
-            : GetSelectedShape()?.RotationDegrees);
+            : GetSelectedShape()?.RotationDegrees));
         set
         {
             if (GetSelectedShape() is not IGroupShape group)
@@ -642,6 +646,7 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
                 RaisePropertyChanged();
                 return;
             }
+            if (LinkedNumericTransform?.Invoke(group, nameof(RotationDegrees), degrees) == true) return;
             ApplyPropertyRotation(group, degrees);
         }
     }
@@ -653,6 +658,7 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
         var selectedShape = GetSelectedShape();
         if (selectedShape == null)
             return;
+        if (LinkedNumericTransform?.Invoke(selectedShape, nameof(RotationDegrees), degrees) == true) return;
         if (selectedShape is IGroupShape group)
         {
             ApplyPropertyRotation(group, degrees);
@@ -885,12 +891,22 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
         }
     }
 
+    internal bool SolidRgbChange {get;private set;}
     private void ApplyColor(string text, Action<IShape, VectorColor> edit, string propertyName)
     {
         if (text == "Multiple") return;
-        try { var color = VectorColor.Parse(text); if(ApplySelection(shape => edit(shape, color),
+        try {
+            var color = VectorColor.Parse(text);
+            SolidRgbChange=propertyName is nameof(StrokeColor) or nameof(FillColor) &&
+                _selectionService.GetSelectedShapes().All(shape=>{
+                    var style=shape.VisualStyle;
+                    return style.StainedGlass==null && style.FillGradient==null &&
+                        (propertyName==nameof(StrokeColor)?style.Stroke.Color:style.FillColor).A==color.A;
+                });
+            if(ApplySelection(shape => edit(shape, color),
             updateKind: propertyName is nameof(StrokeColor) or nameof(FillColor) ? PropertyUpdateKind.Paint : PropertyUpdateKind.Geometry))ColorApplied?.Invoke(color.ToHex()); }
         catch (FormatException exception) { ErrorMessage = exception.Message; RaisePropertyChanged(propertyName); }
+        finally { SolidRgbChange=false; }
     }
 
     private void ApplyCommonNumber(string text, Action<IShape, double> edit, string propertyName)
@@ -937,7 +953,8 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
             return;
         }
 
-        Apply(shape => edit(shape, value), propertyName);
+        if (GetSelectedShape() is { } shape && LinkedNumericTransform?.Invoke(shape, propertyName, value) == true) return;
+        Apply(item => edit(item, value), propertyName);
     }
 
     private void ApplyPositiveDimension(
@@ -952,7 +969,8 @@ public sealed partial class ShapePropertiesViewModel : INotifyPropertyChanged, I
             return;
         }
 
-        Apply(shape => edit(shape, value), propertyName);
+        if (GetSelectedShape() is { } shape && LinkedNumericTransform?.Invoke(shape, propertyName, value) == true) return;
+        Apply(item => edit(item, value), propertyName);
     }
 
     private bool TryParseNumber(string? text, out double value)

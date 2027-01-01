@@ -44,7 +44,7 @@ public partial class MainWindow
         var controls = DrawingCanvas.Children.Where(c => c.Tag is IShape shape && selected.Contains(shape)).ToArray();
         // Opacity/effect containers and dependent renderers retain their existing
         // path. A partial set of painted leaves must never be frozen silently.
-        if (controls.Length != shapes.Count || controls.Any(c => c.Tag is IShape s && s.VisualStyle.Stroke.IsEnabled && c is not Avalonia.Controls.Shapes.Path)) return;
+        if (controls.Length != shapes.Count || controls.Any(c => c is ProjectedCanvas || c.Tag is IShape s && s.VisualStyle.Stroke.IsEnabled && c is not Avalonia.Controls.Shapes.Path)) return;
         _resizePreviewInitialLayout = CanvasViewport.CurrentTransformationLayout();
         var viewport = CanvasViewport.ViewportState;
         var origin = viewport.ScreenToWorld(new Avalonia.Point(0, 0));

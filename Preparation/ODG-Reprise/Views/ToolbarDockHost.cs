@@ -67,7 +67,7 @@ public sealed class ToolbarFrame : Grid
         _configured = true;
         _configuredWrap = _wrapExtras;
         IsVertical = vertical;
-        Width = vertical ? _wrapExtras ? 244 : 36 : double.NaN;
+        Width = vertical ? _wrapExtras ? 316 : 36 : double.NaN;
         Height = vertical || _wrapExtras ? double.NaN : 36;
         // Keep the cells stable when a tool or orientation changes during a layout pass.
         var collapsed = new GridLength(0);

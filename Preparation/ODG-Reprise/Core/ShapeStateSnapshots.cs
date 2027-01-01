@@ -242,8 +242,8 @@ public static class ShapeStateCapture
     }
 
     private static void RestoreStyle(ShapeVisualStyle target, ShapeVisualStyle source)
-    { target.FillEnabled = source.FillEnabled; target.FillColor = source.FillColor; target.FillGradient = source.FillGradient; target.StainedGlass = source.StainedGlass; target.Opacity = source.Opacity; target.Stroke = source.Stroke.Clone(); target.Shadow = source.Shadow; }
-    internal static bool StyleEquals(ShapeVisualStyle a, ShapeVisualStyle b) => a.FillEnabled == b.FillEnabled && a.FillColor == b.FillColor && Equals(a.FillGradient, b.FillGradient) && ReferenceEquals(a.StainedGlass,b.StainedGlass) &&
+    { target.FillEnabled = source.FillEnabled; target.FillColor = source.FillColor; target.FillKey=source.FillKey; target.Pattern=source.Pattern; target.FillGradient = source.FillGradient; target.StainedGlass = source.StainedGlass; target.Opacity = source.Opacity; target.Stroke = source.Stroke.Clone(); target.Shadow = source.Shadow; }
+    internal static bool StyleEquals(ShapeVisualStyle a, ShapeVisualStyle b) => a.FillEnabled == b.FillEnabled && a.FillColor == b.FillColor && a.Pattern==b.Pattern && a.FillKey==b.FillKey && a.Stroke.Key==b.Stroke.Key && Equals(a.FillGradient, b.FillGradient) && ReferenceEquals(a.StainedGlass,b.StainedGlass) &&
         a.Shadow == b.Shadow && a.Opacity == b.Opacity && a.Stroke.IsEnabled == b.Stroke.IsEnabled && a.Stroke.Color == b.Stroke.Color && a.Stroke.Width == b.Stroke.Width &&
         a.Stroke.LineJoin == b.Stroke.LineJoin && a.Stroke.MiterLimit == b.Stroke.MiterLimit &&
         a.Stroke.Cap == b.Stroke.Cap && a.Stroke.DashStyle == b.Stroke.DashStyle &&

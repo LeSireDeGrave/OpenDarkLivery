@@ -227,10 +227,10 @@ public class MainWindowViewModel
         if (!_document.Layers.Contains(source)) throw new InvalidOperationException("Le calque n'appartient pas au document.");
         var clone = new Layer($"{source.Name} copie", source.Color)
         {
-            IsVisible = source.IsVisible, IsLocked = source.IsLocked,
+            IsVisible = source.IsVisible,
             
         };
-        foreach (var shape in source.Shapes) clone.AddShape(shape.Clone());
+        foreach (var shape in source.Shapes) clone.AddShape(ShapeEditPolicy.UnlockCopy(shape.Clone()));
         var index = _document.Layers.IndexOf(source) + 1;
         _document.AddLayer(clone); _document.MoveLayer(clone, index); _document.ActiveLayerId = clone.Id;
         OnShapesChanged?.Invoke(); return clone;
@@ -335,13 +335,24 @@ public class MainWindowViewModel
         var duplicates = new List<IShape>();
         var textPathCopies = new List<(IShape Source, IShape Copy)>();
         var grouping = new GroupingService();
-        foreach (var source in shapes.ToList())
+        var destination = new CopyDestination(_document);
+        var selected = shapes.ToHashSet();
+        foreach (var source in selected)
         {
-            if (DocumentHierarchyLocator.Find(_document, source) is not { IsEffectivelyLocked: false }) continue;
-            var layer = grouping.FindLayer(_document, source);
-            if (layer == null)
-                continue;
-            var duplicate = grouping.Duplicate(layer, source);
+            if (!ShapeEditPolicy.CanCopy(_document, source)) continue;
+            var location = DocumentHierarchyLocator.Find(_document, source)!;
+            if (location.Ancestors.Any(selected.Contains)) continue;
+            IShape duplicate;
+            if (location.IsEffectivelyLocked)
+            {
+                duplicate = ShapeEditPolicy.UnlockCopy(source.Clone());
+                duplicate.IsSelected = false;
+                duplicate.Tag = null;
+                duplicate.DocumentTransform = DocumentAffine.Translation(10, 10) *
+                    AffineGeometry.ParentTransform(source) * duplicate.DocumentTransform;
+                destination.Add(duplicate);
+            }
+            else duplicate = grouping.Duplicate(location.Layer, source);
             duplicates.Add(duplicate);
             textPathCopies.Add((source, duplicate));
         }
@@ -350,8 +361,8 @@ public class MainWindowViewModel
             TextPathService.RemapCopies(textPathCopies);
             var locations = duplicates.Select(shape => (Shape: shape, Location: DocumentHierarchyLocator.Find(_document, shape)!)).ToArray();
             _document.History.Record(new UndoableAction("Dupliquer",
-                () => { foreach (var item in locations.OrderByDescending(item => item.Location.Index)) DocumentHierarchyLocator.Find(_document, item.Shape)?.RemoveAtIndex(); selectAfterHistory?.Invoke(Array.Empty<IShape>()); _document.NotifyModified(); },
-                () => { foreach (var item in locations.OrderBy(item => item.Location.Index)) item.Location.Insert(item.Location.Index, item.Shape); selectAfterHistory?.Invoke(duplicates); _document.NotifyModified(); }));
+                () => { foreach (var item in locations.OrderByDescending(item => item.Location.Index)) DocumentHierarchyLocator.Find(_document, item.Shape)?.RemoveAtIndex(); destination.Undo(); selectAfterHistory?.Invoke(Array.Empty<IShape>()); _document.NotifyModified(); },
+                () => { destination.EnsureLayer(); foreach (var item in locations.OrderBy(item => item.Location.Index)) item.Location.Insert(item.Location.Index, item.Shape); selectAfterHistory?.Invoke(duplicates); _document.NotifyModified(); }));
             OnShapesChanged?.Invoke();
         }
         return duplicates;

@@ -78,6 +78,20 @@ public sealed partial class SvgExporter : IExporter
     private static void WriteShape(XmlWriter writer, IShape shape, IReadOnlyDictionary<Guid, IReadOnlyList<IShape>> texts,
         IReadOnlyDictionary<IShape,RasterPaintRegion>? rasterPlan=null)
     {
+        if(shape.VisualStyle.Pattern is {} pattern && shape.VisualStyle.FillEnabled){
+            writer.WriteStartElement("pattern");writer.WriteAttributeString("id","tile-"+shape.Id.ToString("N"));
+            writer.WriteAttributeString("patternUnits","userSpaceOnUse");writer.WriteAttributeString("viewBox","0 0 100 100");
+            writer.WriteAttributeString("preserveAspectRatio","none");
+            Coord(writer,"x",pattern.X);Coord(writer,"y",pattern.Y);Coord(writer,"width",pattern.Size);Coord(writer,"height",pattern.Height);
+            writer.WriteAttributeString("patternTransform","rotate("+F(pattern.Angle)+")");
+            void Tile(string path,VectorColor ink){
+                writer.WriteStartElement("path");writer.WriteAttributeString("d",path);
+                writer.WriteAttributeString("fill-rule","evenodd");writer.WriteAttributeString("fill",SvgColor(ink));
+                writer.WriteAttributeString("fill-opacity",F(ink.A/255d));writer.WriteEndElement();
+            }
+            Tile("M0 0H100V100H0Z",VectorColor.Parse(pattern.Background));Tile(pattern.PathData(),shape.VisualStyle.FillColor);
+            writer.WriteEndElement();
+        }
         if (shape is DynamicArrayShape array) { WriteShape(writer, array.Materialize(), texts); return; }
         if(shape is LinkedCloneShape clone)
         {
@@ -245,8 +259,8 @@ public sealed partial class SvgExporter : IExporter
             writer.WriteAttributeString("stroke-width", F(style.Stroke.Width));
             if (style.Stroke.Color.A < 255) writer.WriteAttributeString("stroke-opacity", F(style.Stroke.Color.A / 255d));
         }
-        writer.WriteAttributeString("fill", canFill && style.FillEnabled ? style.FillGradient != null ? "url(#gradient-" + shape.Id.ToString("N") + ")" : SvgColor(style.FillColor) : "none");
-        if (canFill && style.FillEnabled && style.FillGradient == null && style.FillColor.A < 255)
+        writer.WriteAttributeString("fill", canFill && style.FillEnabled ? style.Pattern!=null?"url(#tile-"+shape.Id.ToString("N")+")":style.FillGradient != null ? "url(#gradient-" + shape.Id.ToString("N") + ")" : SvgColor(style.FillColor) : "none");
+        if (canFill && style.FillEnabled && style.Pattern==null && style.FillGradient == null && style.FillColor.A < 255)
             writer.WriteAttributeString("fill-opacity", F(style.FillColor.A / 255d));
         if (style.Opacity < 1) writer.WriteAttributeString("opacity", F(style.Opacity));
     }

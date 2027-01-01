@@ -23,6 +23,12 @@ internal static class ArtworkBlending
         "hLit" or "18" or "44" => SKBlendMode.HardLight,
         "sLit" or "19" or "45" => SKBlendMode.SoftLight,
         "smud" or "52" => SKBlendMode.Exclusion,
+        "odl.add" => SKBlendMode.Plus,
+        "odl.subtract" => SKBlendMode.SrcOver,
+        "odl.hue" => SKBlendMode.Hue,
+        "odl.saturation" => SKBlendMode.Saturation,
+        "odl.color" => SKBlendMode.Color,
+        "odl.luminosity" => SKBlendMode.Luminosity,
         _ => null
     };
 
@@ -30,7 +36,11 @@ internal static class ArtworkBlending
         ? mode is "norm" or "pass" or "0" or "28" or "61"
         : Map(mode) != null;
 
-    internal static SKBlender? Blender(string mode) => mode == LinearNormal ? LinearSourceOver.Value : null;
+    internal static SKBlender? Blender(string mode) => mode switch {
+        LinearNormal => LinearSourceOver.Value,
+        "odl.subtract" => RasterPaintLayers.Blender(RasterBlend.Subtract),
+        _ => null
+    };
 
     private static SKBlender CreateLinearSourceOver()
     {

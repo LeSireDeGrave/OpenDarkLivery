@@ -43,7 +43,7 @@ public partial class MainWindow
                         destination.Text = "PNG de travail disponible. Sélectionnez une sauvegarde compatible pour produire un paquet natif.";
                         if (car.SelectedItem is AceEvoGarage.SavedCar { CanAssociate: true } saved && EvoGarageRoot() is { } root)
                         {
-                            try { destination.Text = AceEvoDelivery.Inspect(root, document.OdlId, document.Title, saved.Id).Destination; }
+                            try { destination.Text = AceEvoDelivery.Inspect(root, document.OdlId, document.LiveryName, saved.Id).Destination; }
                             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { destination.Text = error.Message; }
                         }
                     }
@@ -59,8 +59,8 @@ public partial class MainWindow
             case "iracing":
                 var team = new CheckBox { Content = "Peinture d’équipe", IsChecked = project.IRacing?.Team ?? false };
                 var number = new CheckBox { Content = "Numéro personnalisé sur la peinture", IsChecked = project.IRacing?.CustomNumber ?? false };
-                var alpha = new CheckBox { Content = "Le template exige un canal alpha", IsChecked = project.IRacing?.Alpha ?? false };
-                var verified = new CheckBox { Content = "Options vérifiées sur le template de la voiture", IsChecked = project.LevelsPrepared };
+                var alpha = new CheckBox { Content = "Le gabarit exige un canal alpha", IsChecked = project.IRacing?.Alpha ?? false };
+                var verified = new CheckBox { Content = "Options vérifiées sur le gabarit de la voiture", IsChecked = project.LevelsPrepared };
                 var id = new NumericUpDown { Minimum = 0, Maximum = int.MaxValue, Value = project.CustomerId, FormatString = "0" };
                 body.Children.Add(LiveryLabel("Identifiant pilote ou équipe selon le type de peinture"));
                 foreach (var control in new Control[] { id, team, number, alpha, verified }) body.Children.Add(control);

@@ -55,6 +55,8 @@ internal sealed class TextShape : ShapeBase, ITextShape
     }
     public const string DefaultContent = "Texte";
     public const string DefaultFontFamily = "Default";
+    internal string? NameFit { get; set; }
+    internal double ReservedWidth { get; set; }
     public const double DefaultFontSize = 28;
     public const double MinFontSize = 0.1;
     public const double MaxFontSize = 1_000;
@@ -293,6 +295,7 @@ internal sealed class TextShape : ShapeBase, ITextShape
             isUnderline: IsUnderline, isStrikethrough: IsStrikethrough,
             isHighlightEnabled: IsHighlightEnabled, highlightColor: HighlightColor,
             isOverlineEnabled: IsOverlineEnabled);
+        clone.NameFit=NameFit;clone.ReservedWidth=ReservedWidth;
         clone.TrackingEm = TrackingEm; clone.LineHeightFactor = LineHeightFactor;
         clone.WordSpacingEm = WordSpacingEm; clone.BaselineShiftEm = BaselineShiftEm;
         clone.ScaleX = ScaleX; clone.ScaleY = ScaleY;

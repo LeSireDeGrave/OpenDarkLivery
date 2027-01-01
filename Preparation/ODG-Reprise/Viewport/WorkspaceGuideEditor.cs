@@ -23,7 +23,7 @@ public static class WorkspaceGuideEditor
         ArgumentNullException.ThrowIfNull(viewport);
         if (guide.IsLocked) return false;
         var world = viewport.ScreenToWorld(screenPoint);
-        guide.PositionMm = guide.Orientation == GuideOrientation.Horizontal ? world.Y : world.X;
+        guide.PositionMm = guide.Coordinate(world.X, world.Y);
         return true;
     }
 }

@@ -42,10 +42,16 @@ public partial class MainWindow
             });
             if (files.Count != 1 || files[0].TryGetLocalPath() is not { } path) return;
             var replacement = await RunLiveryIo(() => LiveryTextures.ReadPng(path));
-            var clones = matches.Sum(image => LinkedCloneService.ClonesOf(document, image).Count);
-            if (!await ConfirmAsync(title, $"Remplacer {matches.Length} occurrence(s) dans les calques communs. "
-                + $"{clones} clone(s) lié(s) suivront la mise à jour. Les images indépendantes des variantes sont conservées.",
-                "Remplacer", 275) || !ReferenceEquals(document.Livery, project)
+            var linked = LinkedCloneService.ClonesOf(document, source).Count;
+            var dialog = LiveryDialog(title, out var panel);
+            panel.Children.Add(WorkshopSecondary($"Remplacer par {Path.GetFileName(path)} en conservant les positions et les dimensions. Les clones liés suivent leur maître. Les images indépendantes des variantes sont conservées."));
+            panel.Children.Add(WorkshopButton($"Remplacer uniquement le maître et ses {linked} clones", () => dialog.Close(1)));
+            if (matches.Length > 1)
+                panel.Children.Add(WorkshopButton($"Remplacer aussi les copies indépendantes ({matches.Length} images communes)", () => dialog.Close(2)));
+            panel.Children.Add(WorkshopButton("Annuler", () => dialog.Close(0)));
+            var scope = await dialog.ShowDialog<int>(this);
+            if (scope == 1) matches = [source];
+            if (scope is not (1 or 2) || !ReferenceEquals(document.Livery, project)
                 || matches.Any(image => image.AvailablePixels?.ContentKey != original.ContentKey
                     || !LinkedCloneService.CanEdit(document, image))) return;
             var before = matches.Select(image => (Image: image, State: image.CaptureParameters())).ToArray();

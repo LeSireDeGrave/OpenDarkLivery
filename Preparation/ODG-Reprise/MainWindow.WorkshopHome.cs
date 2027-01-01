@@ -45,9 +45,18 @@ public partial class MainWindow
 
         Add("Accueil", "globe", ShowWorkshopHome);
         Add("Bibliothèque", "library", ShowWorkshopLibrary);
+        Add("Pilotes et équipes", "finish-flag", ShowCrewHome);
         Add("Récents", "list", ShowWorkshopRecent);
+#if ODL_STUDIO_PRODUCT
+        Add("Véhicules", "vehicle", () => ShowVehicleManager());
+#else
         Add("Véhicules", "vehicle", () => BeginWorkshopCreation(false));
-        Add("Ressources", "image", ShowWorkshopResourceLibrary);
+#endif
+        Add("Gabarits UV", "image", ShowWorkshopResourceLibrary);
+#if ODL_STUDIO_PRODUCT
+        Add("Modèles 3D", "vehicle", ()=>ShowStudioLibrary());
+#endif
+        Add("Aide","list",()=>ShowCreatorHelp());
         if (_workshopEditorOpened) Add("Atelier", "palette", ResumeWorkshopEditor);
         var border = new Border { Classes = { "workshop-rail" }, Child = new ScrollViewer { Content = menu } };
         return border;
@@ -62,7 +71,15 @@ public partial class MainWindow
             else strip.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
             button.Content = strip;
             AutomationProperties.SetName(button, label);
-            ToolTip.SetTip(button, label);
+            ToolTip.SetTip(button,label switch {
+                "Accueil"=>"Créer une livrée ou reprendre votre travail.",
+                "Bibliothèque"=>"Retrouver et ouvrir vos créations enregistrées.",
+                "Pilotes et équipes"=>"Gérer les équipages et leurs identités.",
+                "Récents"=>"Rouvrir un projet utilisé récemment.",
+                "Véhicules"=>"Rechercher un véhicule et gérer ses ressources.",
+                "Gabarits UV"=>"Consulter les guides de placement de la peinture.",
+                "Modèles 3D"=>"Parcourir les modèles disponibles pour le Studio.",
+                "Aide"=>"Rechercher un outil ou un terme hors connexion.",_=>label});
             menu.Children.Add(button);
         }
     }
@@ -77,6 +94,7 @@ public partial class MainWindow
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = page
         };
+        if (_workshopDraft?.Destination != null) return scroll;
         frame.Children.Add(nav);
         Grid.SetColumn(scroll, 1);
         frame.Children.Add(scroll);
@@ -177,23 +195,29 @@ public partial class MainWindow
         var banner = new Grid { ColumnDefinitions = new("*,Auto"), RowDefinitions = new("Auto,Auto") };
         Grid.SetColumn(received, 1);
         banner.Children.Add(heading);
-        banner.Children.Add(received);
+        var setup = WorkshopButton("", OpenFirstRun);
+        setup.Content = new OpenDarkIcon { Key = "settings", Width = 21, Height = 21 };
+        setup.Bind(ToolTip.TipProperty, new DynamicResourceExtension("FirstRun.Title"));
+        setup.Bind(AutomationProperties.NameProperty, new DynamicResourceExtension("FirstRun.Title"));
+        var actions = LiveryRow(setup, received);
+        Grid.SetColumn(actions, 1);
+        banner.Children.Add(actions);
         banner.SizeChanged += (_, e) =>
         {
             var wrap = e.NewSize.Width < 620;
-            Grid.SetColumn(received, wrap ? 0 : 1);
-            Grid.SetRow(received, wrap ? 1 : 0);
+            Grid.SetColumn(actions, wrap ? 0 : 1);
+            Grid.SetRow(actions, wrap ? 1 : 0);
         };
         page.Children.Add(new Border { Child = banner, Classes = { "workshop-hero" }, Padding = new Thickness(24, 20) });
 
         var body = new Grid { ColumnDefinitions = new("*,16,326"), RowDefinitions = new("Auto,Auto") };
         var main = new StackPanel { Spacing = 13 };
         var cards = new UniformGrid { Columns = 3, Classes = { "workshop-home-main" } };
-        cards.Children.Add(ActionCard("Créer pour une voiture", "Partez du gabarit d’un véhicule et des ressources disponibles.",
+        cards.Children.Add(ActionCard("Créer une livrée", "Sélectionnez un véhicule et son gabarit pour commencer votre création.",
             "shapes", () => BeginWorkshopCreation(false), true));
         cards.Children.Add(ActionCard("Créer un design libre", "Dessinez un motif vectoriel que vous pourrez appliquer à une voiture.",
             "path", async () => await (_workshopEditorOpened ? NewWorkshopTab() : this).NewProjectAsync()));
-        cards.Children.Add(ActionCard("Ouvrir un projet .odl", "Reprenez une livrée ou un design existant.",
+        cards.Children.Add(ActionCard("Ouvrir un projet ou une texture", "Reprenez un projet ODL, une texture DDS ou un dessin PSD ou XCF.",
             "import", async () => await OpenWorkshopPicker()));
         main.Children.Add(cards);
         var advancedHeading = WorkshopHeading("Création avancée et importation", 14);
@@ -203,9 +227,15 @@ public partial class MainWindow
 #endif
         main.Children.Add(advancedHeading);
         var advancedCards = new List<Button>();
+#if ODL_STUDIO_PRODUCT
+        advancedCards.Add(HomeCard("Importer des véhicules", "cube",
+            async () => await (_workshopEditorOpened ? NewWorkshopTab() : this).ImportVehicles(false), "OBJ, GLB, glTF"));
+#endif
 #if ODL_STUDIO_3D
         if (Studio3dEnabled) advancedCards.AddRange([
+#if !ODL_STUDIO_PRODUCT
             HomeCard("Importer un modèle 3D", "cube", async () => await ChooseStudioModel(), "OBJ, GLB, glTF"),
+#endif
             HomeCard("AutoMesh", "scan", async () => await ReconstructFromStandaloneUv(), "Reconstruire en 3D"),
             HomeCard("Model Finder", "search", async () =>
             {
@@ -237,11 +267,14 @@ public partial class MainWindow
         var collections = new UniformGrid { Columns = 2 };
         var recent = new StackPanel { Spacing = 7 };
         recent.Children.Add(WorkshopHeading("Projets récents", 20));
+        WorkshopTiming.Startup?.Mark("recentsStart");
         AddWorkshopRecents(recent, 3);
+        WorkshopTiming.Startup?.Mark("recentsEnd");
         recent.Children.Add(WorkshopButton("Voir tous les récents", ShowWorkshopRecent));
         var games = new StackPanel { Spacing = 7 };
         games.Children.Add(WorkshopHeading("Bibliothèque des jeux", 20));
         var gameCards = new UniformGrid { Columns = 2 };
+        WorkshopTiming.Startup?.Mark("gamesStart");
         foreach (var game in LiveryGames.Profiles)
         {
             var entry = WorkshopButton(game.Name, () => BeginWorkshopCreation(false, game));
@@ -251,6 +284,7 @@ public partial class MainWindow
             gameCards.Children.Add(entry);
         }
         games.Children.Add(gameCards);
+        WorkshopTiming.Startup?.Mark("gamesEnd");
         collections.Children.Add(WorkshopPanel(recent, 13));
         var gamesCard = WorkshopPanel(games, 13);
         gamesCard.Margin = new Thickness(7, 0, 0, 0);
@@ -259,7 +293,7 @@ public partial class MainWindow
         body.Children.Add(main);
 
         var help = new StackPanel { Spacing = 12 };
-        help.Children.Add(WorkshopHeading("Créer pour une voiture", 20));
+        help.Children.Add(WorkshopHeading("Créer une livrée", 20));
         help.Children.Add(WorkshopSecondary("Choisissez un véhicule. ODL recherche les gabarits et associations déjà connus."));
         help.Children.Add(new Separator());
         help.Children.Add(WorkshopHeading("Disponibilité des ressources", 15));
@@ -268,7 +302,9 @@ public partial class MainWindow
         AddStatus("Ressources à importer", "Un guide PNG compatible est requis.");
         help.Children.Add(WorkshopButton("Démarrer la création", () => BeginWorkshopCreation(false), true));
         if (_workshopEditorOpened) help.Children.Add(WorkshopButton("Revenir au projet en cours", ResumeWorkshopEditor));
-        help.Children.Add(WorkshopButton(WindowUx.Text("Extensions.Title"), () => OpenPluginManager()));
+        var extensions=WorkshopButton(WindowUx.Text("Extensions.Title"), () => OpenPluginManager());
+        ToolTip.SetTip(extensions,"Consulter les extensions installées et leurs commandes.");
+        help.Children.Add(extensions);
         var context = WorkshopPanel(help, 15);
         Grid.SetColumn(context, 2);
         body.Children.Add(context);
@@ -365,48 +401,101 @@ public partial class MainWindow
 
     private async Task OpenWorkshopPicker()
     {
-        if (await PickOdlPathAsync(false, null) is { } path) await OpenOdlProjectAsync(path);
+        await OpenProjectAsync();
     }
 
-    private void AddWorkshopRecents(Panel panel, int limit)
+    private void AddWorkshopRecents(Panel panel,int limit)
     {
-        var files = _recentFiles.Files.Where(path => string.Equals(Path.GetExtension(path), ".odl", StringComparison.OrdinalIgnoreCase)
-            && File.Exists(path)).Take(limit).ToArray();
-        foreach (var path in files)
-        {
-            var name = Path.GetFileNameWithoutExtension(path);
-            var button = WorkshopButton(name, async () => await OpenOdlProjectAsync(path));
-            button.Classes.Add("workshop-entry");
-            var row = new Grid { ColumnDefinitions = new("28,*") };
-            row.Children.Add(new OpenDarkIcon { Key = "list", Width = 19, Height = 19, VerticalAlignment = VerticalAlignment.Center });
-            var info = new StackPanel { Spacing = 2 };
-            info.Children.Add(WorkshopHeading(name, 14));
-            var changedAt = File.GetLastWriteTime(path);
-            info.Children.Add(WorkshopSecondary("Projet .odl · " + changedAt.ToString("g", CultureInfo.CurrentCulture)));
-            Grid.SetColumn(info, 1);
-            row.Children.Add(info);
-            button.Content = row;
-            AutomationProperties.SetName(button, name);
-            ToolTip.SetTip(button, path);
-            panel.Children.Add(button);
-        }
-        if (files.Length == 0) panel.Children.Add(WorkshopSecondary("Aucun projet ODL récent."));
+        var entries=new StackPanel{Spacing=7};
+        panel.Children.Add(entries);
+        PopulateRecentCards(entries,limit,null);
     }
 
     private void ShowWorkshopRecent()
     {
-        var page = WorkshopPage();
-        page.Children.Add(WorkshopHeading("Projets récents", 36));
-        var entries = new StackPanel { Spacing = 7 };
-        AddWorkshopRecents(entries, 30);
-        page.Children.Add(WorkshopPanel(entries));
-        SetWorkshopScreen(WorkshopScreen("Récents", page));
+        var page=WorkshopPage(12);
+        page.Children.Add(WorkshopHeading("Projets récents",36));
+        var search=new TextBox{PlaceholderText="Rechercher un projet, un véhicule ou un simulateur",Width=420,
+            HorizontalAlignment=HorizontalAlignment.Stretch};
+        LibraryFilterActions.AttachClear(search,"RecentClearSearch","Effacer la recherche");
+        var count=new TextBlock{VerticalAlignment=VerticalAlignment.Center};
+        page.Children.Add(LiveryRow(search,LibraryFilterActions.Reset("RecentReset",()=>search.Clear()),count));
+        var cards=new UniformGrid{Columns=1};
+        page.Children.Add(cards);
+        cards.SizeChanged+=(_,_)=>cards.Columns=Math.Max(1,(int)(cards.Bounds.Width/460));
+        SetWorkshopScreen(WorkshopScreen("Récents",page));
+        PopulateRecentCards(cards,int.MaxValue,search,count);
+    }
+
+    private async void PopulateRecentCards(Panel panel,int limit,TextBox? search,TextBlock? count=null)
+    {
+        var files=_recentFiles.Files.Where(p=>p.EndsWith(".odl",StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(p=>_recentFiles.Info(p).Pinned).ThenByDescending(p=>_recentFiles.Info(p).Opened)
+            .Take(limit).ToArray();
+        var cards=await Task.Run(()=>files.Select(RecentProjectCard.Read).ToArray());
+        void Render()
+        {
+            panel.Children.Clear();
+            var words=(search?.Text??"").Split(' ',StringSplitOptions.RemoveEmptyEntries);
+            foreach(var item in cards.Where(c=>words.All(word=>SearchContains(
+                $"{c.Title} {Path.GetFileName(c.PathName)} {c.Vehicle} {c.Simulator} {c.Game}",word))))
+            {
+                var path=item.PathName;
+                var info=_recentFiles.Info(path);
+                var date=info.Opened is {} opened?"Ouvert le "+opened.ToLocalTime().ToString("g",CultureInfo.CurrentCulture):"Ouverture inconnue";
+                var detail=item.Vehicle+" · "+item.Mode+"\n"+date;
+                if(!string.Equals(item.Title,Path.GetFileNameWithoutExtension(path),StringComparison.OrdinalIgnoreCase))
+                    detail=Path.GetFileName(path)+"\n"+detail;
+                if(item.Thumbnail==null)detail+=" · Sans miniature";
+                void Open()=>_ = OpenOdlProjectAsync(path);
+                void Folder()=>OpenLiveryFolder(Path.GetDirectoryName(path)!);
+                void Update(bool pin){
+                    if(pin)_recentFiles.TogglePin(path);else _recentFiles.Remove(path);
+
+                    cards=cards.Where(c=>pin||c.PathName!=path).OrderByDescending(c=>_recentFiles.Info(c.PathName).Pinned)
+                        .ThenByDescending(c=>_recentFiles.Info(c.PathName).Opened).ToArray();
+                    Render();
+                }
+                if(search==null){
+                    var quick=WorkshopButton((info.Pinned?"◆ ":"")+item.Title,Open);
+                    quick.Classes.Add("workshop-entry");
+                    quick.Content=new StackPanel{Spacing=2,Children={WorkshopHeading((info.Pinned?"◆ ":"")+item.Title,14),WorkshopSecondary(date)}};
+                    ToolTip.SetTip(quick,Path.GetFileName(path));
+                    quick.IsEnabled=item.Exists;
+                    panel.Children.Add(quick);
+                    continue;
+                }
+                var card=WorkshopChoice((info.Pinned?"◆ ":"")+item.Title,"image",false,Open,detail,
+                    studioThumbnail:item.Thumbnail,simulatorIds:[item.Game]);
+                card.IsEnabled=item.Exists;
+                card.Margin=default;
+                card.HorizontalAlignment=HorizontalAlignment.Stretch;
+                ToolTip.SetTip(card,Path.GetFileName(path));
+                var pinLabel=info.Pinned?"Désépingler":"Épingler";
+                var tile=new StackPanel{Spacing=5,Children={card}};
+                var menu=LibraryMenu(tile);
+                LibraryCommand(menu,"Ouvrir le projet",Open).IsEnabled=item.Exists;
+                LibraryCommand(menu,"Ouvrir le dossier",Folder);
+                LibraryCommand(menu,pinLabel,()=>Update(true));
+                LibraryCommand(menu,"Retirer des projets récents",()=>Update(false));
+                tile.Children.Add(LiveryRow(WorkshopButton(pinLabel,()=>Update(true)),
+                    WorkshopButton("Ouvrir le dossier",Folder),LibraryMore(tile,item.Title)));
+                var border=WorkshopPanel(tile,10);
+                border.Margin=new Thickness(0,0,10,10);
+                panel.Children.Add(border);
+            }
+            if(count!=null)count.Text=$"{panel.Children.Count} projets";
+            if(panel.Children.Count==0)panel.Children.Add(WorkshopSecondary(words.Length==0?"Aucun projet ODL récent.":"Aucun projet correspondant."));
+        }
+        if(search!=null)search.TextChanged+=(_,_)=>Render();
+        Render();
     }
 
     private void ShowWorkshopLibrary()
     {
         var page = WorkshopPage();
         page.Children.Add(WorkshopHeading("Bibliothèque de projets", 36));
+        page.Children.Add(WorkshopSecondary("Retrouvez les livrées du dossier choisi. Ouvrez un projet par son nom ou utilisez ses commandes pour le classer parmi vos favoris."));
         page.Children.Add(WorkshopButton("Choisir un dossier…", async () =>
         {
             try
@@ -422,20 +511,33 @@ public partial class MainWindow
             page.Children.Add(WorkshopSecondary(directory));
             try
             {
-                var files = Directory.EnumerateFiles(directory, "*.odl").Take(500).OrderBy(Path.GetFileName).ToArray();
+                var library=new CardActions(this,"projects",ShowWorkshopLibrary);
+                library.RestoreButton(page);
+                var files = Directory.EnumerateFiles(directory, "*.odl").Where(f=>!library.Get(f).Hidden)
+                    .OrderByDescending(f=>library.Get(f).Favorite).ThenBy(Path.GetFileName).Take(500).ToArray();
                 foreach (var file in files)
-                    page.Children.Add(WorkshopButton(Path.GetFileNameWithoutExtension(file), async () => await OpenOdlProjectAsync(file)));
+                {
+                    var info=library.Get(file);
+                    var title=info.Name??Path.GetFileNameWithoutExtension(file);
+                    void Open()=>_ = OpenOdlProjectAsync(file);
+                    var button=WorkshopButton((info.Favorite?"★ ":"")+title,Open);
+                    page.Children.Add(LiveryRow(button,library.Tools(button,file,title,directory,Open,detail:file)));
+                }
                 if (files.Length == 0) page.Children.Add(WorkshopSecondary("Aucun projet .odl dans ce dossier."));
             }
             catch (IOException error) { page.Children.Add(WorkshopSecondary(error.Message)); }
             catch (UnauthorizedAccessException error) { page.Children.Add(WorkshopSecondary(error.Message)); }
         }
+        else page.Children.Add(WorkshopSecondary(_workshopCatalog.ProjectDirectory is {} missing
+            ?"Dossier indisponible : "+missing+". Reconnectez le volume ou choisissez un dossier."
+            :"Choisissez le dossier contenant vos projets .odl pour les afficher ici."));
         SetWorkshopScreen(WorkshopScreen("Bibliothèque", page));
     }
 
-    private void ShowWorkshopResourceLibrary()
+    private void ShowWorkshopResourceLibrary()=>_ = LoadUvLibrary([]);
+    private void ShowSimulatorTemplates()
     {
-        const string name = "Ressources";
+        const string name = "Gabarits UV";
         var page = WorkshopPage();
         page.Children.Add(WorkshopHeading(name, 36));
         page.Children.Add(WorkshopButton("Dossier des gabarits…", async () =>
@@ -444,7 +546,7 @@ public partial class MainWindow
             {
                 if (await PickLiveryDirectory("Dossier des gabarits de véhicules") is not { } path) return;
                 _workshopCatalog.SetSearchDirectory(path);
-                ShowWorkshopResourceLibrary();
+                await LoadUvLibrary([path]);
             }
             catch (Exception error) { await OdlMessage(name, error.Message); }
         }));
@@ -458,7 +560,7 @@ public partial class MainWindow
             group.Children.Add(WorkshopSecondary(profile.Status));
             foreach (var pair in _workshopCatalog.KnownVehicles.Where(item => item.Key.StartsWith(profile.Id + "/", StringComparison.Ordinal)))
                 group.Children.Add(WorkshopSecondary(pair.Key.Split('/', 3)[2] + " · " + Path.GetFileName(pair.Value.Guide.Path)));
-            group.Children.Add(WorkshopButton("Rechercher pour une voiture",
+            group.Children.Add(WorkshopButton("Rechercher un gabarit",
                 () => BeginWorkshopCreation(false, profile)));
             groups.Children.Add(WorkshopPanel(group, 14));
         }

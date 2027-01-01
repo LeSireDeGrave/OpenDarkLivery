@@ -21,7 +21,7 @@ public sealed record ToolbarState(string Id, ToolbarDock Dock, int Order, bool V
 public sealed class WorkspaceLayout
 {
     public int Version { get; set; } = 1;
-    public bool ShowImageImportDialog { get; set; } = true;
+    public bool ShowImageImportDialog { get; set; }
     public bool WorkPanelFloating { get; set; }
     public Dictionary<string, OperationPalettePlacement> OperationPalettes { get; set; } = new();
     public Dictionary<string,bool> VectorizationSections { get; set; } = new();
@@ -73,7 +73,8 @@ public sealed class WorkspaceLayout
             new("image",DockSide.Left,6,true),
             new("library",DockSide.Left,7,true), new("agent",DockSide.Right,3,false),
             new("work",DockSide.Right,4,false), new("workshop-tools",DockSide.Left,0,false),
-            new("workshop-resources",DockSide.Right,5,false)
+            new("workshop-resources",DockSide.Right,5,false),
+            new("finishes",DockSide.Right,6,false)
         },
         Active = new() { [DockSide.Left]="objects", [DockSide.Right]="properties" }
     };
@@ -163,10 +164,10 @@ public readonly record struct WorkspaceAllocation(WorkspaceBreakpoint Breakpoint
 }
 public sealed class WorkspaceLayoutStore(string path)
 {
-    public WorkspaceLayout Load()
+    public WorkspaceLayout Load(WorkspaceLayout? fallback=null)
     {
-        try { return (JsonSerializer.Deserialize<WorkspaceLayout>(File.ReadAllText(path))??WorkspaceLayout.Default()).Normalize(); }
-        catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException or NotSupportedException) { return WorkspaceLayout.Default(); }
+        try { return (JsonSerializer.Deserialize<WorkspaceLayout>(File.ReadAllText(path))??fallback??WorkspaceLayout.Default()).Normalize(); }
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException or NotSupportedException) { return fallback??WorkspaceLayout.Default(); }
     }
     public bool Save(WorkspaceLayout layout)
     {

@@ -51,6 +51,8 @@ Pour chaque véhicule, les planches en gris neutre couvrent l’avant, l’arri�
 
 ## Reproduction et livraison
 
+Sur le poste de développement, le champ `root` de `artifacts/hybrid017-lab/model-root.local.json` désigne la racine des modèles. Passer ses sous-dossiers `weights1` et `dinov2` aux options `--weights` et `--dino`. En l’absence du fichier local, les outils d’inventaire utilisent la disposition historique.
+
 Utiliser `Scripts/automesh_trellis_local.py` dans l’environnement disposant des révisions épinglées au registre. L’argument `--source` pointe sur le dépôt Microsoft avec son sous-module FlexiCubes, `--weights` sur `pipeline.json` et les quatre checkpoints de géométrie, et `--dino` sur la configuration et le safetensors DINOv2 à registres. Le script accepte une ou plusieurs vues RGBA authentiquement détourées et `--output` désigne le GLB. Le recalage utilise `Scripts/automesh_trellis_align.py`. Blender a seulement servi à préparer les photographies d’entrée de la recette. Les contrôles et planches finaux emploient le moteur diagnostique ODL.
 
 Le filtre `ReconstructIndependentVehicleFromRenderedCalibrationOnly` avec `ODL_HYBRID_BENCHMARK=1` produit les planches des composants. Le filtre `QualifyLocalTrellisAgainstIndependentVehicleViews` utilise le dossier indiqué par `ODL_TRELLIS_QUALIFICATION` avec les quatre GLB recalés. La Release x64 a été construite sans avertissement. Les sept contrôles ciblés, la recette Windows native, les deux qualifications de vitrage et l’essai hybride ont réussi. L’unique installation de référence contient les mêmes binaires que la Release vérifiée.

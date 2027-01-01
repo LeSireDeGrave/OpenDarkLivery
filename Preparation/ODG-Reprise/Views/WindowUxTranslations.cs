@@ -27,6 +27,7 @@ internal static class WindowUxTranslations
         ["Exporter SVG"] = "Window.Svg",
         ["Exporter une image"] = "Window.Image",
         ["Symétrie assistée"] = "Window.Symmetry",
+        ["Dessin symétrique"] = "Window.Symmetry",
         ["Contours et réparation"] = "Window.Contours",
         ["Combiner les formes"] = "Window.Boolean",
         ["Modifications non sauvegardées"] = "Window.Unsaved",

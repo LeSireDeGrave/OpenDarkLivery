@@ -1,0 +1,41 @@
+[
+  {
+    "version": 1,
+    "policy": "GLOBAL-AI-TIME-001",
+    "project": "OpenDarkLivery",
+    "lot": "ODL-V1-UNIFIED-DELIVERY-001",
+    "phase": "intervention",
+    "start_utc": null,
+    "end_utc": null,
+    "source": "intervention_complete_non_attestee",
+    "agent_seconds": null,
+    "elapsed_seconds": null,
+    "aggregate": false
+  },
+  {
+    "version": 1,
+    "policy": "GLOBAL-AI-TIME-001",
+    "project": "OpenDarkLivery",
+    "lot": "ODL-V1-UNIFIED-DELIVERY-001",
+    "phase": "fenetre_observee_jusqu_au_controle",
+    "start_utc": "2026-12-21T16:15:00.0509799Z",
+    "end_utc": "2026-12-21T16:27:41.0931316Z",
+    "source": "command_timestamps",
+    "agent_seconds": null,
+    "elapsed_seconds": 761.042,
+    "aggregate": false
+  },
+  {
+    "version": 1,
+    "policy": "GLOBAL-AI-TIME-001",
+    "project": "OpenDarkLivery",
+    "lot": "ODL-V1-UNIFIED-DELIVERY-001",
+    "phase": "installation_lancement",
+    "start_utc": "2026-12-21T16:26:59.1456162Z",
+    "end_utc": "2026-12-21T16:27:25.0609706Z",
+    "source": "command_timestamps",
+    "agent_seconds": null,
+    "elapsed_seconds": 25.915,
+    "aggregate": false
+  }
+]

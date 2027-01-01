@@ -21,4 +21,4 @@ public sealed record TextPathBinding(Guid SupportId, double PositionMm = 0,
 /// <summary>Transient output of the view's glyph layout, in world millimetres.
 /// Excludes shadows from selection and hit testing, as ordinary text does.</summary>
 internal sealed record TextPathVisualState(ShapeBounds Bounds, Point Anchor, Point Tangent,
-    Func<Point, double> DistanceToInk, bool Overflows);
+    Func<Point, double> DistanceToInk, bool Overflows, double AdvanceMm);

@@ -1,0 +1,6 @@
+version,policy,project,lot,phase,start_utc,end_utc,source,agent_seconds,elapsed_seconds,aggregate
+1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-UX-IMPROVEMENTS-003,intervention,,,intervention_complete_non_attestee,,,False
+1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-UX-IMPROVEMENTS-003,fenetre_observee_jusqu_au_lancement,2026-12-20T22:02:48.818160Z,2026-12-20T22:19:02.269967Z,command_timestamps,,973.451807,False
+1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-UX-IMPROVEMENTS-003,qualification_et_correction_ciblee,2026-12-20T22:16:43.748714Z,2026-12-20T22:18:35.249569Z,command_timestamps,,111.500855,False
+1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-UX-IMPROVEMENTS-003,release_finale,2026-12-20T22:18:09.843886Z,2026-12-20T22:18:31.050810Z,command_timestamps,,21.206924,False
+1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-UX-IMPROVEMENTS-003,installation_lancement,2026-12-20T22:18:50.143539Z,2026-12-20T22:19:02.269967Z,command_timestamps,,12.126428,False

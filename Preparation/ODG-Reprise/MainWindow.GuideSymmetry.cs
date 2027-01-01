@@ -17,24 +17,25 @@ public partial class MainWindow
     internal async Task ShowGuideDuplication(WorkspaceGuide guide)
     {
         if (_viewModel?.Document is not { } document || !document.Guides.Contains(guide) ||
-            guide.Symmetry is not { } settings || _guideDuplicationPreview != null) return;
+            guide.IsLocked || guide.Symmetry is not { } settings || _guideDuplicationPreview != null) return;
         EndInlineTextEditing();
         var selection = _selectionService.GetSelectedShapes();
         var horizontal = guide.Orientation == GuideOrientation.Horizontal;
+        var inclined = guide.Orientation == GuideOrientation.Inclined;
         var side = new ComboBox
         {
-            ItemsSource = horizontal ? new[] { "Au-dessus de l’axe", "Au-dessous de l’axe" } :
+            ItemsSource = inclined ? new[] { "Côté négatif", "Côté positif" } : horizontal ? new[] { "Au-dessus de l’axe", "Au-dessous de l’axe" } :
                 new[] { "À gauche de l’axe", "À droite de l’axe" },
             SelectedIndex = (int)settings.SourceSide,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
         var orientation = new ComboBox
         {
-            ItemsSource = new[] { "Conserver l’orientation", "Retourner en miroir", "Tourner de 180°" },
+            ItemsSource = new[] { "Conserver l’orientation", "Retourner en miroir", "Tourner de 180°", "Lecture conservée", "Orientation identique" },
             SelectedIndex = (int)settings.ContentOrientation,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
-        var live = new CheckBox { Content = "Symétrie active · lier les copies et symétriser la peinture", IsChecked = settings.IsLive };
+        var live = new CheckBox { Content = inclined ? "Lier les copies" : "Symétrie active · lier les copies et symétriser la peinture", IsChecked = settings.IsLive };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Name = "GuideSymmetryPreviewStatus" };
         var apply = new Button { Content = "Appliquer la duplication", IsDefault = true };
         var save = new Button { Content = "Enregistrer les réglages" };
@@ -48,7 +49,7 @@ public partial class MainWindow
                 Margin = new Thickness(18), Spacing = 10,
                 Children =
                 {
-                    new TextBlock { Text = $"Axe { (horizontal ? "horizontal" : "vertical") } · {guide.PositionMm:0.###} mm" },
+                    new TextBlock { Text = $"Axe { (inclined ? "incliné" : horizontal ? "horizontal" : "vertical") } · {guide.PositionMm:0.###} mm" },
                     new TextBlock { Text = "Côté source" }, side,
                     new TextBlock { Text = "Orientation du contenu" }, orientation,
                     live, status,

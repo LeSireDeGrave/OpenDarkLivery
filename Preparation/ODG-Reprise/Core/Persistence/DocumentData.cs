@@ -81,6 +81,10 @@ public sealed class WorkspaceGuideData
 {
     public Guid Id { get; set; }
     public GuideOrientation Orientation { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double Angle { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsActive { get; set; }
     public double PositionMm { get; set; }
     public bool IsLocked { get; set; }
     public bool IsVisible { get; set; } = true;
@@ -91,14 +95,19 @@ public sealed class WorkspaceGuideData
 
     internal static WorkspaceGuideData FromGuide(WorkspaceGuide guide) => new()
     {
-        Id = guide.Id, Orientation = guide.Orientation, PositionMm = guide.PositionMm,
+        Id = guide.Id, Angle = guide.Angle, IsActive = guide.IsActive, Orientation = guide.Orientation, PositionMm = guide.PositionMm,
         IsLocked = guide.IsLocked, IsVisible = guide.IsVisible, Name = guide.Name, Symmetry = guide.Symmetry
     };
 
-    internal WorkspaceGuide ToGuide() => new(Orientation, PositionMm, Id)
+    internal WorkspaceGuide ToGuide()
     {
-        IsLocked = IsLocked, IsVisible = IsVisible, Name = Name, Symmetry = Symmetry
-    };
+        var guide = new WorkspaceGuide(Orientation, PositionMm, Id)
+        {
+            IsLocked = IsLocked, IsVisible = IsVisible, Name = Name, Symmetry = Symmetry, IsActive = IsActive
+        };
+        guide.SetGeometry(Orientation, PositionMm, Angle);
+        return guide;
+    }
 }
 
 /// <summary>
@@ -189,6 +198,10 @@ public sealed class TextShapeData
     // Le défaut métier des nouveaux TextShape est volontairement indépendant.
     public double FontSize { get; set; } = 8;
     public double TrackingEm { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? NameFit { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public double ReservedWidth { get; set; }
     public double LineHeightFactor { get; set; } = 1;
     public double WordSpacingEm { get; set; }
     public double BaselineShiftEm { get; set; }
@@ -314,6 +327,12 @@ public sealed class ShapeData
 public sealed class ShapeVisualStyleData
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PatternRecipe? Pattern {get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public InkKey? FillKey {get;set;}
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public InkKey? StrokeKey {get;set;}
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ShadowStyleData? Shadow { get; set; }
     public bool StrokeEnabled { get; set; } = true;
     public string StrokeColor { get; set; } = "#000000";
@@ -371,6 +390,8 @@ public sealed class GradientFillData
 }
 public sealed class ColorStopData
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public InkKey? Key {get;set;}
     public double Position { get; set; }
     public string Color { get; set; } = "#000000";
 }

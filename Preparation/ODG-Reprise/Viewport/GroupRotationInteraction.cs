@@ -55,10 +55,12 @@ public sealed class GroupRotationInteraction
 {
     private readonly Snapshot[] _snapshots;
     private readonly double _initialPointerAngle;
+    private readonly bool _linkedAffine;
 
-    private GroupRotationInteraction(IReadOnlyList<IShape> shapes, WorldPoint pivot, WorldPoint pointer)
+    private GroupRotationInteraction(IReadOnlyList<IShape> shapes, WorldPoint pivot, WorldPoint pointer, bool linkedAffine = false)
     {
         Pivot = pivot;
+        _linkedAffine = linkedAffine;
         _initialPointerAngle = Angle(pivot, pointer);
         _snapshots = shapes.Select(shape => new Snapshot(shape, ShapeStateCapture.Capture(shape),
             shape.RotationPivotMode, new WorldPoint(shape.RotationPivotX, shape.RotationPivotY))).ToArray();
@@ -69,13 +71,13 @@ public sealed class GroupRotationInteraction
     public double AppliedDeltaDegrees { get; private set; }
     public bool HasChanged => AppliedDeltaDegrees != 0;
 
-    public static GroupRotationInteraction Begin(IReadOnlyList<IShape> shapes, WorldPoint pivot, WorldPoint pointer)
+    public static GroupRotationInteraction Begin(IReadOnlyList<IShape> shapes, WorldPoint pivot, WorldPoint pointer, bool linkedAffine = false)
     {
         ArgumentNullException.ThrowIfNull(shapes);
         if (shapes.Count < 2) throw new ArgumentException("Au moins deux objets sont requis.", nameof(shapes));
         if (pivot.DistanceTo(pointer) <= GeometryConstants.Tolerance)
             throw new ArgumentException("Le pointeur doit être distinct du pivot.", nameof(pointer));
-        return new GroupRotationInteraction(shapes, pivot, pointer);
+        return new GroupRotationInteraction(shapes, pivot, pointer, linkedAffine);
     }
 
     public void Apply(WorldPoint pointer) => Apply(pointer, snapToIncrement: false);
@@ -112,6 +114,13 @@ public sealed class GroupRotationInteraction
     private void ApplyDelta(double delta)
     {
         AppliedDeltaDegrees = delta;
+        if (_linkedAffine)
+        {
+            foreach (var snapshot in _snapshots) snapshot.State.Restore();
+            AffineGeometry.ApplyWorld(_snapshots.Select(snapshot => snapshot.Shape),
+                DocumentAffine.Around(Pivot, DocumentAffine.Rotation(delta)));
+            return;
+        }
         foreach (var snapshot in _snapshots) ApplySnapshot(snapshot, delta);
     }
 

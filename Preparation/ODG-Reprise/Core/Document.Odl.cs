@@ -11,6 +11,8 @@ public sealed partial class Document
 {
     internal Guid OdlId { get; private set; } = Guid.NewGuid();
     internal LiveryProject? Livery { get; set; }
+    internal FinishSet? Finishes { get; set; }
+    internal string LiveryName => string.IsNullOrWhiteSpace(Livery?.Identity?.Name) ? Title : Livery.Identity.Name.Trim();
     internal OdlAttachment? PortableModel { get; set; }
     internal OdlAttachment? EmbeddedUvProfile { get; set; }
     internal StudioAtlases? StudioAtlases { get; set; }
@@ -20,6 +22,8 @@ public sealed partial class Document
     internal bool PresentationOnlyChange { get; set; }
     internal LayeredSource? LayeredSource { get; set; }
     internal string[] BrowserFolders { get; set; } = [];
+    internal Dictionary<string, int> BrowserFolderSlots { get; set; } = new(StringComparer.Ordinal);
+    internal TransformLinks TransformationLinks { get; set; } = TransformLinks.Empty;
     internal Dictionary<string, byte[]> OdlOriginalImages { get; private set; } = new();
     internal Dictionary<Guid, OdlOriginalImage> OdlOriginalImageObjects { get; private set; } = new();
 
@@ -37,6 +41,7 @@ public sealed partial class Document
         _modified = prepared.Modified;
         OdlId = prepared.OdlId;
         Livery = prepared.Livery;
+        Finishes = prepared.Finishes; GlobalColors=prepared.GlobalColors; InkWarning=prepared.InkWarning;
 #if ODL_INTEGRATION_007B
         Links007B = prepared.Links007B;
 #endif
@@ -47,6 +52,8 @@ public sealed partial class Document
         BlenderLink = prepared.BlenderLink;
         LayeredSource = prepared.LayeredSource;
         BrowserFolders = prepared.BrowserFolders;
+        BrowserFolderSlots = prepared.BrowserFolderSlots;
+        TransformationLinks = prepared.TransformationLinks;
         OdlOriginalImages = prepared.OdlOriginalImages;
         OdlOriginalImageObjects = prepared.OdlOriginalImageObjects;
         _filePath = path;

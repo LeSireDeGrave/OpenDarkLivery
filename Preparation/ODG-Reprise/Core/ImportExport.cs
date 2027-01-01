@@ -125,7 +125,7 @@ public sealed class ImportExportService : IImportExportService
     private IImporter? FindImporter(DocumentFormat format)
     {
         var extension = format switch { DocumentFormat.LightBurn => ".lbrn", DocumentFormat.Cdr => ".cdr", DocumentFormat.Dxf => ".dxf", DocumentFormat.Pdf or DocumentFormat.AiPdf => ".pdf", DocumentFormat.Svg => ".svg", DocumentFormat.Png => ".png",
-            DocumentFormat.Jpeg => ".jpg", DocumentFormat.Bmp => ".bmp", DocumentFormat.WebP => ".webp", _ => null };
+            DocumentFormat.Jpeg => ".jpg", DocumentFormat.Bmp => ".bmp", DocumentFormat.WebP => ".webp", DocumentFormat.Dds => ".dds", _ => null };
         return _importers.FirstOrDefault(item => extension != null && item.SupportedExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase));
     }
 

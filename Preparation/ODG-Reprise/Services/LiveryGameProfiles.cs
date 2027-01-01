@@ -28,6 +28,26 @@ internal abstract record LiveryGameProfile(string Id, string Name, string Status
         => throw new NotSupportedException(Status);
 }
 
+#if ODL_STUDIO_PRODUCT
+internal sealed record CatalogOutput(string NativeId,string Format="",int Width=0,int Height=0,string Template="",string Files="")
+{
+    internal static CatalogOutput Describe(string game,string id)
+    {
+        return LiveryGames.Get(game) switch
+        {
+            Automobilista2Profile when Ams2Vehicle.Find(id) is {} car =>
+                new(car.Id,"DDS",car.BodyWidth,car.BodyHeight,car.Template,"body.dds"),
+            LeMansUltimateProfile => new(id,"TGA",Files:string.Join(" + ",LeMansUltimateProfile.Pair)),
+            AssettoCorsaRallyProfile => new(id,"DDS",4096,4096,Files:"body_livery_albedo.dds"),
+            PmrProfile when PmrLivery.TemplateStem(id) is {} stem => new(id,"DDS",4096,4096,stem),
+            AssettoCorsaEvoProfile => new(id,"PNG",Files:"peinture-intermediaire.png (intermédiaire)"),
+            AssettoCorsaProfile => new(id,"DDS"),
+            _ => new(id)
+        };
+    }
+}
+#endif
+
 internal static class LiveryGames
 {
     internal static IReadOnlyList<LiveryGameProfile> Profiles { get; } =
@@ -48,8 +68,10 @@ internal static class LiveryGames
         : id == LibreCorsaProfile.GameId ? new LibreCorsaProfile()
         : System.Linq.Enumerable.FirstOrDefault(Profiles, profile => profile.Id == id)
         ?? new UnavailableGame(id, id, "Profil de jeu inconnu.");
+    internal static bool CanOpenDelivery(LiveryProject project) =>
+        Profiles.Any(profile => profile.Id == project.Game) || Get(project).CanExport;
     internal static LiveryGameProfile Get(LiveryProject project, bool studioEnabled = true) => project.Game == "ams2"
-        ? new Automobilista2Profile(Ams2Vehicle.Find(project.Vehicle)) : Get(project.Game, studioEnabled);
+        ? new Automobilista2Profile(Ams2Vehicle.ForProject(project)) : Get(project.Game, studioEnabled);
     private sealed record UnavailableGame(string Key, string Label, string Description) : LiveryGameProfile(Key, Label, Description);
 }
 
@@ -58,7 +80,7 @@ internal sealed record Automobilista2Profile(Ams2Vehicle? Car, bool IsGameSelect
     : IsGameSelection ? "Sélectionnez une voiture pour vérifier la disponibilité de l’export BODY DDS." : NoExport)
 {
     internal const string Vehicle = "mercedes_amg_gt3_evo";
-    internal const string NoExport = "Export non encore disponible pour cette voiture";
+    internal const string NoExport = "Profil BODY natif manquant pour ce véhicule. Exportez la texture PNG depuis Exporter.";
     internal Automobilista2Profile() : this(Ams2Vehicle.Mercedes) { }
     internal override bool CanExport => Car != null;
     internal override string? DetectRoot()
@@ -100,7 +122,7 @@ internal sealed record Automobilista2Profile(Ams2Vehicle? Car, bool IsGameSelect
         if ((long)height * project.Width != (long)width * project.Height)
             errors.Add($"Le guide UV de la {vehicle.Label} doit reprendre les proportions du gabarit Reiza de {width} × {height} px.");
         if (!project.LevelsPrepared)
-            errors.Add($"Confirmez que le guide reprend l’atlas BODY de la {vehicle.Label}.");
+            errors.Add($"La correspondance du guide avec l’atlas BODY de la {vehicle.Label} reste à vérifier. Utilisez Vérifier le gabarit et les ressources.");
     }
 
     private string? CompatibilityError(LiveryProject project, WorkshopVehicle vehicle)
@@ -109,7 +131,7 @@ internal sealed record Automobilista2Profile(Ams2Vehicle? Car, bool IsGameSelect
             return $"Le profil {Name} est incompatible avec le projet {LiveryGames.Get(project.Game).Name} de la {vehicle.Label}.";
         if (WorkshopCatalog.Ams2TemplateConflict(vehicle, project.Template) is { } conflict) return conflict;
         if (Car == null) return $"{NoExport} ({vehicle.Label}).";
-        if (Ams2Vehicle.Find(project.Vehicle) != Car)
+        if (!Car.MatchesId(project.Vehicle))
             return $"Le profil d’export de la {Car.Name} est incompatible avec la {vehicle.Label}.";
         var category = vehicle.Reference?.Class;
         if (category != null && !string.Equals(project.VehicleClass, category.Name, StringComparison.OrdinalIgnoreCase)
@@ -119,7 +141,7 @@ internal sealed record Automobilista2Profile(Ams2Vehicle? Car, bool IsGameSelect
             return $"La catégorie {project.VehicleClass} ne correspond pas à la {vehicle.Label} ({category.Name}).";
         if (Car.OfficialPsdHash != null && Ams2Vehicle.TemplateOwner(project.Template) != Car.AtlasOwner)
             return $"Identité du template UV non vérifiée pour la {vehicle.Label}. Associez son gabarit BODY Reiza.";
-        if (Car.Package != null && project.OfficialTemplateHash != Car.OfficialPsdHash)
+        if ((Car.Package != null || Car == Ams2Vehicle.Mercedes) && project.OfficialTemplateHash != Car.OfficialPsdHash)
             return $"Associez le PSD officiel Reiza de la {vehicle.Label} pour activer son export natif.";
         if (Car.OfficialGuideHash is { } guideHash && project.GuideHash != guideHash)
             return $"Associez le filaire BODY du gabarit officiel Reiza pour la {vehicle.Label}.";
@@ -141,11 +163,11 @@ internal sealed record Automobilista2Profile(Ams2Vehicle? Car, bool IsGameSelect
     {
         EnsureCompatible(project);
         var (width, height) = OutputSize(project);
-        if (Car == Ams2Vehicle.McLaren && project.Ams2Slot is { } nativeSlot)
+        if ((Car == Ams2Vehicle.McLaren || bc3Body != null) && project.Ams2Slot is { } nativeSlot)
         {
             if (bc3Directory == null || bc3Body == null)
-                throw new InvalidDataException("L’export pour un slot McLaren exige le BODY BC3 d’origine et un masque de peinture confirmé.");
-            var configuration = Ams2Overrides.PrepareBc3Configuration(bc3Directory, nativeSlot, bc3Body, preview, Car);
+                throw new InvalidDataException("L’export BC3 exige le BODY d’origine du slot et un masque de peinture confirmé.");
+            var configuration = Ams2Overrides.PrepareBc3Configuration(bc3Directory, nativeSlot, bc3Body, preview, Car!, project.Ams2ObservedSlot);
             var native = new Dictionary<string, byte[]>(StringComparer.Ordinal)
             {
                 ["body.dds"] = bc3Body,
@@ -184,6 +206,8 @@ internal sealed record AssettoCorsaEvoProfile() : LiveryGameProfile("acevo", "As
         ? ["peinture-intermediaire.png"] : [AceEvoTextures.Manifest, AceEvoTextures.Color];
     internal override void Check(LiveryProject project, ImagePixels? regions, ImagePixels? overlay, List<string> errors)
     {
+        var vehicle = WorkshopCatalog.Resolve(Id, project.VehicleClass, project.Vehicle);
+        if (WorkshopCatalog.KnownTemplateConflict(vehicle, project.Template) is { } conflict) errors.Add(conflict);
         if (project.AceEvo is not { CarGuid: not null } target) return;
         if (AceEvoGarage.NativeId(project.Vehicle) != target.NativeModel)
             errors.Add("Le modèle de la voiture sauvegardée ne correspond pas au gabarit du projet.");
@@ -236,7 +260,7 @@ internal sealed record LeMansUltimateProfile() : LiveryGameProfile("lmu", "Le Ma
         var vehicle = WorkshopCatalog.Resolve(Id, project.VehicleClass, project.Vehicle);
         if (WorkshopCatalog.LmuTemplateConflict(vehicle, project.Template) is { } conflict) errors.Add(conflict);
         if (!project.LevelsPrepared)
-            errors.Add("Confirmez que les niveaux et les protections du template de la voiture ont été vérifiés.");
+            errors.Add("Les niveaux et protections du gabarit ne disposent pas d’une vérification enregistrée. Utilisez Vérifier le gabarit et les ressources.");
         if (overlay == null || !overlay.HasAlpha || !HasOpaquePixel(overlay.Rgba))
             errors.Add("Fournissez un PNG transparent contenant les éléments de carrosserie protégés.");
         if (regions == null)
@@ -256,13 +280,8 @@ internal sealed record LeMansUltimateProfile() : LiveryGameProfile("lmu", "Le Ma
         return false;
     }
 
-    internal override Dictionary<string, byte[]> Encode(LiveryProject project, byte[] paint, ImagePixels? regions) => new(StringComparer.Ordinal)
-    {
-        [Body] = LiveryTextures.Tga(project.Width, project.Height, paint,
-            rle: project.LmuShowroomFormat, alpha: true, topOrigin: !project.LmuShowroomFormat),
-        [Region] = LiveryTextures.Tga(project.Width, project.Height, regions!.Rgba,
-            rle: false, topOrigin: !project.LmuShowroomFormat)
-    };
+    internal override Dictionary<string, byte[]> Encode(LiveryProject project, byte[] paint, ImagePixels? regions) =>
+        LmuDirectDelivery.EncodePair(project, paint, regions);
 }
 
 internal sealed record IRacingProfile() : LiveryGameProfile("iracing", "iRacing",

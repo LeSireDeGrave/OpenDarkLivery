@@ -1,0 +1,28 @@
+﻿[
+    {
+        "version":  "1",
+        "policy":  "GLOBAL-AI-TIME-001",
+        "project":  "OpenDarkLivery",
+        "lot":  "drag-fill-fix",
+        "phase":  "intervention",
+        "start_utc":  "",
+        "end_utc":  "",
+        "source":  "intervention_complete_non_attestee",
+        "agent_seconds":  "",
+        "elapsed_seconds":  "",
+        "aggregate":  "false"
+    },
+    {
+        "version":  "1",
+        "policy":  "GLOBAL-AI-TIME-001",
+        "project":  "OpenDarkLivery",
+        "lot":  "drag-fill-fix",
+        "phase":  "fenetre_observee",
+        "start_utc":  "2026-12-21T17:23:27.2022967Z",
+        "end_utc":  "2026-12-21T17:29:04.2744410Z",
+        "source":  "command_timestamps",
+        "agent_seconds":  "",
+        "elapsed_seconds":  "337.072",
+        "aggregate":  "false"
+    }
+]

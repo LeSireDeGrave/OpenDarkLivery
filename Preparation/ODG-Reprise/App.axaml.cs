@@ -59,6 +59,19 @@ public partial class App : Application
         remove { if (Current is App app) app._languageChanged -= value; }
     }
     private ShellPreferenceStore? _shellPreferences;
+    internal FirstRunSettings? FirstRun { get; private set; }
+    internal bool SaveFirstRun(FirstRunSettings settings, string language)
+    {
+        var previous = FirstRun;
+        FirstRun = settings;
+        if (WriteShellPreferences(language))
+        {
+            if (language != CurrentLanguage) ApplyLanguage(language, false);
+            return true;
+        }
+        FirstRun = previous;
+        return false;
+    }
     private Core.EditingGuidePreferences _editingGuideVisibility = new();
     private System.Collections.Generic.Dictionary<string, int> _templateOrientations = new(StringComparer.Ordinal);
     public RecentFileService RecentFiles { get; } = new();
@@ -94,16 +107,20 @@ public partial class App : Application
 
     public override void Initialize()
     {
+        WorkshopTiming.Startup?.Mark("platform");
         AvaloniaXamlLoader.Load(this);
+        WorkshopTiming.Startup?.Mark("xaml");
         var preferencesPath = Path.Combine(
             CandidatePaths.DataDirectory,
             "OpenDarkLivery.Candidate",
             "ui-preferences.json");
+        var fresh = Program.FreshProfileAtLaunch ?? FirstRunInventory.IsFreshProfile(CandidatePaths.DataDirectory);
         ThemeService = new ThemeService(
             new JsonThemePreferenceStore(preferencesPath),
             ApplyTheme);
         _shellPreferences=new ShellPreferenceStore(Path.Combine(CandidatePaths.DataDirectory,"OpenDarkLivery.Candidate","shell-preferences.json"));
         var shell=_shellPreferences.Load();
+        FirstRun = shell.FirstRun ?? (fresh ? new(FirstRunState.NeverPresented, [], new()) : null);
         DocumentBackground = shell.DocumentBackground;
         FileBrowserSize = FileBrowserWindowSize.Normalize(shell.FileBrowser);
         HiddenDockSides=shell.HiddenDockSides??Array.Empty<DockSide>();
@@ -112,11 +129,14 @@ public partial class App : Application
         Studio3dEnabled = DesktopExtensionStartup.Active != null || shell.Studio3dEnabled;
 #endif
         _editingGuideVisibility = shell.EditingGuides ?? new();
-        RecentFiles.Load(shell.RecentFiles);
+        RecentFiles.Load(shell.RecentFiles,shell.RecentProjects);
         RecentFiles.Changed += SaveShellPreferences;
-        foreach(var color in shell.RecentColors.Reverse())CompactColorPickerControl.RecentColors.Add(color);
+        RememberRecent=ColorsPanelControl.Settings.Read().Remember;
+        if(RememberRecent)foreach(var color in shell.RecentColors.Reverse())CompactColorPickerControl.RecentColors.Add(color);
         CompactColorPickerControl.RecentColors.Changed+=SaveShellPreferences;
-        SetLanguage(shell.Language);
+        var systemLanguage = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+        SetLanguage(fresh && LanguageFiles.ContainsKey(systemLanguage) ? systemLanguage : shell.Language);
+        WorkshopTiming.Startup?.Mark("preferences");
     }
 
     private void ApplyTheme(ThemeMode mode)
@@ -124,6 +144,7 @@ public partial class App : Application
         RequestedThemeVariant = mode switch
         {
             ThemeMode.Light => ThemeVariant.Light,
+            ThemeMode.RallyDark => ThemeVariant.Dark,
             ThemeMode.Sport => SportTheme,
             _ => ResolveSystemTheme(PlatformSettings?.GetColorValues())
         };
@@ -160,8 +181,18 @@ public partial class App : Application
                 OpenDarkLivery.Candidate.Views.FilePreviewControl.ShutdownSharedService();
                 UserFontRegistry.Dispose();
             };
+            WorkshopTiming.Startup?.Mark("fonts");
             var window = new MainWindow();
-            desktop.MainWindow = window;
+            if (System.OperatingSystem.IsWindows())
+            {
+                using var icon = typeof(App).Assembly.GetManifestResourceStream("ODL.Application.ico");
+                if (icon != null) window.Icon = new Avalonia.Controls.WindowIcon(icon);
+            }
+            WorkshopTiming.Startup?.Mark("window");
+            desktop.MainWindow = window.CreateDesktopFrame();
+            if (FirstRun?.State == FirstRunState.NeverPresented && desktop.Args is not { Length: > 0 })
+                desktop.MainWindow.Opened += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(window.OpenFirstRun);
+            if (desktop.MainWindow != window) desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnMainWindowClose;
 #if ODL_STUDIO_3D
             window.SetConnectStartupArguments(desktop.Args);
 #endif
@@ -170,7 +201,8 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    public static void SetLanguage(string culture)
+    public static void SetLanguage(string culture) => ApplyLanguage(culture, true);
+    private static void ApplyLanguage(string culture, bool persist)
     {
         if (!LanguageFiles.ContainsKey(culture))
             return;
@@ -182,16 +214,18 @@ public partial class App : Application
                 app.Resources.MergedDictionaries.Remove(resource);
             app.Resources.MergedDictionaries.Add(new Avalonia.Markup.Xaml.Styling.ResourceInclude(new Uri($"avares://{typeof(App).Assembly.GetName().Name}/")) { Source=new Uri($"avares://{typeof(App).Assembly.GetName().Name}/{LanguageFiles[culture]}") });
         }
-        SaveShellPreferences();
+        if (persist) SaveShellPreferences();
         if (Current is App current) current._languageChanged?.Invoke();
     }
-    private static void SaveShellPreferences()
+    internal static bool RememberRecent=true;
+    internal static void SaveShellPreferences()
     {
-        if (Current is App app)
-            app._shellPreferences?.Save(new(_currentLanguage, CompactColorPickerControl.RecentColors.Colors.ToArray(),
-                app._editingGuideVisibility, app.RecentFiles.Files, app.DocumentBackground, app.FileBrowserSize,
-                app.HiddenDockSides, app._templateOrientations, app.Studio3dEnabled));
+        if (Current is App app) app.WriteShellPreferences();
     }
+    private bool WriteShellPreferences(string? language = null) =>
+        _shellPreferences?.Save(new(language ?? _currentLanguage, RememberRecent?CompactColorPickerControl.RecentColors.Colors.ToArray():[],
+            _editingGuideVisibility, RecentFiles.Files, DocumentBackground, FileBrowserSize,
+            HiddenDockSides, _templateOrientations, Studio3dEnabled, RecentFiles.Details, FirstRun)) == true;
 
     internal int TemplateOrientation(string key) => _templateOrientations.TryGetValue(key, out var turns) ? turns : 0;
 

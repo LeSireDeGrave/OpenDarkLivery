@@ -219,6 +219,18 @@ public partial class MainWindow
                     Render();
                     return;
                 }
+                if (!manual && received == null && project != null && state.Slot.HasValue &&
+                    GuidedInstallationPolicy.HasDefiniteVariant(project, state.Variant ?? (previous.Artwork != null ? "" : null)))
+                {
+                    bool verified;
+                    try { _ = Target(); verified = true; }
+                    catch (Exception error) when (IsTargetError(error)) { verified = false; notice.Text = error.Message; }
+                    if (verified)
+                    {
+                        await Go(Ams2InstallStep.Install);
+                        return;
+                    }
+                }
                 ReadCatalogue();
                 if (catalogue == null && Ams2LiveryCatalogue.Supports(car)
                     && WorkshopCatalog.SteamInstallation("ams2") is { Root: var steamRoot }
@@ -238,7 +250,6 @@ public partial class MainWindow
                     if (current)
                     {
                         await Go(Ams2InstallStep.Install);
-                        if (state.Step == Ams2InstallStep.View) await Go(Ams2InstallStep.Slot);
                         return;
                     }
                     state = state with { Step = Ams2InstallStep.Slot, Backup = null, ThumbnailBackup = null, ThumbnailSource = null };
@@ -344,6 +355,8 @@ public partial class MainWindow
                 return;
             }
             content.Children.Add(Ams2Page.Line("ok", WorkshopHeading("Fichiers installés", 18)));
+            content.Children.Add(DeliveryDestination(target.Destination));
+            back.IsVisible = false;
             Text($"Dans AMS2, choisissez « {target.Slot.Name} » (slot {target.Slot.Id}) et vérifiez le rendu dans le showroom.");
             if (received != null) Text("Livrée reçue · " + received.Item.Name);
             if (state.Variant != null) Text("Variante · " + state.Variant);
@@ -563,7 +576,7 @@ public partial class MainWindow
             var root = Root();
             var directory = Automobilista2Profile.OverrideDirectory(root, car);
             var custom = Ams2Overrides.ReadCustomSlots(directory, car);
-            var rows = Ams2GameLiveries.Read(root, car);
+            var rows = Ams2GameLiveries.VerifiedRows(root, car, state.Observation, previous.Observation, project?.Ams2ObservedSlot);
             content.Children.Add(WorkshopHeading("Choisissez la livrée à remplacer", 18));
             if (received != null)
             {
@@ -622,7 +635,7 @@ public partial class MainWindow
                 var original = destination.Active != null && row is { SeenOverride: null, Thumbnail: not null }
                     && slot.HasValue && !previews.ContainsKey(slot.Value);
                 var subtitle = destination.Active != null ? "Personnalisée · " : "";
-                subtitle += row != null ? "ID vérifié" : "À confirmer";
+                subtitle += row != null ? "ID vérifié" : "ID en jeu à confirmer pour cette version";
                 if (row?.RaceNumber is { Length: > 0 } number && destination.Active != null) subtitle += $" · N° {number}";
                 if (slot != null) subtitle += $" · Slot {slot}";
                 if (original) subtitle += "\nVignette d’origine";
@@ -730,8 +743,8 @@ public partial class MainWindow
 
         Task SelectVerifiedSlot(string root, int id)
         {
-            Ams2GameLiveries.EnsureVerifiedForWrite(root, car, id);
-            var observation = car.AcceptObservedSlots ? Ams2SlotCatalog.Observe(root, car, id) : null;
+            var observation = Ams2GameLiveries.SelectVerified(root, car, id,
+                state.Observation, previous.Observation, project?.Ams2ObservedSlot);
             var useReceipt = previous.Slot == id && previous.Observation == observation
                 && previous.Variant == state.Variant && SameAms2Root(previous.Root, root) && previous.CatalogueChoice == null && !previous.CatalogueBatch;
             state = state with { Slot = id, Observation = observation, CatalogueChoice = null, Number = null,
@@ -747,11 +760,19 @@ public partial class MainWindow
             if (confirmation != null)
             {
                 content.Children.Add(WorkshopHeading(confirmation.Title, 18));
+                if(document?.Finishes!=null)content.Children.Add(LiveryLabel(FinishNotice("ams2")));
                 Action("Vérifier sur une capture du jeu", ImportSelectorCapture);
             }
-            Text("Relevez le nombre après « ID » dans AMS2. Le numéro de course peut être différent.");
+            Text($"Ouvrez le sélecteur de livrées de la {car.Name} avec -showLiveryIDs. "
+                + "Relevez le nombre après « ID » sur la livrée choisie. Le numéro de course et l’ID serveur ne suffisent pas.");
             var field = LiveryField(content, "Identifiant affiché dans AMS2", "");
             field.MaxLength = 10;
+            next.IsEnabled = false;
+            field.TextChanged += (_, _) => next.IsEnabled =
+                int.TryParse(field.Text?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var value)
+                && (confirmation?.Slot == null || confirmation.Slot == value);
+            if (confirmation?.Slot is int expected)
+                Text($"Vérifiez que le sélecteur affiche bien ID {expected} pour cette livrée. Sinon, revenez à la liste.");
             AutomationProperties.SetName(field, "Identifiant affiché dans AMS2");
             Action("Comment afficher les identifiants ?", () => Go(Ams2InstallStep.Launch));
             next.Content = "Continuer";
@@ -792,6 +813,21 @@ public partial class MainWindow
             }
             else
             {
+                if ((car == Ams2Vehicle.McLaren || Ams2Overrides.UsesBc3(target.Destination, target.Slot.Id, car))
+                    && BasePaint.Bc3Mask(document!, target.Project!, _workshopCatalog.Find(WorkshopCatalog.Resolve(
+                        target.Project!.Game, target.Project.VehicleClass, target.Project.Vehicle))) == null)
+                {
+                    if (!await ConfirmAms2Bc3Mask(document!, dialog))
+                    {
+                        notice.Text = "Confirmez les zones de peinture pour poursuivre. Votre livrée est conservée.";
+                        Action("Vérifier les zones de peinture", PrepareInstall);
+                        return;
+                    }
+                    source = document!.Livery!;
+                    project = project! with { UvCoverage = source.UvCoverage, UvPadding = source.UvPadding };
+                    target = Target();
+                    preparedArtwork = Artwork();
+                }
                 var errors = PrepareLiveryOutputForTarget(document!, target.Project!, profile, Variant(), target.Root,
                     out var paint, out var regions, out bc3);
                 if (errors.Count != 0 || paint == null) throw new IOException(string.Join("\n", errors));
@@ -834,6 +870,8 @@ public partial class MainWindow
             pending = new(target, transfer, bc3);
             content.Children.Clear();
             content.Children.Add(WorkshopHeading("Destination", 18));
+            content.Children.Add(DeliveryDestination(target.Destination));
+            if (received == null) page.EditName(document,Variant());
             if (received != null)
             {
                 Text("Livrée reçue · " + received.Item.Name);
@@ -849,6 +887,14 @@ public partial class MainWindow
             }
             content.Children.Add(Ams2Page.Line("ok", LiveryLabel(received == null ? "Gabarit et texture vérifiés" : "DDS compatible · conservé sans conversion")));
             content.Children.Add(Ams2Page.Line("shield", LiveryLabel("Sauvegarde avant remplacement")));
+            if (received == null && bc3 != null)
+                Action("Ajuster les bords de peinture…", async () =>
+                {
+                    if (!await ConfirmAms2Bc3Mask(document!, dialog)) return;
+                    source = document!.Livery!;
+                    project = project! with { UvCoverage = source.UvCoverage, UvPadding = source.UvPadding };
+                    await Go(Ams2InstallStep.Install);
+                });
             var requestClose = LiveryButton("Fermer AMS2", async () => await Run(() =>
             {
                 notice.Text = Ams2SlotCatalog.RequestGameClose(Root())
@@ -882,33 +928,42 @@ public partial class MainWindow
             if (pending is not { } plan) return;
             var target = plan.Target;
             EnsureCurrent(target);
+            var displayName = page.ReadName();
             var receipt = await CommitAms2Transfer(target.Root, target.Build, car, target.Project, target.Slot.Id,
                 target.Destination, plan.Transfer, plan.Bc3, received, target.Observation);
             _ams2Root = target.Root;
             pending = null;
             timer.Stop();
-            if (source != null && target.Project != null && source.Vehicle == target.Project.Vehicle && (target.Project.Ams2Slot != source.Ams2Slot
-                || target.Project.Ams2ObservedSlot != source.Ams2ObservedSlot))
-            {
-                UpdateLiveryMetadata(document!, target.Project, "Slot de livrée AMS2");
-                source = document!.Livery!;
-            }
-            var saved = received == null ? InstallationProgress(document!, target.Project!, target.Root, target.Build, state.Variant, receipt)
+            // Verify against the prepared creation BEFORE recording the name/slot.
+            // Those legitimate metadata changes alter Artwork(), not the installed DDS.
+            state = received == null ? InstallationProgress(document!, target.Project!, target.Root, target.Build, state.Variant, receipt)
                 : new Ams2InstallProgress(Ams2InstallStep.View, target.Root, Slot: target.Slot.Id, Observation: target.Observation,
                     Backup: receipt, Build: target.Build, Artwork: received.Digest);
-            state = saved;
-            VerifyInstalled(target);
-            Save(saved);
-            previous = saved;
-            Render();
-            if (document != null && source != null && Variant() == null && source.Vehicle == target.Project?.Vehicle)
+            await page.CompleteInstallation(target.Destination, () =>
             {
-                var details = $"Build Steam · {target.Build}\nSlot · {target.Slot}\n{target.Destination}\nSauvegarde · {receipt}";
-                var key = ReadKey();
-                notice.Text += UpdateGuideEvidence(document, key, log => log with { Isolated = new(DateTimeOffset.Now,
-                    "Installation et restauration vérifiées en dossier isolé.\nCible examinée · " + target.Destination) })
-                    + RecordGuideInstall(document, source, key, details);
-            }
+                VerifyInstalled(target);
+                var warning = Ams2Page.RememberInstallation(() =>
+                {
+                    if (source != null && target.Project != null && source.Vehicle == target.Project.Vehicle &&
+                        (target.Project.Ams2Slot != source.Ams2Slot || target.Project.Ams2ObservedSlot != source.Ams2ObservedSlot))
+                        UpdateLiveryMetadata(document!, target.Project, "Slot de livrée AMS2");
+                    page.RememberName(this, document, displayName);
+                });
+                source = document?.Livery ?? source;
+                preparedArtwork = Artwork();
+                state = state with { Artwork = preparedArtwork };
+                warning += Ams2Page.RememberInstallation(() => Save(state));
+                previous = state;
+                Render();
+                notice.Text += warning;
+                if (document != null && source != null && Variant() == null && source.Vehicle == target.Project?.Vehicle)
+                {
+                    var details = $"Build Steam · {target.Build}\nSlot · {target.Slot.Id}\n{target.Destination}\nSauvegarde · {receipt}";
+                    notice.Text += Ams2Page.RememberInstallation(() =>
+                        notice.Text += RecordGuideInstall(document, source, ReadKey(), details));
+                }
+                return Task.CompletedTask;
+            });
         }
 
         async Task PickThumbnail()

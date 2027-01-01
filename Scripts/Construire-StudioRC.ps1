@@ -6,7 +6,9 @@ param(
     [string]$StudioSdk,
     [string]$Python,
     [string]$Gcc = 'C:\msys64\ucrt64\bin\gcc.exe',
-    [switch]$ReferenceInstallee
+    [switch]$ReferenceInstallee,
+    [string]$InstallApplication,
+    [string]$VehicleStore
 )
 $ErrorActionPreference = 'Stop'
 if (!$Output) {$Output = Join-Path $Development 'qualification\StudioRC1-Reconstruction'}
@@ -36,5 +38,10 @@ try {
     if ($LASTEXITCODE) {throw 'Restauration impossible.'}
     dotnet build $test @opts -c Release --no-restore
     if ($LASTEXITCODE) {throw 'Compilation impossible.'}
+    if ($InstallApplication) {
+        if (!$VehicleStore) {throw 'Specify -VehicleStore for deployment.'}
+        $candidate = Join-Path $env:OdlArtifactsRoot 'bin/OpenDarkLivery.Candidate/Release/net10.0'
+        & "$PSScriptRoot/Install-OdlStudio.ps1" -Candidate $candidate -Application $InstallApplication -VehicleStore $VehicleStore -RequireQualification
+    }
 }
 finally {Pop-Location}

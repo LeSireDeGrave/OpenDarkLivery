@@ -19,13 +19,14 @@ public partial class MainWindow
         {
             if(Host.FullScreen==full)return;
             if(full){
-                previousWindow=owner.WindowState;
+                previousWindow=owner.DesktopFrame.WindowState;
                 Shown=true;
                 owner.ArrangeStudio007();
-                owner.WindowState=WindowState.FullScreen;
+                owner.DesktopFrame.WindowState=WindowState.FullScreen;
                 owner.AddHandler(KeyDownEvent,ExitFull,Avalonia.Interactivity.RoutingStrategies.Tunnel);
             }else{
-                owner.WindowState=previousWindow;
+                if(photos!=null){Host.Post(new{op="photoClose"});photos=null;}
+                owner.DesktopFrame.WindowState=previousWindow;
                 owner.RemoveHandler(KeyDownEvent,ExitFull);
             }
             Host.FullScreen=full; Host.Post(new{op="showroom",value=full});

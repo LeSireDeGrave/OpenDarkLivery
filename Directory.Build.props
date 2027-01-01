@@ -12,5 +12,9 @@
     <RestoreFallbackFolders Condition="Exists('$(_OdlPreviousPackageCache)')">$(RestoreFallbackFolders);$(_OdlPreviousPackageCache)</RestoreFallbackFolders>
     <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- NuGet.org, Avalonia 12.2.2, vérifié dans ODG-AVALONIA-UNIFICATION-001. -->
+    <OdlAvaloniaSkiaVersion>12.2.2</OdlAvaloniaSkiaVersion>
+    <OdlAvaloniaSkiaPackageHash>84ABA338C243C84446EB3711BF9C20A77AB34072C0C8E22889952C29F8762731</OdlAvaloniaSkiaPackageHash>
+    <OdlAvaloniaSkiaAssemblyHash>FD986E43502D95E953D12C73AE33F6E4A88A72E8CCA74EB8A9EB9B7D9C9730BB</OdlAvaloniaSkiaAssemblyHash>
   </PropertyGroup>
 </Project>

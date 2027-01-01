@@ -1,6 +1,44 @@
 using System;
+using System.Linq;
 
 namespace OpenDarkLivery.Candidate.Core;
+
+// A copy must not inherit a protected container. The optional new layer
+// belongs to the same history entry as its copies.
+internal sealed class CopyDestination(IDocument document)
+{
+    private readonly ILayer previous = document.ActiveLayer;
+    private ILayer? target;
+    private bool created;
+
+    internal void Add(IShape copy)
+    {
+        if (target == null)
+        {
+            bool Writable(ILayer layer) => ActiveLayerNavigation.IsValidCreationDestination(document, layer) &&
+                (document is not Document doc || ArtworkLayerRoles.ForLayer(doc, layer) == ArtworkLayerRole.Decoration);
+            target = Writable(previous) ? previous : document.Layers.FirstOrDefault(Writable);
+            created = target == null;
+            target ??= new Layer("Décoration");
+        }
+        EnsureLayer();
+        target.Shapes.Add(copy);
+    }
+
+    internal void EnsureLayer()
+    {
+        if (target == null) return;
+        if (created && !document.Layers.Contains(target)) document.AddLayer(target);
+        document.ActiveLayerId = target.Id;
+    }
+
+    internal void Undo()
+    {
+        if (target == null) return;
+        if (created) document.RemoveLayer(target);
+        document.ActiveLayerId = previous.Id;
+    }
+}
 
 public enum LayerNavigationDirection
 {
@@ -16,7 +54,8 @@ public static class ActiveLayerNavigation
     internal static bool IsValidCreationDestination(IDocument document, ILayer layer) =>
         IsValidCreationDestination(layer) &&
         (document is not Document { Livery: { } project } || !project.IsTechnical(layer.Id)
-            && !project.IsPaintLayer(layer.Id) && !project.IsRasterLayer(layer.Id));
+            && !project.IsPaintLayer(layer.Id) && !project.IsRasterLayer(layer.Id)
+            && project.Settings(layer).Composition?.Graphics?.Adjustment!=true);
 
     public static bool TryActivate(IDocument document, ILayer layer)
     {

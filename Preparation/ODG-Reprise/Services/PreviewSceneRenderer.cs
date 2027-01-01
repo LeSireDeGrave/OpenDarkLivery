@@ -136,7 +136,9 @@ internal static class PreviewSceneRenderer
                 if (style.FillEnabled)
                 {
                     using var fill = new SKPaint { IsAntialias = true, Color = Color(style.FillColor), Style = SKPaintStyle.Fill };
-                    using var shader = Shader(style.FillGradient); fill.Shader = shader;
+                    using var shader = style.Pattern is {} pattern?PatternShader(pattern,style.FillColor):Shader(style.FillGradient);
+                    if(style.Pattern!=null)fill.Color=SKColors.White;
+                    fill.Shader = shader;
                     canvas.DrawPath(geometry, fill);
                 }
                 if (style.Stroke.IsEnabled)
@@ -166,6 +168,20 @@ internal static class PreviewSceneRenderer
         return pen;
     }
     internal static SKColor Color(VectorColor color) => new(color.R, color.G, color.B, color.A);
+    private static SKShader PatternShader(PatternRecipe recipe,VectorColor foreground)
+    {
+        using var recorder=new SKPictureRecorder();
+        var rect=new SKRect(0,0,100,100);
+        var canvas=recorder.BeginRecording(rect);
+        canvas.Clear(Color(VectorColor.Parse(recipe.Background)));
+        using var path=SKPath.ParseSvgPathData(recipe.PathData());
+        path.FillType=SKPathFillType.EvenOdd;
+        using var paint=new SKPaint{Color=Color(foreground),IsAntialias=true};
+        canvas.DrawPath(path,paint);
+        using var picture=recorder.EndRecording();
+        var transform=Matrix(DocumentAffine.Rotation(recipe.Angle)*DocumentAffine.Translation(recipe.X,recipe.Y)*DocumentAffine.Scale(recipe.Size/100,recipe.Height/100));
+        return SKShader.CreatePicture(picture,SKShaderTileMode.Repeat,SKShaderTileMode.Repeat,transform,rect);
+    }
     internal static SKMatrix Matrix(DocumentAffine m) => new((float)m.A, (float)m.C, (float)m.E,
         (float)m.B, (float)m.D, (float)m.F, 0, 0, 1);
     internal static SKShader? Shader(GradientFill? gradient)
@@ -181,7 +197,7 @@ internal static class PreviewSceneRenderer
     internal static SKBitmap Raster(ImagePixels pixels)
     {
         var bitmap = new SKBitmap(pixels.Width, pixels.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
-        var bytes = pixels.CopyRgba(); System.Runtime.InteropServices.Marshal.Copy(bytes, 0, bitmap.GetPixels(), bytes.Length);
+        pixels.Rgba.CopyTo(bitmap.GetPixelSpan());
         bitmap.SetImmutable();
         return bitmap;
     }

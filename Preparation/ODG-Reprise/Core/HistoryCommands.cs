@@ -8,6 +8,8 @@ public interface ICoalescibleCommand { bool TryCoalesce(ICommand newer); }
 
 public sealed class UndoableAction : ICommand
 {
+    // The operation itself already publishes its pixel changes via the document.
+    internal bool NotifiesDocument { get; init; }
     private readonly Action _redo;
     private readonly Action _undo;
     public UndoableAction(string name, Action undo, Action redo)

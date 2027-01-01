@@ -133,6 +133,45 @@ internal static class BasePaint
 {
     internal const string LayerName = "Peinture de base";
 
+    // Export coverage is independent of the colour/opacity of the base paint.
+    // Never use the DDS alpha as paint coverage: it carries native material data.
+    internal static ImagePixels? Bc3Mask(Document document, LiveryProject project, WorkshopResources? registered = null)
+    {
+        PaintMask? mask = null;
+        if (project.UvCoverage == null && project.Paint is { Origin: not "Free" } paint && Pixels(document, project) is { } pixels)
+            mask = PaintMask.FromPaint(paint, pixels);
+        if (mask == null)
+        {
+            var (resource, embedded) = RasterUvCoverage.CoverageResource(document, project);
+            if (resource != null)
+                mask = embedded
+                    ? new PaintMask("TemplateMask", "Couverture confirmée", resource.ContentKey,
+                        resource.CopyRgba().Where((_, i) => i % 4 == 3).ToArray())
+                    : PaintMask.FromTemplate(resource, project);
+        }
+        if (mask == null && registered is { Template: { } source } && source.Matches()
+            && string.Equals(Path.GetExtension(source.Path), ".psd", StringComparison.OrdinalIgnoreCase)
+            && registered.GuideContentKey == project.GuideHash && registered.Guide.Matches()
+            && source.Sha256 == project.OfficialTemplateHash)
+        {
+            var index = PsdTemplateIndex.Read(source.Path);
+            var named = index.Layers.Where(layer => layer.Name == NativeWorkshopPsd.BodyPaintMaskName
+                && layer.Left == 0 && layer.Top == 0 && layer.Width == project.Width && layer.Height == project.Height
+                && PsdArtworkReader.HasPixels(layer) && layer.Blend == "norm" && !layer.Clipped && layer.Opacity == 255).Take(2).ToArray();
+            if (named.Length == 1)
+            {
+                using var input = File.OpenRead(source.Path);
+                mask = PaintMask.FromTemplate(PsdArtworkReader.DecodeRaster(input, named[0], index.Icc, false), project);
+            }
+        }
+        if (mask == null || !IsLimited(mask)) return null;
+        var protection = LiveryTextures.TechnicalImage(document, project.ProtectedLayer, project.ProtectedHash);
+        if (project.ProtectedLayer != null && protection == null)
+            throw new InvalidDataException("La protection de cette voiture est indisponible.");
+        mask = ExcludeProtection(mask, protection);
+        return IsLimited(mask) ? Tint(mask, project.Width, project.Height, new VectorColor(255, 255, 255)) : null;
+    }
+
     internal static string TextureRole(string game) => game switch
     {
         "ams2" => "BODY",

@@ -10,4 +10,22 @@
     <Error Condition="!Exists('$(_OdlStorageDrive)')"
            Text="Le volume de développement ODL est indisponible ($(OdlArtifactsRoot))." />
   </Target>
+  <Target Name="VerifyOdlAvaloniaSkiaPackage" BeforeTargets="PrepareForBuild" Condition="'$(PkgAvalonia_Skia)' != ''">
+    <GetFileHash Files="$(PkgAvalonia_Skia)/avalonia.skia.$(OdlAvaloniaSkiaVersion).nupkg" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_OdlSkiaPackage" />
+    </GetFileHash>
+    <Error Condition="'%(_OdlSkiaPackage.FileHash)' != '$(OdlAvaloniaSkiaPackageHash)'" Text="Avalonia.Skia ne correspond pas au paquet officiel verrouillé." />
+  </Target>
+  <Target Name="VerifyRestoredOdlAvaloniaSkiaAssembly" BeforeTargets="CoreCompile" Condition="'$(PkgAvalonia_Skia)' != ''">
+    <GetFileHash Files="$(PkgAvalonia_Skia)/lib/net10.0/Avalonia.Skia.dll" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_OdlSkiaAssembly" />
+    </GetFileHash>
+    <Error Condition="'%(_OdlSkiaAssembly.FileHash)' != '$(OdlAvaloniaSkiaAssemblyHash)'" Text="La DLL Avalonia.Skia restaurée diffère de la DLL officielle." />
+  </Target>
+  <Target Name="VerifyOutputOdlAvaloniaSkiaAssembly" AfterTargets="Build" Condition="'$(PkgAvalonia_Skia)' != ''">
+    <GetFileHash Files="$(TargetDir)Avalonia.Skia.dll" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_OdlSkiaOutput" />
+    </GetFileHash>
+    <Error Condition="'%(_OdlSkiaOutput.FileHash)' != '$(OdlAvaloniaSkiaAssemblyHash)'" Text="La sortie contient une DLL Avalonia.Skia différente de la version officielle." />
+  </Target>
 </Project>

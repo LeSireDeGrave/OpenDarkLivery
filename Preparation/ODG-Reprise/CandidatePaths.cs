@@ -8,7 +8,15 @@ namespace OpenDarkLivery.Candidate;
 internal static class CandidatePaths
 {
     private static string? _dataDirectory;
-    internal static string DataDirectory => _dataDirectory ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "candidate-state"));
+    internal static string DataDirectory => _dataDirectory ?? DefaultDirectory();
+    private static string DefaultDirectory()
+    {
+        var local = Path.Combine(AppContext.BaseDirectory, "candidate-state");
+        return Directory.Exists(local) || !OperatingSystem.IsWindows() ? local :
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenDarkLivery", "Profil");
+    }
+
+    internal static string WorkshopCache => Path.Combine(DataDirectory, "Cache", "workshop-resources");
 
     internal static void UseDataDirectory(string path)
     {

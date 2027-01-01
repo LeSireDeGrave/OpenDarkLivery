@@ -1,33 +1,50 @@
-﻿# Dépendances OpenDarkLivery
+# Dépendances OpenDarkLivery
 
-La candidate cible .NET 10 et Avalonia 12.1.1. Le projet et ses lockfiles fixent
-les versions de l’interface, du moteur graphique, de SkiaSharp, de Clipper2,
-des importeurs et du rendu PDF. Les contrats documentaires, le SDK de plugins
-et le rendu PdfPig Skia sont référencés comme projets sources.
+## Avalonia 12.2.2 officiel
 
-## Préparer les paquets graphiques
+ODL utilise Avalonia.Skia 12.2.2 depuis NuGet.org. Le commit amont
+`544998eebf83ef4682b3201b40118a5554f9a69d` intègre le correctif de durée
+de vie des flux de police dans `SkiaTypeface.TryGetStream`. Les empreintes
+du paquet, de la DLL restaurée et de la DLL de sortie sont vérifiées selon
+ODG-AVALONIA-UNIFICATION-001 (intégration ODG `0d2aa7f`).
 
-Installer le SDK .NET **10.0.400**, Git et Python 3.11 ou ultérieur. Configurer
-l’accès Git aux dépôts privés OpenDarkGrave et OpenDark.VectorCore. Depuis la
-racine d’ODL, exécuter `python Scripts/prepare_nuget_dependencies.py` avant la
-restauration verrouillée. Git utilise l’authentification déjà configurée sur
-le poste.
+## Migration historique du 20 décembre 2026
 
-Le script vérifie les empreintes des paquets et alimente le flux local ignoré
-`artifacts/odl-bascule-008/restore/exact/`. Les deux configurations NuGet y
-dirigent uniquement ces paquets. NuGet.org fournit les autres dépendances.
+La candidate .NET 10 utilise Avalonia 12.2.2 et Avalonia.Skia 12.2.2.1-odg.1.
+Les verrous Candidate, NativeDesktop et OpenDarkLivery.Tests ont été alignés.
+Les restaurations verrouillées de ces tests, de Qualification/V1-2D et de Studio3D
+ont réussi avec les paquets locaux. La compilation Release ciblée a réussi sans
+erreur ni avertissement.
+
+## Restauration exacte
+
+Utiliser le SDK .NET 10. Pour VectorCore, fournir l'archive exacte dans le flux local.
+Sa reconstruction requiert le SDK 10.0.400, Python 3.11 ou ultérieur et Git.
+Lancer `python Scripts/prepare_nuget_dependencies.py` puis
+`dotnet restore Qualification/V1-2D/qualification.csproj --locked-mode`.
+Le flux local ignoré est `artifacts/odl-bascule-008/restore/exact`.
+Le dépôt seul ne contient ni ces paquets ni les ressources privées du Studio.
 
 | Archive | SHA-256 |
 | --- | --- |
-| `Avalonia.Skia.12.1.1.1-odg.3.nupkg` | `da5cd287929ada0b601291dbbaa1a3194fd40205fca507aa542e90dc18c66dc6` |
+| `Avalonia.Skia.12.2.2.nupkg` | `84aba338c243c84446eb3711bf9c20a77ab34072c0c8e22889952c29f8762731` |
 | `OpenDark.VectorCore.0.1.0-advancedcompact001.1.nupkg` | `20986a856adaebfbd080ea2f542bea1617c9259b19ee5a57fddef12ef0f03f43` |
 
-Avalonia.Skia dérive du [commit Avalonia e33eaed](https://github.com/AvaloniaUI/Avalonia/tree/e33eaed9c106846b200680751022385d9cc5dc6f).
-Le paquet MIT est lu depuis le [commit OpenDarkGrave 504ed7f](https://github.com/LeSireDeGrave/OpenDarkGrave/tree/504ed7f6e105127893a169fa622443b8f037b320/Tools/AvaloniaSkiaPatch).
-Il contient le correctif de durée de vie du flux des polices, les mentions
-MIT et la provenance. Il référence Avalonia 12.1.1, HarfBuzzSharp 8.3.1.3 et
-SkiaSharp 3.119.4, ainsi que leurs ressources natives Linux et WebAssembly.
-Les versions résolues par ODL figurent dans `packages.lock.json`.
+## Recette historique de la variante privée Skia
+
+Décompresser les [sources Avalonia MIT](https://github.com/AvaloniaUI/Avalonia/tree/544998eebf83ef4682b3201b40118a5554f9a69d)
+et définir `ODL_AVALONIA_SOURCE` sur leur racine. Exécuter
+`python Scripts/prepare_nuget_dependencies.py --rebuild-skia`.
+La recette de `Scripts/AvaloniaSkia` conserve la signature publique, la licence et
+la provenance. Le correctif historique de durée de vie du flux des polices figure
+déjà dans cette révision. Ne pas réappliquer le patch documentaire.
+
+Le paquet de travail reste sous `artifacts/skia-rebuild/feed`. La reconstruction
+locale a produit une DLL différente avec des informations de débogage intégrées
+différentes. Elle ne remplace pas l’archive verrouillée. Pour adopter un nouveau
+paquet, le versionner séparément et requalifier son empreinte et les verrous.
+
+## VectorCore
 
 VectorCore est reconstruit avec la recette du [commit 3fdee90](https://github.com/LeSireDeGrave/OpenDark.VectorCore/tree/3fdee9000967a8fcc1b7f5db0d382c0309d079a4).
 Le paquet GPL-3.0-or-later contient les sources correspondantes, les notices

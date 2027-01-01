@@ -36,6 +36,7 @@ public partial class MainWindow
             !string.IsNullOrEmpty(item.Path.Host) && item.Path.Host != "localhost" || item.TryGetLocalPath() == null))
             return new(FileDropAction.Reject, "Seuls les fichiers locaux sont pris en charge.");
         paths = items.Select(item => item.TryGetLocalPath()!).ToArray();
+        if(IsUvLibrary)return new(FileDropAction.Import,"Référencer les gabarits UV");
         if (items.Any(item => item is IStorageFolder) && !IsReceivedDrop(paths))
             return new(FileDropAction.Reject, "Déposez un seul dossier de livrée LMU, Rally, AC EVO ou Assetto Corsa 2014 à l’accueil.");
         if (refresh || _dragPaths == null || !_dragPaths.SequenceEqual(paths))
@@ -55,6 +56,7 @@ public partial class MainWindow
 
     private void OnFileDragOver(object? sender, DragEventArgs e)
     {
+        if(e.Handled)return;
         if (!e.DataTransfer.Formats.Contains(DataFormat.File)) return;
         try
         {
@@ -76,6 +78,7 @@ public partial class MainWindow
 
     private async void OnFileDrop(object? sender, DragEventArgs e)
     {
+        if(e.Handled){ClearFileDrag();return;}
         if (!e.DataTransfer.Formats.Contains(DataFormat.File)) return;
         e.Handled = true;
         if (_fileOperationActive || OwnedWindows.Count > 0) { e.DragEffects = DragDropEffects.None; ClearFileDrag(); return; }
@@ -88,7 +91,9 @@ public partial class MainWindow
             if (plan.Action == FileDropAction.Reject) { await ShowMessage("Dépôt refusé", plan.Message); return; }
             _fileOperationActive = true;
             e.DragEffects = DragDropEffects.Copy;
-            if (IsReceivedDrop(paths)) await OpenReceivedLivery(paths[0]);
+            if(IsUvLibrary)await LoadUvLibrary(paths);
+            else if (!_workshopEditorOpened && paths.Length==1 && DdsPath(paths[0])) await OpenProjectAsync(suppliedPath:paths[0]);
+            else if (IsReceivedDrop(paths)) await OpenReceivedLivery(paths[0]);
             else if (plan.Action == FileDropAction.Open) await OpenProjectAsync(suppliedPath: paths[0]);
             else
             {

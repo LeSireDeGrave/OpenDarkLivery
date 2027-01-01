@@ -36,7 +36,7 @@ public class StartupLayoutTests(UiSmokeSession runtime) : IClassFixture<UiSmokeS
     }
 
     [Fact]
-    public async Task FreshWindowsIgnorePreviousLayoutAndSessionChangesPreserveDocumentAndZoom()
+    public async Task FreshWindowsRestoreLayoutAndResetPreservesDocumentAndZoom()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
         await runtime.Session.Dispatch(() =>
@@ -50,7 +50,10 @@ public class StartupLayoutTests(UiSmokeSession runtime) : IClassFixture<UiSmokeS
             // Inspect the actual constructor before the smoke fixture's reset.
             var first = new MainWindow();
             Assert.Equal(WindowState.Maximized, first.WindowState);
-            AssertReference(first.FindControl<DockWorkspace>("DockShell")!);
+            var restored=first.FindControl<DockWorkspace>("DockShell")!.Layout;
+            Assert.All(restored.Toolbars,t=>{Assert.Equal(ToolbarDock.Left,t.Dock);Assert.False(t.Visible);});
+            Assert.Equal(DockSide.Right,restored.Panels.Single(p=>p.Id=="objects").Dock);
+            Assert.False(restored.Panels.Single(p=>p.Id=="properties").Visible);
             first.Close();
 
             using (var fixture = new UiSmokeWindow())
@@ -71,6 +74,8 @@ public class StartupLayoutTests(UiSmokeSession runtime) : IClassFixture<UiSmokeS
                 Assert.True(store.Save(dock.Layout));
                 fixture.Command("workspace.layout.reset");
                 AssertReference(dock);
+                // UiSmokeWindow redirects its store. Persist the reset to the constructor's test profile too.
+                Assert.True(store.Save(dock.Layout));
                 Assert.Same(document, fixture.Model.Document);
                 Assert.Same(shape, Assert.Single(document.ActiveLayer.Shapes));
                 Assert.Equal(history, document.History.UndoCount);

@@ -88,7 +88,7 @@ public partial class MainWindow
         if (_textPathHandle != null) DrawingCanvas.Children.Remove(_textPathHandle);
         _textPathHandle = null;
         if (!_editingPreferences.EditingGuides.ShowHandles) return;
-        if (_inlineEditedText != null || _selectionService.GetSelectedShapes() is not [TextShape { PathBinding: not null, PathVisualState: { } visual }]) return;
+        if (_inlineEditedText != null || _selectionService.GetSelectedShapes() is not [TextShape { PathBinding: not null, PathVisualState: { } visual } text]) return;
         var scale = CanvasViewport.ViewportState.EffectivePixelsPerMillimeter;
         var handle = new Avalonia.Controls.Shapes.Ellipse
         {
@@ -96,43 +96,77 @@ public partial class MainWindow
             Fill = SemanticThemeResource.GetBrush(this, "AccentBrush"), Stroke = Brushes.White,
             IsHitTestVisible = false, UseLayoutRounding = false
         };
-        Canvas.SetLeft(handle, visual.Anchor.X - handle.Width / 2); Canvas.SetTop(handle, visual.Anchor.Y - handle.Height / 2);
+        var anchor=AffineGeometry.ToWorld(text,visual.Anchor);
+        Canvas.SetLeft(handle, anchor.X - handle.Width / 2); Canvas.SetTop(handle, anchor.Y - handle.Height / 2);
         DrawingCanvas.Children.Add(handle); _textPathHandle = handle;
     }
+    private bool SelectInlineAtPointer(PointerPressedEventArgs e)
+    {
+        if(_inlineTextEditor is not {} editor || _inlineTextVisual is not {} visual)return false;
+        var local=e.GetPosition(visual);
+        var world=GetWorldPointerPosition(e);
+        int index;
+        if(visual.PathLayout is {} path && _inlineEditedText is TextShape {PathVisualState:not null})
+        {
+            var point=new WorldPoint(world.X,world.Y);
+            if(!ShapeHitTester.HitTest(_inlineEditedText,point,EditingInteractionMetrics.ScreenHitTolerancePx/CanvasViewport.ViewportState.EffectivePixelsPerMillimeter))return false;
+            index=path.HitCharacter(AffineGeometry.ToNative(_inlineEditedText,point));
+        }
+        else
+        {
+            if(!new Avalonia.Rect(visual.Bounds.Size).Contains(local))return false;
+            index=visual.EditingIndexAt(local);
+        }
+        string value=editor.Text??"";
+        int end=Math.Clamp(index,0,value.Length),start=end;
+        if(e.ClickCount>=3){start=0;end=value.Length;}
+        else if(e.ClickCount==2 && value.Length>0)
+        {
+            start=Math.Min(start,value.Length-1);
+            int Category(char c)=>char.IsLetterOrDigit(c)||c=='_'?0:char.IsWhiteSpace(c)?1:2;
+            var category=Category(value[start]);end=start+1;
+            while(start>0 && Category(value[start-1])==category)start--;
+            while(end<value.Length && Category(value[end])==category)end++;
+        }
+        else if(e.KeyModifiers.HasFlag(KeyModifiers.Shift))start=editor.SelectionStart;
+        editor.Focus();editor.CaretIndex=end;editor.SelectionStart=start;editor.SelectionEnd=end;
+        _textPathSelectionAnchor=start;
+        if(e.ClickCount==1)
+        {
+            _textPathCharacterSelection=true;_textPathPointer=e.Pointer;
+            e.Pointer.Capture(CanvasViewport.InteractionSurface);
+        }
+        e.Handled=true;return true;
+    }
+
     private bool TextPathPointerPress(PointerPressedEventArgs e)
     {
         if (_measurement.IsActive || _colorTool != ColorTool.None || _symmetryActive || _booleanActive || _contourActive ||
             _textTool.IsCreationActive || !e.GetCurrentPoint(CanvasViewport.InteractionSurface).Properties.IsLeftButtonPressed || CanvasViewport.IsPanning) return false;
         var point = GetWorldPointerPosition(e); var world = new WorldPoint(point.X, point.Y);
         var tolerance = EditingInteractionMetrics.ScreenHitTolerancePx / CanvasViewport.ViewportState.EffectivePixelsPerMillimeter;
-        if (_inlineEditedText is TextShape { PathBinding: not null, PathVisualState: { } editVisual } &&
-            _inlineTextVisual?.PathLayout is { } editing && editVisual.DistanceToInk(world) <= tolerance && _inlineTextEditor is { } editor)
-        {
-            var index = editing.HitCharacter(world);
-            _textPathSelectionAnchor = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? editor.SelectionStart : index;
-            editor.CaretIndex = index; editor.SelectionStart = _textPathSelectionAnchor; editor.SelectionEnd = index; editor.Focus();
-            _textPathCharacterSelection = true; _textPathPointer = e.Pointer;
-            e.Pointer.Capture(CanvasViewport.InteractionSurface); e.Handled = true; return true;
-        }
         if (_inlineEditedText != null || e.ClickCount > 1 || _selectionService.GetSelectedShapes() is not [TextShape { PathBinding: not null, PathVisualState: { } visual } text] ||
-            IsEffectivelyLocked(text) || (visual.Anchor.DistanceTo(world) > 7 / CanvasViewport.ViewportState.EffectivePixelsPerMillimeter && visual.DistanceToInk(world) > tolerance) ||
+            !CanEditShape(text,ShapeEditingLocks.Position | ShapeEditingLocks.Geometry) ||
+            (AffineGeometry.ToWorld(text,visual.Anchor).DistanceTo(world) > 7 / CanvasViewport.ViewportState.EffectivePixelsPerMillimeter &&
+                (!ShapeHitTester.HitTest(text,world,tolerance) || !ReferenceEquals(GetShapeAtPosition(point),text))) ||
             !text.TryResolvePathGeometry(out var path)) return false;
         _textPathDrag = text; _textPathDragBefore = ShapeStateCapture.Capture(text);
         _textPathPointer = e.Pointer;
-        _textPathGrabOffsetMm = text.PathBinding.PositionMm - path.ClosestDistance(world);
+        _textPathGrabOffsetMm = text.PathBinding.PositionMm - path.ClosestDistance(AffineGeometry.ToNative(text,world));
         e.Pointer.Capture(CanvasViewport.InteractionSurface); e.Handled = true; return true;
     }
     private bool TextPathPointerMove(PointerEventArgs e)
     {
         if (!_textPathCharacterSelection && _textPathDrag == null) return false;
         var point = GetWorldPointerPosition(e); var world = new WorldPoint(point.X, point.Y);
-        if (_textPathCharacterSelection && _inlineTextVisual?.PathLayout is { } editing && _inlineTextEditor is { } editor)
+        if (_textPathCharacterSelection && _inlineTextVisual is { } visual && _inlineTextEditor is { } editor)
         {
-            editor.SelectionStart = _textPathSelectionAnchor; editor.SelectionEnd = editing.HitCharacter(world);
+            editor.SelectionStart = _textPathSelectionAnchor;
+            editor.SelectionEnd = visual.PathLayout?.HitCharacter(AffineGeometry.ToNative(_inlineEditedText!,world))??visual.EditingIndexAt(e.GetPosition(visual));
             e.Handled = true; return true;
         }
         if (_textPathDrag is not { PathBinding: { } binding } text || !text.TryResolvePathGeometry(out var support)) return false;
-        var position = support.ClosestDistance(world) + _textPathGrabOffsetMm;
+        var position = support.ClosestDistance(AffineGeometry.ToNative(text,world)) + _textPathGrabOffsetMm;
         text.PathBinding = binding with { PositionMm = support.IsClosed ? TextPathGeometry.Wrap(position, support.Length) : position };
         RedrawShapes(); _shapeProperties?.NotifyTextPathProperties(); e.Handled = true; return true;
     }

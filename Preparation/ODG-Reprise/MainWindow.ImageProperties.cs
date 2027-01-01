@@ -25,11 +25,10 @@ public partial class MainWindow
         var menu=new MenuItem{Name="ImagePropertiesMenu",Header="Propriétés de l'image…",Command=command};
         this.FindControl<MenuItem>("ImageToolsMenu")!.Items.Insert(0,menu);
         CanvasViewport.FindControl<MenuItem>("ImagePropertiesContextMenu")!.Command=command;
-        this.FindControl<MenuItem>("ImageImportPreference")!.IsChecked=DockShell.Layout.ShowImageImportDialog;
-        this.FindControl<MenuItem>("ImageImportPreference")!.Click+=(_,_)=>
+        this.FindControl<MenuItem>("ImageImportPreference")!.Click+=async (_,_)=>
         {
-            DockShell.Layout.ShowImageImportDialog=this.FindControl<MenuItem>("ImageImportPreference")!.IsChecked;
-            _workspaceLayoutStore?.Save(DockShell.Layout);
+            var path=await ChooseImageSourceAsync();
+            if(path!=null)await ImportFilesAsync([path],advanced:true);
         };
         Closed+=(_,_)=>_imagePropertiesWindow?.Close(false);
     }
@@ -38,7 +37,7 @@ public partial class MainWindow
         var files=await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title="Retrouver le fichier image",AllowMultiple=false,
-            FileTypeFilter=new[]{new FilePickerFileType("Images raster"){Patterns=new[]{"*.png","*.jpg","*.jpeg","*.webp","*.bmp"}}}
+            FileTypeFilter=new[]{new FilePickerFileType("Images"){Patterns=new[]{"*.png","*.jpg","*.jpeg","*.webp","*.dds","*.bmp"}}}
         });
         return files.Count==1?files[0].TryGetLocalPath():null;
     }

@@ -15,39 +15,139 @@ internal sealed class StudioProfile
 {
     internal readonly string Key, Label, Mesh, Sha, Atlas, Mask, Material, Codec, FileName, BaseHash;
     private readonly string entryGame;
-    internal readonly int Size,Triangles;
+    internal readonly int Triangles;
+    internal readonly int Tile;
+    internal int Size {get;private set;}
+    internal int Height {get;private set;}
+    internal IslandMap? Islands;
     internal readonly ImagePixels Base, Guide, Guard;
     internal readonly byte[] Protection;
     internal static string Hash(byte[] bytes)=>OdlArchive.Hash(bytes);
-    internal StudioProfile(string key)
+    internal readonly WorkshopTiming? Timing;
+    internal readonly PersonalModel? Personal;
+    private readonly bool LockedSurface;
+    internal readonly bool CustomBase;
+    internal StudioProfile(string key, WorkshopTiming? timing=null,System.Threading.CancellationToken cancellation=default)
     {
+        Timing=timing;
         Key=key;
+        if(PersonalModel.IsPersonal(key))
+        {
+            Personal=PersonalModel.Read(key);
+            Label=Personal.Name;
+            entryGame="Essai personnel";
+            Mesh=key+"/model.glb";
+            using var stream=File.OpenRead(Personal.Mesh);
+            Sha=Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(stream));
+            if(Sha!=Personal.Hash)throw new InvalidDataException("Le modèle personnel a changé.");
+            timing?.Mark("meshAtlasVerified");
+            var cachedAtlas=Personal.Atlas;
+            if(cachedAtlas is not {Revision:2})
+                PersonalModel.Analyse(Personal.Mesh,PersonalModel.Folder(key),cachedAtlas?.Index??-999,cancellation);
+            else if(cachedAtlas.OrientationVersion==0 && cachedAtlas.Ready)
+                PersonalModel.Analyse(Personal.Mesh,PersonalModel.Folder(key),null,cancellation,orientationOnly:true);
+            Personal.Classify();
+            var atlas=Personal.Atlas!;
+            CustomBase=File.Exists(Personal.Data("custom-base"));
+            LockedSurface=(atlas.Current.Protected||!atlas.Slots.Any(s=>s.ClassifiedBody))&&!File.Exists(Personal.Data("editable"));
+            ImagePixels LoadPersonal(string file)=>LiveryTextures.ReadPng(File.ReadAllBytes(Personal.Data(file)),8192);
+            ImagePixels? template=atlas.Ready?LoadPersonal("uv.png"):null;
+            if(Personal.Template is string path){
+                var bytes=File.ReadAllBytes(path);
+                if(Hash(bytes)!=Personal.Guide)throw new InvalidDataException("Gabarit personnel modifié.");
+                template=LiveryTextures.ReadPng(bytes,8192);
+            }
+            Size=template?.Width??2048;Height=template?.Height??Size;
+            var empty=ImagePixels.FromRgba(Size,Height,new byte[checked(Size*Height*4)]);
+            Guide=template??empty;
+            Guard=empty;
+            Base=empty;
+            Protection=[];
+            if(atlas.Ready){
+                var original=LoadPersonal("original.png");
+                if(original.Width==Size && original.Height==Height)Base=original;
+                var mask=LoadPersonal("mask.png");
+                if(mask.Width==Size&&mask.Height==Height){
+                    Protection=mask.CopyRgba();
+                    Islands=new IslandMap(Personal,Size,Height);
+                }
+            }
+            BaseHash=Base.ContentKey;Mask=Guard.ContentKey;
+            Atlas=Guide.ContentKey;
+            Material=atlas.Current.Name;
+            Label=Personal.Name+" · "+Material;
+            FileName="surface-"+atlas.Index+".png";
+            Codec="RGBA";
+            timing?.Mark("uvReady");
+            return;
+        }
         var entry=StudioRegistry.Find(key) ?? throw new InvalidDataException("Profil Studio indisponible");
         Label=entry.Label;
         entryGame=entry.Simulator;
         var catalog=StudioRegistry.ReadCatalog(entry);
         var p=catalog.GetProperty("profile");
         var browser=StudioRegistry.ReadProfile(entry);
+        timing?.Mark("profiles");
         if(!JsonElement.DeepEquals(p,browser))throw new InvalidDataException("Profils de calcul et de rendu différents");
         string Field(string name)=>p.GetProperty(name).GetString()!;
-        Size=p.GetProperty("size").GetInt32();
+        Size=Height=p.GetProperty("size").GetInt32();
         Mesh=entry.Asset(Field("mesh"));Sha=Field("sha");Atlas=Field("atlas");Material=Field("material");Codec=Field("export");FileName=Field("filename");
         Triangles=catalog.GetProperty("triangles").GetInt32();
+        Tile=p.GetProperty("tile").GetInt32();
         Mask=catalog.GetProperty("mask").GetString()!;
         BaseHash=catalog.GetProperty("pixels").GetString()!;
-        if(Hash(File.ReadAllBytes(Path.Combine(Studio007Start.Pack,Mesh)))!=Sha ||
-           Hash(File.ReadAllBytes(Path.Combine(Studio007Start.Pack,entry.Asset(Field("texture")))))!=Atlas ||
+        string FileHash(string resource)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            using var file=new FileStream(Path.Combine(Studio007Start.Pack,resource),FileMode.Open,
+                FileAccess.Read,FileShare.Read,128*1024,FileOptions.SequentialScan);
+            return Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(file));
+        }
+        if(FileHash(Mesh)!=Sha ||
+           FileHash(entry.Asset(Field("texture")))!=Atlas ||
            Field("channel")!="TEXCOORD_0" || Field("mask")!="unique-coverage" || p.GetProperty("tile").GetInt32()!=1)
             throw new InvalidDataException("Le couple maillage et atlas a changé");
+        timing?.Mark("meshAtlasVerified");
         ImagePixels Load(string name){
+            cancellation.ThrowIfCancellationRequested();
+            timing?.Mark(name+"Start");
             var bytes=File.ReadAllBytes(StudioRegistry.ImagePath(entry,name));
             if(Hash(bytes)!=catalog.GetProperty("files").GetProperty(name).GetString()) throw new InvalidDataException("Ressource modifiée "+name);
-            return LiveryTextures.ReadPng(bytes);
+            var pixels=LiveryTextures.ReadPng(bytes);
+            timing?.Mark(name);
+            return pixels;
         }
-        Base=Load("base");Guide=Load("guide");Guard=Load("guard");Protection=Guard.CopyRgba();
+        if (Environment.ProcessorCount>=4 && Size<=2048 && !Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            var images=new ImagePixels[3];
+            try
+            {
+                Parallel.Invoke(new ParallelOptions { CancellationToken=cancellation },
+                    ()=>images[0]=Load("base"),()=>images[1]=Load("guide"),()=>images[2]=Load("guard"));
+            }
+            catch(AggregateException error) { throw error.GetBaseException(); }
+            (Base,Guide,Guard)=(images[0],images[1],images[2]);
+        }
+        else { Base=Load("base");Guide=Load("guide");Guard=Load("guard"); }
+        cancellation.ThrowIfCancellationRequested();
+        Protection=Guard.CopyRgba();
+        timing?.Mark("uvReady");
     }
-    internal Document Create()
+    internal ImageShape? Original(Document doc) => doc.Layers.SelectMany(layer => layer.Shapes)
+        .OfType<ImageShape>().FirstOrDefault(image => image.AvailablePixels?.ContentKey == BaseHash);
+
+    internal ILayer? BodyLayer(Document doc)
     {
+        if(doc.Livery?.Model?.Islands?.BodyLayer is Guid id)return doc.Layers.FirstOrDefault(l=>l.Id==id);
+        var original=Original(doc);
+        return original==null?null:doc.Layers.FirstOrDefault(l=>l.Shapes.Contains(original));
+    }
+    internal bool ShowSource(Document doc)=>Personal!=null&&!CustomBase&&BodyLayer(doc) is {IsVisible:true} layer
+        && layer.Shapes.OfType<ImageShape>().Any(s=>s.IsVisible&&s.AvailablePixels?.ContentKey==BaseHash);
+
+    internal Document Create(ModelTarget? destination=null)
+    {
+        destination ??= Personal?.Recover(null);
         var doc=new Document{Title=Label+" · Studio 3D"};
         doc.PageBounds=new ShapeBounds(0,0,Base.WidthMm,Base.HeightMm);
         doc.ActiveLayer.Name="Décoration";
@@ -59,26 +159,44 @@ internal sealed class StudioProfile
         }
         var paint=ImageLayer("Livrée d’origine",Base,true);
         doc.Layers.Move(doc.Layers.IndexOf(paint),0);
-        var guide=ImageLayer("Guide UV",Guide,false);
+        var guide=ImageLayer("Guide UV",Guide,Personal!=null);
         var guard=ImageLayer("Zones protégées",Guard,false);
-        doc.Livery=new("studio3d",Key,entryGame,Label,Size,Size,guide.Id,null,guard.Id,false,[],
-            new LiveryModel(Mesh,Sha,true,0),[],Guide.ContentKey,null,Guard.ContentKey);
+        doc.Livery=new("studio3d",Key,destination?.Binding?.Category??entryGame,Label,Size,Height,guide.Id,null,guard.Id,false,[],
+            new LiveryModel(Mesh,Sha,Personal==null,Personal?.Atlas?.Current.Channel??0,Islands:Personal==null?null:
+                new IslandSettings(Guid.NewGuid(),BodyLayer:paint.Id,Destination:destination==null?null:Personal.Context(destination))),[],Guide.ContentKey,null,Guard.ContentKey);
         doc.Livery.Validate();
+        ShapeEditPolicy.LockInitialArtwork(doc);
         return doc;
     }
     internal void Validate(Document doc)
     {
         var p=doc.Livery!;
+        if(Personal!=null)
+        {
+            if(p.Model is not {UvConfirmed:false} model || model.Sha256!=Sha || model.Path!=Mesh ||
+                doc.Links007B.Any())
+                throw new InvalidDataException("Modèle d’essai incompatible.");
+            if(p.Width!=Size||p.Height!=Height)Islands=null;
+            Size=p.Width;Height=p.Height;
+            return;
+        }
         if(p.Model is not { UvConfirmed:true,UvSet:0 } m || m.Sha256!=Sha || m.Path!=Mesh ||
            p.Width!=Size || p.Height!=Size || p.GuideHash!=Guide.ContentKey || p.ProtectedHash!=Guard.ContentKey ||
            LiveryTextures.TechnicalImage(doc,p.ProtectedLayer,p.ProtectedHash)==null ||
            LiveryTextures.TechnicalImage(doc,p.GuideLayer,p.GuideHash)==null)
             throw new InvalidDataException("Atlas ou protection du projet incompatible");
     }
-    internal bool Allowed(double u,double v) => u>=0 && v>=0 && u<1 && v<1 &&
+    internal bool Allowed(double u,double v) => Personal==null && u>=0 && v>=0 && u<1 && v<1 &&
         Protection[4*((int)(v*Size)*Size+(int)(u*Size))+3]==0;
     internal void Protect(byte[] rgba)
     {
+        if(Personal!=null){
+            if(LockedSurface){Array.Clear(rgba);return;}
+            if(Protection.Length==rgba.Length)
+                for(int offset=0;offset<rgba.Length;offset+=4)
+                    if(Protection[offset]==0)Array.Clear(rgba,offset,4);
+            return;
+        }
         for(int i=0;i<rgba.Length;i+=4)
             if(Protection[i+3]!=0)Buffer.BlockCopy(Protection,i,rgba,i,4);
     }
@@ -97,16 +215,44 @@ internal sealed record ProjectionLimits(Guid[] Include,Guid[] Exclude,double[][]
 
 public partial class MainWindow
 {
-    private byte[] StudioPixels(Document doc, StudioProfile car,bool export=false)
+    private RasterExportScene StudioScene(Document doc, StudioProfile car,bool export,LiveryVariant? variant=null)
     {
         var p=doc.Livery!;
         if(!IsLiveryPageAligned(doc,p))throw new InvalidDataException("Rétablissez le cadre UV d’origine");
-        var n=car.Size;
         var links=doc.CaptureLinks()??[];
         var sources=links.SelectMany(x=>new[]{x.Source}.Concat(x.Limits?.Include??[]).Concat(x.Limits?.Exclude??[])).ToHashSet();
-        var pixels=CaptureLiveryPaint(doc,p,null,n,n,rootShapes:l=>l.Shapes.Where(s=>!sources.Contains(s.Id)),applyUvPadding:false,matchWorkingVisibility:!export,
-            previewArea:new PixelRect(0,0,n,n));
+        if(!export&&_studio007?.Doc==doc&&_studio007.SeamHidden is {} hidden)sources.UnionWith(hidden);
+        if (car.ShowSource(doc) && !export && !LayerComposition.RequiresComposition(p) &&
+            car.Original(doc) is { } original && original.DocumentTransform.IsIdentity &&
+            original.RotationDegrees == 0 && original.Clip == null && original.GetWorldBounds().Equals(doc.PageBounds))
+            sources.Add(original.Id);
+        return CapturePaintScene(doc,p,variant,l=>l.Shapes.Where(s=>!sources.Contains(s.Id)),matchWorkingVisibility:!export);
+    }
+
+    private byte[] StudioPixels(Document doc, StudioProfile car,bool export=false)
+    {
+        var p=doc.Livery!;
+        var rgba=StudioScene(doc,car,export).ReadTextureBytes(p.Width,p.Height,new PixelRect(0,0,p.Width,p.Height));
+        return FinishStudioPixels(doc,p,car,export,rgba);
+    }
+
+    private static byte[] FinishStudioPixels(Document doc,LiveryProject p, StudioProfile car,bool export,byte[] rgba)
+    {
+        var pixels = car.Personal != null ? rgba : LiveryTextures.Composite(
+            ImagePixels.TakeRgba(p.Width,p.Height,rgba,96,96,ImageDpiOrigin.Fallback,ImageDpiOrigin.Fallback,ImageOrientation.Normal),
+            null,p.BaseColor,p.Levels);
         car.Protect(pixels);
+        if(car.Personal!=null){
+            var clip=car.Islands?.Mask(p.Model?.Islands);
+            var body=car.BodyLayer(doc);
+            var original=body!=null&&(export?body.IsVisibleForExport:body.IsVisible)&&(export||!car.ShowSource(doc))
+                ?body.Shapes.OfType<ImageShape>().FirstOrDefault(s=>s.IsVisible)?.AvailablePixels?.CopyRgba():null;
+            for(int i=0;i<pixels.Length;i+=4)
+                if(clip!=null&&clip[i/4]==0 || car.Protection.Length==pixels.Length&&car.Protection[i]==0){
+                    if(original?.Length==pixels.Length)Buffer.BlockCopy(original,i,pixels,i,4);
+                    else Array.Clear(pixels,i,4);
+                }
+        }
         return pixels;
     }
 

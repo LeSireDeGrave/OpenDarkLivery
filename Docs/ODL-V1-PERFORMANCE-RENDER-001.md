@@ -1,0 +1,7 @@
+# Affichage interactif des livrées
+
+Dans FIX1, une perspective sur un seul objet suffisait à faire entrer la page entière dans la composition par texture. Pendant la translation, le cache de cette texture était inéligible et le premier rendu synchrone mesurait 640 pixels sur son grand côté. Le rendu détaillé nécessitait une seconde passe après le geste.
+
+Dans la vue Création, les calques indépendants en fusion normale utilisent les contrôles de dessin et de peinture existants. La perspective locale à pleine opacité applique au visuel la même homographie que le compositeur. Les masques de composition, écrêtages, effets de dossier, effets dépendant du fond et piles non prises en charge gardent la composition par texture. Le zoom peut affiner une scène composée encore valide en conservant son aperçu courant. Le Studio conserve son regroupement des notifications et son contrôle d’obsolescence.
+
+**Report ODG et ODV.** Les deux sources possèdent le cache de géométrie des tracés et la translation par visuels conservés. Leur filtre de translation exclut notamment les textes et la plupart des images, ce qui peut ramener un groupe mixte vers le redessin. La branche de composition d’atlas ODL à 640 pixels est absente de leurs fichiers homologues. Pour un report, vérifier les groupes mixtes, les textes sur chemin, les clones et les images écrêtées avant d’élargir l’éligibilité. La comparaison des deux applications a porté sur leurs sources.

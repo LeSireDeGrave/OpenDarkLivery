@@ -62,7 +62,7 @@ public partial class MainWindow
         Change();
     }
 
-    private async Task ShowAcPremium(Document? document, LiveryProject? project, AcReceivedLivery? package)
+    private async Task ShowAcPremium(Document? document, LiveryProject? project, AcReceivedLivery? package, bool manualMode = false)
     {
         var profile = new AssettoCorsaProfile();
         var page = new Ams2Page(this, "", profile.Name, "Ac");
@@ -70,6 +70,9 @@ public partial class MainWindow
         var content = page.Content;
         var next = page.Next;
         var selector = project == null ? null : LiveryVariantChoice(project);
+        var remembered = document == null || project == null ? new GuidedDeliveryChoice() : LiveryGuideJournal.ReadDeliveryChoice(document.OdlId, project);
+        if (selector != null && project != null && remembered.Variant != null)
+            selector.SelectedIndex = 1 + Array.FindIndex(project.Variants, variant => variant.Name == remembered.Variant);
         var source = package?.Choices.Count == 1 ? package.Choices[0] : null;
         AcGarage.Car? target = null;
         AcGarage.Skin? skin = null;
@@ -79,7 +82,8 @@ public partial class MainWindow
         var previews = new List<Bitmap>();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         var busy = false;
-        var manual = false;
+        var manual = manualMode;
+        var autoProceed = document != null && !manualMode;
         Func<Task> advance = Prepare;
         Func<Task> back = Choose;
         page.Back.Click += async (_, _) => await Run(back);
@@ -95,7 +99,7 @@ public partial class MainWindow
         LiveryVariant? Variant() => project == null ? null : SelectedLiveryVariant(project, selector!);
         void Current()
         {
-            if (document != null && (!ReferenceEquals(document, _viewModel?.Document) || !ReferenceEquals(document.Livery, project)))
+            if (document != null && (!ReferenceEquals(document, DeliveryDocument) || !ReferenceEquals(document.Livery, project)))
                 throw new IOException("Le projet a changé. Rouvrez l’installation.");
         }
         void ClearPreviews()
@@ -150,6 +154,11 @@ public partial class MainWindow
             Page(0);
             advance = Prepare;
             var garage = AcGarage.Current;
+            if (garage.Root == null && remembered.Root is { } savedRoot)
+            {
+                try { AcGarage.CheckRoot(savedRoot); await RunLiveryIo(() => { AcGarage.Refresh(savedRoot); return true; }); garage = AcGarage.Current; }
+                catch (Exception ex) when (IsTargetError(ex)) { page.Notice.Text = ex.Message; }
+            }
             if (manual) content.Children.Add(ActionButton("Installation guidée", () => { manual = false; return Choose(); }));
             if (manual || garage.Root == null || garage.Cars.Count == 0)
             {
@@ -183,7 +192,16 @@ public partial class MainWindow
             }
             if (garage.Root == null) return;
             var model = project?.Vehicle ?? source?.Model;
-            if (model != null) target = garage.Require(model);
+            if (model != null)
+            {
+                if (!garage.Cars.ContainsKey(model))
+                {
+                    page.Notice.Text = "Le modèle du projet est absent de cette installation. Choisissez le dossier contenant ce véhicule.";
+                    content.Children.Add(ActionButton("Choisir le dossier du jeu…", () => { manual = true; return Choose(); }));
+                    return;
+                }
+                target = garage.Require(model);
+            }
             if (source != null)
             {
                 content.Children.Add(Ams2Page.Line("car",LiveryLabel(source.Name), Image(source.Preview)));
@@ -212,6 +230,7 @@ public partial class MainWindow
             }
             if (all.Length == 0) throw new IOException("Aucune carrosserie DDS correspondante dans les livrées installées de cette voiture.");
             if (!all.Contains(body, comparer)) body = null;
+            if (autoProceed && body == null && all.Contains(remembered.Texture, comparer)) body = remembered.Texture;
             body ??= candidates.FirstOrDefault(b => comparer.Equals(Path.GetFileNameWithoutExtension(b),Path.GetFileNameWithoutExtension(project?.Template)))
                 ?? (candidates.Length == 1 ? candidates[0] : null);
             if (manual || candidates.Length != 1)
@@ -227,10 +246,12 @@ public partial class MainWindow
             if (body == null) return;
             var matching = skins.Where(s => s.Dds.Contains(body, comparer)).ToArray();
             skin = matching.FirstOrDefault(s => s.Id == skin?.Id);
+            if (autoProceed && skin == null && remembered.Destination != null)
+                skin = matching.FirstOrDefault(s => comparer.Equals(s.Folder, remembered.Destination));
             const string create = "Créer une nouvelle livrée";
             var picker = AcPicker("AcSkin","Destination", new object[] {create}.Concat(matching).ToArray(),(object?)skin ?? create);
             content.Children.Add(picker);
-            title ??= source?.Name ?? Variant()?.Name ?? document!.Title;
+            title = source?.Name ?? Variant()?.LiveryName ?? document!.LiveryName;
             var field = new TextBox { Name = "AcTitle", Text = title, MaxLength = 80, PlaceholderText = "Nom de la livrée" };
             AutomationProperties.SetName(field,"Nom de la nouvelle livrée");
             content.Children.Add(field);
@@ -253,14 +274,23 @@ public partial class MainWindow
                         && LiveryDelivery.CompatibleBackups(skin.Folder,[[body]]).Length != 0)
                         preview.Children.Add(ActionButton("Restaurer la livrée précédente", Restore));
                 }
-                var details = $"{selected.Id}\n{skin?.Folder ?? selected.Skins}\n{body}";
+                var destination=skin?.Folder??Path.Combine(selected.Skins,AcTexture.Slug(title??""));
+                var details = $"{selected.Id}\n{destination}\n{body}";
+                preview.Children.Add(LiveryLabel(skin==null?"Installer une nouvelle livrée":"Mettre à jour la livrée sélectionnée"));
+                preview.Children.Add(DeliveryDestination(destination));
                 page.Details(LiveryLabel(details));
-                if (manual) preview.Children.Add(LiveryLabel(details));
+            content.Children.Add(DeliveryDestination(details.Split('\n')[0]));
                 page.Fit();
             }
-            field.TextChanged += (_,_) => { title = field.Text; next.IsEnabled = skin != null || !string.IsNullOrWhiteSpace(title); };
+            field.TextChanged += (_,_) => { title = field.Text; if(skin==null)ShowDestination(); };
             picker.SelectionChanged += (_,_) => ShowDestination();
             ShowDestination();
+            if (autoProceed && project != null && skin != null && remembered.Texture != null &&
+                comparer.Equals(body, remembered.Texture) && GuidedInstallationPolicy.HasDefiniteVariant(project, remembered.Variant))
+            {
+                autoProceed = false;
+                await Prepare();
+            }
         }
 
         async Task Prepare()
@@ -279,6 +309,8 @@ public partial class MainWindow
                 var errors = PrepareLiveryPaint(document,project,provider,Variant(),out var paint,out var regions);
                 if (errors.Count != 0 || paint == null) throw new IOException(string.Join("\n",errors));
                 files = await RunLiveryIo(() => provider.Encode(project,paint,regions));
+                if(skin==null && project.Identity is { } identity)
+                    AcTexture.Complete(files,label,identity);
             }
             else files = source!.Files;
             var transfer = await RunLiveryIo(() => AcDelivery.Prepare(car,skin,label,texture,files,package));
@@ -288,21 +320,41 @@ public partial class MainWindow
             var replace = transfer.Before != null;
             var preview = transfer.Files.GetValueOrDefault("preview.jpg") ?? source?.Preview ?? AcTexture.Preview(skin);
             content.Children.Add(WorkshopHeading(replace ? "Mettre à jour cette livrée ?" : "Installer ma livrée ?",18));
-            content.Children.Add(Ams2Page.Line("car",LiveryLabel($"{label}\n{car}\n{texture}"),Image(preview)));
+            if(document?.Finishes!=null)content.Children.Add(LiveryLabel(FinishNotice("ac")));
+            content.Children.Add(Ams2Page.Line("car",LiveryLabel((document == null ? label + "\n" : "") + $"{car}\n{texture}"),Image(preview)));
+            var editName = page.EditName(document,Variant(),skin == null ? title : null);
             var description = transfer.Folder + "\n" + LiveryGuideTransfer.Describe(transfer.Files.Keys,transfer.Before);
             var photo = !replace && !transfer.Files.ContainsKey("preview.jpg");
             if (photo) content.Children.Add(Ams2Page.Caption("Le showroom Kunos créera une vignette de la voiture si le jeu et Content Manager sont fermés."));
             page.Details(LiveryLabel(description));
-            if (manual) content.Children.Add(LiveryLabel(description));
+            content.Children.Add(DeliveryDestination(transfer.Folder,replace ? null : editName,
+                value => Path.Combine(car.Skins,AcTexture.Slug(value))));
             content.Children.Add(Ams2Page.Line("shield",LiveryLabel(replace
                 ? "La carrosserie actuelle sera sauvegardée avant son remplacement. Les autres fichiers restent inchangés."
                 : "ODL créera une livrée locale distincte. Les livrées existantes seront conservées.")));
             Confirm(replace ? "Mettre à jour ma livrée" : "Installer ma livrée", async () =>
             {
+                var displayName = page.ReadName();
+                if (document != null && project != null && !replace)
+                {
+                    label = displayName;
+                    files.Remove("ui_skin.json");
+                    AcTexture.Complete(files,label,project.Identity);
+                    transfer = await RunLiveryIo(() => AcDelivery.Prepare(car,null,label,texture,files,null));
+                }
                 var backup = await RunLiveryIo(transfer.Install);
+                timer.Stop();
+                await page.CompleteInstallation(transfer.Folder, async () =>
+                {
+                var nameWarning = Ams2Page.RememberInstallation(() => page.RememberName(this,document,displayName));
+                project = document?.Livery ?? project;
+                if (key != null && document != null) key = LiveryGuideJournal.Key(document);
                 skin = AcGarage.Skins(car).FirstOrDefault(s => comparer.Equals(s.Folder, transfer.Folder));
                 var details = transfer.Folder + (backup == null ? "" : "\nSauvegarde · " + backup);
-                var warning = document != null && project != null ? RecordGuideInstall(document,project,key,details) : "";
+                var warning = nameWarning + (document != null && project != null ? RecordGuideInstall(document,project,key,details) : "");
+                if (document != null && project != null)
+                    warning += SaveGuidedChoice(document, project, new(AcGarage.Current.Root, Variant()?.Name ?? "",
+                        Destination: transfer.Folder, Texture: texture));
                 if (photo && skin != null)
                 {
                     page.Status.Text = "Prise de vue dans le showroom Assetto Corsa…";
@@ -316,6 +368,7 @@ public partial class MainWindow
                     catch (Exception ex) { warning += "\nLivrée installée. Vignette à créer · " + ex.Message; }
                 }
                 Finish("Fichiers installés",details,label,preview,backup != null,warning);
+                });
             });
         }
 
@@ -368,6 +421,7 @@ public partial class MainWindow
             Page(2);
             next.Content = "Voir ma voiture dans Assetto Corsa";
             page.Details(LiveryLabel(details));
+            content.Children.Add(DeliveryDestination(details.Split('\n')[0]));
             content.Children.Add(Ams2Page.Line("ok",WorkshopHeading(message,18)));
             content.Children.Add(Ams2Page.Line("car",LiveryLabel($"{label}\n{target}"),Image(preview)));
             content.Children.Add(LiveryLabel(LiveryGuideInstructions.For("ac").Play));

@@ -1,47 +1,52 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:OpenDarkLivery.Candidate.ViewModels"
              xmlns:views="clr-namespace:OpenDarkLivery.Candidate.Views"
              x:Class="OpenDarkLivery.Candidate.Views.ShapePropertiesControl"
              x:DataType="vm:ShapePropertiesViewModel">
     <UserControl.Styles>
+        <Style Selector="TabItem">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="9,4" />
+        </Style>
         <Style Selector="ToggleButton.ratio:checked">
             <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
         </Style>
     </UserControl.Styles>
-    <Grid RowDefinitions="Auto,*" Margin="10">
+    <Grid RowDefinitions="Auto,Auto,*" Margin="10">
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
-            <StackPanel Orientation="Horizontal" Spacing="8" Margin="5,0,0,0" VerticalAlignment="Center">
+            <Grid ColumnDefinitions="20,*" ColumnSpacing="6" MinHeight="30" ClipToBounds="True">
                 <views:OpenDarkIcon Key="settings" Width="16" Height="16" />
-                <TextBlock Text="Propriétés" FontSize="17" FontWeight="SemiBold"
+                <TextBlock Grid.Column="1" Text="Propriétés" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" FontSize="15" FontWeight="SemiBold"
                            VerticalAlignment="Center" Foreground="{DynamicResource PrimaryTextBrush}" />
-            </StackPanel>
+            </Grid>
             <Button x:Name="HidePropertiesButton" Grid.Column="1"
                     Content="Masquer" Classes="od-navigation"
                     Click="OnHideClick" />
         </Grid>
 
-        <Panel x:Name="PropertiesIllustration" Grid.Row="1" IsHitTestVisible="False">
+        <ContentControl x:Name="EffectsActionHost" Grid.Row="1" HorizontalContentAlignment="Stretch" Margin="0,0,0,6" />
+        <Panel x:Name="PropertiesIllustration" Grid.Row="2" IsHitTestVisible="False">
             <Border IsHitTestVisible="False" Background="{DynamicResource ShellRallyPropertiesBrush}" IsVisible="{Binding HasNoSelection}" />
         </Panel>
-        <ScrollViewer Grid.Row="1" Classes="od-panel-scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer Grid.Row="2" Classes="od-panel-scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="8">
                 <ContentControl x:Name="StudioLayerPropertiesHost" />
                 <ContentControl x:Name="PaintPropertiesHost" />
                 <StackPanel x:Name="ObjectPropertySections" Spacing="8">
-                <StackPanel IsVisible="{Binding ShowsLocks}" Spacing="5">
-                    <WrapPanel><TextBlock Text="{Binding LockStateText}" FontWeight="Bold" VerticalAlignment="Center" /><views:ContextHelpButton HelpKey="Help.Transform" Margin="6,0" /></WrapPanel>
-                    <Button Content="Verrouiller la sélection" Command="{Binding LockSelectionCommand}" />
-                    <Button Content="Déverrouiller la sélection" Command="{Binding UnlockSelectionCommand}" />
-                    <StackPanel IsEnabled="{Binding CanChangePartialLocks}">
-                        <CheckBox Content="Position" IsThreeState="True" IsChecked="{Binding PositionLocked, Mode=TwoWay}" />
-                        <CheckBox Content="Dimensions" IsThreeState="True" IsChecked="{Binding DimensionsLocked, Mode=TwoWay}" />
-                        <CheckBox Content="Rotation" IsThreeState="True" IsChecked="{Binding RotationLocked, Mode=TwoWay}" />
-                        <CheckBox Content="Pivot" IsThreeState="True" IsChecked="{Binding PivotLocked, Mode=TwoWay}" />
-                        <CheckBox Content="Géométrie / Nœuds" IsThreeState="True" IsChecked="{Binding GeometryLocked, Mode=TwoWay}" />
-                    </StackPanel>
+<TabControl><TabItem Header="Général"><StackPanel Spacing="8">
+                <StackPanel IsVisible="{Binding HasSingleSelection}" Spacing="7" Margin="0,8,0,0">
+                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Objet sélectionné" VerticalAlignment="Center"/><Button Grid.Column="1" Command="{Binding ObjectLockCommand}" ToolTip.Tip="{Binding LockStateText}"><views:OpenDarkIcon Key="{Binding ObjectLockIcon}" Width="14" Height="14"/></Button></Grid>
+                    <TextBox Text="{Binding Name, Mode=TwoWay}" IsEnabled="{Binding CanChangeAppearance}" />
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
+                        <TextBlock Text="Type"/><TextBlock Grid.Column="1" Text="{Binding Type}" />
+                        <TextBlock Grid.Row="1" Text="Position"/><ToggleButton Grid.Row="1" Grid.Column="1" Classes="ratio" Content="{Binding PositionLockLabel}" Padding="6,2" IsEnabled="{Binding CanChangePartialLocks}" IsChecked="{Binding PositionLocked, Mode=TwoWay}" />
+                        <TextBlock Grid.Row="2" Text="Visibilité"/>
+                        <views:OpenDarkIcon Grid.Row="2" Grid.Column="1" Key="{Binding ObjectVisibilityIcon}" Width="16" Height="16" HorizontalAlignment="Right" />
+                    </Grid>
                 </StackPanel>
+
                 <WrapPanel x:Name="StainedGlassSummary" IsVisible="False">
                     <TextBlock x:Name="StainedGlassSummaryText" VerticalAlignment="Center" TextWrapping="Wrap" />
                     <Button Content="Ouvrir" Click="OnOpenStainedGlassClick" Margin="{DynamicResource OdSpacing}" />
@@ -62,184 +67,9 @@
                                Foreground="{DynamicResource SecondaryTextBrush}" />
                 </StackPanel>
 
-                <StackPanel IsVisible="{Binding ShowsAppearance}" IsEnabled="{Binding CanChangeAppearance}" Spacing="6">
-                    <TextBlock Text="APPARENCE" FontWeight="Bold" Margin="0,8,0,0" Background="{DynamicResource ShellSectionLabelBrush}"
-                               Foreground="{DynamicResource PrimaryTextBrush}" />
-                    <Grid x:Name="AppearanceFields" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="Auto,24,*" ColumnSpacing="6" RowSpacing="6">
-                        <CheckBox Content="Contour" IsVisible="{Binding ShowsStroke}" IsThreeState="True" IsChecked="{Binding StrokeEnabled, Mode=TwoWay}" />
-                        <views:CompactColorPickerControl x:Name="StrokeSwatch" Grid.Column="1" IsVisible="{Binding ShowsStroke}" ColorHex="{Binding StrokeColor, Mode=TwoWay}" />
-                        <TextBox Grid.Column="2" IsVisible="{Binding ShowsStroke}" Text="{Binding StrokeColor, Mode=TwoWay}"
-                                 PlaceholderText="#RRGGBB" HorizontalContentAlignment="Center" />
-                        <TextBlock Grid.Row="1" Text="Épaisseur" IsVisible="{Binding ShowsStroke}" VerticalAlignment="Center" />
-                        <Button x:Name="SwapFillAndStrokeButton" Grid.Row="1" Grid.Column="1" Content="↕"
-                                Height="24" Width="24" MinHeight="0" MinWidth="0" Padding="0"
-                                VerticalAlignment="Center" IsEnabled="{Binding ShowsAppearance}"
-                                ToolTip.Tip="{DynamicResource Appearance.SwapFillStroke}"
-                                AutomationProperties.Name="{DynamicResource Appearance.SwapFillStroke}"
-                                Click="OnSwapFillAndStrokeClick" />
-                        <views:NumericStepperControl Grid.Row="1" Grid.Column="2" IsVisible="{Binding ShowsStroke}" Step="0.1" Unit="mm" Minimum="0.01" Maximum="100" ShiftMultiplier="10"
-                                                     Text="{Binding CommonStrokeWidth, Mode=TwoWay}" />
-                        <CheckBox Grid.Row="2" Content="Remplissage" IsVisible="{Binding ShowsFill}" IsThreeState="True" IsChecked="{Binding FillEnabled, Mode=TwoWay}" />
-                        <views:CompactColorPickerControl x:Name="FillSwatch" Grid.Row="2" Grid.Column="1" IsVisible="{Binding ShowsFill}" ColorHex="{Binding FillColor, Mode=TwoWay}" />
-                        <TextBox Grid.Row="2" Grid.Column="2" IsVisible="{Binding ShowsFill}" Text="{Binding FillColor, Mode=TwoWay}"
-                                 PlaceholderText="#RRGGBB" HorizontalContentAlignment="Center" />
-                    </Grid>
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="{DynamicResource Color.Opacity}" />
-                        <views:OpacityControl x:Name="ObjectOpacityEditor" />
-                    </StackPanel>
-                </StackPanel>
-
-                <StackPanel IsVisible="{Binding ShowsShadow}" Spacing="6">
-                    <TextBlock Text="{DynamicResource Shadow.Section}" FontWeight="Bold" Margin="0,8,0,0" Background="{DynamicResource ShellSectionLabelBrush}" />
-                    <CheckBox Content="{DynamicResource Shadow.Enabled}" IsThreeState="True" IsChecked="{Binding ShadowEnabled, Mode=TwoWay}" />
-                    <StackPanel IsVisible="{Binding ShowsShadowDetails}" Spacing="6">
-                        <Grid ColumnDefinitions="*,24,*" ColumnSpacing="6">
-                            <TextBlock Text="{DynamicResource Shadow.Color}" VerticalAlignment="Center" />
-                            <views:CompactColorPickerControl Grid.Column="1" ColorHex="{Binding ShadowColor, Mode=TwoWay}" />
-                            <TextBox Grid.Column="2" Text="{Binding ShadowColor, Mode=TwoWay}" />
-                        </Grid>
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="{DynamicResource Shadow.Opacity}" />
-                            <views:OpacityControl x:Name="ShadowOpacityEditor" />
-                        </StackPanel>
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-                            <TextBlock Text="{DynamicResource Shadow.OffsetX}" VerticalAlignment="Center" />
-                            <views:NumericStepperControl Grid.Column="1" Minimum="-1000" Maximum="1000" Step="0.1" Unit="mm" Text="{Binding ShadowOffsetX, Mode=TwoWay}" />
-                        </Grid>
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-                            <TextBlock Text="{DynamicResource Shadow.OffsetY}" VerticalAlignment="Center" />
-                            <views:NumericStepperControl Grid.Column="1" Minimum="-1000" Maximum="1000" Step="0.1" Unit="mm" Text="{Binding ShadowOffsetY, Mode=TwoWay}" />
-                        </Grid>
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-                            <TextBlock Text="{DynamicResource Shadow.Blur}" VerticalAlignment="Center" />
-                            <views:NumericStepperControl Grid.Column="1" Minimum="0" Maximum="100" Step="0.1" Unit="mm" Text="{Binding ShadowBlur, Mode=TwoWay}" />
-                        </Grid>
-                        <TextBlock Text="{DynamicResource Shadow.DocumentAxes}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
-                        <TextBlock Text="{DynamicResource Shadow.ExportLimit}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
-                    </StackPanel>
-                </StackPanel>
-
-                <StackPanel IsVisible="{Binding ShowsTextPathCommands}" Spacing="6">
-                    <WrapPanel><TextBlock Text="{DynamicResource TextPath.Title}" FontWeight="Bold" VerticalAlignment="Center" /><views:ContextHelpButton HelpKey="Help.TextPath" Margin="6,0" /></WrapPanel>
-                    <WrapPanel>
-                        <Button Content="{DynamicResource TextPath.Place}" Command="{Binding PlaceTextOnPathCommand}" />
-                        <Button Content="{DynamicResource TextPath.Remove}" Command="{Binding RemoveTextFromPathCommand}" />
-                    </WrapPanel>
-                    <StackPanel IsVisible="{Binding HasTextPath}" Spacing="6">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-                            <TextBlock Text="{DynamicResource TextPath.Position}" VerticalAlignment="Center" />
-                            <views:NumericStepperControl Grid.Column="1" Text="{Binding TextPathPosition, Mode=TwoWay}" Unit="mm" Step="1" Minimum="-100000" Maximum="100000" />
-                        </Grid>
-                        <ComboBox SelectedIndex="{Binding TextPathAlignmentIndex, Mode=TwoWay}">
-                            <ComboBoxItem Content="{DynamicResource TextPath.Start}" />
-                            <ComboBoxItem Content="{DynamicResource TextPath.Center}" />
-                            <ComboBoxItem Content="{DynamicResource TextPath.End}" />
-                        </ComboBox>
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-                            <TextBlock Text="{DynamicResource TextPath.Offset}" VerticalAlignment="Center" />
-                            <views:NumericStepperControl Grid.Column="1" Text="{Binding TextPathOffset, Mode=TwoWay}" Unit="mm" Step="0.1" Minimum="-100000" Maximum="100000" />
-                        </Grid>
-                        <ComboBox IsVisible="{Binding HasClosedTextPath}" SelectedIndex="{Binding TextPathSideIndex, Mode=TwoWay}">
-                            <ComboBoxItem Content="{DynamicResource TextPath.Outside}" />
-                            <ComboBoxItem Content="{DynamicResource TextPath.Inside}" />
-                        </ComboBox>
-                        <Button Content="{DynamicResource TextPath.Reverse}" Command="{Binding ReverseTextOnPathCommand}" />
-                        <TextBlock IsVisible="{Binding TextPathOverflows}" Text="{DynamicResource TextPath.Overflow}" TextWrapping="Wrap" />
-                        <TextBlock IsVisible="{Binding TextPathMissingSupport}" Text="{DynamicResource TextPath.Missing}" TextWrapping="Wrap" />
-                        <TextBlock IsVisible="{Binding TextPathMultiline}" Text="{DynamicResource TextPath.Multiline}" TextWrapping="Wrap" />
-                    </StackPanel>
-                </StackPanel>
-                <StackPanel IsVisible="{Binding HasSingleSelection}" IsEnabled="{Binding CanChangeAppearance}" Spacing="8">
-                    <TextBlock Text="OBJET"
-                               FontWeight="Bold"
-                               Background="{DynamicResource ShellSectionLabelBrush}"
-                               Foreground="{DynamicResource PrimaryTextBrush}" />
-                    <TextBlock Text="Nom" Foreground="{DynamicResource SecondaryTextBrush}" />
-                    <TextBox Text="{Binding Name, Mode=TwoWay}" />
-                    <TextBlock Text="Type" Foreground="{DynamicResource SecondaryTextBrush}" />
-                    <TextBox Text="{Binding Type}" IsReadOnly="True" />
-
-                    <StackPanel IsVisible="{Binding ShowsText}" IsEnabled="{Binding CanChangeGeometry}" Spacing="6">
-                        <TextBlock Text="TEXTE" FontWeight="Bold" Margin="0,8,0,0"
-                                   Foreground="{DynamicResource PrimaryTextBrush}" />
-                        <TextBlock Text="Contenu" Foreground="{DynamicResource SecondaryTextBrush}" />
-                        <TextBox x:Name="TextContentEditor" Text="{Binding TextContent, Mode=TwoWay}" AcceptsReturn="True"
-                                 MinHeight="58" TextWrapping="Wrap" />
-                        <TextBlock Text="Police" Foreground="{DynamicResource SecondaryTextBrush}" />
-                        <views:TextFontPickerControl x:Name="TextFontPicker"
-                                                     PreviewBold="{Binding TextBold}" PreviewItalic="{Binding TextItalic}"
-                                                     ItemsSource="{Binding AvailableTextFonts}"
-                                                     SelectedFont="{Binding SelectedTextFont, Mode=TwoWay}" />
-                        <Grid IsVisible="{Binding ShowsUserFontClassification}" ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                            <WrapPanel><TextBlock Text="Type" VerticalAlignment="Center" /><views:ContextHelpButton HelpKey="Help.FontKind" Margin="4,0" /></WrapPanel>
-                            <ComboBox Grid.Column="1" ItemsSource="{Binding UserFontClassificationLabels}"
-                                      SelectedItem="{Binding SelectedUserFontClassificationLabel, Mode=TwoWay}" />
-                        </Grid>
-                        <TextBlock IsVisible="{Binding ShowsUserFontClassification}"
-                                   Text="{Binding UserFontCenterlineStatus}"
-                                   FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
-                            <Button Content="+ Ajouter une police…" Click="OnAddFontClick" />
-                            <Button Grid.Column="1" Content="Supprimer d’ODG" Click="OnRemoveFontClick"
-                                    IsEnabled="{Binding CanDeleteSelectedTextFont}" />
-                        </Grid>
-                        <TextBlock Text="{Binding TextFontStatus}" IsVisible="{Binding IsTextFontMissing}"
-                                   Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" />
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                            <TextBlock Text="Taille" VerticalAlignment="Center" />
-                            <views:NumericStepperControl x:Name="TextFontSizeEditor" Grid.Column="1" Step="1" Unit="pt" Minimum="0.1" Maximum="1000"
-                                                         Text="{Binding TextFontSizePoints, Mode=TwoWay}" />
-                        </Grid>
-                        <Grid ColumnDefinitions="*,130" ColumnSpacing="8">
-                            <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{DynamicResource Text.Tracking}" TextWrapping="Wrap" VerticalAlignment="Center" /><views:ContextHelpButton Grid.Column="1" HelpKey="Help.TextSpacing" Margin="4,0" /></Grid>
-                            <views:NumericStepperControl x:Name="TextTrackingEditor" Grid.Column="1" Step="0.01" Unit="em" Minimum="-0.1" Maximum="1"
-                                Text="{Binding TextTrackingEm, Mode=TwoWay}" />
-                        </Grid>
-                        <Grid ColumnDefinitions="*,130" ColumnSpacing="8">
-                            <TextBlock Text="{DynamicResource Text.LineHeight}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                            <views:NumericStepperControl x:Name="TextLineHeightEditor" Grid.Column="1" Step="5" Unit="%" Minimum="50" Maximum="300"
-                                Text="{Binding TextLineHeightPercent, Mode=TwoWay}" />
-                        </Grid>
-                        <Grid ColumnDefinitions="*,130" ColumnSpacing="8">
-                            <TextBlock Text="{DynamicResource Text.WordSpacing}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                            <views:NumericStepperControl x:Name="TextWordSpacingEditor" Grid.Column="1" Step="0.01" Unit="em" Minimum="-0.1" Maximum="1"
-                                Text="{Binding TextWordSpacingEm, Mode=TwoWay}" />
-                        </Grid>
-                        <Grid ColumnDefinitions="*,130" ColumnSpacing="8">
-                            <TextBlock Text="{DynamicResource Text.BaselineShift}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                            <views:NumericStepperControl x:Name="TextBaselineShiftEditor" Grid.Column="1" Step="0.01" Unit="em" Minimum="-2" Maximum="2"
-                                ToolTip.Tip="{DynamicResource Text.BaselineShiftHint}" Text="{Binding TextBaselineShiftEm, Mode=TwoWay}" />
-                        </Grid>
-                        <WrapPanel Orientation="Horizontal">
-                            <ToggleButton Content="G" IsChecked="{Binding TextBold, Mode=TwoWay}" ToolTip.Tip="Gras" Margin="0,0,4,0" />
-                            <ToggleButton Content="I" FontStyle="Italic" IsChecked="{Binding TextItalic, Mode=TwoWay}" ToolTip.Tip="Italique" Margin="0,0,4,0" />
-                            <ToggleButton IsChecked="{Binding TextUnderline, Mode=TwoWay}" ToolTip.Tip="Souligné" Margin="0,0,4,0">
-                                <TextBlock Text="S" TextDecorations="Underline" />
-                            </ToggleButton>
-                            <ToggleButton IsChecked="{Binding TextOverline, Mode=TwoWay}" ToolTip.Tip="Trait supérieur" Margin="0,0,4,0">
-                                <TextBlock Text="S̅" />
-                            </ToggleButton>
-                            <ToggleButton Content="abc̶" IsChecked="{Binding TextStrikethrough, Mode=TwoWay}" ToolTip.Tip="Barré" Margin="0,0,4,0" />
-                            <ToggleButton Content="Surlignage" IsChecked="{Binding TextHighlightEnabled, Mode=TwoWay}" ToolTip.Tip="Surlignage" />
-                        </WrapPanel>
-                        <Grid IsVisible="{Binding TextHighlightEnabled}" ColumnDefinitions="Auto,24,*" ColumnSpacing="6">
-                            <TextBlock Text="Couleur" VerticalAlignment="Center" />
-                            <views:CompactColorPickerControl Grid.Column="1" ColorHex="{Binding TextHighlightColor, Mode=TwoWay}" />
-                            <TextBox Grid.Column="2" Text="{Binding TextHighlightColor, Mode=TwoWay}"
-                                     PlaceholderText="#AARRGGBB" HorizontalContentAlignment="Center" />
-                        </Grid>
-                        <Grid ColumnDefinitions="Auto,*,*,*" ColumnSpacing="4">
-                            <TextBlock Text="Alignement" VerticalAlignment="Center" />
-                            <ToggleButton Grid.Column="1" Content="G" Tag="Left" Click="OnTextAlignmentClick"
-                                          IsChecked="{Binding IsTextAlignedLeft, Mode=OneWay}" ToolTip.Tip="Aligner à gauche" />
-                            <ToggleButton Grid.Column="2" Content="C" Tag="Center" Click="OnTextAlignmentClick"
-                                          IsChecked="{Binding IsTextAlignedCenter, Mode=OneWay}" ToolTip.Tip="Centrer" />
-                            <ToggleButton Grid.Column="3" Content="D" Tag="Right" Click="OnTextAlignmentClick"
-                                          IsChecked="{Binding IsTextAlignedRight, Mode=OneWay}" ToolTip.Tip="Aligner à droite" />
-                        </Grid>
-                    </StackPanel>
-
+</StackPanel></TabItem>
+<TabItem Header="Géométrie" IsVisible="{Binding HasSingleSelection}"><StackPanel Spacing="8" IsEnabled="{Binding CanChangeAppearance}">
+                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Géométrie" VerticalAlignment="Center"/><ToggleButton Grid.Column="1" Classes="ratio" Padding="6,3" HorizontalAlignment="Right" IsEnabled="{Binding CanChangePartialLocks}" IsChecked="{Binding GeometryLocked, Mode=TwoWay}" ToolTip.Tip="Verrouiller ou déverrouiller la géométrie" AutomationProperties.Name="Verrou de la géométrie"><views:OpenDarkIcon Key="locked" Width="14" Height="14"/></ToggleButton></Grid>
                     <StackPanel IsVisible="{Binding ShowsPathInformation}" Spacing="4">
                         <TextBlock Text="TRACÉ"
                                    FontWeight="Bold"
@@ -389,10 +219,7 @@
                     </Grid>
 
                     <StackPanel IsVisible="{Binding ShowsDimensionSection}" Spacing="8">
-                        <TextBlock Text="DIMENSIONS"
-                                   FontWeight="Bold"
-                                   Margin="0,8,0,0"
-                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                        <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Dimensions" VerticalAlignment="Center"/><ToggleButton Grid.Column="1" Classes="ratio" Padding="6,3" HorizontalAlignment="Right" IsEnabled="{Binding CanChangePartialLocks}" IsChecked="{Binding DimensionsLocked, Mode=TwoWay}" ToolTip.Tip="Verrouiller ou déverrouiller la taille" AutomationProperties.Name="Verrou de la taille"><views:OpenDarkIcon Key="locked" Width="14" Height="14"/></ToggleButton></Grid>
                         <ToggleButton x:Name="AspectRatioButton" IsVisible="{Binding ShowsAspectRatioControl}" Classes="ratio" Content="{Binding AspectRatioIcon}"
                                       IsChecked="{Binding IsAspectRatioLocked, Mode=TwoWay}"
                                       ToolTip.Tip="{Binding AspectRatioToolTip}" />
@@ -464,17 +291,11 @@
                             <views:NumericStepperControl x:Name="InclinationYEditor" IsEnabled="{Binding CanChangeShear}" Grid.Column="1" Step="1" Unit="°" Text="{Binding InclinationY, Mode=TwoWay}" />
                         </Grid>
                     </StackPanel>
-                    <StackPanel IsVisible="{Binding ShowsRotation}" IsEnabled="{Binding CanChangeRotation}" Spacing="8">
-                        <TextBlock Text="{Binding RotationHeading}"
-                                   FontWeight="Bold"
-                                   Margin="0,8,0,0"
-                                   Foreground="{DynamicResource PrimaryTextBrush}" />
-                        <views:NumericStepperControl x:Name="RotationEditor" Step="1" Unit="°" Text="{Binding RotationDegrees, Mode=TwoWay}" />
+                    <StackPanel IsVisible="{Binding ShowsRotation}" Spacing="8"><Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding RotationHeading}" VerticalAlignment="Center"/><ToggleButton Grid.Column="1" Classes="ratio" Padding="6,3" HorizontalAlignment="Right" IsEnabled="{Binding CanChangePartialLocks}" IsChecked="{Binding RotationLocked, Mode=TwoWay}" ToolTip.Tip="Verrouiller ou déverrouiller la rotation" AutomationProperties.Name="Verrou de la rotation"><views:OpenDarkIcon Key="locked" Width="14" Height="14"/></ToggleButton></Grid>
+                        <views:NumericStepperControl x:Name="RotationEditor" IsEnabled="{Binding CanChangeRotation}" Step="1" Unit="°" Text="{Binding RotationDegrees, Mode=TwoWay}" />
                     </StackPanel>
 
-                    <TextBlock IsVisible="{Binding ShowsRotationPivot}"
-                               Text="{Binding RotationPivotStatus}"
-                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                    <Grid IsVisible="{Binding ShowsRotationPivot}" ColumnDefinitions="*,Auto"><TextBlock Text="{Binding RotationPivotStatus}" VerticalAlignment="Center"/><ToggleButton Grid.Column="1" Classes="ratio" Padding="6,3" HorizontalAlignment="Right" IsEnabled="{Binding CanChangePartialLocks}" IsChecked="{Binding PivotLocked, Mode=TwoWay}" ToolTip.Tip="Verrouiller ou déverrouiller la position du pivot" AutomationProperties.Name="Verrou de la position du pivot"><views:OpenDarkIcon Key="locked" Width="14" Height="14"/></ToggleButton></Grid>
 
                     <Grid IsEnabled="{Binding CanChangePivot}" IsVisible="{Binding ShowsRotationPivot}" Width="78" HorizontalAlignment="Left"
                           RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="Auto,Auto,Auto"
@@ -515,7 +336,180 @@
                         <Button Content="Réinitialiser la forme" Click="OnResetShapeClick" />
                     </StackPanel>
                 </StackPanel>
+</TabItem>
+<TabItem Header="Apparence" IsVisible="{Binding ShowsAppearance}"><StackPanel Spacing="8">
+                <StackPanel IsVisible="{Binding ShowsAppearance}" IsEnabled="{Binding CanChangeAppearance}" Spacing="6">
+                    <TextBlock Text="APPARENCE" FontWeight="Bold" Margin="0,8,0,0" Background="{DynamicResource ShellSectionLabelBrush}"
+                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                    <Grid x:Name="AppearanceFields" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="Auto,24,*" ColumnSpacing="6" RowSpacing="6">
+                        <CheckBox Content="Contour" IsVisible="{Binding ShowsStroke}" IsThreeState="True" IsChecked="{Binding StrokeEnabled, Mode=TwoWay}" />
+                        <views:CompactColorPickerControl x:Name="StrokeSwatch" Grid.Column="1" IsVisible="{Binding ShowsStroke}" ColorHex="{Binding StrokeColor, Mode=TwoWay}" />
+                        <TextBox Grid.Column="2" IsVisible="{Binding ShowsStroke}" Text="{Binding StrokeColor, Mode=TwoWay}"
+                                 PlaceholderText="#RRGGBB" HorizontalContentAlignment="Center" />
+                        <TextBlock Grid.Row="1" Text="Épaisseur" IsVisible="{Binding ShowsStroke}" VerticalAlignment="Center" />
+                        <Button x:Name="SwapFillAndStrokeButton" Grid.Row="1" Grid.Column="1" Content="↕"
+                                Height="24" Width="24" MinHeight="0" MinWidth="0" Padding="0"
+                                VerticalAlignment="Center" IsEnabled="{Binding ShowsAppearance}"
+                                ToolTip.Tip="{DynamicResource Appearance.SwapFillStroke}"
+                                AutomationProperties.Name="{DynamicResource Appearance.SwapFillStroke}"
+                                Click="OnSwapFillAndStrokeClick" />
+                        <views:NumericStepperControl Grid.Row="1" Grid.Column="2" IsVisible="{Binding ShowsStroke}" Step="0.1" Unit="mm" Minimum="0.01" Maximum="100" ShiftMultiplier="10"
+                                                     Text="{Binding CommonStrokeWidth, Mode=TwoWay}" />
+                        <CheckBox Grid.Row="2" Content="Remplissage" IsVisible="{Binding ShowsFill}" IsThreeState="True" IsChecked="{Binding FillEnabled, Mode=TwoWay}" />
+                        <views:CompactColorPickerControl x:Name="FillSwatch" Grid.Row="2" Grid.Column="1" IsVisible="{Binding ShowsFill}" ColorHex="{Binding FillColor, Mode=TwoWay}" />
+                        <TextBox Grid.Row="2" Grid.Column="2" IsVisible="{Binding ShowsFill}" Text="{Binding FillColor, Mode=TwoWay}"
+                                 PlaceholderText="#RRGGBB" HorizontalContentAlignment="Center" />
+                    </Grid>
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{DynamicResource Color.Opacity}" />
+                        <views:OpacityControl x:Name="ObjectOpacityEditor" />
+                    </StackPanel>
+                </StackPanel>
 
+                <StackPanel IsVisible="{Binding ShowsShadow}" Spacing="6">
+                    <TextBlock Text="{DynamicResource Shadow.Section}" FontWeight="Bold" Margin="0,8,0,0" Background="{DynamicResource ShellSectionLabelBrush}" />
+                    <CheckBox Content="{DynamicResource Shadow.Enabled}" IsThreeState="True" IsChecked="{Binding ShadowEnabled, Mode=TwoWay}" />
+                    <StackPanel IsVisible="{Binding ShowsShadowDetails}" Spacing="6">
+                        <Grid ColumnDefinitions="*,24,*" ColumnSpacing="6">
+                            <TextBlock Text="{DynamicResource Shadow.Color}" VerticalAlignment="Center" />
+                            <views:CompactColorPickerControl Grid.Column="1" ColorHex="{Binding ShadowColor, Mode=TwoWay}" />
+                            <TextBox Grid.Column="2" Text="{Binding ShadowColor, Mode=TwoWay}" />
+                        </Grid>
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{DynamicResource Shadow.Opacity}" />
+                            <views:OpacityControl x:Name="ShadowOpacityEditor" />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                            <TextBlock Text="{DynamicResource Shadow.OffsetX}" VerticalAlignment="Center" />
+                            <views:NumericStepperControl Grid.Column="1" Minimum="-1000" Maximum="1000" Step="0.1" Unit="mm" Text="{Binding ShadowOffsetX, Mode=TwoWay}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                            <TextBlock Text="{DynamicResource Shadow.OffsetY}" VerticalAlignment="Center" />
+                            <views:NumericStepperControl Grid.Column="1" Minimum="-1000" Maximum="1000" Step="0.1" Unit="mm" Text="{Binding ShadowOffsetY, Mode=TwoWay}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                            <TextBlock Text="{DynamicResource Shadow.Blur}" VerticalAlignment="Center" />
+                            <views:NumericStepperControl Grid.Column="1" Minimum="0" Maximum="100" Step="0.1" Unit="mm" Text="{Binding ShadowBlur, Mode=TwoWay}" />
+                        </Grid>
+                        <TextBlock Text="{DynamicResource Shadow.DocumentAxes}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
+                        <TextBlock Text="{DynamicResource Shadow.ExportLimit}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+
+</StackPanel></TabItem>
+<TabItem Header="Texte" IsVisible="{Binding ShowsText}"><StackPanel Spacing="8">
+                <StackPanel IsVisible="{Binding ShowsTextPathCommands}" Spacing="6">
+                    <WrapPanel><TextBlock Text="{DynamicResource TextPath.Title}" FontWeight="Bold" VerticalAlignment="Center" /><views:ContextHelpButton HelpKey="Help.TextPath" Margin="6,0" /></WrapPanel>
+                    <WrapPanel>
+                        <Button Content="{DynamicResource TextPath.Place}" Command="{Binding PlaceTextOnPathCommand}" />
+                        <Button Content="{DynamicResource TextPath.Remove}" Command="{Binding RemoveTextFromPathCommand}" />
+                    </WrapPanel>
+                    <StackPanel IsVisible="{Binding HasTextPath}" Spacing="6">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                            <TextBlock Text="{DynamicResource TextPath.Position}" VerticalAlignment="Center" />
+                            <views:NumericStepperControl Grid.Column="1" Text="{Binding TextPathPosition, Mode=TwoWay}" Unit="mm" Step="1" Minimum="-100000" Maximum="100000" />
+                        </Grid>
+                        <ComboBox SelectedIndex="{Binding TextPathAlignmentIndex, Mode=TwoWay}">
+                            <ComboBoxItem Content="{DynamicResource TextPath.Start}" />
+                            <ComboBoxItem Content="{DynamicResource TextPath.Center}" />
+                            <ComboBoxItem Content="{DynamicResource TextPath.End}" />
+                        </ComboBox>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                            <TextBlock Text="{DynamicResource TextPath.Offset}" VerticalAlignment="Center" />
+                            <views:NumericStepperControl Grid.Column="1" Text="{Binding TextPathOffset, Mode=TwoWay}" Unit="mm" Step="0.1" Minimum="-100000" Maximum="100000" />
+                        </Grid>
+                        <ComboBox IsVisible="{Binding HasClosedTextPath}" SelectedIndex="{Binding TextPathSideIndex, Mode=TwoWay}">
+                            <ComboBoxItem Content="{DynamicResource TextPath.Outside}" />
+                            <ComboBoxItem Content="{DynamicResource TextPath.Inside}" />
+                        </ComboBox>
+                        <Button Content="{DynamicResource TextPath.Reverse}" Command="{Binding ReverseTextOnPathCommand}" />
+                        <TextBlock IsVisible="{Binding TextPathOverflows}" Text="{DynamicResource TextPath.Overflow}" TextWrapping="Wrap" />
+                        <TextBlock IsVisible="{Binding TextPathMissingSupport}" Text="{DynamicResource TextPath.Missing}" TextWrapping="Wrap" />
+                        <TextBlock IsVisible="{Binding TextPathMultiline}" Text="{DynamicResource TextPath.Multiline}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+                    <StackPanel IsVisible="{Binding ShowsText}" IsEnabled="{Binding CanChangeGeometry}" Spacing="6">
+                        <TextBlock Text="TEXTE" FontWeight="Bold" Margin="0,8,0,0"
+                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                        <TextBlock Text="Contenu" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <TextBox x:Name="TextContentEditor" Text="{Binding TextContent, Mode=TwoWay}" AcceptsReturn="True"
+                                 MinHeight="58" TextWrapping="Wrap" />
+                        <StackPanel x:Name="CrewFields" Spacing="5" />
+                        <TextBlock Text="Police" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <views:TextFontPickerControl x:Name="TextFontPicker"
+                                                     PreviewBold="{Binding TextBold}" PreviewItalic="{Binding TextItalic}"
+                                                     ItemsSource="{Binding AvailableTextFonts}"
+                                                     SelectedFont="{Binding SelectedTextFont, Mode=TwoWay}" />
+                        <Grid IsVisible="{Binding ShowsUserFontClassification}" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <WrapPanel><TextBlock Text="Type" VerticalAlignment="Center" /><views:ContextHelpButton HelpKey="Help.FontKind" Margin="4,0" /></WrapPanel>
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding UserFontClassificationLabels}"
+                                      SelectedItem="{Binding SelectedUserFontClassificationLabel, Mode=TwoWay}" />
+                        </Grid>
+                        <TextBlock IsVisible="{Binding ShowsUserFontClassification}"
+                                   Text="{Binding UserFontCenterlineStatus}"
+                                   FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                            <Button Content="+ Ajouter une police…" Click="OnAddFontClick" />
+                            <Button Grid.Column="1" Content="Supprimer d’ODG" Click="OnRemoveFontClick"
+                                    IsEnabled="{Binding CanDeleteSelectedTextFont}" />
+                        </Grid>
+                        <TextBlock Text="{Binding TextFontStatus}" IsVisible="{Binding IsTextFontMissing}"
+                                   Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" />
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <TextBlock Text="Taille" VerticalAlignment="Center" />
+                            <views:NumericStepperControl x:Name="TextFontSizeEditor" Grid.Column="1" Step="1" Unit="pt" Minimum="0.1" Maximum="1000"
+                                                         Text="{Binding TextFontSizePoints, Mode=TwoWay}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,130" ColumnSpacing="8">
+                            <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{DynamicResource Text.Tracking}" TextWrapping="Wrap" VerticalAlignment="Center" /><views:ContextHelpButton Grid.Column="1" HelpKey="Help.TextSpacing" Margin="4,0" /></Grid>
+                            <views:NumericStepperControl x:Name="TextTrackingEditor" Grid.Column="1" Step="0.01" Unit="em" Minimum="-0.1" Maximum="1"
+                                Text="{Binding TextTrackingEm, Mode=TwoWay}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,130" ColumnSpacing="8">
+                            <TextBlock Text="{DynamicResource Text.LineHeight}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <views:NumericStepperControl x:Name="TextLineHeightEditor" Grid.Column="1" Step="5" Unit="%" Minimum="50" Maximum="300"
+                                Text="{Binding TextLineHeightPercent, Mode=TwoWay}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,130" ColumnSpacing="8">
+                            <TextBlock Text="{DynamicResource Text.WordSpacing}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <views:NumericStepperControl x:Name="TextWordSpacingEditor" Grid.Column="1" Step="0.01" Unit="em" Minimum="-0.1" Maximum="1"
+                                Text="{Binding TextWordSpacingEm, Mode=TwoWay}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,130" ColumnSpacing="8">
+                            <TextBlock Text="{DynamicResource Text.BaselineShift}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <views:NumericStepperControl x:Name="TextBaselineShiftEditor" Grid.Column="1" Step="0.01" Unit="em" Minimum="-2" Maximum="2"
+                                ToolTip.Tip="{DynamicResource Text.BaselineShiftHint}" Text="{Binding TextBaselineShiftEm, Mode=TwoWay}" />
+                        </Grid>
+                        <WrapPanel Orientation="Horizontal">
+                            <ToggleButton Content="G" IsChecked="{Binding TextBold, Mode=TwoWay}" ToolTip.Tip="Gras" Margin="0,0,4,0" />
+                            <ToggleButton Content="I" FontStyle="Italic" IsChecked="{Binding TextItalic, Mode=TwoWay}" ToolTip.Tip="Italique" Margin="0,0,4,0" />
+                            <ToggleButton IsChecked="{Binding TextUnderline, Mode=TwoWay}" ToolTip.Tip="Souligné" Margin="0,0,4,0">
+                                <TextBlock Text="S" TextDecorations="Underline" />
+                            </ToggleButton>
+                            <ToggleButton IsChecked="{Binding TextOverline, Mode=TwoWay}" ToolTip.Tip="Trait supérieur" Margin="0,0,4,0">
+                                <TextBlock Text="S̅" />
+                            </ToggleButton>
+                            <ToggleButton Content="abc̶" IsChecked="{Binding TextStrikethrough, Mode=TwoWay}" ToolTip.Tip="Barré" Margin="0,0,4,0" />
+                            <ToggleButton Content="Surlignage" IsChecked="{Binding TextHighlightEnabled, Mode=TwoWay}" ToolTip.Tip="Surlignage" />
+                        </WrapPanel>
+                        <Grid IsVisible="{Binding TextHighlightEnabled}" ColumnDefinitions="Auto,24,*" ColumnSpacing="6">
+                            <TextBlock Text="Couleur" VerticalAlignment="Center" />
+                            <views:CompactColorPickerControl Grid.Column="1" ColorHex="{Binding TextHighlightColor, Mode=TwoWay}" />
+                            <TextBox Grid.Column="2" Text="{Binding TextHighlightColor, Mode=TwoWay}"
+                                     PlaceholderText="#AARRGGBB" HorizontalContentAlignment="Center" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*,*,*" ColumnSpacing="4">
+                            <TextBlock Text="Alignement" VerticalAlignment="Center" />
+                            <ToggleButton Grid.Column="1" Content="G" Tag="Left" Click="OnTextAlignmentClick"
+                                          IsChecked="{Binding IsTextAlignedLeft, Mode=OneWay}" ToolTip.Tip="Aligner à gauche" />
+                            <ToggleButton Grid.Column="2" Content="C" Tag="Center" Click="OnTextAlignmentClick"
+                                          IsChecked="{Binding IsTextAlignedCenter, Mode=OneWay}" ToolTip.Tip="Centrer" />
+                            <ToggleButton Grid.Column="3" Content="D" Tag="Right" Click="OnTextAlignmentClick"
+                                          IsChecked="{Binding IsTextAlignedRight, Mode=OneWay}" ToolTip.Tip="Aligner à droite" />
+                        </Grid>
+                    </StackPanel>
+
+</StackPanel></TabItem></TabControl>
                 <TextBlock Text="{Binding ErrorMessage}"
                            IsVisible="{Binding HasError}"
                            TextWrapping="Wrap"

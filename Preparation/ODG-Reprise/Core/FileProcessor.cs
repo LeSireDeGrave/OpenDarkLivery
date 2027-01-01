@@ -86,7 +86,7 @@ public static class FileProcessor
             DocumentFormat.LightBurn or DocumentFormat.Cdr or DocumentFormat.Dxf or DocumentFormat.Svg or DocumentFormat.Pdf or DocumentFormat.AiPdf or
                 DocumentFormat.AiProbable or DocumentFormat.PostScript => FileType.Vector,
             DocumentFormat.Png or DocumentFormat.Jpeg or DocumentFormat.Bmp or DocumentFormat.Tiff or
-                DocumentFormat.WebP or DocumentFormat.Heic or DocumentFormat.Heif => FileType.Image,
+                DocumentFormat.WebP or DocumentFormat.Dds or DocumentFormat.Heic or DocumentFormat.Heif => FileType.Image,
             _ => FileType.Unknown
         };
         // Identification is not full validation; capability comes from the opening registry.

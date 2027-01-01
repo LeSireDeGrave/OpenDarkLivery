@@ -20,7 +20,15 @@ public sealed class RasterPreviewProvider : IPreviewProvider
             return PreviewResult.Failure(format, new ImportDiagnostic(ImportDiagnosticKind.Unsupported, RasterImporter.UnsupportedFormatError));
         // Existing decoder enforces dimensions, orientation, allowed codecs and animation policy.
         IDocument document;
-        try { document = new RasterImporter().Import(request.Path, cancellationToken); }
+        try
+        {
+            if(format==DocumentFormat.Dds)
+            {
+                using var stream=System.IO.File.OpenRead(request.Path);
+                document=DdsTexture.Import(request.Path,stream,cancellationToken,request.Width,request.Height);
+            }
+            else document = new RasterImporter().Import(request.Path, cancellationToken);
+        }
         catch (RasterImportException error)
         {
             cancellationToken.ThrowIfCancellationRequested();

@@ -29,7 +29,7 @@ internal static class GroupVisualBounds
         return bounds is { } result ? new ShapeBounds(result.Left, result.Top, result.Right, result.Bottom) : null;
     }
 
-    private static Rect? MeasureVisual(Control visual, bool useExistingLayout = false)
+    internal static Rect? MeasureVisual(Control visual, bool useExistingLayout = false)
     {
         if (!useExistingLayout || !visual.IsMeasureValid || !visual.IsArrangeValid)
         {

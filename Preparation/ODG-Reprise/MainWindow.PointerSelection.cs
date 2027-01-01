@@ -41,17 +41,14 @@ public partial class MainWindow
         var clickedShape = _pendingDragShape!;
         var position = _pendingDragWorld;
         _pendingDragShape = null;
-        if (!_selectionService.IsSelected(clickedShape) || !CanEditSelection(ShapeEditingLocks.Position))
+        var selected = _selectionService.GetSelectedShapes();
+        if (!_selectionService.IsSelected(clickedShape) || !CanTransformLinked(selected, ShapeEditingLocks.Position, explain: true))
         {
             _dragPointer = null;
             e.Pointer.Capture(null);
             return false;
         }
-        _groupDrag.Begin(
-            clickedShape,
-            _selectionService,
-            position.X,
-            position.Y);
+        _groupDrag.Begin(LinkedTransformRoots(selected), position.X, position.Y, HasLinkedCompanions(selected));
         BeginInteractionHistory("Déplacer", _groupDrag.DragShapes);
         using var hierarchy = new DocumentHierarchyReadScope();
         var dragged = _groupDrag.DragShapes.ToHashSet();

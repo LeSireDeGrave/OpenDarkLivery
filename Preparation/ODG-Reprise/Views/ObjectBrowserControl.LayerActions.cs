@@ -14,6 +14,16 @@ namespace OpenDarkLivery.Candidate.Views;
 
 public partial class ObjectBrowserControl
 {
+    internal Func<IShape[], ContextMenu, MenuItem>? SymmetricCopyMenu { get; set; }
+    internal Action<ILayer[],string>? Batch {get;set;}
+    internal Action? Snapshots {get;set;}
+    internal Action<IShape[],string>? ObjectTools {get;set;}
+    private void OnEditGraphicEffects(object? sender,Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if(sender is Button {DataContext:ObjectBrowserShapeRowViewModel row})ObjectTools?.Invoke([row.Shape],"edit");
+        e.Handled=true;
+    }
+
     private ILayer[] SelectedLayers() => (SelectedItems ?? Array.Empty<object>())
         .Cast<object>().SelectMany<object, ILayer>(row => row switch
         {
@@ -23,11 +33,24 @@ public partial class ObjectBrowserControl
             _ => Array.Empty<ILayer>()
         }).Distinct().ToArray();
 
+    private void GroupSelectedRows()
+    {
+        if (_browser == null) return;
+        var rows = (SelectedItems ?? Array.Empty<object>()).Cast<object>().ToArray();
+        _browser.GroupSelection(rows.OfType<ObjectBrowserLayerRowViewModel>().Select(row => row.Layer),
+            rows.OfType<ObjectBrowserLayerGroup>());
+    }
+
     private ObjectBrowserLayerRowViewModel? SelectedLayerRow =>
         (SelectedItems ?? Array.Empty<object>()).OfType<ObjectBrowserLayerRowViewModel>().LastOrDefault();
 
     private ILayer[] ExplicitLayerSelection() => (SelectedItems ?? Array.Empty<object>())
-        .OfType<ObjectBrowserLayerRowViewModel>().Select(row => row.Layer).ToArray();
+        .Cast<object>().SelectMany<object, ILayer>(row => row switch
+        {
+            ObjectBrowserLayerRowViewModel layer => [layer.Layer],
+            ObjectBrowserLayerGroup { IsSystem: false } group => group.Members,
+            _ => Array.Empty<ILayer>()
+        }).Distinct().ToArray();
 
     private void UpdateLayerActions()
     {
@@ -39,7 +62,7 @@ public partial class ObjectBrowserControl
         this.FindControl<Button>("RaiseLayerButton")!.IsEnabled = _browser?.CanMoveLayers(selection, true) == true;
         this.FindControl<Button>("LowerLayerButton")!.IsEnabled = _browser?.CanMoveLayers(selection, false) == true;
         this.FindControl<Button>("DuplicateLayerButton")!.IsEnabled = layer != null && !technical;
-        this.FindControl<Button>("DeleteLayerButton")!.IsEnabled = layer != null && !technical;
+        this.FindControl<Button>("DeleteLayerButton")!.IsEnabled = layer is { Layer.IsLocked: false } && !technical;
     }
 
     private void OnShowAll(object? sender, RoutedEventArgs e) => _browser?.SetAllVisible(true);
@@ -70,6 +93,10 @@ public partial class ObjectBrowserControl
 
     internal Action? CreateRasterLayerRequested { get; set; }
     internal Action? CreateBasePaintRequested { get; set; }
+    internal Func<ILayer,bool>? EditSolidColorRequested { get; set; }
+    internal Action<bool>? CreateFillLayerRequested { get; set; }
+    internal Action? CreateImageLayerRequested { get; set; }
+    internal Action? CreateTextLayerRequested { get; set; }
     private void OnCreateRasterLayer(object? sender, RoutedEventArgs e)
     {
         SelectPersonalLayers();
@@ -84,6 +111,12 @@ public partial class ObjectBrowserControl
     private void OnGroupVisibility(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: ObjectBrowserLayerGroup group }) _browser?.ToggleGroupVisibility(group);
+        e.Handled = true;
+    }
+
+    private void OnTransformLinkClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: { } row }) _browser?.ToggleTransformLink(row);
         e.Handled = true;
     }
 
@@ -114,11 +147,18 @@ public partial class ObjectBrowserControl
         e.Handled = true;
     }
 
+    private void OnLayerThumbnailDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is Control { DataContext: ObjectBrowserLayerRowViewModel row })
+            e.Handled = EditSolidColorRequested?.Invoke(row.Layer) == true;
+    }
+
     private void OnRenameDoubleTapped(object? sender, TappedEventArgs e)
     {
         if (sender is Control { DataContext: { } row })
         {
-            BeginRename(row);
+            if (row is not ObjectBrowserLayerRowViewModel layer || layer.Layer is Layer { Fill: not null } || EditSolidColorRequested?.Invoke(layer.Layer)!=true)
+                BeginRename(row);
             e.Handled = true;
         }
     }
@@ -187,13 +227,30 @@ public partial class ObjectBrowserControl
             var project = (browser.Document as Document)?.Livery;
             var editable = !browser.IsVehicleLayer(layer);
             Add("Dupliquer", () => Duplicate(layer), editable);
-            Add("Supprimer", () => DeleteLayerRequested?.Invoke(this, new(layer)), editable);
+            if(editable)
+            {
+                var targets=ExplicitLayerSelection();
+                Add("Renommer les calques…",()=>Batch?.Invoke(targets,"rename"));
+                Add("Retirer les calques vides sélectionnés…",()=>Batch?.Invoke(targets,"empty"));
+                var labels=new MenuItem{Header="Étiquette de couleur"};
+                foreach(var color in new[]{"#E25555","#4E8DD6","#55A868","#C77CDA","#D89B3C","#45A9A5"})
+                {
+                    var tag=new MenuItem{Header=color,Foreground=new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(color))};
+                    tag.Click+=(_,_)=>{foreach(var target in targets.Where(l=>!l.IsLocked&&!browser.IsVehicleLayer(l)))browser.SetLayerColor(target,color);};
+                    labels.Items.Add(tag);
+                }
+                menu.Items.Add(labels);
+                Add("Coller les effets",()=>Batch?.Invoke(targets,"style"));
+                Add("Exporter les calques en PNG…",()=>Batch?.Invoke(targets,"export"));
+                Add("Instantanés du projet…",()=>Snapshots?.Invoke());
+            }
+            Add("Supprimer", () => DeleteLayerRequested?.Invoke(this, new(layer)), editable && !layer.IsLocked);
             Add("Monter la sélection", () => browser.MoveLayers(ExplicitLayerSelection(), true), browser.CanMoveLayers(ExplicitLayerSelection(), true));
             Add("Descendre la sélection", () => browser.MoveLayers(ExplicitLayerSelection(), false), browser.CanMoveLayers(ExplicitLayerSelection(), false));
             Add("Définir comme calque actif", () => browser.SetActiveLayer(layer), editable && ActiveLayerNavigation.IsValidCreationDestination(layer));
             Add(layer.IsLocked ? "Déverrouiller" : "Verrouiller", () => browser.ToggleLayerLocked(layer), editable);
             Add("Afficher ou masquer la sélection", () => browser.ToggleVisibility(SelectedLayers()));
-            Add("Grouper la sélection", () => browser.CreateFolder(SelectedLayers()), editable);
+            Add("Grouper la sélection", GroupSelectedRows, editable);
             Add("Dégrouper la sélection", () => browser.Ungroup(SelectedLayers()), SelectedLayers().Any(item => browser.FolderOf(item) != null));
             if (project?.IsRasterLayer(layer.Id) == true)
             {
@@ -209,18 +266,57 @@ public partial class ObjectBrowserControl
         }
         else if (row is ObjectBrowserLayerGroup group)
         {
+            Add("Monter le groupe", () => browser.MoveLayers(group.Members, true), !group.IsSystem && browser.CanMoveLayers(group.Members, true));
+            Add("Descendre le groupe", () => browser.MoveLayers(group.Members, false), !group.IsSystem && browser.CanMoveLayers(group.Members, false));
             Add("Afficher ou masquer le groupe", () => browser.ToggleGroupVisibility(group), group.Members.Length > 0);
             Add(group.IsExpanded ? "Réduire le groupe" : "Développer le groupe", () => browser.ToggleLayerGroup(group.Key));
-            if (!group.IsSystem) Add("Dissoudre le groupe", () => browser.DeleteFolder(group));
+            if (!group.IsSystem)
+            {
+                Add("Créer un sous-groupe", () => browser.CreateSubFolder(group));
+                Add("Dissoudre le groupe", () => browser.DeleteFolder(group));
+            }
         }
         else if (row is ObjectBrowserShapeRowViewModel shape)
         {
+            var objects = (SelectedItems ?? Array.Empty<object>()).OfType<ObjectBrowserShapeRowViewModel>()
+                .Select(item => item.Shape).Distinct().ToArray();
             Add("Dupliquer", () => EditSelectedObjects?.Invoke(true), !shape.IsVehicleResource);
+            if(!shape.IsVehicleResource)
+            {
+                Add("Effets et réglages…",()=>ObjectTools?.Invoke(objects,"edit"));
+                Add("Copier les propriétés",()=>ObjectTools?.Invoke(objects,"copy"),objects.Length==1);
+                Add("Coller les propriétés",()=>ObjectTools?.Invoke(objects,"paste"));
+                Add("Copier les effets",()=>ObjectTools?.Invoke(objects,"copyStyle"),objects.Length==1);
+                Add("Coller les effets",()=>ObjectTools?.Invoke(objects,"pasteStyle"));
+                Add("Ajouter les réglages et effets copiés",()=>ObjectTools?.Invoke(objects,"appendStyle"));
+                Add("Extraire vers un nouveau calque",()=>ObjectTools?.Invoke(objects,"extract"));
+                Add("Exporter en PNG…",()=>ObjectTools?.Invoke(objects,"export"));
+            }
+            if (!shape.IsVehicleResource && SymmetricCopyMenu != null) menu.Items.Add(SymmetricCopyMenu(objects, menu));
             Add("Supprimer", () => EditSelectedObjects?.Invoke(false), !shape.IsVehicleResource);
             Add(shape.Shape.IsVisible ? "Masquer l’objet" : "Afficher l’objet", () => browser.ToggleVisibility(shape.Shape));
             Add(shape.Shape.IsLocked ? "Déverrouiller" : "Verrouiller", () => browser.ToggleLocked(shape.Shape), shape.CanChangeLock);
-            Add("Déplacer vers le calque précédent", () => browser.MoveShapeToAdjacentLayer(shape.Shape, -1), !shape.IsVehicleResource && shape.CanMoveToPreviousLayer);
-            Add("Déplacer vers le calque suivant", () => browser.MoveShapeToAdjacentLayer(shape.Shape, 1), !shape.IsVehicleResource && shape.CanMoveToNextLayer);
+            var destinations = new MenuItem { Header = WindowUx.Text("LayerTree.MoveTo") };
+            foreach (var target in browser.Document.Layers.Reverse().Where(layer => !browser.IsVehicleLayer(layer)))
+            {
+                var name = browser.FolderOf(target)?.Replace('\u001f', '›');
+                var reason = browser.MoveObjectsToLayerRefusal(objects, target);
+                var entry = new MenuItem
+                {
+                    Header = name == null ? target.Name : name + " › " + target.Name,
+                    IsEnabled = reason == null
+                };
+                if (reason != null) ToolTip.SetTip(entry, reason);
+                entry.Click += (_, _) => browser.MoveObjectsToLayer(objects, target);
+                destinations.Items.Add(entry);
+            }
+            menu.Items.Add(destinations);
+            AddStack("LayerTree.Raise", ObjectStackMove.Raise);
+            AddStack("LayerTree.Lower", ObjectStackMove.Lower);
+            AddStack("LayerTree.Front", ObjectStackMove.Front);
+            AddStack("LayerTree.Back", ObjectStackMove.Back);
+            void AddStack(string key, ObjectStackMove operation) => Add(WindowUx.Text(key),
+                () => browser.MoveObjectsInStack(objects, operation), browser.MoveObjectsInStack(objects, operation, checkOnly: true));
             if (shape.Shape is IGroupShape objectGroup)
                 Add(shape.IsExpanded ? "Réduire le groupe" : "Développer le groupe", () => browser.ToggleGroup(objectGroup));
             if (shape.Shape is LinkedCloneShape clone)

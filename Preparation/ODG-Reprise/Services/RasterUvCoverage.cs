@@ -9,7 +9,7 @@ namespace OpenDarkLivery.Candidate.Services;
 
 internal sealed record UvIslandCandidate(string Id, string Label, UvEntryOrigin Origin, Func<PixelSelection> Mask);
 
-internal sealed class RasterUvCoverage(int width, int height, byte[] coverage, LiveryObjMesh? mesh)
+internal sealed class RasterUvCoverage(int width, int height, byte[] coverage, LiveryObjMesh? mesh, bool wire = false)
 {
     internal byte[] Pixels { get; } = coverage;
     internal bool HasPixels { get; } = coverage.AsSpan().IndexOfAnyExcept((byte)0) >= 0;
@@ -19,6 +19,137 @@ internal sealed class RasterUvCoverage(int width, int height, byte[] coverage, L
     private PixelSelection? _recentPanel;
     private MeshLookup? _meshLookup;
     private int _recentComponent = -1;
+
+    internal static bool GuideHasOpaqueMatte(ReadOnlySpan<byte> rgba, int width, int height) =>
+        rgba[3] >= 240 && rgba[(width - 1) * 4 + 3] >= 240 && rgba[^1] >= 240 && rgba[(height - 1) * width * 4 + 3] >= 240;
+
+    internal static byte GuideInk(ReadOnlySpan<byte> rgba, int offset, bool matte)
+    {
+        var contrast = matte ? Math.Max(Math.Abs(rgba[offset] - rgba[0]),
+            Math.Max(Math.Abs(rgba[offset + 1] - rgba[1]), Math.Abs(rgba[offset + 2] - rgba[2]))) : 255;
+        return (byte)(rgba[offset + 3] * contrast / 255);
+    }
+
+    internal static bool GuideName(string name) =>
+        new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant() is
+            "wireframe" or "wire" or "bodyuv" or "uv" or "uvw" or "uvmap" or "uvguide" or "guideuv"
+            or "uvlayout" or "uvwireframe" or "uvmesh" or "uvtemplate";
+
+    internal static bool AnonymousLayer(string name) =>
+        name.TrimEnd(" 0123456789_-".ToCharArray()).ToLowerInvariant() is "layer" or "calque" or "";
+
+    internal static bool UsableGuide(ImagePixels pixels, bool requireWire = false)
+    {
+        var rgba = pixels.Rgba;
+        var w = pixels.Width;
+        var h = pixels.Height;
+        var matte = GuideHasOpaqueMatte(rgba, w, h);
+        int marks = 0, edges = 0, minX = w, maxX = 0, minY = h, maxY = 0;
+        for (int y = 0, i = 0; y < h; y++)
+        {
+            bool previous = false;
+            for (int x = 0; x < w; x++, i += 4)
+            {
+                bool ink = GuideInk(rgba, i, matte) > 10;
+                if (ink && ++marks > 1 && !requireWire && marks < i / 4 + 1) return true;
+                if (ink && requireWire)
+                {
+                    minX = Math.Min(x, minX); maxX = Math.Max(x, maxX);
+                    minY = Math.Min(y, minY); maxY = Math.Max(y, maxY);
+                }
+                if (x != 0 && ink != previous) edges++;
+                previous = ink;
+            }
+        }
+        if (!requireWire) return marks > 1 && marks < w * h;
+        return marks > w * h * .002 && marks < w * h * .42 && edges > marks * .25
+            && maxX - minX > w * .55 && maxY - minY > h * .55;
+    }
+
+    internal static byte[] WireInk(ImagePixels guide)
+    {
+        var rgba = guide.Rgba;
+        var ink = new byte[guide.Width * guide.Height];
+        var matte = GuideHasOpaqueMatte(rgba, guide.Width, guide.Height);
+        for (int i = 0; i < ink.Length; i++) ink[i] = GuideInk(rgba, i * 4, matte);
+        return ink;
+    }
+
+    // Traverse the background with four neighbours and the strokes with eight.
+    // Crossing one connected network of lines changes parity once, regardless
+    // of how many triangles it contains. Nested independent loops cut holes.
+    internal static RasterUvCoverage WirePieces(byte[] ink, int w, int h, int targetW, int targetH)
+    {
+        var state = new byte[ink.Length];
+        for (int i = 0; i < ink.Length; i++) state[i] = ink[i] >= 24 ? (byte)1 : (byte)0;
+        // Only bridge a missing sample between two aligned free ends.
+        for (int y = 2; y < h - 2; y++)
+        for (int x = 2; x < w - 2; x++)
+        {
+            int k = y*w+x;
+            if (state[k] != 0) continue;
+            bool Gap(int d, int n) => ink[k-d]>=24 && ink[k+d]>=24 && ink[k-2*d]>=24 && ink[k+2*d]>=24
+                && ink[k-n]<24 && ink[k+n]<24 && ink[k-d-n]<24 && ink[k-d+n]<24 && ink[k+d-n]<24 && ink[k+d+n]<24;
+            if (Gap(1,w) || Gap(w,1)) state[k] = 1;
+        }
+        var current = new Queue<int>();
+        var next = new Queue<int>();
+        int depth = 0;
+        void Visit(int k)
+        {
+            var value = state[k];
+            if (value > 1) return;
+            bool same = value == (depth & 1);
+            int level = same ? depth : depth + 1;
+            state[k] = (byte)((level & 3) + 2);
+            (same ? current : next).Enqueue(k);
+        }
+        for (int x = 0; x < w; x++) { Visit(x); Visit(state.Length-w+x); }
+        for (int y = 0; y < h; y++) { Visit(y*w); Visit(y*w+w-1); }
+        while (current.Count + next.Count > 0)
+        {
+            while (current.TryDequeue(out int k))
+            {
+                int x = k % w;
+                if (x > 0) Visit(k-1);
+                if (x < w-1) Visit(k+1);
+                if (k >= w) Visit(k-w);
+                if (k < state.Length-w) Visit(k+w);
+                if ((depth & 1) == 0) continue;
+                if (k >= w) { if (x>0) Visit(k-w-1); if (x<w-1) Visit(k-w+1); }
+                if (k < state.Length-w) { if (x>0) Visit(k+w-1); if (x<w-1) Visit(k+w+1); }
+            }
+            (current,next) = (next,current);
+            depth++;
+        }
+        // An open line or an isolated mark is not a selectable face.
+        for (int k = 0; k < state.Length; k++)
+        {
+            if (state[k] != 3) continue;
+            int x = k % w;
+            if (x > 0 && state[k-1] == 4 || x < w-1 && state[k+1] == 4 ||
+                k >= w && state[k-w] == 4 || k < state.Length-w && state[k+w] == 4)
+            {
+                state[k] = 6;
+                current.Enqueue(k);
+            }
+        }
+        void Extend(int i)
+        {
+            if (state[i] != 3) return;
+            state[i] = 6;
+            current.Enqueue(i);
+        }
+        while (current.TryDequeue(out int k))
+        {
+            if (k%w != 0) Extend(k-1);
+            if (k%w != w-1) Extend(k+1);
+            if (k >= w) Extend(k-w);
+            if (k < state.Length-w) Extend(k+w);
+        }
+        for (int i = 0; i < state.Length; i++) state[i] = state[i] is 6 or 4 ? (byte)255 : (byte)0;
+        return new(targetW,targetH,Resize(state,w,h,targetW,targetH),null,true);
+    }
 
     internal static RasterUvCoverage? Load(Document document, LiveryProject project, LiveryObjMesh? model, int width, int height)
     {
@@ -66,7 +197,7 @@ internal sealed class RasterUvCoverage(int width, int height, byte[] coverage, L
         if (mesh == null)
         {
             ComponentAt(x, y);
-            return ([Resolve("mask:" + _recentComponent)!], false);
+            return ([Resolve((wire ? "wire:" : "mask:") + _recentComponent)!], false);
         }
         var at = new SKPoint(x + .5f, y + .5f);
         var hits = new Dictionary<int, (HashSet<string> Surfaces, int Interiors)>();
@@ -107,9 +238,9 @@ internal sealed class RasterUvCoverage(int width, int height, byte[] coverage, L
         if (id.StartsWith("mesh:", StringComparison.Ordinal) && mesh != null
             && int.TryParse(id.AsSpan(5), out var island) && island >= 0 && mesh.Islands.Contains(island))
             return MeshIsland(island);
-        if (id.StartsWith("mask:", StringComparison.Ordinal) && mesh == null
+        if (id.StartsWith(wire ? "wire:" : "mask:", StringComparison.Ordinal) && mesh == null
             && int.TryParse(id.AsSpan(5), out var seed) && (uint)seed < Pixels.Length && Pixels[seed] != 0)
-            return new(id, "Zone UV connectée · masque de couverture", UvEntryOrigin.CoverageMask,
+            return new(id, wire ? "Îlot UV · contour du gabarit" : "Zone UV connectée · masque de couverture", wire ? UvEntryOrigin.WireframeAssisted : UvEntryOrigin.CoverageMask,
                 () => ComponentAt(seed % width, seed / width));
         return null;
     }
@@ -163,6 +294,7 @@ internal sealed class RasterUvCoverage(int width, int height, byte[] coverage, L
         });
 
     internal bool UsesMesh => mesh != null;
+    internal LiveryObjMesh? ConfirmedMesh => mesh;
 
     internal bool IsShared(int x, int y)
     {

@@ -11,16 +11,17 @@
     <OdlXatlasCompiler Condition="'$(OdlXatlasCompiler)' == ''">C:/msys64/ucrt64/bin/g++.exe</OdlXatlasCompiler>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="$(OdlDesktopSources)Resources/CreatorHelp.tsv" LogicalName="ODL.CreatorHelp" />
     <AssemblyMetadata Include="SourceOdgCommit" Value="2dabfe991218a9e9dd4c382f516265d6786faefb" />
     <AssemblyMetadata Include="BuildCommit" Value="local-persistence-002" />
     <InternalsVisibleTo Include="OpenDarkLivery.Candidate.Tests"
                          Condition="'$(EnableOdlLocalTests)' != 'false' and Exists('$(OdlDesktopSources)Tests/OpenDarkLivery.Candidate.Tests.csproj')" />
-    <PackageReference Include="Avalonia" Version="12.1.1" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.1.1" />
-    <PackageReference Include="Avalonia.Skia" Version="[12.1.1.1-odg.3]" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Skia" Version="[$(OdlAvaloniaSkiaVersion)]" GeneratePathProperty="true" />
     <PackageReference Include="Avalonia.ReactiveUI" Version="11.3.8" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.1" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
     <PackageReference Include="OpenDark.VectorCore" Version="[0.1.0-advancedcompact001.1]" />
     <PackageReference Include="Clipper2" Version="2.0.0" />
     <PackageReference Include="SkiaSharp" Version="3.119.4" />

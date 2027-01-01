@@ -6,6 +6,7 @@
 
 Créez vos propres livrées pour six simulateurs automobiles. Dessinez sur le gabarit 2D, vérifiez les raccords sur la voiture en 3D et exportez votre décoration pour la piste.
 
+[![V1.0.3 en préparation](https://img.shields.io/badge/V1.0.3-Showroom_Premium-b21832)](Docs/RELEASE-v1.0.3.md)
 [![V1.0.2](https://img.shields.io/badge/stable-V1.0.2-20744a)](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/tag/v1.0.2)
 ![Windows 11 x64](https://img.shields.io/badge/Windows_11-x64-1565c0)
 [![GPL-3.0-or-later](https://img.shields.io/badge/GPL-3.0--or--later-555555)](LICENSE)
@@ -15,9 +16,25 @@ Créez vos propres livrées pour six simulateurs automobiles. Dessinez sur le ga
 
 Installateur non signé numériquement. Vérifiez son empreinte avant installation. [SHA256SUMS.txt](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.2/SHA256SUMS.txt)
 
-[![Mercedes-AMG GT3 Evo · Paul Bracq Tribute · PX68](Docs/Gallery/front.png)](Docs/Gallery/front.png)
+## Showroom Premium
 
-*Mercedes-AMG GT3 Evo · Paul Bracq Tribute — PX68 · Aperçu dans le Studio 3D d’OpenDarkLivery*
+[![Ferrari 296 GT3 sur le plateau laqué du Salon Premium, sous l’enseigne lumineuse OpenDarkLivery](Docs/Gallery/showroom-salon.jpg)](Docs/Gallery/showroom-salon.jpg)
+
+**Nouveau dans la [V1.0.3](Docs/RELEASE-v1.0.3.md), en préparation.** Ouvrez **Showroom** depuis le Studio 3D pour photographier votre livrée en cours, ou depuis la bibliothèque pour examiner un modèle, même sans calibration UV.
+
+Dans le salon, laissez tourner la voiture devant une caméra fixe. Choisissez la vitesse et le sens du plateau, masquez l’enseigne si vous le souhaitez et déclenchez sans interrompre la rotation. Pour les prises en extérieur, passez des Alpes enneigées au coucher de soleil parisien ou au port de Barfleur.
+
+| Plateau tournant · trois-quarts arrière | Alpes enneigées |
+| :---: | :---: |
+| [![Plateau tournant · trois-quarts arrière](Docs/Gallery/showroom-rotation.jpg)](Docs/Gallery/showroom-rotation.jpg) | [![Alpes enneigées](Docs/Gallery/showroom-alpes.jpg)](Docs/Gallery/showroom-alpes.jpg) |
+
+| Paris · Tour Eiffel | Barfleur · Normandie |
+| :---: | :---: |
+| [![Paris · Tour Eiffel](Docs/Gallery/showroom-paris.jpg)](Docs/Gallery/showroom-paris.jpg) | [![Barfleur · Normandie](Docs/Gallery/showroom-barfleur.jpg)](Docs/Gallery/showroom-barfleur.jpg) |
+
+Réglez le champ de vision, l’éclairage, l’exposition, les reflets et les ombres. **Capturer** enregistre un PNG ou un JPEG sans interface, jusqu’en 4K ou au format personnalisé. La galerie affiche les vignettes dans le dossier choisi. [Guide du showroom](Docs/MANUEL.md#showroom-premium)
+
+*Ces cinq images sont des captures d’OpenDarkLivery. Le véhicule illustré n’est pas fourni.*
 
 ## Simulateurs pris en charge
 
@@ -35,6 +52,10 @@ Les possibilités d’export et d’installation varient selon le simulateur, le
 - **Gardez votre travail modifiable.** Enregistrez le projet au format `.odl`, puis reprenez-le dans l’un des trois thèmes. L’interface est disponible en dix langues.
 
 ## Trois thèmes, un même atelier créatif
+
+[![Mercedes-AMG GT3 Evo · Paul Bracq Tribute · PX68](Docs/Gallery/front.png)](Docs/Gallery/front.png)
+
+*Mercedes-AMG GT3 Evo · Paul Bracq Tribute — PX68 · Aperçu dans le Studio 3D d’OpenDarkLivery*
 
 Du gabarit 2D à la carrosserie, suivez la livrée **Paul Bracq Tribute** de la Mercedes-AMG GT3 Evo. Cliquez sur une capture pour l’ouvrir en pleine résolution.
 
@@ -85,6 +106,8 @@ Prélevez une teinte à la pipette et utilisez les couleurs liées pour harmonis
 ## Installation et premiers pas
 
 **Windows 11 x64 · .NET 10 x64 · WebView2 Runtime** · GIMP 3 pour certains traitements externes.
+
+Le programme d’installation V1.0.3 inclut .NET 10 x64 et WebView2. Les liens de téléchargement ci-dessus restent ceux de la version stable publiée.
 
 1. Vérifiez le fichier EXE téléchargé, lancez-le et suivez l’assistant.
 2. Choisissez le simulateur et le véhicule. Importez le gabarit et vérifiez le guide UV. Pour une texture complète, choisissez l’ajustement au cadre UV.

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -16,7 +17,7 @@ internal static class AceEvoDelivery
     internal const string LegacyOwnerFile = ".odl-installation.json";
     private const string BackupDirectory = "ODL-LiveryBackups";
     internal sealed record Owner(Guid Project, Guid Car);
-    internal sealed record Snapshot(string Destination, Owner Owner, Dictionary<string, string?>? Files);
+    internal sealed record Snapshot(string Destination, Owner Owner, Dictionary<string, string?>? Files, bool ReplacesExternal = false);
 
     internal sealed record DestinationChoice(AceEvoGarage.SavedCar Car, Snapshot Snapshot, string SaveHash)
     {
@@ -29,11 +30,11 @@ internal static class AceEvoDelivery
         }
     }
 
-    internal static DestinationChoice Select(string root, AceEvoGarage.SavedCar car, Guid project, string title)
+    internal static DestinationChoice Select(string root, AceEvoGarage.SavedCar car, Guid project, string title, bool allowReplacement = false)
     {
         if (!car.CanAssociate) throw new IOException(AceEvoGarage.SaveHelp);
         var hash = LiveryDelivery.Fingerprint(car.Path) ?? throw new IOException(AceEvoGarage.SaveHelp);
-        return new(car, Inspect(root, project, title, car.Id), hash);
+        return new(car, Inspect(root, project, title, car.Id, allowReplacement), hash);
     }
 
     internal static string Name(Guid project, string title)
@@ -46,7 +47,7 @@ internal static class AceEvoDelivery
     internal static string Destination(string root, Guid project, string title) =>
         Path.Combine(root, "ExternalLiveries", Name(project, title));
 
-    internal static Snapshot Inspect(string root, Guid project, string title, Guid car)
+    internal static Snapshot Inspect(string root, Guid project, string title, Guid car, bool allowReplacement = false)
     {
         root = Normalize(root);
         LiveryDelivery.CheckDirectory(root);
@@ -54,6 +55,7 @@ internal static class AceEvoDelivery
         var parent = Path.GetDirectoryName(target)!;
         if (Path.Exists(parent)) LiveryDelivery.CheckDirectory(parent);
         var owner = new Owner(project, car);
+        bool replacement = false;
         if (Directory.Exists(parent))
         {
             var folders = Directory.EnumerateDirectories(parent, "*",
@@ -62,11 +64,12 @@ internal static class AceEvoDelivery
             foreach (var folder in folders)
             {
                 if (ReadManifestCar(folder) != car) continue;
-                if (ReadOwner(folder) != owner)
-                    throw new IOException("Une autre livrée externe est déjà liée à cette voiture. Sélectionnez une autre sauvegarde du même modèle.");
                 if (owned != null)
-                    throw new IOException("Plusieurs installations ODL correspondent à cette même voiture. Aucune n’a été remplacée.");
+                    throw new IOException("Plusieurs livrées correspondent à cette même voiture. Aucune n’a été remplacée.");
                 owned = Normalize(folder);
+                replacement = ReadOwner(folder) != owner;
+                if (replacement && !allowReplacement)
+                    throw new IOException("Une autre livrée externe est déjà liée à cette voiture. Sélectionnez une autre sauvegarde ou choisissez son remplacement explicite dans l’assistant.");
             }
             // A second SavedCar of the same model can receive a different version of this project.
             if (owned == null && Directory.Exists(target))
@@ -78,7 +81,7 @@ internal static class AceEvoDelivery
             }
             target = owned ?? target;
         }
-        return new(target, owner, Path.Exists(target) ? InspectOwned(target, owner) : null);
+        return new(target, owner, Path.Exists(target) ? replacement ? InspectExternal(target, car) : InspectOwned(target, owner) : null, replacement);
     }
 
     internal static string? Install(string root, string title, Snapshot expected, AceEvoTarget target,
@@ -141,7 +144,7 @@ internal static class AceEvoDelivery
         EnsureGameClosed();
         var old = Path.Combine(backup, LegacyOwnerFile);
         var marker = Path.Combine(backup, OwnerFile);
-        var migrate = expectedBackup.ContainsKey(LegacyOwnerFile);
+        var migrate = expectedBackup.ContainsKey(LegacyOwnerFile) && ReadOwner(backup) == expected.Owner;
         if (migrate) File.Move(old, marker);
         try { return Swap(storage, backup, expected)!; }
         catch
@@ -158,7 +161,7 @@ internal static class AceEvoDelivery
         LiveryDelivery.CheckDirectory(storage);
         var prefix = Path.GetFileName(expected.Destination) + "-";
         return Directory.EnumerateDirectories(storage, "*", new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint })
-            .Where(path => Path.GetFileName(path).StartsWith(prefix, StringComparison.Ordinal) && ReadOwner(path) == expected.Owner)
+            .Where(path => Path.GetFileName(path).StartsWith(prefix, StringComparison.Ordinal) && ReadManifestCar(path) == expected.Owner.Car)
             .OrderByDescending(Directory.GetCreationTimeUtc).ToArray();
     }
 
@@ -168,13 +171,13 @@ internal static class AceEvoDelivery
         if (!string.Equals(Path.GetDirectoryName(path), Path.Combine(Normalize(root), BackupDirectory), StringComparison.OrdinalIgnoreCase)
             || !Path.GetFileName(path).StartsWith(Path.GetFileName(expected.Destination) + "-", StringComparison.Ordinal))
             throw new IOException("Choisissez une sauvegarde ODL de cette livrée dans " + Path.Combine(root, BackupDirectory));
-        return InspectOwned(path, expected.Owner);
+        return ReadOwner(path) == expected.Owner ? InspectOwned(path, expected.Owner) : InspectExternal(path, expected.Owner.Car);
     }
 
     private static void VerifyExpected(string root, string title, Snapshot expected)
     {
-        var current = Inspect(root, expected.Owner.Project, title, expected.Owner.Car);
-        if (current.Destination != expected.Destination || !Same(current.Files, expected.Files))
+        var current = Inspect(root, expected.Owner.Project, title, expected.Owner.Car, expected.ReplacesExternal);
+        if (current.Destination != expected.Destination || current.ReplacesExternal != expected.ReplacesExternal || !Same(current.Files, expected.Files))
             throw new IOException("Le dossier de la livrée a changé depuis la confirmation.");
     }
 
@@ -188,6 +191,33 @@ internal static class AceEvoDelivery
         if (ReadOwner(path) != owner || ReadManifestCar(path) != owner.Car)
             throw new IOException("Ce dossier n’appartient pas à ce projet ODL et à cette voiture.");
         return LiveryDelivery.Inspect(path, Directory.EnumerateFileSystemEntries(path).Select(file => Path.GetFileName(file)));
+    }
+
+    private static Dictionary<string, string?> InspectExternal(string path, Guid car)
+    {
+        LiveryDelivery.CheckDirectory(path);
+        if (ReadManifestCar(path) != car)
+            throw new IOException("Le manifeste existant ne correspond pas à cette voiture sauvegardée.");
+        var previousOwner = ReadOwner(path);
+        if (previousOwner != null && previousOwner.Car != car ||
+            previousOwner == null && (File.Exists(Path.Combine(path, OwnerFile)) || File.Exists(Path.Combine(path, LegacyOwnerFile))))
+            throw new IOException("L'identité de la livrée externe n'est pas vérifiable.");
+        var snapshot = LiveryDelivery.Inspect(path, Directory.EnumerateFileSystemEntries(path).Select(file => Path.GetFileName(file)));
+        if (snapshot.Keys.Any(name => name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) &&
+            name != AceEvoTextures.Manifest && name != LegacyOwnerFile))
+            throw new IOException("La livrée externe contient plusieurs manifestes JSON. Choisissez une autre voiture.");
+        if (!snapshot.TryGetValue(AceEvoTextures.Color, out var fingerprint) || fingerprint == null)
+            throw new IOException("La texture de carrosserie externe est absente.");
+        // Inspect already checks this directory and the ordinary files inside it.
+        // Existing game paths and ODL backup paths can exceed the archive-entry limit.
+        using var stream = File.OpenRead(Path.Combine(path, AceEvoTextures.Color));
+        if (stream.Length is < 33 or > AceEvoTextures.MaxFile)
+            throw new IOException("La texture externe ne respecte pas le format pris en charge.");
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        AceEvoTextures.VerifyPng(AceEvoTextures.Color, bytes,
+            BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(16)), BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(20)), null);
+        return snapshot;
     }
 
     private static Owner? ReadOwner(string path)

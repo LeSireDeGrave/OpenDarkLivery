@@ -126,7 +126,7 @@ internal sealed class DocumentImageControl : Control
             using var full = cached == null || NeedsSourceResolution(cached, canvas.TotalMatrix)
                 ? PreviewSceneRenderer.Raster(pixels) : null;
             ImageAdjustmentRendering.Draw(canvas, full ?? cached!, new(0, 0, 1, 1), adjustments, opacity * lease.CurrentOpacity, sampling,
-                ArtworkBlending.Map(blend) ?? SKBlendMode.SrcOver, ArtworkBlending.Blender(blend));
+                ArtworkBlending.Map(blend) ?? SKBlendMode.SrcOver, ArtworkBlending.Blender(blend), pixels.Width, pixels.Height);
         }
 
         private bool NeedsSourceResolution(SKBitmap preview, SKMatrix matrix)

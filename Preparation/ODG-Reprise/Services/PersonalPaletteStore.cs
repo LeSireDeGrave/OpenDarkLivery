@@ -18,14 +18,56 @@ internal sealed class PersonalPaletteStore(string path)
 
     internal ColorPalette Save(string? id, string name, IEnumerable<string> colors)
     {
-        var palette = Normalize(new(id ?? Guid.NewGuid().ToString("N"), name, colors.ToArray()));
+        var palette = Normalize(new(id ?? Guid.NewGuid().ToString("N"), name,
+            (id==null?colors.Distinct(StringComparer.OrdinalIgnoreCase):colors).ToArray()));
         using var lease = Lock();
         var palettes = List().ToList();
         var index = palettes.FindIndex(existing => existing.Id == palette.Id);
-        if (index >= 0) palettes[index] = palette;
+        if (index >= 0)
+        {
+            var old=palettes[index];
+            var byColor=Enumerable.Range(0,old.Colors.Count).GroupBy(i=>old.Colors[i])
+                .ToDictionary(g=>g.Key,g=>new Queue<int>(g));
+            for(int i=0;i<palette.Colors.Count;i++)
+                if(byColor.TryGetValue(palette.Colors[i],out var positions)&&positions.TryDequeue(out var j))
+                {
+                    palette.ShadeIds[i]=old.ShadeIds[j];
+                    palette.ShadeNames[i]=old.ShadeNames[j];
+                }
+            palettes[index]=palette=palette with{Category=old.Category,Favorite=old.Favorite};
+        }
         else palettes.Add(palette);
         Write(path, palettes.ToArray());
         return palette;
+    }
+
+    internal static ColorPalette[] Inspect(string file)=>Read(file);
+    internal void Update(Action<List<ColorPalette>> change)
+    {
+        using var lease=Lock();
+        var rows=List().ToList();
+        change(rows);
+        Write(path,rows.Select(Normalize).ToArray());
+    }
+    internal void ExportOne(string destination,ColorPalette row)
+    {
+        RejectLibraryPath(destination);
+        Write(destination,[Normalize(row)]);
+    }
+    internal void Merge(string file,bool replace)
+    {
+        RejectLibraryPath(file);
+        var incoming=Read(file);
+        Update(rows=>{
+            foreach(var item in incoming)
+            {
+                int index=rows.FindIndex(p=>string.Equals(p.Name,item.Name,StringComparison.OrdinalIgnoreCase));
+                if(index>=0 && replace){rows[index]=item with{Id=rows[index].Id};continue;}
+                var name=item.Name;
+                for(int i=2;rows.Any(p=>string.Equals(p.Name,name,StringComparison.OrdinalIgnoreCase));i++)name=$"{item.Name} ({i})";
+                rows.Add(item with{Name=name,Id=rows.Any(p=>p.Id==item.Id)?Guid.NewGuid().ToString("N"):item.Id});
+            }
+        });
     }
 
     internal void Delete(string id)
@@ -77,8 +119,8 @@ internal sealed class PersonalPaletteStore(string path)
     {
         using var stream = File.OpenRead(file);
         var archive = JsonSerializer.Deserialize<Archive>(stream);
-        if (archive is not { Version: 1, Palettes: not null })
-            throw new InvalidDataException("Le fichier ne contient pas une collection de palettes ODL version 1.");
+        if (archive is not { Version: 1 or 2, Palettes: not null })
+            throw new InvalidDataException("Le fichier ne contient pas une collection de palettes ODL version 1 ou 2.");
         var palettes = archive.Palettes.Select(Normalize).ToArray();
         if (palettes.Select(palette => palette.Id).Distinct().Count() != palettes.Length)
             throw new InvalidDataException("La collection contient des identifiants de palette en double.");
@@ -91,8 +133,14 @@ internal sealed class PersonalPaletteStore(string path)
             string.IsNullOrWhiteSpace(palette.Name) || palette.Colors == null || palette.Colors.Count == 0)
             throw new InvalidDataException("Indiquez un nom et au moins une couleur pour la palette.");
         var colors = palette.Colors.Select(text => VectorColor.TryParse(text, out var color) ? color.ToHex()
-            : throw new InvalidDataException($"Couleur de palette invalide : {text}")).Distinct().ToArray();
-        return palette with { Name = palette.Name.Trim(), Colors = colors };
+            : throw new InvalidDataException($"Couleur de palette invalide : {text}")).ToArray();
+        if(palette.Category==null || palette.ShadeIds==null || palette.ShadeNames==null ||
+           (palette.ShadeNames.Length!=0 && palette.ShadeNames.Length!=colors.Length) ||
+           (palette.ShadeIds.Length!=0 && (palette.ShadeIds.Length!=colors.Length || palette.ShadeIds.Contains(Guid.Empty) ||
+              palette.ShadeIds.Distinct().Count()!=colors.Length)))throw new InvalidDataException("Nuances invalides");
+        return palette with { Name=palette.Name.Trim(), Colors=colors,
+            ShadeIds=palette.ShadeIds.Length>0?palette.ShadeIds:colors.Select(_=>Guid.NewGuid()).ToArray(),
+            ShadeNames=palette.ShadeNames.Length>0?palette.ShadeNames:colors.Select(_=>"").ToArray() };
     }
 
     private static void Write(string file, ColorPalette[] palettes)
@@ -102,7 +150,7 @@ internal sealed class PersonalPaletteStore(string path)
         {
             using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                JsonSerializer.Serialize(stream, new Archive(1, palettes));
+                JsonSerializer.Serialize(stream, new Archive(2, palettes));
                 stream.Flush(true);
             }
             File.Move(temp, file, overwrite: true);

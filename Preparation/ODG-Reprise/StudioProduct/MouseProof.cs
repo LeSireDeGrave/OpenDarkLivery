@@ -15,25 +15,32 @@ public partial class MainWindow
     [DllImport("user32.dll")]private static extern nint GetAncestor(nint h,uint flag);
     [DllImport("user32.dll")]private static extern bool SetForegroundWindow(nint hwnd);
     private async Task DragProof(StudioPane p,int dx,int dy){
-        var hwnd=this.TryGetPlatformHandle()!.Handle;
         var pt=p.Host.PointToScreen(new Avalonia.Point(p.Location.GetProperty("x").GetDouble()*p.Host.Bounds.Width,p.Location.GetProperty("y").GetDouble()*p.Host.Bounds.Height));
+        await DragWindowPoint(pt,dx,dy);
+    }
+    private async Task DragWindowPoint(PixelPoint pt,int dx,int dy,bool corner=false,Window? target=null){
+        var host=target??DesktopFrame;
+        var hwnd=host.TryGetPlatformHandle()!.Handle;
         if(!GetCursorPos(out var saved)||GetAsyncKeyState(1)<0)throw new InvalidOperationException("Souris occupée");
-        Topmost=true;
+        var wasTopmost=host.Topmost;
+        host.Topmost=true;
         try{
-            Activate();SetForegroundWindow(hwnd);await Task.Delay(350);
+            host.Activate();SetForegroundWindow(hwnd);await Task.Delay(350);
             if(GetAncestor(WindowFromPoint(pt),2)!=hwnd || !SetCursorPos(pt.X,pt.Y))throw new InvalidOperationException("Fenêtre inactive");
             await Task.Delay(90);
             if(GetAncestor(WindowFromPoint(pt),2)!=hwnd)throw new InvalidOperationException("Fenêtre masquée");
+            await Task.Run(async () => {
             mouse_event(2,0,0,0,0);
             try{
                 for(int n=1;n<=20;n++){
                     await Task.Delay(20);
                     if(GetForegroundWindow()!=hwnd)throw new InvalidOperationException("Fenêtre inactive");
-                    SetCursorPos(pt.X+dx*n/20,pt.Y+dy*n/20);
+                    SetCursorPos(pt.X+dx*(corner?Math.Min(20,n*2):n)/20,pt.Y+dy*(corner?Math.Max(0,n*2-20):n)/20);
                 }
                 await Task.Delay(60);
             }finally{mouse_event(4,0,0,0,0);}
+            });
             await Task.Delay(180);
-        }finally{SetCursorPos(saved.X,saved.Y);Topmost=false;}
+        }finally{SetCursorPos(saved.X,saved.Y);host.Topmost=wasTopmost;}
     }
 }

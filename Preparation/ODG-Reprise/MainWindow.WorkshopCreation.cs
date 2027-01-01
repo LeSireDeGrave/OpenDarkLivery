@@ -26,6 +26,13 @@ public partial class MainWindow
     private sealed class WorkshopDraft(bool derive)
     {
         internal bool Derive { get; } = derive;
+        internal Entry? FleetRow { get; init; }
+        internal Window? Destination { get; init; }
+        internal bool ResourcesOnly { get; init; }
+        internal string? DeliveryIssue { get; set; }
+        internal OdlSnapshot? SourceDesign { get; init; }
+        internal string? SourceTitle { get; init; }
+        internal string? SourcePath { get; init; }
         internal bool Quick { get; init; }
         internal string? PendingTemplate { get; set; }
         internal int Step { get; set; }
@@ -47,6 +54,7 @@ public partial class MainWindow
     {
         internal string? Guide, Paint, Regions, Protection, Model, Template;
         internal WorkshopAsset? Thumbnail;
+        internal WorkshopAsset? CheckedGuide;
         internal string? Title;
         internal string? Design;
         internal string? NativeVehicleId;
@@ -80,6 +88,10 @@ public partial class MainWindow
 
     private void SetWorkshopScreen(Control content, bool isHome = false)
     {
+        if (_workshopDraft?.Destination is {} picker) { picker.Content = content; return; }
+#if ODL_STUDIO_PRODUCT
+        _opening007?.Cancel();
+#endif
         PlaceDocumentTabs(HomeTabHost);
         _refreshLibreCorsaStudioOptions = null;
 #if ODL_STUDIO_3D
@@ -133,11 +145,20 @@ public partial class MainWindow
         if (!_workshopEditorOpened || _viewModel?.Document is not Document { Livery: null } document
             || !document.Layers.Any(layer => layer.Shapes.Count > 0))
         {
-            await OdlMessage("Appliquer à une voiture", "Ouvrez un design libre contenant au moins un objet.");
+            await OdlMessage("Associer à un véhicule", "Ouvrez un design libre contenant au moins un objet.");
             return;
         }
-        if ((OdlSession.CurrentPath == null || document.IsModified) && !await SaveDocumentAsync(false)) return;
-        BeginWorkshopCreation(true);
+        if(_odlIoBusy)return;
+        try
+        {
+            EndInlineTextEditing();
+            var draft=new WorkshopDraft(true){SourceDesign=OdlGraphMapper.Capture(document),
+                SourceTitle=document.Title,SourcePath=OdlSession.CurrentPath};
+            var page=NewWorkshopTab(skipHome:true);
+            page._workshopDraft=draft;
+            page.RenderWorkshopCreation();
+        }
+        catch(Exception error){await OdlMessage("Associer à un véhicule",error.Message);}
     }
 
     private void BeginWorkshopCreation(bool derive, LiveryGameProfile? game = null, string? template = null)
@@ -148,7 +169,6 @@ public partial class MainWindow
             NewWorkshopTab().BeginWorkshopCreation(false, game, template);
             return;
         }
-        if (game?.Id == "ac") AcGarage.Refresh();
         if (game is LibreCorsaProfile)
         {
             _workshopDraft = new(derive);
@@ -163,6 +183,19 @@ public partial class MainWindow
     private void RenderWorkshopCreation()
     {
         var draft = _workshopDraft!;
+        if (draft.Step >= 3 && draft.Vehicle != null && draft.Inputs.CheckedGuide is { } checkedGuide
+            && !checkedGuide.Matches())
+        {
+            var stale = draft.Inputs;
+            draft.Entries[draft.Vehicle.Key] = new WorkshopInputs
+            {
+                Title = stale.Title, Design = stale.Design, BaseColor = stale.BaseColor,
+                Thumbnail = stale.Thumbnail, Customer = stale.Customer, NativeVehicleId = stale.NativeVehicleId,
+                EvoCar = stale.EvoCar
+            };
+            draft.Step = 3;
+        }
+        if (draft.Destination != null && draft.Step > 3) draft.Step = 3;
         if (draft.Quick)
         {
             RenderQuickWorkshop(draft);
@@ -175,11 +208,11 @@ public partial class MainWindow
         }
         var shell = WorkshopPage();
         var header = new StackPanel { Spacing = 12 };
-        var title = WorkshopHeading(draft.Derive ? "Appliquer à une voiture" : "Créer pour une voiture", 38);
+        var title = WorkshopHeading(draft.ResourcesOnly ? "Ressources du véhicule" : draft.Destination != null ? "Destination de la livrée" : draft.Derive ? "Associer à un véhicule" : "Créer une livrée", 38);
         title.Focusable = true;
         title.IsTabStop = false;
         header.Children.Add(title);
-        header.Children.Add(WorkshopProgress(draft.Step, step =>
+        if (!draft.ResourcesOnly) header.Children.Add(WorkshopProgress(draft.Step, step =>
         {
             if (!draft.Busy) { draft.Step = step; RenderWorkshopCreation(); }
         }));
@@ -203,9 +236,10 @@ public partial class MainWindow
             carSelection.Text = draft.Vehicle == null ? "Voiture à choisir" : $"Voiture · {draft.Vehicle.Label}";
         }
         ShowSelection();
-        var next = WorkshopButton(draft.Step == 4 ? "Ouvrir l’atelier" : "Continuer", async () =>
+        var next = WorkshopButton(draft.ResourcesOnly ? "Enregistrer l’association" : draft.Destination != null ? "Continuer" : draft.Step == 4 ? "Ouvrir l’atelier" : "Continuer", async () =>
         {
             if (draft.Busy) return;
+            if (draft.Destination != null) { draft.Destination.Close(true); return; }
             if (draft.Step == 4)
             {
                 draft.Busy = true;
@@ -229,7 +263,38 @@ public partial class MainWindow
             draft.Step--;
             RenderWorkshopCreation();
         });
-        body.Children.Add(LiveryRow(back, next));
+        back.IsVisible = !draft.ResourcesOnly;
+        if (draft.ResourcesOnly && draft.Destination is { } resourceWindow)
+        {
+            var actions = new StackPanel { Spacing = 8, Children =
+            {
+                WorkshopHeading(draft.Vehicle!.Label, 25),
+                LiveryRow(next, WorkshopButton("Annuler", () => resourceWindow.Close(false)))
+            } };
+            var dock = new DockPanel { Margin = new Thickness(18) };
+            DockPanel.SetDock(actions, Dock.Top);
+            dock.Children.Add(actions);
+            dock.Children.Add(new ScrollViewer { Content = body });
+            resourceWindow.Content = dock;
+            return;
+        }
+        if (draft.Destination is {} picker)
+        {
+            if (draft.DeliveryIssue != null) body.Children.Insert(0, LiveryLabel(draft.DeliveryIssue));
+#if ODL_STUDIO_PRODUCT
+            if (_studio007?.Car.Personal is {} personal)
+                body.Children.Insert(0, WorkshopButton("Configurer les matériaux et les simulateurs…", async () =>
+                {
+                    if (draft.Busy) return;
+                    draft.Busy = true;
+                    try { await EditVehicle(PersonalModel.Read(personal.Owner??personal.Key),false,draft.Game!.Id); }
+                    catch (Exception ex) { error.Text=ex.Message; }
+                    finally { draft.Busy=false; }
+                }));
+#endif
+            body.Children.Add(LiveryRow(back, WorkshopButton("Annuler", () => picker.Close(false)), next));
+        }
+        else body.Children.Add(LiveryRow(back, next));
         var card = WorkshopPanel(body);
         var context = WorkshopPanel(selection, 20);
         context.VerticalAlignment = VerticalAlignment.Top;
@@ -325,7 +390,10 @@ public partial class MainWindow
     {
         var template = car.Template == null ? "Gabarit à rechercher" : $"Gabarit attendu · {car.Template}";
         if (car.InstalledId != null) template += $"\nIdentifiant LMU · {car.InstalledId}";
-        return car.Width == 0 ? template : $"{template}\nDimensions d'export · {car.Width} × {car.Height} px";
+        if (car.Width > 0) template += $"\nDimensions du gabarit · {car.Width} × {car.Height} px";
+        if (car.Game == "ams2" && Ams2Vehicle.Find(car.Id) is { } body)
+            template += $"\nTexture BODY exportée · {body.BodyWidth} × {body.BodyHeight} px";
+        return template;
     }
 
     private void BuildWorkshopResources(WorkshopDraft draft, StackPanel body, Button next, TextBlock error)
@@ -338,11 +406,14 @@ public partial class MainWindow
         var psdPreview = new StackPanel { Spacing = 8 };
         var discovered = Array.Empty<string>();
         var reizaTemplate = ReizaWorkshopTemplate.Supports(vehicle);
+#if ODL_STUDIO_PRODUCT
+        if(!draft.Derive)AddPersonalChoices(body,vehicle);
+#endif
         if (reizaTemplate)
             body.Children.Add(WorkshopButton("Utiliser le gabarit officiel Reiza", async () => await Run(() => UseReizaTemplate()), major: true));
-        body.Children.Add(WorkshopButton("Importer un template PSD ou XCF", async () => await Run(async () =>
+        body.Children.Add(WorkshopButton("Importer un gabarit PSD, XCF ou PNG", async () => await Run(async () =>
         {
-            if (await PickWorkshopFile("Template PSD, XCF ou guide PNG", WorkshopTemplateFiles) is not { } path) return;
+            if (await PickWorkshopFile("Gabarit PSD, XCF ou guide PNG", WorkshopTemplateFiles) is not { } path) return;
             if (LayeredArtwork.Supports(path)) await Preview(path);
             else
             {
@@ -388,6 +459,8 @@ public partial class MainWindow
             summary.Text = inputs.Guide == null ? status + " · Guide UV requis."
                 : $"{status} · {Path.GetFileName(inputs.Guide)}\n{inputs.Source}";
             if (inputs.Template != null) summary.Text += $"\nTemplate associé · {Path.GetFileName(inputs.Template)}";
+            if (game.Id == "acevo" && inputs.Guide == null)
+                summary.Text += "\nOuvrez les gabarits officiels Kunos et importez EXT_Skin.psd depuis le dossier du modèle exact.";
             if (game.Id == "acevo" && inputs.Guide != null)
                 summary.Text += inputs.Template != null && AceEvoGarage.MatchesTemplate(vehicle.Id, inputs.Template)
                     ? "\nGabarit Kunos reconnu pour ce modèle. Couleur issue de l’atelier, cartes matérielles facultatives à joindre à l’export."
@@ -397,7 +470,9 @@ public partial class MainWindow
         }
         void SetGuide(string? path, string source = "Import utilisateur")
         {
-            if (path != null && WorkshopCatalog.KnownTemplateConflict(vehicle, path) is { } conflict)
+            using var guard = path == null ? null : File.OpenRead(path);
+            if (path != null) LiveryTextures.ReadWorkshopGuide(path, vehicle);
+            if (path != null && _workshopCatalog.AssociationConflict(vehicle, path) is { } conflict)
                 throw new InvalidDataException(conflict);
             if (path != inputs.Guide)
             {
@@ -409,6 +484,7 @@ public partial class MainWindow
                 if (inputs.Template != null) inputs.Regions = inputs.Protection = null;
             }
             inputs.Guide = path;
+            inputs.CheckedGuide = path == null ? null : WorkshopAsset.Read(path, source);
             inputs.Source = source;
             Update();
         }
@@ -469,11 +545,11 @@ public partial class MainWindow
                         inputs.Regions = ready.Regions;
                         inputs.Protection = ready.Protection;
                         inputs.Template = path;
-                        inputs.Prepared = true;
+                        inputs.Prepared = vehicle.IsCorvette || WorkshopAsset.Read(path, "PSD").Sha256 == Ams2Vehicle.Find(vehicle.Id)?.OfficialPsdHash;
                         RenderWorkshopCreation();
                     }), major: true));
             }
-            if (files.Length == 0) results.Children.Add(LiveryLabel("Aucun gabarit exact dans les dossiers connus."));
+            if (files.Length == 0 && inputs.Guide == null) results.Children.Add(LiveryLabel("Aucun gabarit exact dans les dossiers connus."));
         }
 
         body.Children.Add(LiveryRow(
@@ -556,23 +632,27 @@ public partial class MainWindow
             if (draft.PendingTemplate is { } pending)
             {
                 draft.PendingTemplate = null;
-                if (WorkshopCatalog.KnownTemplateConflict(vehicle, pending) is { } conflict)
+                if (_workshopCatalog.AssociationConflict(vehicle, pending) is { } conflict)
                     throw new InvalidDataException(conflict);
-                await Preview(pending);
+                if(LayeredArtwork.Supports(pending))await Preview(pending);
+                else
+                {
+                    SetGuide(pending,"Bibliothèque UV personnelle");
+                    inputs.Template=null;
+                    RenderWorkshopCreation();
+                }
                 return;
             }
             if (!inputs.ReuseLoaded)
             {
                 inputs.ReuseLoaded = true;
-                var entry = await Task.Run(() =>
-                {
-                    var known = _workshopCatalog.Find(vehicle);
-                    return known != null && WorkshopCatalog.KnownTemplateConflict(vehicle, (known.Template ?? known.Guide).Path) == null
-                        && known.Guide.Matches() ? known : null;
-                });
+                summary.Text = "Vérification du guide UV…";
+                var entry = await Task.Run(() => _workshopCatalog.ResolveGuide(vehicle, installed));
+                if (_workshopDraft != draft || draft.Step != 3 || draft.Vehicle != vehicle) return;
                 if (entry != null && inputs.Guide == null)
                 {
                     inputs.Guide = entry.Guide.Path;
+                    inputs.CheckedGuide = entry.Guide;
                     inputs.Source = entry.Guide.Source;
                     inputs.Prepared = entry.Prepared || IsInstalledRallyBody(entry.Guide.Path, entry.Width, entry.Height);
                     inputs.Regions = await MatchingPath(entry.Regions);
@@ -586,7 +666,7 @@ public partial class MainWindow
                     inputs.NativeVehicleId ??= entry.PaintFolder;
                     inputs.PsdParts = entry.PsdParts?.Where(part => File.Exists(part.Path)).ToArray();
                     inputs.PsdLevels = entry.PsdLevels;
-                    if (_workshopDraft == draft && draft.Step == 3) RenderWorkshopCreation();
+                    if (_workshopDraft == draft && draft.Step == 3 && draft.Vehicle == vehicle) RenderWorkshopCreation();
                     return;
                 }
             }
@@ -602,6 +682,7 @@ public partial class MainWindow
                 StringComparison.OrdinalIgnoreCase);
         Task OpenPrepared()
         {
+            if (draft.Destination is {} picker) { picker.Close(true); return Task.CompletedTask; }
             if (draft.Quick || vehicle.Game != "ac") return CreateWorkshopDocument(draft, body, error);
             draft.Step = 4;
             RenderWorkshopCreation();
@@ -711,7 +792,7 @@ public partial class MainWindow
         if (Studio3dEnabled && inputs.Model != null) recap.Children.Add(WorkshopSecondary($"Modèle OBJ · {Path.GetFileName(inputs.Model)}"));
         body.Children.Add(WorkshopPanel(recap, 14));
         var title = LiveryField(body, "Nom du projet", inputs.Title ?? (draft.Derive
-            ? ((Document)_viewModel!.Document).Title + " · " + draft.Vehicle!.Label : draft.Vehicle!.Label));
+            ? (draft.SourceTitle??((Document)_viewModel!.Document).Title) + " · " + draft.Vehicle!.Label : draft.Vehicle!.Label));
         void TitleChanged() { inputs.Title = title.Text; next.IsEnabled = !string.IsNullOrWhiteSpace(title.Text); }
         title.TextChanged += (_, _) => TitleChanged();
         TitleChanged();
@@ -726,6 +807,12 @@ public partial class MainWindow
                 if (await PickOdlPathAsync(false, null) is not { } path) return;
                 inputs.Design = path;
                 design.Text = Path.GetFileName(path);
+            }), WorkshopButton("Partir d’un DDS…", async () =>
+            {
+                if (await PickWorkshopFile("Texture DDS du véhicule sélectionné", DdsFiles) is not { } path) return;
+                inputs.Design=path;
+                inputs.Paint=null;
+                RenderWorkshopCreation();
             }), WorkshopButton("Partir d’une base unie", () =>
             {
                 inputs.Design = null;
@@ -789,7 +876,7 @@ public partial class MainWindow
             body.IsEnabled = false;
             error.Text = "Préparation des ressources du véhicule…";
             var templateSource = options.Template ?? options.Guide!;
-            if (WorkshopCatalog.KnownTemplateConflict(vehicle, templateSource) is { } conflict)
+            if (_workshopCatalog.AssociationConflict(vehicle, templateSource) is { } conflict)
                 throw new InvalidDataException(conflict);
             var studio = Studio3dEnabled;
             var resources = await Task.Run(() =>
@@ -802,17 +889,18 @@ public partial class MainWindow
                 return ReadWorkshopResources(vehicle, options, studio);
             });
             if (_workshopDraft != draft || draft.Step != step) return;
-            var designPath = draft.Derive ? OdlSession.CurrentPath : options.Design;
+            var designPath = draft.Derive ? draft.SourcePath : options.Design;
             Document? design = null;
             if (options.Design != null)
             {
-                design = (await OdlSession.PrepareOpenAsync(options.Design)).Project.Document;
+                design = DdsPath(options.Design) ? await Task.Run(()=>ReadDdsDocument(options.Design))
+                    : (await OdlSession.PrepareOpenAsync(options.Design)).Project.Document;
                 if (design.Livery != null)
                     throw new InvalidDataException("Choisissez un design libre. Une livrée de véhicule utilise son propre atlas UV.");
             }
             if (!await ConfirmDiscardChangesAsync()) { error.Text = ""; return; }
             if (_workshopDraft != draft || draft.Step != step) return;
-            if (draft.Derive) design = OdlGraphMapper.Restore(OdlGraphMapper.Capture(current));
+            if (draft.Derive) design = OdlGraphMapper.Restore(draft.SourceDesign??OdlGraphMapper.Capture(current));
             var derived = design ?? new Document();
             var designArtwork = derived.LayeredSource;
             var (guide, paint, regions, protection, mesh, entry) = resources;
@@ -827,6 +915,8 @@ public partial class MainWindow
                     [$"Guide UV et références techniques issus de {Path.GetFileName(layeredTemplate)}."]);
             }
             derived.Title = string.IsNullOrWhiteSpace(options.Title) ? vehicle.Label : options.Title.Trim();
+            var checkPlacement=design!=null && (Math.Abs(derived.PageBounds.Width-guide.WidthMm)>.000001 ||
+                Math.Abs(derived.PageBounds.Height-guide.HeightMm)>.000001);
             PlaceWorkshopDesign(derived, guide, design != null, designArtwork);
             if (design == null && vehicle.IsPorscheRsr && options.PsdParts?.Length > 0)
             {
@@ -877,6 +967,7 @@ public partial class MainWindow
                 OfficialTemplateHash: vehicle.Game == "ams2" && entry.Template?.Sha256 is { } templateHash
                     && Ams2Vehicle.Find(vehicle.Id)?.OfficialPsdHash == templateHash ? templateHash : null);
             derived.Livery.Validate();
+            if (!draft.Derive) ShapeEditPolicy.LockInitialArtwork(derived);
             if (design == null && paint == null)
             {
                 var project = derived.Livery;
@@ -893,6 +984,7 @@ public partial class MainWindow
             if (_workshopDraft != draft || draft.Step != step) return;
             OdlSession.Reset();
             current.AdoptOdl(derived, null);
+            _fleetPending=draft.FleetRow is {} row?(row,current.OdlId):null;
             _liveryMesh = mesh;
             _liveryMeshDocument = current.OdlId;
             current.History.InvalidateSavePoint();
@@ -901,8 +993,15 @@ public partial class MainWindow
             _workshopDesignSourcePath = designPath;
             CanvasViewport.CancelPendingImportedFit();
             RefreshDocumentBackground();
+            if(checkPlacement && _workshopFooterContext!=null)
+                _workshopFooterContext.Text="Le gabarit a changé. Vérifiez le placement des motifs.";
         }
-        catch (Exception failure) { error.Text = failure.Message; }
+        catch (Exception failure)
+        {
+            if (_workshopDraft == draft && draft.Vehicle == vehicle && options.CheckedGuide?.Matches() == false)
+                RenderWorkshopCreation();
+            else error.Text = failure.Message;
+        }
         finally { body.IsEnabled = true; }
     }
 
@@ -918,8 +1017,10 @@ public partial class MainWindow
             .Where(shape => shape.IsVisible).Select(shape => shape.GetWorldBounds()).ToArray();
         var bounds = visible.Length == 0 ? oldPage : new ShapeBounds(visible.Min(b => b.MinX), visible.Min(b => b.MinY),
             visible.Max(b => b.MaxX), visible.Max(b => b.MaxY));
-        var scale = .80 * Math.Min(page.Width / Math.Max(1, bounds.Width), page.Height / Math.Max(1, bounds.Height));
-        var usesSameGrid = designArtwork is { } artwork && artwork.Width == guide.Width && artwork.Height == guide.Height
+        var fullTexture=visible.Length==1 && document.Layers.SelectMany(l=>l.Shapes).OfType<ImageShape>()
+            .Any(i=>i.IsVisible && i.SourceFormat==DocumentFormat.Dds && i.GetWorldBounds()==oldPage);
+        var scale = (fullTexture?1:.80) * Math.Min(page.Width / Math.Max(1, bounds.Width), page.Height / Math.Max(1, bounds.Height));
+        var usesSameGrid = (designArtwork==null || designArtwork.Width == guide.Width && designArtwork.Height == guide.Height)
             && Math.Abs(page.Width - oldPage.Width) < 1e-6 && Math.Abs(page.Height - oldPage.Height) < 1e-6;
         var transform = usesSameGrid
             ? DocumentAffine.Translation(page.MinX - oldPage.MinX, page.MinY - oldPage.MinY)
@@ -927,22 +1028,24 @@ public partial class MainWindow
                 * DocumentAffine.Translation(-bounds.CenterX, -bounds.CenterY);
         foreach (var shape in document.Layers.SelectMany(layer => layer.Shapes))
             shape.DocumentTransform = transform * shape.DocumentTransform;
-        document.Guides.Clear();
+        foreach (var axis in document.Guides)
+        {
+            var point = transform.Apply(axis.Line.Origin);
+            axis.PositionMm = axis.Coordinate(point.X, point.Y);
+        }
     }
 
     private static (ImagePixels Guide, ImagePixels? Paint, ImagePixels? Regions, ImagePixels? Protection,
         LiveryObjMesh? Mesh, WorkshopResources Entry) ReadWorkshopResources(WorkshopVehicle vehicle, WorkshopInputs options, bool studio)
     {
         if (options.Guide == null) throw new InvalidDataException("Un guide UV est requis.");
+        using var guard = File.OpenRead(options.Guide);
         var asset = WorkshopAsset.Read(options.Guide, options.Source);
+        if (options.CheckedGuide is { } verified && verified.Sha256 != asset.Sha256)
+            throw new InvalidDataException("Le guide UV a changé. Vérifiez à nouveau les ressources.");
         var compact = options.Template is { } template && LayeredArtwork.Supports(template);
         ImagePixels Texture(ImagePixels pixels) => compact ? pixels.Compact() : pixels;
-        var guide = Texture(LiveryTextures.ReadWorkshopGuide(asset.Path, vehicle.Game == "ams2"));
-        if (vehicle.Game == "ams2" && Ams2Vehicle.Find(vehicle.Id) is { } car
-            && (long)guide.Width * car.AtlasSize.Height != (long)guide.Height * car.AtlasSize.Width)
-            throw new InvalidDataException($"Utilisez l’atlas BODY de la {vehicle.Label} ({car.AtlasSize.Width} × {car.AtlasSize.Height} px).");
-        if (vehicle.Width > 0 && vehicle.Game != "ams2" && (guide.Width != vehicle.Width || guide.Height != vehicle.Height))
-            throw new InvalidDataException($"Le guide exact doit mesurer {vehicle.Width} × {vehicle.Height} px.");
+        var guide = Texture(LiveryTextures.ReadWorkshopGuide(asset.Path, vehicle));
         var matchingModelGuide = options.ModelGuide == null || options.ModelGuide == guide.ContentKey;
 
         WorkshopAsset? Record(string? path)

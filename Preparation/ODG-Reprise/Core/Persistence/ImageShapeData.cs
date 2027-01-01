@@ -12,7 +12,10 @@ public sealed class ImageShapeData
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
     public LinkedImageSource? Link { get; set; }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public int CrewFlag { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
     public ImageSampling Sampling { get; set; }
+    internal OdlAttachment? DdsOriginal { get; set; }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
     public string? SourceName { get; set; }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
@@ -60,7 +63,7 @@ internal static class ImageShapeMapper
         geometry.Points=shape.Points.Select(p=>new PointData{X=p.X,Y=p.Y}).ToList();
         geometry.InitialSizeReference=new(){Width=shape.InitialWidth,Height=shape.InitialHeight};
         if(shape.Link is not null) return new(){Geometry=geometry,Link=ImageLinkResolver.ForSave(shape,destination),Rgba=null,
-            Clip=shape.BaseClip?.ToData(),Crop=shape.Crop,Adjustments=shape.Adjustments,Sampling=shape.Sampling,SourceName=shape.SourceName,SourceFormat=shape.SourceFormat,ArtworkBlend=shape.ArtworkBlend,ArtworkMaskBaked=shape.ArtworkMaskBaked};
+            Clip=shape.BaseClip?.ToData(),Crop=shape.Crop,Adjustments=shape.Adjustments,CrewFlag=shape.CrewFlag,Sampling=shape.Sampling,DdsOriginal=shape.DdsOriginal,SourceName=shape.SourceName,SourceFormat=shape.SourceFormat,ArtworkBlend=shape.ArtworkBlend,ArtworkMaskBaked=shape.ArtworkMaskBaked};
         var p=shape.Pixels;
         if(sources!=null)
         {
@@ -68,12 +71,12 @@ internal static class ImageShapeMapper
             if (sources.TryAdd(key,p)) assets?.Add(key,RasterAssetData.Write(p));
             else if(!ReferenceEquals(sources[key],p) && !sources[key].ContentEquals(p))throw new InvalidDataException("Raster resource collision.");
             return new(){Geometry=geometry,RasterAssetId=key,Rgba=null,Clip=shape.BaseClip?.ToData(),Crop=shape.Crop,
-                Sampling=shape.Sampling,SourceName=shape.SourceName,SourceFormat=shape.SourceFormat,ArtworkBlend=shape.ArtworkBlend,ArtworkMaskBaked=shape.ArtworkMaskBaked,Adjustments=shape.Adjustments==ImageAdjustments.Neutral?null:shape.Adjustments};
+                CrewFlag=shape.CrewFlag,Sampling=shape.Sampling,DdsOriginal=shape.DdsOriginal,SourceName=shape.SourceName,SourceFormat=shape.SourceFormat,ArtworkBlend=shape.ArtworkBlend,ArtworkMaskBaked=shape.ArtworkMaskBaked,Adjustments=shape.Adjustments==ImageAdjustments.Neutral?null:shape.Adjustments};
         }
         if(shape.Clip!=null)throw new InvalidDataException("A clipped image requires shared raster persistence.");
         return new(){Geometry=geometry,PixelWidth=p.Width,PixelHeight=p.Height,Rgba=p.CopyRgba(),DpiX=p.DpiX,DpiY=p.DpiY,
             DpiOriginX=p.DpiOriginX,DpiOriginY=p.DpiOriginY,SourceOrientation=p.SourceOrientation,OrientationApplied=true,
-            Sampling=shape.Sampling,SourceName=shape.SourceName,SourceFormat=shape.SourceFormat,ArtworkBlend=shape.ArtworkBlend,ArtworkMaskBaked=shape.ArtworkMaskBaked,Adjustments=shape.Adjustments==ImageAdjustments.Neutral?null:shape.Adjustments};
+            CrewFlag=shape.CrewFlag,Sampling=shape.Sampling,DdsOriginal=shape.DdsOriginal,SourceName=shape.SourceName,SourceFormat=shape.SourceFormat,ArtworkBlend=shape.ArtworkBlend,ArtworkMaskBaked=shape.ArtworkMaskBaked,Adjustments=shape.Adjustments==ImageAdjustments.Neutral?null:shape.Adjustments};
     }
     internal static ImageShape Read(ImageShapeData data, IReadOnlyDictionary<string,ImagePixels>? assets=null,
         Dictionary<string,ImagePixels>? inlineSources=null)
@@ -119,12 +122,14 @@ internal static class ImageShapeMapper
             }
             var shape=data.Link is { } reference ? ImageShape.Missing(reference,g.Id,g.Name) : new ImageShape(pixels!,new(0,0),g.Id,g.Name);
             shape.IsVisible=g.IsVisible;shape.IsLocked=g.IsLocked;
-            if(data.SourceFormat is {} format&&!RasterImporter.Supports(format))throw new ArgumentException("Format source raster invalide.");
+            if(data.SourceFormat is {} format&&!RasterImporter.Supports(format))throw new ArgumentException("Format de l’image source invalide.");
+            shape.DdsOriginal=data.DdsOriginal;
             shape.SetSourceMetadata(data.SourceName,data.SourceFormat);
             if (data.ArtworkBlend is { Length: > 16 }) throw new ArgumentException("Identifiant de fusion invalide.");
             shape.ArtworkBlend = data.ArtworkBlend;
             shape.ArtworkMaskBaked = data.ArtworkMaskBaked;
             if(data.Link is null)shape.SetEmbedded(pixels!,data.SourceName);
+            shape.CrewFlag=data.CrewFlag;
             shape.SetSampling(data.Sampling);
             shape.RestoreTransformState(new(g.RotationDegrees,g.RotationPivotMode==RotationPivotMode.Custom?new Point(g.RotationPivotX!.Value,g.RotationPivotY!.Value):null,
                 g.Reflection??default,g.InitialSizeReference?.Width??shape.InitialWidth,g.InitialSizeReference?.Height??shape.InitialHeight));

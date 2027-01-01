@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Prepare the exact ODL NuGet feed from authorized GitHub sources."""
+"""Prepare the local VectorCore feed. Avalonia.Skia comes from NuGet.org."""
 
 import hashlib
 import os
@@ -14,10 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FEED = ROOT / "artifacts/odl-bascule-008/restore/exact"
-AVALONIA_REPO = "https://github.com/LeSireDeGrave/OpenDarkGrave.git"
-AVALONIA_REV = "504ed7f6e105127893a169fa622443b8f037b320"
-AVALONIA_NAME = "Avalonia.Skia.12.1.1.1-odg.3.nupkg"
-AVALONIA_HASH = "da5cd287929ada0b601291dbbaa1a3194fd40205fca507aa542e90dc18c66dc6"
+AVALONIA_NAME = "Avalonia.Skia.12.2.2.1-odg.1.nupkg"
 VECTOR_REPO = "https://github.com/LeSireDeGrave/OpenDark.VectorCore.git"
 VECTOR_REV = "3fdee9000967a8fcc1b7f5db0d382c0309d079a4"
 VECTOR_NAME = "OpenDark.VectorCore.0.1.0-advancedcompact001.1.nupkg"
@@ -30,16 +27,20 @@ def verify(data, expected, name):
         raise ValueError(f"{name}: SHA-256 {digest}, expected {expected}")
 
 
-def avalonia_package(work):
-    repo = work / "odg"
-    subprocess.run(["git", "init", "--bare", "--quiet", str(repo)], check=True)
-    subprocess.run(["git", "remote", "add", "origin", AVALONIA_REPO], cwd=repo, check=True)
-    subprocess.run(["git", "config", "remote.origin.promisor", "true"], cwd=repo, check=True)
-    subprocess.run(["git", "config", "remote.origin.partialclonefilter", "blob:none"], cwd=repo, check=True)
-    subprocess.run(["git", "fetch", "--quiet", "--no-tags", "--depth", "1",
-                    "--filter=blob:none", "origin", AVALONIA_REV], cwd=repo, check=True)
-    path = f"ThirdParty/AvaloniaSkiaPatch/feed/{AVALONIA_NAME}"
-    return subprocess.check_output(["git", "show", f"{AVALONIA_REV}:{path}"], cwd=repo)
+def rebuild_skia(work):
+    source = Path(os.environ["ODL_AVALONIA_SOURCE"]).resolve()
+    recipe = ROOT / "Scripts/AvaloniaSkia"
+    project = work / "Avalonia.Skia.ODG.csproj"
+    for dst, src in ((project, project.name + ".in"),
+                     (work / "PROVENANCE.md", "PROVENANCE.md"),
+                     (work / "font-stream-lifetime.patch", "font-stream-lifetime.patch")):
+        dst.write_bytes((recipe / src).read_bytes())
+    subprocess.run(["dotnet", "pack", project.name, "-c", "Release", "-o", "feed",
+                    f"-p:AvaloniaSkiaSourceRoot={source}", "-p:NuGetAudit=false",
+                    "-p:EnableSourceLink=false", "-p:EnableSourceControlManagerQueries=false",
+                    "-p:ImportDirectoryBuildProps=false", "-p:ImportDirectoryBuildTargets=false"],
+                   cwd=work, check=True)
+    return work / "feed" / AVALONIA_NAME
 
 
 def vector_package(work):
@@ -60,11 +61,16 @@ def vector_package(work):
     subprocess.run([sys.executable, str(repo / "packaging/build_advancedcompact001.py"),
                     "--revision", VECTOR_REV, "--output", str(output)], cwd=repo, env=env, check=True)
     package = output / "feed" / VECTOR_NAME
+    return normalized_package(package, (2026, 11, 18, 22, 12, 16))
+
+
+def normalized_package(package, timestamp):
     data = bytearray(package.read_bytes())
     # NuGet writes the wall-clock time into these unsigned ZIP headers.
     # Restore the timestamp of the package pinned by packages.lock.json.
-    time = (22 << 11) | (12 << 5) | (16 // 2)
-    date = ((2026 - 1980) << 9) | (11 << 5) | 18
+    year, month, day, hour, minute, second = timestamp
+    time = (hour << 11) | (minute << 5) | (second // 2)
+    date = ((year - 1980) << 9) | (month << 5) | day
     with zipfile.ZipFile(package) as archive:
         if ".signature.p7s" in archive.namelist():
             raise ValueError("Signed package cannot be normalized.")
@@ -80,24 +86,27 @@ def vector_package(work):
 
 
 def main():
+    if not sys.argv[1:] and (FEED / VECTOR_NAME).is_file():
+        verify((FEED / VECTOR_NAME).read_bytes(), VECTOR_HASH, VECTOR_NAME)
+        print(f"{VECTOR_NAME} verified: {VECTOR_HASH}", flush=True)
+        return
     if subprocess.check_output(["dotnet", "--version"], text=True).strip() != "10.0.400":
-        raise SystemExit("Install and select .NET SDK 10.0.400 for the qualified packages.")
+        raise SystemExit("Install and select .NET SDK 10.0.400 to reconstruct the historical packages.")
+    if sys.argv[1:] == ["--rebuild-skia"]:
+        # Historical recipe only, outside the active feed.
+        output = ROOT / "artifacts/skia-rebuild"
+        output.mkdir(parents=True, exist_ok=True)
+        archive = rebuild_skia(output)
+        print(archive, hashlib.sha256(archive.read_bytes()).hexdigest())
+        return
     FEED.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="odl-nuget-") as directory:
         work = Path(directory)
-        for name, digest, get_package in (
-            (AVALONIA_NAME, AVALONIA_HASH, avalonia_package),
-            (VECTOR_NAME, VECTOR_HASH, vector_package),
-        ):
-            target = FEED / name
-            if target.is_file():
-                verify(target.read_bytes(), digest, name)
-            else:
-                data = get_package(work)
-                verify(data, digest, name)
-                with target.open("xb") as file:
-                    file.write(data)
-            print(f"{name} verified: {digest}", flush=True)
+        data = vector_package(work)
+        verify(data, VECTOR_HASH, VECTOR_NAME)
+        with (FEED / VECTOR_NAME).open("xb") as file:
+            file.write(data)
+        print(f"{VECTOR_NAME} verified: {VECTOR_HASH}", flush=True)
 
 
 if __name__ == "__main__":

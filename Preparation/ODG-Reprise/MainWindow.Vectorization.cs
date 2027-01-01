@@ -243,7 +243,7 @@ public partial class MainWindow
             if(workspace.ExperimentalVectorCore)_vectorPalette.Status.Text=
                 $"VectorCore VC-005B / {workspace.CoreProfile} — {computed.Result.Regions} objets, {computed.Result.Contours} contours, {computed.Result.Nodes} nœuds.\n"
                 +(VectorCoreExperimentalProfiles.IsMini(workspace.CoreProfile)?"QP5B · sRGB · alpha 128 sans fond · palette mini · "+(workspace.CoreProfile==VectorCoreExperimentalProfiles.MiniAdvanced?"Bézier 0,9 grille":"Exact 0 grille") : "Couleurs exactes, sans lissage")
-                +" ; certificat limité au graphe raster, projection et édition non certifiées.";
+                +" ; certificat limité au graphe de pixels, projection et édition non certifiées.";
             if(workspace.CoreProfile==VectorCoreExperimentalProfiles.MiniAdvanced&&workspace.LastCoreCall?.Output is {} advanced)
                 _vectorPalette.Status.Text=string.Format(VectorText("AdvancedStats"),computed.Result.Regions,computed.Result.Contours,computed.Result.Nodes,
                     advanced.CoreFitting.Segments.Length,advanced.CoreFitting.Segments.Count(s=>s.Kind==OpenDark.VectorCore.Fitting.FittedKind.Cubic))+

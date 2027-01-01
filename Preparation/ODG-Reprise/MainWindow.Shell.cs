@@ -46,28 +46,47 @@ public partial class MainWindow
         return WorkspaceLayout.Startup(screen == null ? 1920 : screen.WorkingArea.Width / screen.Scaling);
     }
 
+    private void InheritWorkspace(MainWindow previous)
+    {
+        var saved = (previous._freeWorkshopLayout ?? previous.DockShell.Layout).Normalize();
+        var hidden = previous._freeWorkshopLayout == null
+            ? previous.DockShell.HiddenSides.ToArray() : previous._freeWorkshopHiddenSides.ToArray();
+        previous._layoutSaveTimer.Stop();
+        if (_freeWorkshopLayout == null)
+        {
+            DockShell.Restore(saved);
+            DockShell.SetHiddenSides(hidden);
+            (Application.Current as App)?.SetHiddenDockSides(hidden);
+            return;
+        }
+        _freeWorkshopLayout = saved;
+        _freeWorkshopHiddenSides = hidden;
+        DockShell.Restore(CreateStudioLayout(saved.Normalize()));
+        ArrangeStudioInspectors();
+#if ODL_STUDIO_PRODUCT
+        ArrangeStudio007();
+#endif
+    }
+
     private void ResetStartupLayout()
     {
         var startup = CreateStartupLayout();
         startup.Navigation3d = DockShell.Layout.Navigation3d;
+        _workspaceLayoutStore?.Save(startup);
         if (_freeWorkshopLayout != null)
         {
-            CopyInspectorPreferences(startup, _freeWorkshopLayout);
+            _freeWorkshopHiddenSides=[];
+            (Application.Current as App)?.SetHiddenDockSides(_freeWorkshopHiddenSides);
+            _freeWorkshopLayout=startup.Normalize();
             DockShell.Restore(CreateStudioLayout(startup));
             ArrangeStudioInspectors();
+#if ODL_STUDIO_PRODUCT
+            ArrangeStudio007();
+#endif
             return;
         }
         DockShell.Restore(startup);
         DockShell.ShowPanel("properties");
-    }
-
-    private static void CopyInspectorPreferences(WorkspaceLayout source, WorkspaceLayout target)
-    {
-        target.StudioContext = source.StudioContext;
-        target.StudioLayersVisible = source.StudioLayersVisible;
-        target.StudioPropertiesVisible = source.StudioPropertiesVisible;
-        target.StudioInspectorStackShare = source.StudioInspectorStackShare;
-        target.StudioInspectorStackWidth = source.StudioInspectorStackWidth;
     }
 
     private void InitializeShell()
@@ -79,6 +98,10 @@ public partial class MainWindow
         document.SetContent(CreateWorkshopWorkspace());OuterToolbarHost.SetContent(DockShell);
         _colorsPanel=new ColorsPanelControl(_shapeProperties!,()=>_viewModel!.Document)
         {
+            Selection=()=>_selectionService.GetSelectedShapes().ToArray(),
+            SelectUsers=shapes=>{_selectionService.ReplaceSelection(shapes);_shapeProperties!.Refresh();RedrawShapes();},
+            LibraryImage=async ()=>LibraryPanel.Selected is {} entry
+                ? (await PersonalLibrary.LoadAsync(entry.Id)).SelectMany(GroupHierarchy.Leaves).OfType<ImageShape>().FirstOrDefault()?.AvailablePixels:null,
             SelectedPaletteImage = () => _selectionService.GetSelectedShapes() is [ImageShape image] ? image.AvailablePixels : null
         };
         _stainedGlassPanel=new StainedGlassPanelControl();
@@ -89,11 +112,84 @@ public partial class MainWindow
         _colorsPanel.GradientToolRequested+=()=>StartColorTool(ColorTool.Gradient);
         _recentSaveTimer.Tick+=(_,_)=>FlushRecentColor();
         _workspaceLayoutStore=new WorkspaceLayoutStore(Path.Combine(CandidatePaths.DataDirectory,"OpenDarkLivery.Candidate","workspace-layout.json"));
-        var startupLayout = CreateStartupLayout();
-        var savedLayout = _workspaceLayoutStore.Load();
-        CopyInspectorPreferences(savedLayout, startupLayout);
+        var startupLayout = _workshops.Active is { } active
+            ? (active._freeWorkshopLayout ?? active.DockShell.Layout).Normalize()
+            : _workspaceLayoutStore.Load(CreateStartupLayout());
         ObjectBrowserView.CreateRasterLayerRequested = () => { if (!IsFinalArtworkPreview) AddRasterLayer(); };
+        ObjectBrowserView.AddAdjustment = AddAdjustmentLayer;
+        ObjectBrowserView.Batch = BatchLayers;
+        ObjectBrowserView.Snapshots = ShowSnapshots;
+        ObjectBrowserView.ObjectTools = EditObjectTools;
+        if(ShapePropertiesView.FindControl<ContentControl>("EffectsActionHost") is {} properties)
+        {
+            var effects=WorkshopButton("Effets et réglages…",()=>EditObjectTools(_selectionService.GetSelectedShapes().ToArray(),"edit"));
+            effects.Classes.Set("accent",true);
+            effects.HorizontalAlignment=Avalonia.Layout.HorizontalAlignment.Stretch;
+            effects.HorizontalContentAlignment=Avalonia.Layout.HorizontalAlignment.Center;
+            effects.Content=LiveryRow(new OpenDarkIcon{Key="settings",Width=16,Height=16},new TextBlock{Text="Effets et réglages"});
+            properties.Content=effects;
+            void ShowEffects()
+            {
+                var shapes=_selectionService.GetSelectedShapes().ToArray();
+                effects.IsEnabled=_viewModel?.Document is Document {Livery:not null} doc &&
+                    !IsFinalArtworkPreview && shapes.Length>0 && ShapeEditPolicy.CanEdit(doc,shapes,ShapeEditingLocks.None);
+            }
+            _selectionService.SelectionChanged+=_=>ShowEffects();
+            ShowEffects();
+        }
         ObjectBrowserView.CreateBasePaintRequested = CreateStudioBasePaint;
+        ObjectBrowserView.EditSolidColorRequested = layer =>
+        {
+            if (_viewModel?.Document is Document owner && layer is Layer { Fill: {} fill, IsLocked: false } target)
+            {
+                EditLayerFill(owner, target, fill);
+                return true;
+            }
+            if (_viewModel?.Document is not Document doc || layer.IsLocked ||
+                layer.Shapes.Where(shape=>shape.IsVisible).ToArray() is not [RectangleShape rectangle] ||
+                !ShapeEditPolicy.CanEdit(doc,rectangle,ShapeEditingLocks.None) || rectangle.VisualStyle.FillKind!=FillKind.Solid || rectangle.GetWorldBounds()!=doc.PageBounds)
+                return false;
+            EditSolidLayerColor(doc,rectangle);
+            return true;
+        };
+        ObjectBrowserView.CreateFillLayerRequested = gradient =>
+        {
+            if (IsFinalArtworkPreview || _viewModel?.Document is not Document document || _objectBrowser == null) return;
+            var bottom = 0;
+            if (document.Livery?.Paint is {} paint)
+            {
+                var baseLayer = document.Layers.FirstOrDefault(item => item.Id == paint.Layer);
+                if (baseLayer != null) bottom = document.Layers.IndexOf(baseLayer) + 1;
+            }
+#if ODL_STUDIO_PRODUCT
+            if (_studio007 is {} studio && studio.Doc == document)
+            {
+                var image = studio.Car.Original(document);
+                var original = image == null ? null : document.Layers.FirstOrDefault(item => item.Shapes.Contains(image));
+                if (original != null) bottom = Math.Max(bottom, document.Layers.IndexOf(original) + 1);
+            }
+#endif
+            var fill = gradient
+                ? new LayerFill(ArtworkKind.Linear, [new(0, "#FFFFFFFF"), new(1, "#FF000000")])
+                : LayerFill.Solid("#FFFFFFFF");
+            using (document.DeferStateChanges())
+                _objectBrowser.CreateLayerAt(bottom, fill, gradient ? "Dégradé" : "Couleur unie");
+            RedrawShapes();
+        };
+        ObjectBrowserView.CreateImageLayerRequested = async () =>
+        {
+            if (IsFinalArtworkPreview || _objectBrowser == null || _viewModel?.Document is not Document document) return;
+            var file = await ChooseDocumentFileAsync(FileBrowserPurpose.Import);
+            if (file == null || !ReferenceEquals(document, _viewModel?.Document)) return;
+            _objectBrowser.CreateLayer();
+            await ImportFilesAsync([file]);
+        };
+        ObjectBrowserView.CreateTextLayerRequested = () =>
+        {
+            if (IsFinalArtworkPreview || _objectBrowser == null) return;
+            _objectBrowser.CreateLayer();
+            CreateShape(ShapeType.Text);
+        };
         ObjectBrowserView.EditRasterMask = (layer, remove) =>
         {
             if (!IsFinalArtworkPreview && _viewModel?.Document is Document current) ApplyRasterLayerMask(current, layer, remove);
@@ -108,11 +204,10 @@ public partial class MainWindow
         {
             ("objects","Calques",ObjectBrowserView),("properties","Propriétés",ShapePropertiesView),("vitrail","Vitrail",_stainedGlassPanel),
             ("shapes","Formes",Scroll(CreationToolPalette)),("creations",WindowUx.Text("Creations.Title"),new CreationsPanelControl(_creationCatalog)),
-            ("library","Bibliothèque",LibraryPanel),("agent","Agent IA",AgentDockHost),("colors","Couleurs",_colorsPanel),
-            ("workshop-resources","Ressources de la livrée",CreateWorkshopResourcesPanel())
+            ("library","Bibliothèque",LibraryPanel),("agent","Agent IA",AgentDockHost),("colors","Couleurs et palettes",_colorsPanel),
+            ("workshop-resources","Ressources de la livrée",CreateWorkshopResourcesPanel()),
+            ("finishes","Matériaux et finitions",FinishPanel())
         },startupLayout);
-        // A former session must not hide Properties, including at compact widths.
-        DockShell.ShowPanel("properties");
         _stainedGlassPanel.SuggestionsExpanded=DockShell.Layout.StainedGlassSuggestionsExpanded;
         _stainedGlassPanel.SuggestionsExpandedChanged+=expanded=>{DockShell.Layout.StainedGlassSuggestionsExpanded=expanded;_layoutSaveTimer.Stop();_layoutSaveTimer.Start();};
         ShapePropertiesView.OpenStainedGlassRequested+=OpenStainedGlassPanel;
@@ -125,9 +220,10 @@ public partial class MainWindow
                 _freeWorkshopLayout.StudioContext = DockShell.Layout.Toolbars.Single(toolbar => toolbar.Id == "context");
             _layoutSaveTimer.Stop();_layoutSaveTimer.Start();UpdateToolbarMenu();UpdateShellContext();
         };
-        _layoutSaveTimer.Tick+=(_,_)=> { _layoutSaveTimer.Stop();_workspaceLayoutStore.Save(_freeWorkshopLayout ?? DockShell.Layout); };
+        _layoutSaveTimer.Tick+=(_,_)=> { _layoutSaveTimer.Stop();if (_workshops.Active==this) _workspaceLayoutStore.Save(_freeWorkshopLayout ?? DockShell.Layout); };
         DockShell.LayoutChanged+=()=> { _stainedGlassPanel.SuggestionsExpanded=DockShell.Layout.StainedGlassSuggestionsExpanded;_layoutSaveTimer.Stop();_layoutSaveTimer.Start();UpdatePanelMenu();_toolbarDock.Refresh();UpdateToolbarMenu();UpdateShellContext(); };
-        Closed+=(_,_)=> { _layoutSaveTimer.Stop();_workspaceLayoutStore.Save(_freeWorkshopLayout ?? DockShell.Layout);FlushRecentColor();_colorsPanel.Dispose();if(_boundShellProperties!=null){_boundShellProperties.PropertyChanged-=OnShellPropertiesChanged;_boundShellProperties.ColorApplied-=OnShellColorApplied;} };
+        Closing+=(_,_)=> { if (_workshops.Active==this) _workspaceLayoutStore.Save(_freeWorkshopLayout ?? DockShell.Layout); };
+        Closed+=(_,_)=> { _layoutSaveTimer.Stop();FlushRecentColor();_colorsPanel.Dispose();if(_boundShellProperties!=null){_boundShellProperties.PropertyChanged-=OnShellPropertiesChanged;_boundShellProperties.ColorApplied-=OnShellColorApplied;} };
         TextContextEditors.DataContext=_shapeProperties;
         ShellAction Add(string id,string label,string icon,string group,Action run,Func<bool>? enabled=null,Func<bool>? selected=null,List<ShellAction>? list=null)
         {
@@ -142,7 +238,8 @@ public partial class MainWindow
         }
         var measure=Add("tool.measure","Mesure — distance, ΔX, ΔY et angle","measure","measure",ToggleMeasurement,()=>_measurement.IsActive || CanMeasure(),()=>_measurement.IsActive);
         MeasurementMenu.Command=measure.Command; CanvasViewport.PaintOverlayRequested+=DrawMeasurement;
-        Add("color.eyedropper","Pipette","eyedropper","color",()=>StartColorTool(ColorTool.Eyedropper),ShellCanTransform,()=>_colorTool==ColorTool.Eyedropper);
+        Add("pattern.open",PatternTitle,"duplicate","color",OpenPatterns,()=>_viewModel!=null,()=>DockShell.IsPanelPresented("array"));
+        Add("color.eyedropper","Pipette","eyedropper","color",()=>StartColorTool(ColorTool.Eyedropper),CanSampleColor,()=>_colorTool==ColorTool.Eyedropper);
         Add("color.gradient.edit","Éditer le dégradé","gradient","color",()=>StartColorTool(ColorTool.Gradient),ShellCanTransform,()=>_colorTool==ColorTool.Gradient);
         Add("vitrail.separate","Séparer","stained-glass","vitrail",()=>SetGlassMode(false),()=>CanUseGlassTools(true),selected:()=>_colorTool==ColorTool.StainedGlass&&!_glassPainting,list:_glassActions);
         Add("vitrail.paint","Colorier","fill","vitrail",()=>SetGlassMode(true),()=>CanUseGlassTools(),selected:()=>_colorTool==ColorTool.StainedGlass&&_glassPainting,list:_glassActions);
@@ -215,9 +312,9 @@ public partial class MainWindow
         CanvasViewport.FindControl<MenuItem>("InsertPathNodeContextMenuItem")!.Command = UiCommands.FindCommand("path.node.insert");
         Add("layer.visible","Calque actif visible / masqué","visible","layer",()=>_objectBrowser?.ToggleLayerVisibility(_viewModel!.Document.ActiveLayer),list:_layerActions);
         Add("layer.locked","Calque actif verrouillé / déverrouillé","locked","layer",()=>_objectBrowser?.ToggleLayerLocked(_viewModel!.Document.ActiveLayer),list:_layerActions);
-        Add("layer.up","Monter le calque actif","up","layer",()=>_objectBrowser?.MoveLayer(_viewModel!.Document.ActiveLayer,-1),list:_layerActions);
-        Add("layer.down","Descendre le calque actif","down","layer",()=>_objectBrowser?.MoveLayer(_viewModel!.Document.ActiveLayer,1),list:_layerActions);
-        UiCommands.Register("workspace.layout.reset",new UiCommand(ResetStartupLayout),"Réinitialiser la disposition","Vue");
+        Add("layer.up","Monter le calque actif","up","layer",()=>_objectBrowser?.MoveLayers([_viewModel!.Document.ActiveLayer],true),list:_layerActions);
+        Add("layer.down","Descendre le calque actif","down","layer",()=>_objectBrowser?.MoveLayers([_viewModel!.Document.ActiveLayer],false),list:_layerActions);
+        UiCommands.Register("workspace.layout.reset",new UiCommand(ResetStartupLayout),"Réinitialiser l’espace de travail","Vue");
         InitializeTextPathCommands();
         InitializeLockCommands();
         InitializeEditingCommands();
@@ -312,6 +409,7 @@ public partial class MainWindow
     {
         if(!_shellReady)return;
         RefreshStatusBarPremium();
+        _syncFinishes?.Invoke();
         LibraryPanel.RefreshAvailability();
         RefreshAgentCommands();
         (UiCommands.FindCommand("library.add") as UiCommand)?.RaiseCanExecuteChanged();
@@ -323,7 +421,7 @@ public partial class MainWindow
         foreach(var command in _cloneCommands)command.RaiseCanExecuteChanged();
         foreach(var action in _objectActions)if(action.Command is UiCommand command)command.RaiseCanExecuteChanged();
         foreach(var action in _glassActions)if(action.Command is UiCommand command)command.RaiseCanExecuteChanged();
-        foreach(var id in new[]{"color.eyedropper","color.gradient.edit","tool.measure","object.flatten","object.bitmap","path.convert","path.nodes.edit","object.group.enter","object.group.exit","path.segment.cubic","path.segment.line","path.node.insert"})
+        foreach(var id in new[]{"pattern.open","color.eyedropper","color.gradient.edit","tool.measure","object.flatten","object.bitmap","path.convert","path.nodes.edit","object.group.enter","object.group.exit","path.segment.cubic","path.segment.line","path.node.insert"})
             if(UiCommands.FindCommand(id) is UiCommand colorCommand)colorCommand.RaiseCanExecuteChanged();
         if(!ReferenceEquals(_boundShellProperties,_shapeProperties))
         {

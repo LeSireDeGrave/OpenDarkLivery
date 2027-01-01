@@ -80,8 +80,20 @@ public partial class MainWindow
         if (_viewModel?.Document is not Document { Livery: { } project } document || IsFinalArtworkPreview
             || (_artworkView == ArtworkView.Creation && _workshopDisplay != WorkshopDisplay.Composition)
             || document.Layers.FirstOrDefault(layer => layer.Id == project.GuideLayer)?.IsVisible != true) return;
+#if ODL_STUDIO_PRODUCT
+        // AdoptOdl publishes before the Studio attaches its material-specific UV guide.
+        // Avoid allocating an entire temporary atlas which would be discarded immediately.
+        if (project.Game=="studio3d" && _opening007!=null && _studio007==null) return;
+#endif
         var pixels = LiveryTextures.ArtworkGuide(document, project);
         if (pixels == null) return;
+#if ODL_STUDIO_PRODUCT
+        if(_studio007 is {Car.Islands:{} map} studio && studio.Doc==document){
+            var settings=studio.Settings;
+            pixels=map.Guide(settings);
+
+        }
+#endif
         var lightInk = CanvasViewport.BoundsOverlay.DocumentBackgroundBrush is ISolidColorBrush background &&
             WorkspaceBoundsOverlay.IsDarkPaint(background.Color);
         if (_artworkView == ArtworkView.Creation && project.Paint is { Origin: "Free" } paint
@@ -97,8 +109,14 @@ public partial class MainWindow
             _referenceLightInk = lightInk;
             _referencePanelGuide = panelGuide;
         }
-        var view = _uvOverlayVisual ??= new Image { Name = "UvContours", IsHitTestVisible = false, Stretch = Stretch.Fill };
+        var view = _uvOverlayVisual ??= new Image { Name = "UvContours", ZIndex = 1, IsHitTestVisible = false, Stretch = Stretch.Fill };
+        #if ODL_STUDIO_PRODUCT
+        if(_studio007?.Car.Islands!=null)
+            view.Source=_uvReference??=new Bitmap(new System.IO.MemoryStream(LiveryTextures.EncodePng(pixels.Width,pixels.Height,pixels.CopyRgba())));
+        else
+#endif
         view.Source = _uvReference ??= BuildUvReference(pixels, lightInk, panelGuide);
+        RenderOptions.SetBitmapInterpolationMode(view, BitmapInterpolationMode.HighQuality);
         view.Opacity = _uvReferenceOpacity;
         var page = document.PageBounds;
         view.Width = page.Width;
@@ -117,26 +135,18 @@ public partial class MainWindow
             return new Bitmap(guide);
         }
         var output = new byte[rgba.Length];
-        var matte = GuideHasOpaqueMatte(rgba, pixels.Width, pixels.Height);
-        var (red, green, blue) = lightInk ? (233, 233, 233) : (30, 82, 110);
+        var matte = RasterUvCoverage.GuideHasOpaqueMatte(rgba, pixels.Width, pixels.Height);
+        var (red, green, blue) = lightInk ? (80, 235, 255) : (0, 54, 114);
         for (var i = 0; i < rgba.Length; i += 4)
         {
             output[i] = (byte)red;
             output[i + 1] = (byte)green;
             output[i + 2] = (byte)blue;
-            output[i + 3] = GuideInk(rgba, i, matte);
+            var ink = RasterUvCoverage.GuideInk(rgba, i, matte);
+            output[i + 3] = (byte)Math.Min(255, ink * 2);
         }
         using var stream = new MemoryStream(LiveryTextures.EncodePng(pixels.Width, pixels.Height, output));
         return new Bitmap(stream);
     }
 
-    private static bool GuideHasOpaqueMatte(ReadOnlySpan<byte> rgba, int width, int height) =>
-        rgba[3] >= 240 && rgba[(width - 1) * 4 + 3] >= 240 && rgba[^1] >= 240 && rgba[(height - 1) * width * 4 + 3] >= 240;
-
-    private static byte GuideInk(ReadOnlySpan<byte> rgba, int offset, bool matte)
-    {
-        var contrast = matte ? Math.Max(Math.Abs(rgba[offset] - rgba[0]),
-            Math.Max(Math.Abs(rgba[offset + 1] - rgba[1]), Math.Abs(rgba[offset + 2] - rgba[2]))) : 255;
-        return (byte)(rgba[offset + 3] * contrast / 255);
-    }
 }

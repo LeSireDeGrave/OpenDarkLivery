@@ -38,8 +38,9 @@ internal static class Ams2Overrides
 
     internal static BodySource ReadBodySource(string directory, int slot, Ams2Vehicle car)
     {
-        var document = Read(Path.Combine(directory, car.UserFile));
-        var installed = car == Ams2Vehicle.McLaren && HasInstalledBody(directory, car, slot);
+        var user = Path.Combine(directory, car.UserFile);
+        var document = Read(File.Exists(user) ? user : Path.Combine(directory, car.DistributionFile));
+        var installed = HasInstalledBody(directory, car, slot);
         if (installed) document = OriginalBodyXml(directory, car, slot);
         var matches = document.Root?.Elements("LIVERY_OVERRIDE")
             .Where(entry => (string?)entry.Attribute("LIVERY") == slot.ToString(CultureInfo.InvariantCulture))
@@ -60,7 +61,7 @@ internal static class Ams2Overrides
         var bytes = new byte[(int)input.Length];
         input.ReadExactly(bytes);
         var first = LiveryDds.ReadBc3(bytes)[0];
-        if ((first.Width, first.Height) != (4096, 6144))
+        if ((first.Width, first.Height) != car.AtlasSize && (first.Width, first.Height) != (car.BodyWidth, car.BodyHeight))
             throw new InvalidDataException($"Dimensions du BODY d’origine incompatibles avec la {car.Name}.");
         if (installed)
         {
@@ -111,25 +112,31 @@ internal static class Ams2Overrides
 
     internal static void RefuseBc1OverBc3(string directory, int slot, Ams2Vehicle car)
     {
+        if (UsesBc3(directory, slot, car))
+            throw new InvalidDataException($"Le slot {slot} de la {car.Name} utilise un BODY BC3. L'export BC1 vers ce slot est refusé.");
+    }
+
+    internal static bool UsesBc3(string directory, int slot, Ams2Vehicle car)
+    {
         var xml = Path.Combine(directory, car.UserFile);
-        if (!File.Exists(xml)) return;
+        if (!File.Exists(xml)) xml = Path.Combine(directory, car.DistributionFile);
+        if (!File.Exists(xml)) return false;
         var entry = Read(xml).Root?.Elements("LIVERY_OVERRIDE").SingleOrDefault(node =>
             (string?)node.Attribute("LIVERY") == slot.ToString(CultureInfo.InvariantCulture));
         var relative = (string?)entry?.Elements("TEXTURE").SingleOrDefault(node =>
             string.Equals((string?)node.Attribute("NAME"), "BODY", StringComparison.OrdinalIgnoreCase))?.Attribute("PATH");
-        if (string.IsNullOrWhiteSpace(relative)) return;
+        if (string.IsNullOrWhiteSpace(relative)) return false;
         var parts = relative.Split(['/', '\\']);
         string path;
         try { path = LocalBodyPath(directory, parts); }
-        catch (FileNotFoundException) { return; }
-        catch (DirectoryNotFoundException) { return; }
+        catch (FileNotFoundException) { return false; }
+        catch (DirectoryNotFoundException) { return false; }
         using var input = File.OpenRead(path);
         Span<byte> header = stackalloc byte[148];
         var length = input.ReadAtLeast(header, 132, throwOnEndOfStream: false);
-        if (length < 128 || !header[..4].SequenceEqual("DDS "u8)) return;
-        if (header[84..88].SequenceEqual("DXT5"u8) || (header[84..88].SequenceEqual("DX10"u8)
-                && length >= 132 && System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(header[128..]) is >= 76 and <= 78))
-            throw new InvalidDataException($"Le slot {slot} de la {car.Name} utilise un BODY BC3. L’export BC1 vers ce slot est refusé.");
+        if (length < 128 || !header[..4].SequenceEqual("DDS "u8)) return false;
+        return header[84..88].SequenceEqual("DXT5"u8) || (header[84..88].SequenceEqual("DX10"u8)
+                && length >= 132 && System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(header[128..]) is >= 76 and <= 78);
     }
 
     private static string LocalBodyPath(string directory, string[] parts)
@@ -165,8 +172,9 @@ internal static class Ams2Overrides
         Ams2Vehicle? car = null, Ams2SlotObservation? observation = null) =>
         PrepareFiles(directory, slot, dds, preview, car ?? Ams2Vehicle.Mercedes, observation: observation);
 
-    internal static byte[] PrepareBc3Configuration(string directory, int slot, byte[] body, byte[]? preview, Ams2Vehicle car) =>
-        PrepareFiles(directory, slot, body, preview, car, export: true).Files[car.UserFile];
+    internal static byte[] PrepareBc3Configuration(string directory, int slot, byte[] body, byte[]? preview, Ams2Vehicle car,
+        Ams2SlotObservation? observation = null) =>
+        PrepareFiles(directory, slot, body, preview, car, export: true, observation: observation).Files[car.UserFile];
 
     internal static Transfer PreparePreview(string directory, int slot, byte[] preview, Ams2Vehicle? car = null,
         Ams2SlotObservation? observation = null) =>
@@ -184,7 +192,7 @@ internal static class Ams2Overrides
         var previewName = export ? Ams2Preview.ExportName : PreviewName(slot, car);
         if (dds != null)
         {
-            if (car == Ams2Vehicle.McLaren) LiveryDds.VerifyBc3Reference(ReadBodySource(directory, slot, car).Bytes, dds);
+            if (car == Ams2Vehicle.McLaren || UsesBc3(directory, slot, car)) LiveryDds.VerifyBc3Reference(ReadBodySource(directory, slot, car).Bytes, dds);
             else RefuseBc1OverBc3(directory, slot, car);
             files.Add(bodyName, dds);
         }

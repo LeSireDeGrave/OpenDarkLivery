@@ -178,6 +178,7 @@
                                 <MenuItem x:Name="TransformContextMenu" Header="{DynamicResource SmartCut.ContextTransform}">
                                     <MenuItem x:Name="EditingGuidesContextMenu" Header="Repères d’édition" />
                                 </MenuItem>
+                                <MenuItem x:Name="PatternsContext" Header="R&#233;p&#233;titions et motifs" />
                                 <MenuItem x:Name="SymmetryContextMenu" Header="{DynamicResource Window.Symmetry}">
                                     <MenuItem x:Name="CreateSymmetryContextMenu" Header="Dessiner une moitié" />
                                     <MenuItem x:Name="EditSymmetryContextMenu" Header="Éditer le chemin sélectionné comme moitié" />
@@ -245,7 +246,7 @@
 
                     <views:ContextualOperationPanel x:Name="SymmetryBar" PreferredWidth="460" PreferredHeight="260" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12" Padding="10" CornerRadius="6" Background="{DynamicResource PanelBackground}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                         <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
-                            <TextBlock x:Name="SymmetryTitle" Text="Symétrie assistée" FontWeight="SemiBold" />
+                            <TextBlock x:Name="SymmetryTitle" Text="Dessin symétrique" FontWeight="SemiBold" />
                             <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Spacing="8">
                                     <TextBlock Text="{DynamicResource Symmetry.Intro}" TextWrapping="Wrap" />

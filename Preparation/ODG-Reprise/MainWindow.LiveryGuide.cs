@@ -103,7 +103,7 @@ public partial class MainWindow
                     if (project != null) Action("Peindre ma voiture", () => { SetArtworkView(ArtworkView.Creation); OpenPaintProperties(); });
                     break;
                 case 2:
-                    Text("Passez en Création pour ajouter des bandes, un numéro ou un logo. Template UV superpose les repères de placement. Export final affiche la composition sans repères.");
+                    Text("Passez en Création pour ajouter des bandes, un numéro ou un logo. Gabarit UV superpose les repères de placement. Export final affiche la composition sans repères.");
                     if (project != null) Action("Ouvrir Création", () => { SetArtworkView(ArtworkView.Creation); Activate(); });
                     break;
                 case 3:
@@ -242,7 +242,7 @@ public partial class MainWindow
         {
             var profile = LiveryGames.Get(project);
             var errors = CheckLivery(document, project, profile, out _, out _);
-            return $"Template · {project.Template}\n{profile.Status}\n" + (errors.Count == 0
+            return $"Gabarit · {project.Template}\n{profile.Status}\n" + (errors.Count == 0
                 ? "Contrôles du projet réussis. Fichiers attendus · " + string.Join(", ", profile.TextureNames(project))
                 : string.Join("\n", errors)) + "\n" + GuideDestination(document, project).Note;
         }
@@ -269,7 +269,7 @@ public partial class MainWindow
                     return (root, null, "SavedCar compatible manquant. " + AceEvoGarage.SaveHelp);
                 var car = AceEvoGarage.Find(root, project.AceEvo);
                 if (car == null) return (root, null, "Associez une sauvegarde compatible dans Options du jeu.");
-                var evo = AceEvoDelivery.Inspect(root, document.OdlId, document.Title, car.Id);
+                var evo = AceEvoDelivery.Inspect(root, document.OdlId, document.LiveryName, car.Id);
                 return (root, evo.Destination, $"Cible vérifiée · {evo.Destination}");
             }
             if (profile is PmrProfile)
@@ -312,17 +312,20 @@ public partial class MainWindow
     private Task<bool> ConfirmGuideInstall(LiveryProject project, string destination, IEnumerable<string> names,
         IReadOnlyDictionary<string, string?>? expected, string details, string restoration)
     {
-        var dialog = LiveryDialog("Confirmer l’installation active", out var body);
+        var replace = expected?.Any(pair => pair.Value != null) == true;
+        var action = replace ? "Mettre à jour la livrée" : "Installer une nouvelle livrée";
+        var dialog = LiveryDialog(action, out var body);
         dialog.Height = 550;
         var vehicle = WorkshopCatalog.Resolve(project.Game, project.VehicleClass, project.Vehicle);
         body.Children.Add(WorkshopHeading(vehicle.Label));
-        body.Children.Add(LiveryLabel($"{LiveryGames.Get(project).Name} · {vehicle.DisplayCategory}\nTemplate · {project.Template}"));
-        body.Children.Add(LiveryLabel(destination));
+        body.Children.Add(LiveryLabel($"{LiveryGames.Get(project).Name} · {vehicle.DisplayCategory}\nGabarit · {project.Template}"));
+        if (project.Identity is { } identity) body.Children.Add(LiveryLabel(identity.Name));
+        body.Children.Add(DeliveryDestination(destination));
         if (details.Length > 0) body.Children.Add(LiveryLabel(details));
         body.Children.Add(LiveryLabel(LiveryGuideTransfer.Describe(names, expected)));
         body.Children.Add(LiveryLabel(restoration));
         var cancel = LiveryButton("Annuler", () => dialog.Close(false));
-        body.Children.Add(LiveryRow(WorkshopButton("Autoriser et installer", () => dialog.Close(true), true), cancel));
+        body.Children.Add(LiveryRow(WorkshopButton(action, () => dialog.Close(true), true), cancel));
         dialog.Opened += (_, _) => cancel.Focus();
         return dialog.ShowDialog<bool>(this);
     }
@@ -331,7 +334,7 @@ public partial class MainWindow
         string? destination, IReadOnlyDictionary<string, byte[]> files, string? key)
     {
         var id = document.OdlId;
-        var title = document.Title;
+        var title = document.LiveryName;
         await RunLiveryIo(() =>
         {
             LiveryGuideTransfer.VerifyIsolated(project, profile, root, destination, id, title, files);
@@ -344,9 +347,14 @@ public partial class MainWindow
         });
     }
 
-    private async Task CompleteGuideInstall(Document document, LiveryProject project, string? key, string details)
+    private async Task CompleteGuideInstall(Document document, LiveryProject project, string? key, string details, bool showGuide = true)
     {
         var warning = RecordGuideInstall(document, project, key, details);
+        if (!showGuide)
+        {
+            CreationHint("Livrée installée. Les fichiers précédents sont disponibles dans Restaurer une version." + warning);
+            return;
+        }
         await ShowMessage("Livrée installée", details + "\n\n" + LiveryGuideInstructions.For(project.Game).Play + warning);
         if (ReferenceEquals(document.Livery, project)) OpenLiveryGuide(project.Game, document, requestedStep: 6);
     }

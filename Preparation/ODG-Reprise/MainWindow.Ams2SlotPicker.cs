@@ -158,7 +158,7 @@ public partial class MainWindow
                 {
                     var directory = Ams2SlotCatalog.CheckInstallation(root, car).Directory;
                     var custom = Ams2Overrides.ReadCustomSlots(directory, car);
-                    var rows = Ams2GameLiveries.Read(root, car);
+                    var rows = Ams2GameLiveries.VerifiedRows(root, car, observation, project.Ams2ObservedSlot);
                     var slots = car.AcceptObservedSlots
                         ? rows.Select(row => new Ams2SlotCatalog.Slot(row.Id, custom.GetValueOrDefault(row.Id)
                             ?? (row.SeenOverride == null ? row.Name : null) ?? "Identifiant vérifié")).ToArray()
@@ -216,8 +216,7 @@ public partial class MainWindow
             {
                 try
                 {
-                    Ams2GameLiveries.EnsureVerifiedForWrite(root, car, id);
-                    observed = Ams2SlotCatalog.Observe(root, car, id);
+                    observed = Ams2GameLiveries.SelectVerified(root, car, id, observation, project.Ams2ObservedSlot);
                     observation = observed;
                     observedId.Text = id.ToString(CultureInfo.InvariantCulture);
                     status.Text = "";

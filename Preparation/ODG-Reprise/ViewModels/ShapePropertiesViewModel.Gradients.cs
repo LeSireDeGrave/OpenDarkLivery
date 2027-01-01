@@ -92,7 +92,7 @@ public sealed partial class ShapePropertiesViewModel
     public string StopColor
     {
         get=>SelectedStop?.Color.ToHex()??"Multiple";
-        set { if(VectorColor.TryParse(value,out var color) && EditStop(s=>s with { Color=color }))ColorApplied?.Invoke(color.ToHex()); }
+        set { if(VectorColor.TryParse(value,out var color) && EditStop(s=>s with { Key=null, Color=color }))ColorApplied?.Invoke(color.ToHex()); }
     }
     public string StopPosition
     {
@@ -102,7 +102,7 @@ public sealed partial class ShapePropertiesViewModel
     public string StopAlpha
     {
         get=>SelectedStop is { } stop?(stop.Color.A/255d*100).ToString("0.##",_culture):"Multiple";
-        set {if(TryStopNumber(value,out var n) && n is >=0 and <=100)EditStop(s=>s with { Color=s.Color with { A=(byte)Math.Round(n/100*255) } });}
+        set {if(TryStopNumber(value,out var n) && n is >=0 and <=100)EditStop(s=>s with { Key=null, Color=s.Color with { A=(byte)Math.Round(n/100*255) } });}
     }
     private bool TryStopNumber(string text,out double value)=>double.TryParse(text.Replace(',', '.'),NumberStyles.Float,CultureInfo.InvariantCulture,out value)&&double.IsFinite(value);
     private bool EditStop(Func<ColorStop,ColorStop> edit)

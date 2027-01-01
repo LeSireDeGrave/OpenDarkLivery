@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace OpenDarkLivery.Candidate.Core;
 
 /// <summary>Named color collection shared by the standard and personal palettes.</summary>
-public sealed record ColorPalette(string Id,string Name,IReadOnlyList<string> Colors);
+public sealed record ColorPalette(string Id,string Name,IReadOnlyList<string> Colors)
+{
+    public string Category {get;init;}="";
+    public bool Favorite {get;init;}
+    public string[] ShadeNames {get;init;}=[];
+    public Guid[] ShadeIds {get;init;}=[];
+}
 public static class ColorPaletteCatalog
 {
     public static IReadOnlyDictionary<string,IReadOnlyList<string>> Families { get; }=new Dictionary<string,IReadOnlyList<string>>

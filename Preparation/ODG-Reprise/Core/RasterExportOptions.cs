@@ -9,6 +9,7 @@ public enum RasterExportBackground { Transparent, White, Color }
 
 public sealed record RasterExportOptions
 {
+    internal bool TextureSurface { get; init; }
     public RasterExportFormat Format { get; init; }
     public double Dpi { get; init; } = 300;
     public RasterExportBackground Background { get; init; }
@@ -32,6 +33,13 @@ public sealed record RasterExportOptions
         var w = Math.Max(1, Math.Round(widthMm / 25.4 * Dpi, MidpointRounding.AwayFromZero));
         var h = Math.Max(1, Math.Round(heightMm / 25.4 * Dpi, MidpointRounding.AwayFromZero));
         var memory = w * h * 32; // Conservative peak: render target, codec pixels and overlapping encoded buffers.
+        if (TextureSurface && Format==RasterExportFormat.Png)
+        {
+            if (w*h > Array.MaxLength/4) throw new ArgumentException("La texture dépasse la capacité du tampon RGBA.");
+            try { RasterMemoryBudget.Ensure((long)memory,(int)w,(int)h); }
+            catch (RasterImportException ex) { throw new ArgumentException(ex.Message,ex); }
+            return new(widthMm,heightMm,(int)w,(int)h,Dpi,(long)memory);
+        }
         if (w > 16384 || h > 16384 || w * h > 16_000_000 || memory > 512 * 1024 * 1024)
             throw new ArgumentException($"Export trop volumineux ({w:0} × {h:0} px, environ {memory / 1048576:0} Mio). Réduisez le DPI ou la zone : limite 16 millions de pixels, 512 Mio estimés et 16384 px par côté.");
         return new(widthMm, heightMm, (int)w, (int)h, Dpi, (long)memory);

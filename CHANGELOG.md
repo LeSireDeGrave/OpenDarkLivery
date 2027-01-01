@@ -1,5 +1,74 @@
 # Historique OpenDarkLivery
 
+## V1.0.3 — Showroom Premium
+
+Le Studio 3D et la bibliothèque ouvrent le showroom sur quatre décors. Le plateau motorisé, l’enseigne lumineuse facultative et les réglages photo permettent de composer et de capturer une vue sans interface. La galerie génère les vignettes automatiquement. L’installateur Windows x64 embarque les prérequis Microsoft. [Notes FR / EN](Docs/RELEASE-v1.0.3.md).
+
+## V1.0.2 · 28 décembre 2026
+
+Version stable validée. Distribution autonome de texconv, export PMR corrigé, assistants et ressources des six simulateurs, caches, raccourcis, manuel et découverte de CM-ACR dans À propos. [Notes FR / EN](Docs/RELEASE-v1.0.2.md).
+
+## V1.0.1
+
+Maintenance Windows x64. Protection des modèles, associations et sauvegardes, corrections UV, gestion mémoire des images, exports plus réactifs et Avalonia.Skia officiel 12.2.2. Windows x64 maintenance release with safer model and library operations, UV fixes, memory-aware image handling and responsive export writes. [Notes FR / EN](Docs/RELEASE-v1.0.1.md).
+
+## V1.0.0
+
+Le propriétaire a validé le binaire 1.0.0-rc.3.finalisation001. L’installateur FIX2 a été vérifié en isolation. [Notes de version](Docs/RELEASE-v1.0.0.md).
+
+## Préparation V1 du 26 décembre 2026
+
+Documentation et glossaire complétés ; gestion de deux versions validées et d'une candidate temporaire formalisée. La commande À propos est raccordée et l'éditeur identifié comme Le Sire de Grave. Les moteurs, interfaces de réglages et formats d'export sont préservés. État de livraison dans [le bilan](Docs/ODL-V1-FINALISATION-001.md). À cette étape, la publication restait en attente.
+
+## 1.0.0-rc.2.local018 — 21 décembre 2026
+
+Guides AMS2 en pleine résolution, récupération des associations de la Mercedes GT3 Evo et de la Porsche 963, distinction entre dimensions d’atelier et dimensions BODY du jeu, contrôle des associations entre simulateurs et accès à l’export générique. Candidate installée pour recette utilisateur. [Suivi technique](Docs/ODL-V1-RESOURCE-PIPELINE-001.md).
+
+## 1.0.0-rc.2.local017 — 21 décembre 2026
+
+Récupération des preuves et ressources techniques disponibles pour les profils actifs, vérification du contenu des guides, extraction LMU générique des protections et régions, encodage cohérent des deux TGA non compressés. Trois contrôles ciblés réussis. Candidate installée, recette utilisateur en attente. [Suivi](Docs/ODL-V1-INSTALL-PREFLIGHT-004.md).
+
+## 1.0.0-rc.2.local016 — 20 décembre 2026
+
+Rétablissement de l’assistant d’installation guidé Choisir / Installer / Visualiser pour les six simulateurs actifs. Mode manuel conservé, assistance au précontrôle, destinations et associations mémorisées. Installation directe des deux TGA LMU et remplacement EVO avec sauvegarde et restauration. Candidate installée, recette utilisateur en attente. [Suivi](Docs/ODL-V1-INSTALL-UX-CORRECTION-001.md).
+
+## 1.0.0-rc.2.local015 — 20 décembre 2026
+
+Liaisons de transformation accessibles par une chaîne dans les objets, calques et groupes. Transformation commune, dissociation, historique et sauvegarde native. Parcours d’installation AMS2/LMU simplifié avec vérification des preuves du gabarit et récapitulatif. Candidate installée, recette utilisateur en attente. [Suivi](Docs/ODL-V1-UX-IMPROVEMENTS-003.md).
+
+## 1.0.0-rc.2.local014 — 20 décembre 2026
+
+Glisser-déposer natif des objets, calques et groupes, sélection multiple, repères d'insertion, commandes contextuelles et conservation de l'ordre des groupes vides. Identité, géométrie, liens, historique et composition préservés. Candidate installée, recette utilisateur en attente. [Suivi](Docs/ODL-V1-LAYERS-UX-002.md).
+
+## 1.0.0-rc.2.local013 — 20 décembre 2026
+
+Gestion des calques, groupes imbriqués, fusion, masques éditables, fondus et vignettes. Composition partagée et export direct LMU avec remplacement des deux TGA. Candidate installée pour recette utilisateur. [Suivi](Docs/ODL-V1-LAYERS-BLEND-001.md).
+
+## 1.0.0-rc.2.local012 — 20 décembre 2026
+
+Suggestions du catalogue par jeu, reprise des données techniques, contrôle des UV sur maillages, configuration par destination et DDS protégé via profil Studio. [Recette et limites](Docs/ODL-V1-VEHICLE-IMPORT-002A.md).
+
+## 1.0.0-rc.2.local011 — 20 décembre 2026
+
+Contours et sélection d’îlots, confinement et signalement des recouvrements, filtres, ateliers par matériau, dimensions rectangulaires, DDS et GLB combiné. Précontrôle des cibles de jeu. [Recette et réserves](Docs/ODL-V1-VEHICLE-IMPORT-002.md).
+
+## 1.0.0-rc.2.local010 — 20 décembre 2026
+
+- Import GLB, glTF et OBJ depuis des fichiers ou un dossier, traitement séquentiel, détection des doublons et vignettes.
+- Bibliothèque persistante avec identité commune, modèles libres et variantes techniques par simulateur.
+- Gabarit visible dès l’ouverture à partir des UV disponibles. Décoration par matériau, calque d’origine protégé et synchronisation 2D/3D.
+- Export générique PNG, DDS et GLB. Les essais du lot ont couvert le PNG et le GLB du matériau actif.
+
+[Recette et limites du checkpoint privé](Docs/ODL-V1-VEHICLE-IMPORT-001.md). La qualification V1 se poursuit.
+
+## 1.0.0-rc.2.local009 — Checkpoint de recette du 20 décembre 2026
+
+- [Stabilisation de l’atelier, bibliothèques et DDS](Docs/ODL-V1-STABILISATION-GLOBALE-003.md)
+- [Matériaux et finitions](Docs/ODL-MATERIALS-004.md) et [outils de couleur](Docs/ODL-COLOR-PALETTES-001C.md)
+- [Couleurs liées](Docs/ODL-LINKED-COLORS-001.md) et [répétitions et motifs](Docs/ODL-PARAMETRIC-PATTERNS-001.md)
+
+Les mentions d’absence de publication dans les rapports décrivent les essais d’origine. Ce checkpoint conserve les sources et laisse la Release rc.1 en place.
+
 ## Consolidation des lots 012 à 018
 
 - **AutoMesh FORM-012**. Ajustement des surfaces courbes avec protection des correspondances UV mesurées. [Architecture](Docs/ODL-ARCHITECTURE.md)

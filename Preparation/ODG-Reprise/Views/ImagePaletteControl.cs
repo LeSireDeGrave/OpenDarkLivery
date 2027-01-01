@@ -26,6 +26,10 @@ internal sealed class ImagePaletteControl : UserControl
     internal readonly Dictionary<string,NumericStepperControl> Numbers=new();
     internal readonly Dictionary<string,Button> Buttons=new();
     internal readonly Dictionary<string,Button> Resets=new();
+    private readonly CompactColorPickerControl _alphaPicker = new();
+    private Guid _alphaSelection;
+    private string? _alphaSetting;
+    private readonly ComboBox _imageBlend = new();
     internal readonly Dictionary<string,CheckBox> Flags=new();
     private readonly TextBlock _selection=new(),_status=new(){TextWrapping=Avalonia.Media.TextWrapping.Wrap};
     private bool _refreshing;
@@ -66,9 +70,9 @@ internal sealed class ImagePaletteControl : UserControl
         crop.Children.Add(Button("Crop"));crop.Children.Add(Button("ResetCrop"));Section("Image","Image.Title",crop);
         _selection.TextWrapping=TextWrapping.Wrap;_selection.Bind(TextBlock.ForegroundProperty,new DynamicResourceExtension("SecondaryTextBrush"));
         var destination=new StackPanel{Spacing=8};
-        void Number(string key,double min,double max,double neutral,double step)
+        void Number(string key,double min,double max,double neutral,double step,string? literal=null)
         {
-            var row=new StackPanel{Spacing=4};var heading=new Grid{ColumnDefinitions=new("*,28")};heading.Children.Add(Label(key));row.Children.Add(heading);
+            var row=new StackPanel{Spacing=4};var heading=new Grid{ColumnDefinitions=new("*,28")};heading.Children.Add(literal == null ? Label(key) : new TextBlock { Text=literal, TextWrapping=TextWrapping.Wrap });row.Children.Add(heading);
             var grid=new Grid{ColumnDefinitions=new("*,114"),ColumnSpacing=6};
             var slider=new Slider{Name="Image"+key+"Slider",Minimum=min,Maximum=max,Value=neutral,SmallChange=step,LargeChange=step*10,
                 TickFrequency=step,IsSnapToTickEnabled=true,Height=32,MinHeight=0,MinWidth=24};
@@ -107,6 +111,42 @@ internal sealed class ImagePaletteControl : UserControl
         }
         Section("Settings","Image.Settings",destination);
         Number("Brightness",-100,100,0,1);Number("Contrast",-100,100,0,1);Number("Gamma",.1,5,1,.05);Number("Saturation",0,200,100,1);
+        destination=new StackPanel{Spacing=8};
+        var blendSection = new Expander { Name="ImageSectionBlend", Header="Fusion de l’image", Content=destination,
+            IsExpanded=false, HorizontalAlignment=HorizontalAlignment.Stretch, HorizontalContentAlignment=HorizontalAlignment.Stretch };
+        blendSection.Classes.Add("od-panel-section");Sections.Add("Blend", blendSection);root.Children.Add(blendSection);
+        _imageBlend.ItemsSource=ImagePaletteViewModel.BlendNames;
+        _imageBlend.SelectionChanged+=(_,_) =>
+        {
+            if (!_refreshing && _imageBlend.SelectedIndex >= 0)
+                Model.SetImageBlend?.Invoke(ImagePaletteViewModel.BlendKeys[_imageBlend.SelectedIndex]);
+        };
+        destination.Children.Add(_imageBlend);
+        destination=new StackPanel{Spacing=8};
+        var fadeSection = new Expander { Name="ImageSectionFade", Header="Fondu des bords", Content=destination,
+            IsExpanded=false, HorizontalAlignment=HorizontalAlignment.Stretch, HorizontalContentAlignment=HorizontalAlignment.Stretch };
+        fadeSection.Classes.Add("od-panel-section");Sections.Add("Fade", fadeSection);root.Children.Add(fadeSection);
+        Number("FadeLeft",0,100,0,1,"Gauche (%)");Number("FadeRight",0,100,0,1,"Droite (%)");
+        Number("FadeTop",0,100,0,1,"Haut (%)");Number("FadeBottom",0,100,0,1,"Bas (%)");
+        Number("FadeLeftPixels",0,8192,0,1,"Gauche (px)");Number("FadeRightPixels",0,8192,0,1,"Droite (px)");
+        Number("FadeTopPixels",0,8192,0,1,"Haut (px)");Number("FadeBottomPixels",0,8192,0,1,"Bas (px)");
+        Number("FadeStrength",0,100,100,1,"Intensité (%)");Number("FadeSoftness",0,100,0,1,"Douceur (%)");
+        destination=new StackPanel{Spacing=8};
+        var alphaSection = new Expander { Name="ImageSectionColorAlpha", Header="Couleur vers alpha", Content=destination,
+            IsExpanded=false, HorizontalAlignment=HorizontalAlignment.Stretch, HorizontalContentAlignment=HorizontalAlignment.Stretch };
+        alphaSection.Classes.Add("od-panel-section");Sections.Add("ColorAlpha", alphaSection);root.Children.Add(alphaSection);
+        _alphaPicker.SetCaption("Couleur à rendre transparente");
+        destination.Children.Add(_alphaPicker);
+        Number("ColorAlphaTolerance",0,100,0,1,"Tolérance (%)");
+        var alphaActions = new StackPanel { Orientation=Orientation.Horizontal, Spacing=6 };
+        var alphaApply = new Button { Content="Appliquer" };
+        alphaApply.Click += (_,_) => Model.SetColorAlpha?.Invoke(_alphaPicker.ColorHex);
+        var alphaPick = new Button { Content="Pipette" };
+        alphaPick.Click += (_,_) => Model.PickColorAlpha?.Invoke();
+        var alphaReset = new Button { Content="Retirer" };
+        alphaReset.Click += (_,_) => Model.SetColorAlpha?.Invoke(null);
+        alphaActions.Children.Add(alphaApply);alphaActions.Children.Add(alphaPick);alphaActions.Children.Add(alphaReset);
+        destination.Children.Add(alphaActions);
         destination=new StackPanel{Spacing=8};Section("Levels","Image.Levels",destination);
         destination.Children.Add(Label("Histogram"));destination.Children.Add(_histogram);
         Number("LevelsBlack",0,254,0,1);Number("LevelsMid",.1,5,1,.05);Number("LevelsWhite",1,255,255,1);
@@ -151,6 +191,18 @@ internal sealed class ImagePaletteControl : UserControl
         {
             _selection.Text=Model.SelectionText;_status.Text=Model.StatusText;
             _histogram.SetBins(Model.HistogramBins);
+            var image = Model.Selection.Count > 0 ? Model.Selection[0] : null;
+            var id = image?.Id ?? Guid.Empty;
+            var alpha = image?.VisibleAdjustments.ColorToAlpha;
+            if (id != _alphaSelection || alpha != _alphaSetting)
+            {
+                _alphaSelection=id;_alphaSetting=alpha;
+                _alphaPicker.ColorHex=alpha??"#FFFFFF";
+            }
+            _alphaPicker.IsEnabled=Model.Compatible;
+            _imageBlend.IsEnabled=Model.Compatible;
+            var blend = image?.ArtworkBlend ?? "norm";
+            _imageBlend.SelectedIndex=Array.IndexOf(ImagePaletteViewModel.BlendKeys, blend);
             foreach(var key in Buttons.Keys)Buttons[key].IsEnabled=Model.Commands[key].CanExecute(null);
             foreach(var key in Flags.Keys)Flags[key].IsEnabled=Model.Commands[key].CanExecute(null);
             foreach(var key in Resets.Keys)Resets[key].IsEnabled=Model.Resets[key].CanExecute(null);

@@ -12,7 +12,7 @@ public static class LinkedCloneService
     public static IEnumerable<IShape> Leaves(IDocument document) => document.Layers.SelectMany(l => l.Shapes).SelectMany(GroupHierarchy.Leaves);
     internal static IEnumerable<IShape> Nodes(IDocument document) => document.Layers.SelectMany(l => l.Shapes).SelectMany(GroupHierarchy.Nodes);
     internal static bool SupportsSource(IShape source) => source is not LinkedCloneShape &&
-        (source is not IGroupShape || !GroupHierarchy.Nodes(source).Any(s => s is LinkedCloneShape or DynamicArrayShape));
+        (source is not IGroupShape || source is DynamicArrayShape a && !GroupHierarchy.Nodes(a.Source).Any(s=>s is LinkedCloneShape or DynamicArrayShape) || !GroupHierarchy.Nodes(source).Any(s => s is LinkedCloneShape or DynamicArrayShape));
     public static IReadOnlyList<LinkedCloneShape> ClonesOf(IDocument document, IShape source) => Leaves(document).OfType<LinkedCloneShape>()
         .Where(c => c.SourceId == (source is LinkedCloneShape clone ? clone.SourceId : source.Id)).ToArray();
     public static bool HasClones(IDocument document, IShape source)
@@ -70,11 +70,11 @@ public static class LinkedCloneService
         (source is LinkedCloneShape clone ? SupportsSource(clone.Source) : SupportsSource(source)) &&
         (source is not IGroupShape group || GroupHierarchy.Leaves(group).Any()) && source.IsVisible &&
         source is not TextShape { PathBinding: not null } &&
-        DocumentHierarchyLocator.Find(document, source) is { IsEffectivelyLocked: false, Layer.IsVisible: true } location &&
-        location.Ancestors.All(g => g.IsVisible) && !source.IsLocked;
+        DocumentHierarchyLocator.Find(document, source) is { Layer.IsVisible: true } location &&
+        location.Ancestors.All(g => g.IsVisible) && ShapeEditPolicy.CanCopy(document, source);
     public static LinkedCloneShape Create(IDocument document, IShape selected, Action<IReadOnlyList<IShape>>? select = null)
     {
-        if (!CanCreate(document, selected)) throw new InvalidOperationException("Sélectionnez une source visible et déverrouillée, sans clone ni répétition dans son contenu.");
+        if (!CanCreate(document, selected)) throw new InvalidOperationException("Sélectionnez une source visible, sans clone ni répétition dans son contenu.");
         var root = selected is LinkedCloneShape linked ? linked.Source : selected;
         if (root is GroupShape group) group.AttachCloneSourceGuard(() => ClonesOf(document,group).Count != 0);
         var transform = selected is LinkedCloneShape existing ? existing.Transform : new CloneTransform(selected.PositionX, selected.PositionY, selected.RotationDegrees);
@@ -87,13 +87,16 @@ public static class LinkedCloneService
         };
         clone.Translate(10, 10);
         var parent = DocumentHierarchyLocator.Find(document, selected)!; var index = parent.Index + 1;
+        var destination = parent.IsEffectivelyLocked ? new CopyDestination(document) : null;
+        if (destination != null && selected is not IGroupShape)
+            clone.DocumentTransform = AffineGeometry.ParentTransform(selected);
         document.History.Push(new UndoableAction("Créer un clone lié",
-            () => { select?.Invoke(new[] { selected }); DocumentHierarchyLocator.Find(document, clone)?.RemoveAtIndex(); document.NotifyModified(); },
-            () => { parent.Insert(index, clone); select?.Invoke(new[] { clone }); document.NotifyModified(); }));
+            () => { select?.Invoke(new[] { selected }); DocumentHierarchyLocator.Find(document, clone)?.RemoveAtIndex(); destination?.Undo(); document.NotifyModified(); },
+            () => { if (destination != null) destination.Add(clone); else parent.Insert(index, clone); select?.Invoke(new[] { clone }); document.NotifyModified(); }));
         return clone;
     }
 
-    private static void Replace(DocumentNodeLocation parent, IShape old, IShape replacement)
+    internal static void Replace(DocumentNodeLocation parent, IShape old, IShape replacement)
     {
         if (parent.ParentGroup is { } group)
         {
@@ -111,7 +114,7 @@ public static class LinkedCloneService
         return independent;
     }
 
-    private static IShape CopyForReplacement(LinkedCloneShape clone)
+    internal static IShape CopyForReplacement(LinkedCloneShape clone)
     {
         var copy = clone.IndependentCopy(true);
         if (clone.Transform.GuidePlacement != null)

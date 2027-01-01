@@ -42,7 +42,10 @@ internal sealed partial class StudioModel
         var path = SourcePath ?? throw new InvalidOperationException("Ce modèle provient déjà d’un projet autonome.");
         using var buffer = new MemoryStream();
         using var output = new BinaryWriter(buffer, Encoding.UTF8, leaveOpen: true);
-        ReadCore(path, new StudioModel(path), source =>
+        var current=new StudioModel(path);
+        if(Path.GetRelativePath(_physicalRoot!,current._physicalRoot!)!=".")
+            throw new InvalidDataException("Le dossier physique du modèle a changé depuis l’association.");
+        ReadCore(path, current, source =>
         {
             if (source.Sha256 != Sha256) throw new InvalidDataException("Le modèle ou ses textures ont changé depuis l’association.");
             var size = source._files.Sum(item => item.Value.LongLength + Encoding.UTF8.GetByteCount(item.Key) + 10) + 4096;

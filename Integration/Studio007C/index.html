@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; frame-src 'none'">
+<style>body{margin:0;overflow:hidden;background:#323b43;color:white;font:14px 'Segoe UI'}#view,canvas{display:block;width:100vw;height:100vh}
+#pin{position:fixed;pointer-events:none;width:15px;height:15px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #172331;transform:translate(-50%,-50%);background:#ed5843}</style>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script>
+const error=m=>chrome.webview.postMessage({type:'error',message:String(m)});
+addEventListener('error',e=>error(e.error?.stack||e.message||e.target.src),true);
+addEventListener('unhandledrejection',e=>error(e.reason));
+</script></head>
+<body><div id="view"></div><div id="pin" hidden></div>
+<div hidden><span id="info"></span><input id="camera"><select id="vehicle"><option value="zhonghua">Zhonghua</option><option value="formula">Formula K</option></select><input id="finish">
+<input id="skin" value="document"><input id="rough"><input id="metal"><input id="exposure" value="0">
+<input id="uv" type="checkbox"><select id="light"><option value="studio">Studio</option><option value="courtyard">Cour</option></select><button id="refresh"></button><button id="project"></button>
+<output id="rv"></output><output id="mv"></output><output id="ev"></output><div id="skins"></div><canvas id="atlas"></canvas></div>
+<script type="module" src="view.js"></script></body></html>

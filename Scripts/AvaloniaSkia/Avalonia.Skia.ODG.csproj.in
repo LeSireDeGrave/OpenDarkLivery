@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Avalonia.Skia</AssemblyName>
+    <RootNamespace>Avalonia.Skia</RootNamespace>
+    <PackageId>Avalonia.Skia</PackageId>
+    <Version>12.2.2.1-odg.1</Version>
+    <AssemblyVersion>12.2.2.0</AssemblyVersion>
+    <FileVersion>12.2.2.0</FileVersion>
+    <InformationalVersion>12.2.2.1-odg.1+544998eebf83ef4682b3201b40118a5554f9a69d</InformationalVersion>
+    <Authors>Avalonia Team; OpenDarkGrave contributors</Authors>
+    <Description>Avalonia.Skia 12.2.2 with the upstream font-stream lifetime fix retained.</Description>
+    <RepositoryUrl>https://github.com/AvaloniaUI/Avalonia</RepositoryUrl>
+    <RepositoryCommit>544998eebf83ef4682b3201b40118a5554f9a69d</RepositoryCommit>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>PROVENANCE.md</PackageReadmeFile>
+    <Nullable>enable</Nullable>
+    <LangVersion>14</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Deterministic>true</Deterministic>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <DebugType>embedded</DebugType>
+    <SignAssembly>true</SignAssembly>
+    <PublicSign>true</PublicSign>
+    <AssemblyOriginatorKeyFile>$(AvaloniaSkiaSourceRoot)/avalonia-public.snk</AssemblyOriginatorKeyFile>
+    <PathMap>$(AvaloniaSkiaSourceRoot)=/_/Avalonia,$(MSBuildProjectDirectory)=/_/ODG/Tools/AvaloniaSkiaPatch</PathMap>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>false</EnableAotAnalyzer>
+    <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(AvaloniaSkiaSourceRoot)/src/Skia/Avalonia.Skia/**/*.cs" />
+    <EmbeddedResource Include="$(AvaloniaSkiaSourceRoot)/src/Skia/Avalonia.Skia/Assets/NoiseAsset_256X256_PNG.png" LogicalName="Avalonia.Skia.Assets.NoiseAsset_256X256_PNG.png" />
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.DisableRuntimeMarshallingAttribute" />
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>IsTrimmable</_Parameter1>
+      <_Parameter2>True</_Parameter2>
+    </AssemblyAttribute>
+    <PackageReference Include="Avalonia" Version="12.2.2" GeneratePathProperty="true" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.WebAssembly" Version="3.119.4" />
+    <PackageReference Include="HarfBuzzSharp" Version="8.3.1.3" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="8.3.1.3" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.WebAssembly" Version="8.3.1.3" />
+    <None Include="$(AvaloniaSkiaSourceRoot)/LICENSE.md" Pack="true" PackagePath="licenses/" />
+    <None Include="PROVENANCE.md" Pack="true" PackagePath="/" />
+    <None Include="font-stream-lifetime.patch" Pack="true" PackagePath="patches/" />
+  </ItemGroup>
+  <Import Project="$(AvaloniaSkiaSourceRoot)/build/AvaloniaPublicKey.props" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="Avalonia.Skia.RenderTests, PublicKey=$(AvaloniaPublicKey)" />
+    <InternalsVisibleTo Include="Avalonia.Skia.UnitTests, PublicKey=$(AvaloniaPublicKey)" />
+    <InternalsVisibleTo Include="Avalonia.Benchmarks, PublicKey=$(AvaloniaPublicKey)" />
+  </ItemGroup>
+  <!-- The public reference assemblies intentionally hide Avalonia internals.
+       The official implementation assemblies expose them to the signed Skia backend. -->
+  <Target Name="UseOfficialAvaloniaImplementationReferences" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <ReferencePathWithRefAssemblies Remove="@(ReferencePathWithRefAssemblies)" Condition="'%(ReferencePathWithRefAssemblies.NuGetPackageId)' == 'Avalonia'" />
+      <ReferencePathWithRefAssemblies Include="$(PkgAvalonia)/lib/net10.0/*.dll" />
+    </ItemGroup>
+  </Target>
+</Project>
