@@ -24,10 +24,12 @@ internal static class StudioRegistry
     internal static bool IsFileName(string name) => Regex.IsMatch(name, @"\A[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+\z");
     private static readonly StudioVehicle[] BuiltIn =
     [
-        new("zhonghua","ac","Assetto Corsa","snp_zhonghua_zidantou_wangan_spec",
-            "Zhonghua Zidantou","Zhonghua",1994,"Snips / ZZ · mod local",null),
-        new("formula","ac","Assetto Corsa","odl_007c_formula_k",
-            "Formula K","Kunos",null,"SDK local",null)
+
+
+
+
+
+
     ];
 
     private static readonly string Root=Path.Combine(Studio007Start.Pack,"vehicles");
@@ -90,7 +92,7 @@ internal static class StudioRegistry
         catch(Exception ex) when(Recoverable(ex)){System.Diagnostics.Trace.TraceWarning("Index Studio illisible. {0}",ex.Message);}
         timing?.Mark("cache");
         var used=BuiltIn.Select(e=>(e.Game,e.NativeId)).ToHashSet();
-        used.Add(("ac","formula_k"));
+        if(BuiltIn.Any(e=>e.Key=="formula"))used.Add(("ac","formula_k"));
         try
         {
             if(Directory.Exists(Root))

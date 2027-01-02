@@ -1,0 +1,115 @@
+OpenDarkLivery 1.1.0 — Le Sire de Grave
+GPL-3.0-or-later. Assistance au développement : ChatGPT.
+
+Les mentions de copyright originales sont conservées intégralement dans Licences/ et dans les bibliothèques. Aucune condition contractuelle supplémentaire ne limite les droits GPL/LGPL.
+
+Composants .NET résolus (seuls leurs fichiers win-x64 présents au manifeste sont distribués ; les dépendances Linux/macOS ne constituent pas une qualification de ces plateformes) :
+- ACadSharp 3.7.16 : MIT ; Copyright (c) 2026 Albert Domenech.
+- Avalonia 12.2.2 : MIT ; Copyright 2013-2026 © The AvaloniaUI Project.
+- Avalonia.Angle.Windows.Natives 2.1.27548.20260419 : LICENSE ; Copyright 2013-2026 © The AvaloniaUI Project.
+- Avalonia.Desktop 12.2.2 : MIT ; Copyright 2013-2026 © The AvaloniaUI Project.
+- Avalonia.Fonts.Inter 12.2.2 : MIT ; Copyright 2013-2026 © The AvaloniaUI Project.
+- Avalonia.FreeDesktop 12.2.2 : MIT ; Copyright 2013-2026 © The AvaloniaUI Project.
+- Avalonia.FreeDesktop.AtSpi 12.2.2 : MIT ; Copyright 2013-2026 © The AvaloniaUI Project.
+- Avalonia.HarfBuzz 12.2.2 : MIT ; Copyright 2013-2026 © The AvaloniaUI Project.
+- Avalonia.Native 12.2.2 : MIT ; Copyright 2013-2026 © The AvaloniaUI Project.
+- Avalonia.ReactiveUI 11.3.8 : MIT ; Copyright 2013-2025 © The AvaloniaUI Project.
+- Avalonia.Remote.Protocol 12.2.2 : MIT ; Copyright 2013-2026 © The AvaloniaUI Project.
+- Avalonia.Skia 12.2.2 : MIT ; Copyright 2013-2026 The AvaloniaUI Project.
+- Avalonia.Themes.Fluent 12.2.2 : MIT ; Copyright 2013-2026 © The AvaloniaUI Project.
+- Avalonia.Win32 12.2.2 : MIT ; Copyright 2013-2026 © The AvaloniaUI Project.
+- Avalonia.X11 12.2.2 : MIT ; Copyright 2013-2026 © The AvaloniaUI Project.
+- Clipper2 2.0.0 : License.txt ; Copyright © 2010-2025.
+- DynamicData 8.4.1 : MIT ; Copyright (c) Roland Pheasant 2011-2024.
+- HarfBuzzSharp 8.3.1.5 : MIT ; © Microsoft Corporation. All rights reserved..
+- HarfBuzzSharp.NativeAssets.Linux 8.3.1.5 : MIT ; © Microsoft Corporation. All rights reserved..
+- HarfBuzzSharp.NativeAssets.macOS 8.3.1.5 : MIT ; © Microsoft Corporation. All rights reserved..
+- HarfBuzzSharp.NativeAssets.Win32 8.3.1.5 : MIT ; © Microsoft Corporation. All rights reserved..
+- Magick.NET-Q8-AnyCPU 15.1.0 : Apache-2.0 ; Copyright 2013-2026 Dirk Lemstra.
+- Magick.NET.Core 15.1.0 : Apache-2.0 ; Copyright 2013-2026 Dirk Lemstra.
+- MicroCom.Runtime 0.11.7 : MIT ; Copyright 2021 © Nikita Tsukanov.
+- OpenDark.VectorCore 0.1.0-advancedcompact001.1 : GPL-3.0-or-later ; LeSireDeGrave.
+- PdfPig 0.1.16 : Apache-2.0 ; UglyToad.
+- PdfPig.Filters.Dct.JpegLibrary 0.1.16.1 : Apache-2.0 ; BobLd.
+- PdfPig.Filters.Jbig2.PdfboxJbig2 0.1.16.1 : Apache-2.0 ; BobLd.
+- PdfPig.Filters.Jpx.OpenJpeg 0.1.16 : BSD-2-Clause ; BobLd.
+- ReactiveUI 20.1.1 : MIT ; Copyright (c) .NET Foundation and Contributors.
+- SkiaSharp 3.119.4 : MIT ; © Microsoft Corporation. All rights reserved..
+- SkiaSharp.HarfBuzz 3.119.4 : MIT ; © Microsoft Corporation. All rights reserved..
+- SkiaSharp.NativeAssets.Linux 3.119.4 : MIT ; © Microsoft Corporation. All rights reserved..
+- SkiaSharp.NativeAssets.macOS 3.119.4 : MIT ; © Microsoft Corporation. All rights reserved..
+- SkiaSharp.NativeAssets.Win32 3.119.4 : MIT ; © Microsoft Corporation. All rights reserved..
+- Splat 15.1.1 : MIT ; Copyright (c) .NET Foundation and Contributors.
+- System.Reactive 6.0.1 : MIT ; Copyright (c) .NET Foundation and Contributors..
+- Tmds.DBus.Protocol 0.94.1 : MIT ; Tom Deseyn.
+
+Bibliothèques natives MSYS2, identité des fichiers vérifiée :
+- mingw-w64-ucrt-x86_64-libjpeg-turbo 3.2.0-1 : custom:BSD-like ; provenance https://libjpeg-turbo.virtualgl.org/. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-libwebp 1.6.0-1 : spdx:BSD-3-Clause ; provenance https://developers.google.com/speed/webp/. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-brotli 1.2.1-1 : spdx:MIT ; provenance https://github.com/google/brotli. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-bzip2 1.0.8-4 : custom ; provenance https://sourceware.org/bzip2/. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-cairo 1.18.6-2 : spdx:LGPL-2.1-or-later OR MPL-1.1 ; provenance https://cairographics.org/. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-libdatrie 0.2.14-1 : LGPL ; provenance https://linux.thai.net/projects/datrie. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-expat 2.9.0-1 : spdx:MIT ; provenance https://libexpat.github.io/. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-libffi 3.8.0-1 : spdx:MIT ; provenance https://sourceware.org/libffi. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-fontconfig 2.18.3-1 : custom ; provenance https://wiki.freedesktop.org/www/Software/fontconfig/. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-freetype 2.15.0-1 : spdx:GPL-2.0-or-later OR FTL ; provenance https://www.freetype.org/. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-fribidi 1.0.17-1 : spdx:LGPL-2.1-or-later ; provenance https://github.com/fribidi/fribidi. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-libgcc 16.2.0-6 : spdx:GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later ; provenance https://gcc.gnu.org. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-glib2 2.90.1-1 : spdx:LGPL-2.1-or-later ; provenance https://gitlab.gnome.org/GNOME/glib. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-libgomp 16.2.0-6 : spdx:GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later ; provenance https://gcc.gnu.org. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-graphite2 1.3.15-1 : spdx:LGPL-2.1-or-later ; provenance https://github.com/silnrsi/graphite. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-harfbuzz 15.0.0-1 : spdx:MIT ; provenance https://harfbuzz.github.io/. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-libiconv 1.19-1 : spdx:LGPL-2.1-or-later
+documentation:spdx:GPL-3.0-or-later ; provenance https://www.gnu.org/software/libiconv/. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-gettext-runtime 1.0-1 : spdx:GPL-3.0-or-later AND LGPL-2.1-or-later ; provenance https://www.gnu.org/software/gettext/. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-pango 1.58.2-1 : spdx:LGPL-2.1 ; provenance https://www.pango.org/. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-pcre2 10.49-1 : spdx:BSD-3-Clause ; provenance https://pcre.org/. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-pixman 0.46.4-3 : spdx:MIT ; provenance https://gitlab.freedesktop.org/pixman/pixman. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-libpng 1.6.59-2 : custom ; provenance http://www.libpng.org/pub/png/libpng.html. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-libstdc++ 16.2.0-6 : spdx:GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later ; provenance https://gcc.gnu.org. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-libthai 0.1.30-1 : spdx:LGPL-2.1-or-later ; provenance https://linux.thai.net/projects/libthai. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-libwinpthread 14.0.0.r569.g34eeafb7d-1 : spdx:MIT AND BSD-3-Clause ; provenance https://www.mingw-w64.org/. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-libxml2 2.15.4-3 : spdx:MIT ; provenance https://gitlab.gnome.org/GNOME/libxml2/-/wikis/home. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-librsvg 2.63.4-1 : spdx:LGPL-2.1-or-later ; provenance https://wiki.gnome.org/Projects/LibRsvg. Copyright : texte original dans Licences/MSYS2.
+- mingw-w64-ucrt-x86_64-zlib 1.3.2-3 : spdx:Zlib ; provenance https://www.zlib.net/. Copyright : texte original dans Licences/MSYS2.
+
+Python 3.12.14 (PSF), NumPy 2.3.5 (BSD-3-Clause et notices des bibliothèques incluses), Pillow 12.3.0 (MIT-CMU et bibliothèques décrites par son SBOM, shim FriBiDi LGPL). Les fichiers PE de Pillow/NumPy correspondent aux wheels officiels hors signature Authenticode. Les versions des dépendances intégrées et leurs copyrights figurent dans leurs notices conservées.
+
+Magick.NET 15.1.0 / Magick.Native 2026.1101.825 : Apache-2.0, ImageMagick 7.1.2-35 et bibliothèques détaillées avec versions, commits et licences dans Licences/Notices/Magick.NET-Notice.txt. Leurs sources et recettes exactes sont incluses. Ces bibliothèques sont distinctes des versions MSYS2 du runtime Python.
+
+Three.js et acgltf : MIT ; environnements Poly Haven de Greg Zaal : CC0. Meshoptimizer et sources PdfPig : notices originales incluses. WebView2 SDK 1.0.2903.40 : conditions de redistribution Microsoft dans Licences/Notices/WebView2-LICENSE.txt ; l’installateur Microsoft du runtime est inclus.
+
+Inno Setup 7.1.1 : copyright Jordan Russell et Martijn Laan, https://jrsoftware.org/ ; licence originale conservée dans Licences/Inno-Setup-LICENSE.txt.
+
+Les DLL LGPL sont remplaçables. Pour les parties LGPL intégrées à Magick.Native/Pillow, les sources et recettes permettent de reconstruire les DLL combinées, puis de les remplacer. Aucune vérification de signature applicative ne bloque ce remplacement. Les empreintes de l’installateur contrôlent seulement le paquet d’origine. La rétro-ingénierie nécessaire au débogage de telles modifications n’est pas interdite.
+
+DirectXTex texconv 2026.5.8.1 · MIT · Microsoft Corporation · https://github.com/microsoft/DirectXTex/releases/tag/may2026
+    MIT License
+
+    Copyright (c) Microsoft Corporation.
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE
+
+CM-ACR · Le Sire de Grave · Icône officielle reproduite à l’identique à la demande du propriétaire dans la fenêtre À propos. Aucun logiciel CM-ACR intégré. https://github.com/LeSireDeGrave/CM-ACR/releases/latest
+
+Les programmes d’installation Microsoft .NET Runtime 10.0.16 x64 et Microsoft Edge WebView2 Evergreen x64 sont fournis sans modification. Les conditions de Microsoft s’appliquent à ces programmes. Origines et empreintes dans THIRD-PARTY-MANIFEST.json.
+https://dotnet.microsoft.com/download/dotnet/10.0
+https://developer.microsoft.com/microsoft-edge/webview2/
+Les panoramas du showroom ont été créés pour ODL avec ImageGen. L’enseigne reprend le logo ODL et le tracé du titre en Inter SemiBold.

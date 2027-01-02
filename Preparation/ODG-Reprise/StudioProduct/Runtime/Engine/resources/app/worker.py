@@ -16,29 +16,6 @@ def png(arr):
     b=io.BytesIO()
     Image.fromarray(arr).save(b,'PNG',compress_level=2)
     return b.getvalue()
-def prepare():
-    report={}
-    for key,p in lab.profiles.items():
-        lab.activate(key)
-        n=p['size']
-        mask=lab.engine.mask[::-1].astype(bool)
-        base=lab.base[::-1].copy()
-        guard=base.copy()
-        guard[~mask]=0
-        # Le guide ne contient que les triangles du profil réellement chargé.
-        guide=Image.new('RGBA',(n,n))
-        draw=ImageDraw.Draw(guide)
-        triangles=lab.data[0].s.uv.copy()
-        triangles[:,:,1]=1-triangles[:,:,1]
-        for tri in np.rint(triangles*n).astype(int):
-            a,b,c=map(tuple,tri.tolist())
-            draw.line((a,b,c,a),fill=(6,185,158,150))
-        files={'guide':png(np.asarray(guide)),'base':png(base),'guard':png(guard)}
-        for name,value in files.items():(app/f'{key}-{name}.png').write_bytes(value)
-        report[key]=dict(profile=p,triangles=len(triangles),protected=int(mask.sum()),mask=sha(mask.tobytes()),
-            pixels=sha(base.tobytes()),files={k:sha(v) for k,v in files.items()})
-    assert set(report)=={'zhonghua','formula'}
-    (app/'catalogue.json').write_text(json.dumps(report,indent=2),'utf8')
 
 components={}
 def islands(key,mesh):
@@ -145,14 +122,6 @@ def compute(q):
         if lab.profile['export']=='BC3':
             assert np.array_equal(np.frombuffer(before[128:],np.uint8).reshape(-1,16)[:,:8],np.frombuffer(raw[128:],np.uint8).reshape(-1,16)[:,:8])
         return dict(data=base64.b64encode(raw).decode(),sha=sha(raw),protected=int(mask.sum()),changed=int((old!=new).any(2).sum()),protectedChanged=0,alpha=True)
-    if q['op']=='reference':
-        expected=json.loads((app/'temoins.json').read_text('utf8'))[key]
-        lab.reset(json.loads((app/(key+'.odl3b')).read_text('utf8')))
-        image=lab.engine.render()[::-1]
-        raw=export(lab.profile,lab.PACK,image,lab.base[::-1])
-        assert sha(raw)==expected['dds'] and raw==(app/(key+'.dds')).read_bytes()
-        assert sha(image.tobytes())==expected['composite']
-        return dict(sha=sha(raw),pixels=sha(image.tobytes()))
     response={}
     # La spécialisation perspective de 003B exécute perspective.dll sur CPU.
     if q.get('useGpu') and not q['perspective'] and not q.get('compare'):
@@ -173,8 +142,7 @@ def compute(q):
     response['data']=base64.b64encode(png(pixels)).decode()
     return response
 
-if sys.argv[1]=='prepare':prepare()
-else:
+if __name__ == '__main__':
     for line in sys.stdin:
         try:result=compute(json.loads(line))
         except Exception as exc:result={'error':str(exc) or type(exc).__name__}

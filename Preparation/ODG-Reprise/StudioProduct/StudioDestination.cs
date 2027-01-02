@@ -52,7 +52,7 @@ internal sealed partial record PersonalModel
             var prepared=enabled.Select(t=>{
                 var current=slots.FirstOrDefault(s=>s.Name==t.Materials);
                 if(best!=null&&(t.Materials.Length==0||current==null||current.Protected)&&t.Textures.Length==0&&t.Fingerprint==null&&t.UvProof==null)
-                    return t with{Materials=best.Name};
+                    return t with{Materials=best.Name,DeclaredChannel=null};
                 return t;
             }).Distinct().ToArray();
             foreach(var body in prepared.GroupBy(t=>t.Materials)){
@@ -96,7 +96,7 @@ internal sealed partial record PersonalModel
             if(info.Format.Length==0)return t;
             var b=t.Binding??new VehicleBinding(null,vehicle.Label,vehicle.DisplayCategory,0,0,"","","",null,null);
             return t with{Template=template,Format=info.Format,Profile=t.Game,Binding=b with{Width=width,Height=height,
-                Channel=slot==null?b.Channel:"TEXCOORD_"+slot.Channel,Codec=info.Template,Output=info.Files}};
+                Channel=slot==null?b.Channel:"TEXCOORD_"+(t.DeclaredChannel??slot.Channel),Codec=info.Template,Output=info.Files}};
         }catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException){return t;}
     }
 }

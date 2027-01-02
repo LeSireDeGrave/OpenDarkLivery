@@ -1,3 +1,0 @@
-﻿version,policy,project,lot,phase,start_utc,end_utc,source,agent_seconds,elapsed_seconds,aggregate
-1,GLOBAL-AI-TIME-001,OpenDarkLivery,drag-fill-fix,intervention,,,intervention_complete_non_attestee,,,false
-1,GLOBAL-AI-TIME-001,OpenDarkLivery,drag-fill-fix,fenetre_observee,2026-12-21T17:23:27.2022967Z,2026-12-21T17:29:04.2744410Z,command_timestamps,,337.072,false

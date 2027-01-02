@@ -17,13 +17,20 @@ namespace OpenDarkLivery.Candidate;
 
 public partial class MainWindow
 {
-    private async void ShowStudioLibrary(bool refresh=false)
+    internal async void ShowStudioLibrary(bool refresh=false)
     {
         if(_workshopEditorOpened){ NewWorkshopTab().ShowStudioLibrary(refresh);return; }
         _workshopDraft=null;
         var timing=WorkshopTiming.Begin("models");
         var page=WorkshopPage();
-        page.Children.Add(WorkshopHeading("Modèles 3D",36));
+        var community=WorkshopButton("⇩  "+AutoMeshJob.T("communityOpen"),ImportCommunity);
+        community.Name="CommunityCatalog";
+        ToolTip.SetTip(community,AutoMeshJob.T("communityTip"));
+        var heading=LiveryRow(WorkshopHeading("Modèles 3D",36),community,ContributionButton());
+        page.Children.Add(heading);
+        var experimental=WorkshopSecondary(AutoMeshJob.T("communityNotice"));
+        experimental.TextWrapping=Avalonia.Media.TextWrapping.Wrap;
+        page.Children.Add(experimental);
         var status=WorkshopSecondary("Lecture de la liste des véhicules…");
         var screen=WorkshopScreen("Modèles 3D",page);
         page.Children.Add(status);
@@ -44,6 +51,14 @@ public partial class MainWindow
         var entries=personal.Where(m=>m.RegistryKey==null).Select(m=>m.Entry).Concat(StudioRegistry.Entries).ToArray();
         var models=StudioRegistry.DistinctSources(entries)
             .OrderBy(e=>e.Manufacturer).ThenBy(e=>e.Label).ToArray();
+
+        if(models.Length==0){
+            page.Children.Clear();
+            WelcomeToStudio(page);
+            timing?.Complete(new { count=0 });
+            return;
+        }
+
         var search=new TextBox { PlaceholderText="Marque ou modèle",Width=250,Name="StudioModelSearch" };
         ComboBox Filter(string title,IEnumerable<string> options)=>new()
         {
@@ -82,7 +97,12 @@ public partial class MainWindow
         try { if(File.Exists(file))saved=JsonSerializer.Deserialize<HashSet<string>>(File.ReadAllText(file))??[]; }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException)
         { status.Text=ex.Message; }
-        var filters=LiveryRow(WorkshopButton("Importer des véhicules",ImportPersonalModel,true),WorkshopButton("Dossier…",async ()=>await ImportVehicles(true)),
+        var filters=LiveryRow(
+            WorkshopButton("◈  "+AutoMeshJob.T("nativeTitle"),()=>ShowNativeLibrary(),true),
+
+
+
+            WorkshopButton(AutoMeshJob.T("communityModel"),ImportPersonalModel,true),WorkshopButton("Dossier…",async ()=>await ImportVehicles(true)),
             search,make,game,simulator,category,uv,verification,favorites,WorkshopButton("Actualiser",()=>ShowStudioLibrary(true)));
         actions.RestoreButton(filters);page.Children.Add(filters);
         actions.CanDelete=k=>imports.TryGetValue(k,out var item)&&item.RegistryKey==null;
@@ -152,6 +172,7 @@ public partial class MainWindow
                     if(favorites.IsChecked==true)FilterModels();
                 };
                 var tile=new StackPanel {Children={button}};
+                if(GeneratedPreview(own))tile.Children.Add(PreviewPurpose());
                 var tools=actions.Tools(tile,entry.Key,entry.Label,own!=null?PersonalModel.Folder(own.Key):entry.Folder??Studio007Start.Pack,Open,
                     own==null?null:()=>BindPersonalModel(own),own==null?null:value=>PersonalModel.Rename(own.Key,value),
                     ()=>saved.Contains(entry.Key),()=>star.IsChecked=star.IsChecked!=true,entry.Provenance);
@@ -167,11 +188,13 @@ public partial class MainWindow
         });
         void Resize()
         {
-            list.Height=Math.Max(230,screen.Bounds.Height-230);
+            list.Height=Math.Max(230,screen.Bounds.Height-page.Margin.Top-page.Margin.Bottom-
+                heading.Bounds.Height-experimental.Bounds.Height-status.Bounds.Height-filters.Bounds.Height-4*page.Spacing);
             var next=Math.Max(1,(int)(page.Bounds.Width/320));
             if(next!=columns){columns=next;FilterModels();}
         }
         page.SizeChanged+=(_,_)=>Resize();
+        filters.SizeChanged+=(_,_)=>Resize();
         screen.SizeChanged+=(_,_)=>Resize();
         search.TextChanged+=(_,_)=>FilterModels();
         make.SelectionChanged+=(_,_)=>FilterModels();
@@ -378,8 +401,11 @@ public partial class MainWindow
             }
             if(model==null||link==null&&model.RegistryKey!=null){await CreateStudio007(model?.RegistryKey??entry.Key);return;}
             var candidates=await RunLiveryIo(()=>model.Ranked(link));
-            var best=candidates.FirstOrDefault(s=>s.Name==link?.Materials&&s.ClassifiedBody)??candidates[0];
-            bool safe=best.ClassifiedBody;
+            var declared=link?.DeclaredChannel is int channel
+                ?candidates.FirstOrDefault(s=>s.Name==link.Materials&&s.EditableBody&&s.Channels.Contains("TEXCOORD_"+channel))
+                :null;
+            var best=declared??candidates.FirstOrDefault(s=>s.Name==link?.Materials&&s.ClassifiedBody)??candidates[0];
+            bool safe=declared!=null||best.ClassifiedBody;
             PersonalModel selected;
             try{selected=safe?await RunLiveryIo(()=>model.OpenSurface(link,best)):model;}
             catch(Exception error){
@@ -397,6 +423,31 @@ public partial class MainWindow
             }
         }catch(Exception e){await ShowMessage("Variante technique",e.Message);}
     }
+    private async void ImportCommunity()
+    {
+        var title=AutoMeshJob.T("communityOpen");
+        try{
+            var file=(await StorageProvider.OpenFilePickerAsync(new(){Title=title,
+                FileTypeFilter=[new("OpenDarkLivery-3D-Library"){Patterns=["*.odl3d.json"]}]})).FirstOrDefault()?.TryGetLocalPath();
+            if(file==null)return;
+            using var cancel=new System.Threading.CancellationTokenSource();
+            var dialog=new Window{Title=title,Width=480,Height=165,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+            var stop=WorkshopButton(AutoMeshJob.T("cancel"),()=>cancel.Cancel());
+            dialog.Content=new StackPanel{Spacing=12,Margin=new Thickness(16),Children={
+                WorkshopSecondary(Path.GetFileName(file)),new ProgressBar{IsIndeterminate=true},stop}};
+            dialog.Closing+=(_,_)=>cancel.Cancel();
+            _=dialog.ShowDialog(DesktopFrame);
+            string[] results;
+            try{results=await System.Threading.Tasks.Task.Run(()=>CommunityCatalog.Import(file,cancel.Token));}
+            finally{if(dialog.IsVisible)dialog.Close();ShowStudioLibrary(true);}
+            await ShowMessage(title,results.Length==0?AutoMeshJob.T("nativeMissing"):
+                $"✓ {results.Count(x=>x.StartsWith('✓'))}    = {results.Count(x=>x.StartsWith('='))}    × {results.Count(x=>x.StartsWith('×'))}\n"+
+                string.Join("\n",results.OrderByDescending(x=>x.StartsWith('×')).Take(10)));
+        }
+        catch(OperationCanceledException){ }
+        catch(Exception ex){await ShowMessage(title,ex.Message);}
+    }
+
     private async void ImportPersonalModel()=>await ImportVehicles(false);
     private async System.Threading.Tasks.Task ImportVehicles(bool directory)
     {
@@ -497,6 +548,12 @@ public partial class MainWindow
             (parent??page).Children.Add(WorkshopSecondary(title));(parent??page).Children.Add(box);return box;
         }
         page.Children.Add(WorkshopHeading("Identité automobile",22));
+        if(model.Credit is {} credit){
+            var attribution=WorkshopSecondary(credit.Label);
+            attribution.TextWrapping=Avalonia.Media.TextWrapping.Wrap;
+            page.Children.Add(attribution);
+        }
+        if(GeneratedPreview(model))page.Children.Add(PreviewPurpose());
         var make=Field("Constructeur",card.Make);
         var name=Field("Modèle",card.Model);
         var variant=Field("Variante",card.Variant);
@@ -699,6 +756,8 @@ public partial class MainWindow
             ModelTarget ReadLink(){
                 var current=new ModelTarget(game.Id,id.Text?.Trim()??"",select.SelectedIndex<0?target.ModelKey:models[select.SelectedIndex].Key,
                 uv.Text??"",material.Text??"",textures.Text??"",format.Text?.ToUpperInvariant()??"PNG",destination.Text??"",profile.Text??"",active.IsChecked==true,Binding:binding,Variant:version.Text??"",UvProof:lastProof,UvMatch:lastMatch);
+                if(current.ModelKey==target.ModelKey&&current.Materials==target.Materials&&current.NativeId==target.NativeId&&current.Variant==target.Variant)
+                    current=current with{DeclaredChannel=target.DeclaredChannel};
                 var proof=evidence.Text?.Trim();
                 if(attest.IsChecked==true&&!string.IsNullOrEmpty(proof))
                     return current with {Evidence=proof,Fingerprint=current.Signature()};
@@ -837,7 +896,7 @@ public partial class MainWindow
             var slot=atlas.Slots[choices.SelectedIndex];
             var uv=int.Parse(((string)channel.SelectedItem!)[9..]);
             var target=parent.ResolveLinks(association?.Game).FirstOrDefault(t=>association!=null&&t.Enabled&&t.Game==association.Game&&t.NativeId==association.NativeId&&t.Variant==association.Variant&&t.Materials==slot.Name)??association;
-            var surface=await RunLiveryIo(()=>parent.OpenSurface(target,slot,uv==parent.Atlas!.Slots.Single(x=>x.Index==slot.Index).Channel?null:uv));
+            var surface=await RunLiveryIo(()=>parent.OpenSurface(target,slot,target?.DeclaredChannel==null&&uv==parent.Atlas!.Slots.Single(x=>x.Index==slot.Index).Channel?null:uv));
             if(!surface.HasUv){await ShowMessage("UV absentes","Aucun triangle UV exploitable. Préparez un autre atlas séparément.");return;}
             if(slot.Protected||!atlas.Slots.Any(s=>s.ClassifiedBody))File.WriteAllText(surface.Data("editable"),"1");
             var previous=_workshops.Pages.FirstOrDefault(x=>x._studio007 is {} other&&other.Settings.Session==pane.Settings.Session&&other.Car.Key==surface.Key);
@@ -918,11 +977,13 @@ public partial class MainWindow
             page.Children.Add(WorkshopSecondary("Le profil du jeu vérifie les UV et les ressources avant la livraison. L’export générique reste disponible."));
             page.Children.Add(LiveryRow(WorkshopButton("Exporter",()=>dialog.Close(true),true),WorkshopButton("Annuler",()=>dialog.Close(false))));
             dialog.Content=new ScrollViewer{Content=page};
-            if(Studio007Start.Proof!=null&&ExportShot!=null){
-                var pending=dialog.ShowDialog<bool>(this);
-                try{await ExportShot(dialog);}finally{dialog.Close(false);}
-                await pending;return;
-            }
+
+
+
+
+
+
+
             if(!await dialog.ShowDialog<bool>(this)){
                 if(nativeExport!=null){StartDelivery(LiveryDeliveryIntent.Export,false,PersonalModel.VehicleFor(nativeExport));return;}
                 if(configure is {} action){

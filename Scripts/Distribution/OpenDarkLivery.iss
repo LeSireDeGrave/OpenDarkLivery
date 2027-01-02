@@ -3,9 +3,9 @@
 #ifndef PackageRoot
   #error PackageRoot requis
 #endif
-#define AppVersion "1.0.3"
-#define VersionPath "Versions\1.0.3"
-#define StatePath "Installation\1.0.3"
+#define AppVersion "1.1.0"
+#define VersionPath "Versions\" + AppVersion
+#define StatePath "Installation\" + AppVersion
 #include PackageRoot + "\work\Manifest.iss"
 [Setup]
 AppId={code:ProductId}
@@ -13,8 +13,8 @@ AppName=OpenDarkLivery
 AppVersion={#AppVersion}
 AppVerName=OpenDarkLivery {#AppVersion}
 AppPublisher=Le Sire de Grave
-VersionInfoVersion=1.0.3.0
-VersionInfoProductVersion=1.0.3.0
+VersionInfoVersion={#AppVersion}.0
+VersionInfoProductVersion={#AppVersion}.0
 VersionInfoProductTextVersion={#AppVersion}
 VersionInfoTextVersion={#AppVersion}
 VersionInfoDescription=OpenDarkLivery Windows x64
@@ -107,6 +107,13 @@ function InstallDirectory(Param: String): String;
 var Key, Previous: String;
 begin
   Result := ExpandConstant('{localappdata}\Programs\OpenDarkLivery');
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenDarkLivery-1.0.3';
+  if ExpandConstant('{param:ODLTestRoot|}') <> '' then Key := Key + '-temoin';
+  if RegQueryStringValue(HKCU64, Key + '_is1', 'InstallLocation', Previous) and
+     DirExists(Previous) and PhysicalPath(Previous) then begin
+    Result := RemoveBackslash(Previous);
+    Exit;
+  end;
   Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenDarkLivery-1.0.2';
   if ExpandConstant('{param:ODLTestRoot|}') <> '' then Key := Key + '-temoin';
   if RegQueryStringValue(HKCU64, Key + '_is1', 'InstallLocation', Previous) and

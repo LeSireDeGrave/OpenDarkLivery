@@ -1,16 +1,16 @@
 # OpenDarkLivery
 
-Éditeur : Le Sire de Grave. V1.0.3 pour Windows x64. Dans À propos, choisissez Découvrir CM-ACR pour ouvrir la dernière version sur GitHub.
+OpenDarkLivery V1.1.0 pour Windows x64, par Le Sire de Grave. Dans À propos, choisissez Découvrir CM-ACR pour ouvrir la dernière version sur GitHub.
 
 ## Manuel utilisateur de la référence V1
 
-Ce guide décrit les commandes présentes dans la référence locale. Le centre d'aide hors connexion et son glossaire se trouvent dans **Aide**. Le document Word `ODL_Workflow_Utilisateur_V1.docx` est un cahier des charges historique de novembre 2026 ; ses propositions et sa liste ancienne de jeux ne sont pas un inventaire de fonctions livrées.
+Le centre d’aide hors connexion et son glossaire se trouvent dans **Aide**.
 
 ### Installation et premiers pas
 
 Sous Windows x64, le binaire actuel requiert le runtime .NET 10 ; le Studio 3D utilise WebView2. Ouvrez le raccourci officiel OpenDarkLivery. Le profil, les bibliothèques et les projets doivent rester séparés des fichiers du programme. Une mise à jour conserve une version validée de secours ; ne supprimez pas la référence avant votre validation. Le parc personnel et les ressources des jeux ne font pas partie d'un paquet public par défaut.
 
-### Assistant de première ouverture · V1.0.2
+### Assistant de première ouverture
 
 Sur un profil vierge, choisissez votre langue et votre thème, puis les simulateurs à préparer. La recherche lit les installations Steam des six simulateurs actifs. **Localiser** permet de choisir un autre dossier. Vous pouvez aussi passer directement à l’accueil et créer un design libre.
 
@@ -53,9 +53,36 @@ Sélectionnez l'objet pour le déplacer, tourner ou cisailler. La perspective se
 
 Les axes de symétrie opèrent dans le repère choisi. Utilisez les commandes de raccord UV pour ajuster les bords qui se rejoignent sur la carrosserie. Une symétrie de page ne garantit pas une symétrie du véhicule. Contrôlez les deux côtés dans le Studio uniquement si la correspondance modèle–atlas est établie. Le transfert surfacique dépend lui aussi de la qualité et de la couverture de cette correspondance.
 
+### Studio 3D expérimental
+
+Ouvrez **Modèles 3D** depuis l’accueil. La bibliothèque se construit avec vos modèles et les contributions de la communauté. Une installation neuve peut donc commencer sans voiture. Vos projets 2D fonctionnent indépendamment de la bibliothèque.
+
+1. **Importer un modèle** accepte GLB, glTF et OBJ. Conservez les fichiers associés à côté du modèle. Pour importer plusieurs voitures, choisissez un dossier.
+2. **Importer un catalogue** lit un fichier local `*.odl3d.json`. Gardez les ressources dans l’arborescence fournie. Consultez le bilan d’import puis la fiche de la voiture pour retrouver les auteurs et la licence.
+3. **Contribuer au projet** indique comment proposer un modèle ou une calibration. L’ouverture d’un lien ne publie aucun fichier.
+4. **Modèles natifs** distingue les fichiers repérés des révisions prises en charge. La lecture KN5 est limitée aux profils locaux reconnus et autorisés. Le bouton de chargement apparaît uniquement pour une révision admissible.
+
+Avant de travailler sur une voiture, vérifiez la variante, le matériau peint et le canal UV. Utilisez une mire asymétrique pour contrôler les raccords sur les deux flancs. Comparez au gabarit officiel et vérifiez le résultat dans le simulateur. La présence d’un profil UV ne suffit pas à valider l’association.
+
 ### Importer un modèle et ouvrir le showroom
 
 Importez un modèle personnel par la bibliothèque, puis sélectionnez le matériau et les UV exploitables. Le showroom aide à examiner les volumes ; un modèle non calibré ou sans correspondance démontrée ne permet pas de certifier la position en jeu. L'export générique reste distinct de l'installation native. L'édition directe de la décoration et de la peinture sur la carrosserie 3D est une évolution future, hors prérequis V1.
+
+### Aperçu 3D — Prévisualisation de livrée
+
+Ce modèle 3D est une représentation visuelle du véhicule destinée à la création et à la prévisualisation des livrées en temps réel.
+
+Les formes, proportions, détails et raccords UV peuvent différer du véhicule original dans le simulateur.
+
+Ce modèle n'est pas destiné à être utilisé comme véhicule jouable.
+
+Dans le Studio 3D et le Showroom Premium, utilisez ⓘ pour relire cette information. La qualification UV est indiquée séparément.
+
+Sélectionnez une surface du modèle et vérifiez le matériau et le canal UV associés au gabarit. Utilisez une mire pour repérer les inversions et les déformations. Contrôlez les raccords sur la carrosserie avec votre livrée. Enregistrez la calibration pour la variante concernée et conservez le gabarit original. Consultez le [guide de calibration UV](https://github.com/LeSireDeGrave/OpenDarkLivery-3D-Library/blob/main/UV.md).
+
+### Finition de la carrosserie
+
+Dans **Finitions**, ajustez l’aspect des surfaces compatibles. Examinez les reflets sous plusieurs angles dans le Showroom avant d’exporter une photographie. Vérifiez le résultat final dans votre simulateur.
 
 ### Showroom Premium
 

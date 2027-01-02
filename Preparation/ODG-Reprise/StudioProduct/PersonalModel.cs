@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Diagnostics;
 using OpenDarkLivery.Candidate.Services;
@@ -31,6 +32,8 @@ internal enum ModelCompatibility { Unassociated, Unverified, Partial, Verified }
 internal sealed record ModelTarget(string Game,string NativeId,string ModelKey,string Template,string Materials,
     string Textures,string Format,string Destination,string Profile,bool Enabled=true,string? Evidence=null,string? Fingerprint=null,VehicleBinding? Binding=null,string Variant="",string? UvProof=null,bool? UvMatch=null)
 {
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public int? DeclaredChannel {get;init;}
     internal string? Signature(){
         try{
             if(!Enabled || string.IsNullOrWhiteSpace(NativeId)||!File.Exists(Template)||string.IsNullOrWhiteSpace(Materials)
@@ -39,17 +42,18 @@ internal sealed record ModelTarget(string Game,string NativeId,string ModelKey,s
             if(model.Atlas?.Slots.Any(s=>s.Name==Materials&&s.Uv)!=true)return null;
             var proof=new[]{Game,NativeId,Variant,ModelKey,model.Hash,PersonalModel.Digest(Template),Materials,
                 Textures.Length==0?"":PersonalModel.Digest(Textures),Format,Profile,JsonSerializer.Serialize(Binding)};
+            if(DeclaredChannel is {} channel)proof=[..proof,"TEXCOORD_"+channel];
             return StudioProfile.Hash(JsonSerializer.SerializeToUtf8Bytes(proof));
         }catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException){return null;}
     }
     internal PersonalModel Workspace()=>WorkspaceFor(null,null);
     internal PersonalModel WorkspaceFor(int? index,int? channel){
         var source=PersonalModel.Read(ModelKey);
-        if(index is int selected)source=source.Space(selected,channel);
+        if(index is int selected)source=source.Space(selected,channel??DeclaredChannel);
         else if(source.Atlas is {} atlas && Materials.Length>0){
             var slot=atlas.Slots.SingleOrDefault(x=>x.Name==Materials&&x.Uv)
                 ??throw new InvalidDataException("Matériau associé introuvable ou dépourvu d’UV.");
-            source=source.Space(slot.Index);
+            source=source.Space(slot.Index,DeclaredChannel);
         }
         if(Template.Length==0&&Textures.Length==0&&NativeId.Length==0)return source;
         var signature=JsonSerializer.SerializeToUtf8Bytes(new[]{"uv2",source.Key,source.Hash,Game,NativeId,Materials,Variant,
@@ -91,6 +95,8 @@ internal sealed record ModelCard(string Make,string Model,string Variant,string 
 internal sealed partial record PersonalModel(string Key,string Name,string Hash,bool HasUv,
     string? Game=null,string? Vehicle=null,string? Guide=null,ModelCard? Card=null,string? Owner=null,string? SourceHash=null,string? ActiveVariant=null,string? CommonSource=null,string? RegistryKey=null)
 {
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public CommunityCredit? Credit {get;init;}
     private static string Legacy=>Path.Combine(Studio007Start.State,"Modeles");
     internal static string Root {
         get {
@@ -183,7 +189,7 @@ internal sealed partial record PersonalModel(string Key,string Name,string Hash,
     }
     internal PersonalModel OpenSurface(ModelTarget? t,ModelSlot slot,int? channel=null){
         if(t==null)return Space(slot.Index,channel);
-        var target=t.Materials==slot.Name?t:t with{Materials=slot.Name,Template="",Textures="",UvProof=null,Fingerprint=null};
+        var target=t.Materials==slot.Name?t:t with{Materials=slot.Name,DeclaredChannel=null,Template="",Textures="",UvProof=null,Fingerprint=null};
         return target.WorkspaceFor(slot.Index,channel);
     }
     internal ModelTarget[] Links=>Card?.Targets??(Game==null?[]:[new(Game,Vehicle??"",Key,"","","","PNG","","")]);
@@ -307,7 +313,8 @@ internal sealed partial record PersonalModel(string Key,string Name,string Hash,
         using var input=File.OpenRead(path);
         return Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(input));
     }
-    internal static PersonalModel Import(string path,bool duplicate=false,CancellationToken cancel=default)
+    internal static PersonalModel Import(string path,bool duplicate=false,CancellationToken cancel=default,
+        Func<PersonalModel,PersonalModel>? prepare=null)
     {
         var hash=Digest(path);
         var revisions=duplicate?Array.Empty<PersonalModel>():List().Where(m=>(m.SourceHash??m.Hash)==hash && File.Exists(m.Mesh)).ToArray();
@@ -326,6 +333,8 @@ internal sealed partial record PersonalModel(string Key,string Name,string Hash,
             }
             if(hash!=model.Hash)File.Copy(path,model.Data("source"+Path.GetExtension(path)));
             model=model with {HasUv=model.Atlas!.Ready};
+            if(prepare!=null)model=prepare(model);
+            cancel.ThrowIfCancellationRequested();
             model.Save();
             return model;
         }catch{Directory.Delete(folder,true);throw;}

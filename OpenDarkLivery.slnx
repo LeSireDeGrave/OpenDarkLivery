@@ -1,6 +1,5 @@
 <Solution>
   <Project Path="Preparation/ODG-Reprise/OpenDarkLivery.Candidate.csproj" />
-  <Project Path="Preparation/ODG-Reprise/Studio3D/OpenDarkLivery.Studio3D.csproj" />
   <Folder Name="/Dépendances sources/">
     <Project Path="Preparation/ODG-Reprise/Contracts/OpenDark.DocumentContracts/OpenDark.DocumentContracts.csproj" />
     <Project Path="Preparation/ODG-Reprise/PluginSdk/OpenDark.PluginSdk/OpenDark.PluginSdk.csproj" />

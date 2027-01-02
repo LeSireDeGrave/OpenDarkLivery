@@ -190,6 +190,10 @@ public partial class App : Application
             }
             WorkshopTiming.Startup?.Mark("window");
             desktop.MainWindow = window.CreateDesktopFrame();
+#if ODL_STUDIO_PRODUCT
+            if (desktop.Args is ["--models"])
+                desktop.MainWindow.Opened += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => window.ShowStudioLibrary());
+#endif
             if (FirstRun?.State == FirstRunState.NeverPresented && desktop.Args is not { Length: > 0 })
                 desktop.MainWindow.Opened += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(window.OpenFirstRun);
             if (desktop.MainWindow != window) desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnMainWindowClose;

@@ -230,19 +230,26 @@ public partial class MainWindow
         if (!item.Catalogued) ToolTip.SetTip(create2d, "Créer sur le guide du modèle. L’export en jeu exige une association de simulateur vérifiée.");
         var create3d = WorkshopButton("Créer une livrée 3D", async () => await Run(async () =>
         {
-            if (await PickManagedModel(item.Models.Where(ModelPresent).ToArray(), "Choisir le modèle 3D") is { } model)
+            if(await TryNativeVehicle(car,false))return;
+            if (await PickManagedModel(PreferredModels(item,true), "Choisir le modèle 3D") is { } model)
                 NewWorkshopTab(skipHome: true).OpenVehicleEntry(model.Personal, model.Entry, item.Catalogued ? car.Game : null, model.Target);
         }));
-        create3d.IsEnabled = item.Models.Any(ModelPresent);
+        create3d.IsEnabled = item.Models.Any(ModelPresent) || car.Game=="ac" &&
+            WorkshopCatalog.InstalledRoot(LiveryGames.Get("ac")) is {} root && NativeAdapter.AcNative.Profiles(root).Any(p=>p.Id==car.Id);
         var photo = WorkshopButton("Showroom", async () => await Run(async () =>
         {
-            if (await PickManagedModel(item.Models.Where(ModelPresent).ToArray(), "Showroom") is { } model)
+            if(await TryNativeVehicle(car,true))return;
+            if (await PickManagedModel(PreferredModels(item,false), "Showroom") is { } model)
                 OpenPhotoRoom(model.Entry);
         }));
         photo.IsEnabled = create3d.IsEnabled;
         page.Children.Add(LiveryRow(WorkshopButton("← Parc automobile", () => ShowVehicleManager()), create2d, create3d, photo));
         page.Children.Add(title);
         page.Children.Add(SimulatorIdentity(item.Games, false));
+
+
+
+        if(item.Models.Any(m=>GeneratedPreview(m.Personal)))page.Children.Add(PreviewPurpose());
         page.Children.Add(status);
         var tabs = new TabControl { Name = "VehicleManagerDetails" };
         var facts = new StackPanel { Spacing = 10, Margin = new Thickness(12) };

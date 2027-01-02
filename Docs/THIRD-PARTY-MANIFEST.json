@@ -1,0 +1,1891 @@
+{
+  "schema": "odl-distribution-components/1",
+  "applicationVersion": "1.1.0",
+  "packagingRevision": "v1.1.0",
+  "scope": "Application Windows x64 et redistribuables Microsoft intÃ©grÃ©s au programme dâ€™installation.",
+  "components": [
+    {
+      "name": "ACadSharp",
+      "version": "3.7.16",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Albert Domenech",
+      "copyrightEvidence": "Licences/NuGet/ACadSharp",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/DomCR/ACadSharp",
+        "commit": "3feabba4b2cbcb226f10b288aaee32442b03af6f"
+      },
+      "files": [
+        {
+          "path": "ACadSharp.dll",
+          "sha256": "a51d80ba1a691b8951b7554533bcc33d13ff319dd9482aa5f819923cff7f5999"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "Avalonia",
+      "version": "12.2.2",
+      "license": "MIT",
+      "copyright": "Copyright 2013-2026 Â© The AvaloniaUI Project",
+      "copyrightEvidence": "Licences/NuGet/Avalonia",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "branch": "refs/heads/release/12.2.2",
+        "commit": "544998eebf83ef4682b3201b40118a5554f9a69d"
+      },
+      "files": [
+        {
+          "path": "Avalonia.Base.dll",
+          "sha256": "14929559176744fc7c40ef4c32c91fc90f637e8f2def6e68a87b7eb4deca6589"
+        },
+        {
+          "path": "Avalonia.Controls.dll",
+          "sha256": "e7a7836dd248d00251b34a27c825235206c4f134ea244ab9186786b02d095e6b"
+        },
+        {
+          "path": "Avalonia.DesignerSupport.dll",
+          "sha256": "f2cd31052c6e5b4538323879087f3b43f64a5779be0322e8f7a28cdf3ef11c8a"
+        },
+        {
+          "path": "Avalonia.Dialogs.dll",
+          "sha256": "5bf579cd4d956e3e237f5bc05fc40e8a90e79a538f8f57479dec9a6f5faeb6a9"
+        },
+        {
+          "path": "Avalonia.dll",
+          "sha256": "be9c1edc00bc175e9ab98600de2d3511ed7309df80d107b510153337b0fbe81a"
+        },
+        {
+          "path": "Avalonia.Markup.dll",
+          "sha256": "922fc200bf7266c055dc64f46370dba737d226c2867766994613207510caa990"
+        },
+        {
+          "path": "Avalonia.Markup.Xaml.dll",
+          "sha256": "73fbcb0fa2d930302ae29c55c060bb36313c891fa32c1cfd94b82d6f9e499fc2"
+        },
+        {
+          "path": "Avalonia.Metal.dll",
+          "sha256": "2fb657b17848bb1b447e87ed7d4a9670eda85fff3d96c7d5e7dc6e29a788ce10"
+        },
+        {
+          "path": "Avalonia.MicroCom.dll",
+          "sha256": "dd3f12e576bb9d72dd5d236dbad30fe9f0132d3ed1e86787c187a484244c08f0"
+        },
+        {
+          "path": "Avalonia.OpenGL.dll",
+          "sha256": "55258d310c107261c6cc6415333cca1411be9888b2aa7905b365f568607591b6"
+        },
+        {
+          "path": "Avalonia.Vulkan.dll",
+          "sha256": "a615aacdd185a8fc6cd63b4dab15042a447c733fc96d767a29394eb6f5532b9e"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "Avalonia.Angle.Windows.Natives",
+      "version": "2.1.27548.20260419",
+      "license": "LICENSE",
+      "copyright": "Copyright 2013-2026 Â© The AvaloniaUI Project",
+      "copyrightEvidence": "Licences/NuGet/Avalonia.Angle.Windows.Natives",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/angle/",
+        "commit": "1c89805903c1482166356d3b950d474973180e61"
+      },
+      "files": [
+        {
+          "path": "runtimes/win-x64/native/av_libglesv2.dll",
+          "sha256": "53191a77fe783cd757ca7767077c2a64a662e7043777a5b4ab74980d4a0b73e3"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "Avalonia.Desktop",
+      "version": "12.2.2",
+      "license": "MIT",
+      "copyright": "Copyright 2013-2026 Â© The AvaloniaUI Project",
+      "copyrightEvidence": "Licences/NuGet/Avalonia.Desktop",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "branch": "refs/heads/release/12.2.2",
+        "commit": "544998eebf83ef4682b3201b40118a5554f9a69d"
+      },
+      "files": [
+        {
+          "path": "Avalonia.Desktop.dll",
+          "sha256": "74be43569463b88ca9d71d2895ed6786f68ccd070826d12118846eeace1d7b41"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "Avalonia.Fonts.Inter",
+      "version": "12.2.2",
+      "license": "MIT",
+      "copyright": "Copyright 2013-2026 Â© The AvaloniaUI Project",
+      "copyrightEvidence": "Licences/NuGet/Avalonia.Fonts.Inter",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "branch": "refs/heads/release/12.2.2",
+        "commit": "544998eebf83ef4682b3201b40118a5554f9a69d"
+      },
+      "files": [
+        {
+          "path": "Avalonia.Fonts.Inter.dll",
+          "sha256": "9e7bb3c3f8d795382b8844ae200877bfbf1730020d6150deb3c819691e112b6d"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "Avalonia.FreeDesktop",
+      "version": "12.2.2",
+      "license": "MIT",
+      "copyright": "Copyright 2013-2026 Â© The AvaloniaUI Project",
+      "copyrightEvidence": "Licences/NuGet/Avalonia.FreeDesktop",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "branch": "refs/heads/release/12.2.2",
+        "commit": "544998eebf83ef4682b3201b40118a5554f9a69d"
+      },
+      "files": [
+        {
+          "path": "Avalonia.FreeDesktop.dll",
+          "sha256": "2d88503c24613dd786c075636d9bc0ca46b4395d728f5ec86da93521a5aa10ce"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "Avalonia.FreeDesktop.AtSpi",
+      "version": "12.2.2",
+      "license": "MIT",
+      "copyright": "Copyright 2013-2026 Â© The AvaloniaUI Project",
+      "copyrightEvidence": "Licences/NuGet/Avalonia.FreeDesktop.AtSpi",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "branch": "refs/heads/release/12.2.2",
+        "commit": "544998eebf83ef4682b3201b40118a5554f9a69d"
+      },
+      "files": [
+        {
+          "path": "Avalonia.FreeDesktop.AtSpi.dll",
+          "sha256": "a20595b485a47a334f20012caf91308c157209761c641f84d1c540119b9b270f"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "Avalonia.HarfBuzz",
+      "version": "12.2.2",
+      "license": "MIT",
+      "copyright": "Copyright 2013-2026 Â© The AvaloniaUI Project",
+      "copyrightEvidence": "Licences/NuGet/Avalonia.HarfBuzz",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "branch": "refs/heads/release/12.2.2",
+        "commit": "544998eebf83ef4682b3201b40118a5554f9a69d"
+      },
+      "files": [
+        {
+          "path": "Avalonia.HarfBuzz.dll",
+          "sha256": "ab098ebca2315b05092c6751692c581c8726d606da3035b31b5cc28f5ac03ebf"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "Avalonia.Native",
+      "version": "12.2.2",
+      "license": "MIT",
+      "copyright": "Copyright 2013-2026 Â© The AvaloniaUI Project",
+      "copyrightEvidence": "Licences/NuGet/Avalonia.Native",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "branch": "refs/heads/release/12.2.2",
+        "commit": "544998eebf83ef4682b3201b40118a5554f9a69d"
+      },
+      "files": [
+        {
+          "path": "Avalonia.Native.dll",
+          "sha256": "ddfb6acc5a8f043e08ac1a9431e5d424a8706eb710858860044b0d960778256c"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "Avalonia.ReactiveUI",
+      "version": "11.3.8",
+      "license": "MIT",
+      "copyright": "Copyright 2013-2025 Â© The AvaloniaUI Project",
+      "copyrightEvidence": "Licences/NuGet/Avalonia.ReactiveUI",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "commit": "6dd9eb473b74a56cc42e5bc118cfe918b48a940b"
+      },
+      "files": [
+        {
+          "path": "Avalonia.ReactiveUI.dll",
+          "sha256": "1c5a59eecb52a38d900989a46575ec9956ce41dd60e9c85aba950982c0e298dd"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "Avalonia.Remote.Protocol",
+      "version": "12.2.2",
+      "license": "MIT",
+      "copyright": "Copyright 2013-2026 Â© The AvaloniaUI Project",
+      "copyrightEvidence": "Licences/NuGet/Avalonia.Remote.Protocol",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "branch": "refs/heads/release/12.2.2",
+        "commit": "544998eebf83ef4682b3201b40118a5554f9a69d"
+      },
+      "files": [
+        {
+          "path": "Avalonia.Remote.Protocol.dll",
+          "sha256": "e7bf8982b903764210496125fd3aca093086c970ad1a598e0e68e72bc37d0a55"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "Avalonia.Skia",
+      "version": "12.2.2",
+      "license": "MIT",
+      "copyright": "Copyright 2013-2026 The AvaloniaUI Project",
+      "copyrightEvidence": "Licences/NuGet/Avalonia.Skia",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia",
+        "commit": "544998eebf83ef4682b3201b40118a5554f9a69d"
+      },
+      "files": [
+        {
+          "path": "Avalonia.Skia.dll",
+          "sha256": "fd986e43502d95e953d12c73ae33f6e4a88a72e8cca74eb8a9eb9b7d9c9730bb"
+        }
+      ],
+      "localChanges": "Paquet officiel NuGet.org."
+    },
+    {
+      "name": "Avalonia.Themes.Fluent",
+      "version": "12.2.2",
+      "license": "MIT",
+      "copyright": "Copyright 2013-2026 Â© The AvaloniaUI Project",
+      "copyrightEvidence": "Licences/NuGet/Avalonia.Themes.Fluent",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "branch": "refs/heads/release/12.2.2",
+        "commit": "544998eebf83ef4682b3201b40118a5554f9a69d"
+      },
+      "files": [
+        {
+          "path": "Avalonia.Themes.Fluent.dll",
+          "sha256": "efc99e0e1bbc25838974e8e5d8a3ff2b20844c2fd1ac1a31ac8e2df028317731"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "Avalonia.Win32",
+      "version": "12.2.2",
+      "license": "MIT",
+      "copyright": "Copyright 2013-2026 Â© The AvaloniaUI Project",
+      "copyrightEvidence": "Licences/NuGet/Avalonia.Win32",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "branch": "refs/heads/release/12.2.2",
+        "commit": "544998eebf83ef4682b3201b40118a5554f9a69d"
+      },
+      "files": [
+        {
+          "path": "Avalonia.Win32.Automation.dll",
+          "sha256": "434c9f8a75aee109611ab8e24eb12ab2b10bac435e5ed8f11890c8ce72f63873"
+        },
+        {
+          "path": "Avalonia.Win32.dll",
+          "sha256": "07bf87f9a704220557fb5ff90e481fd084b77e9f43cd5ac152bb53919339c8f1"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "Avalonia.X11",
+      "version": "12.2.2",
+      "license": "MIT",
+      "copyright": "Copyright 2013-2026 Â© The AvaloniaUI Project",
+      "copyrightEvidence": "Licences/NuGet/Avalonia.X11",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "branch": "refs/heads/release/12.2.2",
+        "commit": "544998eebf83ef4682b3201b40118a5554f9a69d"
+      },
+      "files": [
+        {
+          "path": "Avalonia.X11.dll",
+          "sha256": "910bbaec53e9eef25e8217e1a9d626ee22a09898019600c2d72c759a57cf2ace"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "Clipper2",
+      "version": "2.0.0",
+      "license": "License.txt",
+      "copyright": "Copyright Â© 2010-2025",
+      "copyrightEvidence": "Licences/NuGet/Clipper2",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/AngusJohnson/Clipper2"
+      },
+      "files": [
+        {
+          "path": "Clipper2Lib.dll",
+          "sha256": "e9bf01e01f494ef6072cd46c792ed4f3004288a92b1e98c1f44931e558b8a5d0"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "DynamicData",
+      "version": "8.4.1",
+      "license": "MIT",
+      "copyright": "Copyright (c) Roland Pheasant 2011-2024",
+      "copyrightEvidence": "Licences/NuGet/DynamicData",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/reactiveui/DynamicData",
+        "commit": "5114d01a0f36868aeefcad760fa544185173b7e7"
+      },
+      "files": [
+        {
+          "path": "DynamicData.dll",
+          "sha256": "c40db5b6e03fa916d665b03dc68a1bfdaa79b370ed35cfd1e5dbbe20060ac0df"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "HarfBuzzSharp",
+      "version": "8.3.1.5",
+      "license": "MIT",
+      "copyright": "Â© Microsoft Corporation. All rights reserved.",
+      "copyrightEvidence": "Licences/NuGet/HarfBuzzSharp",
+      "provenance": {
+        "type": "git",
+        "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+        "branch": "release/3.119.4",
+        "commit": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5"
+      },
+      "files": [
+        {
+          "path": "HarfBuzzSharp.dll",
+          "sha256": "072715d79f7f4a9160fc14f1085eb24a0beccfe02871f04184eaf7c94e9a1061"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "HarfBuzzSharp.NativeAssets.Win32",
+      "version": "8.3.1.5",
+      "license": "MIT",
+      "copyright": "Â© Microsoft Corporation. All rights reserved.",
+      "copyrightEvidence": "Licences/NuGet/HarfBuzzSharp.NativeAssets.Win32",
+      "provenance": {
+        "type": "git",
+        "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+        "branch": "release/3.119.4",
+        "commit": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5"
+      },
+      "files": [
+        {
+          "path": "runtimes/win-x64/native/libHarfBuzzSharp.dll",
+          "sha256": "cf97ae00945e6f5290967ba4ff3051f1cd47a0758b7d9a7159fb352b33655d43"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "Magick.NET-Q8-AnyCPU",
+      "version": "15.1.0",
+      "license": "Apache-2.0",
+      "copyright": "Copyright 2013-2026 Dirk Lemstra",
+      "copyrightEvidence": "Licences/NuGet/Magick.NET-Q8-AnyCPU",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/dlemstra/Magick.NET",
+        "branch": "main",
+        "commit": "80d8318173db37bd2ee9f3b53c4c736a1267e689"
+      },
+      "files": [
+        {
+          "path": "Magick.NET-Q8-AnyCPU.dll",
+          "sha256": "b98471bc1958fd9fa7982fe5b48f7865bd90125907a45153c84df0a16e2160e6"
+        },
+        {
+          "path": "runtimes/win-x64/native/Magick.Native-Q8-x64.dll",
+          "sha256": "be0646326c15206e57c86542896278451126254dd7bf946084ac8b4199890d6a"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "Magick.NET.Core",
+      "version": "15.1.0",
+      "license": "Apache-2.0",
+      "copyright": "Copyright 2013-2026 Dirk Lemstra",
+      "copyrightEvidence": "Licences/NuGet/Magick.NET.Core",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/dlemstra/Magick.NET",
+        "branch": "main",
+        "commit": "80d8318173db37bd2ee9f3b53c4c736a1267e689"
+      },
+      "files": [
+        {
+          "path": "Magick.NET.Core.dll",
+          "sha256": "02486b370cb95685798b39c63558ae0a090237efa5445c24de152dd2b15e4437"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "MicroCom.Runtime",
+      "version": "0.11.7",
+      "license": "MIT",
+      "copyright": "Copyright 2021 Â© Nikita Tsukanov",
+      "copyrightEvidence": "Licences/NuGet/MicroCom.Runtime",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/kekekeks/MicroCom",
+        "commit": "cd2fa3c89525fbe7b46bd13f9ec8c77bd829e815"
+      },
+      "files": [
+        {
+          "path": "MicroCom.Runtime.dll",
+          "sha256": "825697d6120f0ec9f506c8cae65c5ea9e44ef1bca106b323e3016198e6c1f50b"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "OpenDark.VectorCore",
+      "version": "0.1.0-advancedcompact001.1",
+      "license": "GPL-3.0-or-later",
+      "copyright": "LeSireDeGrave",
+      "copyrightEvidence": "Licences/NuGet/OpenDark.VectorCore",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/LeSireDeGrave/OpenDark.VectorCore.git",
+        "commit": "3fdee9000967a8fcc1b7f5db0d382c0309d079a4"
+      },
+      "files": [
+        {
+          "path": "OpenDark.VectorCore.dll",
+          "sha256": "301ff0a73218f275e3c1909c0766eadcf4f99b039e305de410b18daff93b2808"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "PdfPig",
+      "version": "0.1.16",
+      "license": "Apache-2.0",
+      "copyright": "UglyToad",
+      "copyrightEvidence": "Licences/NuGet/PdfPig",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/UglyToad/PdfPig",
+        "commit": "a7bb35662bbbf405efddad50aedc9bcdcf515afc"
+      },
+      "files": [
+        {
+          "path": "UglyToad.PdfPig.Core.dll",
+          "sha256": "cbdd1809ee0f4ba617900845d182e5e67183377fe5848a8d9d1222b3c395116b"
+        },
+        {
+          "path": "UglyToad.PdfPig.dll",
+          "sha256": "c47abebdffebb6e48a1d40f4c22ce5f673c57558ecdb3187841b728112dea279"
+        },
+        {
+          "path": "UglyToad.PdfPig.DocumentLayoutAnalysis.dll",
+          "sha256": "c0d1e237eabcb2c741fc7ab7b26c255af6f5751d1cd7e86d7ae613611f79bc88"
+        },
+        {
+          "path": "UglyToad.PdfPig.Fonts.dll",
+          "sha256": "30521d2aa02252c0097cd3a9b12832368d5c925e1ccb4bc3a5735671bd3d2e1e"
+        },
+        {
+          "path": "UglyToad.PdfPig.Package.dll",
+          "sha256": "3227f79347329b57e50745d2ade1deb7ccdfe57da1d382796283832aae6ea41a"
+        },
+        {
+          "path": "UglyToad.PdfPig.Tokenization.dll",
+          "sha256": "539d0ca2c7981b9eaf8541e17434911042f7cc73d3abc24962994bb99472ed3c"
+        },
+        {
+          "path": "UglyToad.PdfPig.Tokens.dll",
+          "sha256": "d6fbd73a520bb961ffcc98030ab686f43c88b03f5b059ba11e3781e0f091433d"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "PdfPig.Filters.Dct.JpegLibrary",
+      "version": "0.1.16.1",
+      "license": "Apache-2.0",
+      "copyright": "BobLd",
+      "copyrightEvidence": "Licences/NuGet/PdfPig.Filters.Dct.JpegLibrary",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/BobLd/UglyToad.PdfPig.Filters.Dct.JpegLibrary",
+        "branch": "refs/heads/master",
+        "commit": "3085d5ce409dece935706a843f6f661b34f1c00d"
+      },
+      "files": [
+        {
+          "path": "UglyToad.PdfPig.Filters.Dct.JpegLibrary.dll",
+          "sha256": "b4f5a2aa385be67818630a16f1156bfc6841f543d5ba86f6fe7b20a9381c45c0"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "PdfPig.Filters.Jbig2.PdfboxJbig2",
+      "version": "0.1.16.1",
+      "license": "Apache-2.0",
+      "copyright": "BobLd",
+      "copyrightEvidence": "Licences/NuGet/PdfPig.Filters.Jbig2.PdfboxJbig2",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/BobLd/UglyToad.PdfPig.Filters.Jbig2.PdfboxJbig2",
+        "branch": "refs/heads/master",
+        "commit": "11ba7df6e2ee15cfb207f7630108091c22a5d908"
+      },
+      "files": [
+        {
+          "path": "UglyToad.PdfPig.Filters.Jbig2.PdfboxJbig2.dll",
+          "sha256": "8459b1b46ba6197f6dd6591eed9f78694a0194a7b5258c753ccb3962b6027b78"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "PdfPig.Filters.Jpx.OpenJpeg",
+      "version": "0.1.16",
+      "license": "BSD-2-Clause",
+      "copyright": "BobLd",
+      "copyrightEvidence": "Licences/NuGet/PdfPig.Filters.Jpx.OpenJpeg",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/BobLd/UglyToad.PdfPig.Filters.Jpx.OpenJpeg",
+        "branch": "refs/heads/master",
+        "commit": "91a40b54b82da2326c91459c156e2e4f19f2a0ec"
+      },
+      "files": [
+        {
+          "path": "UglyToad.PdfPig.Filters.Jpx.OpenJpeg.dll",
+          "sha256": "9f691d419d846dff60d5f2bd33d36c80b8470ec57246a6c98dd4cd5d8b001a32"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "ReactiveUI",
+      "version": "20.1.1",
+      "license": "MIT",
+      "copyright": "Copyright (c) .NET Foundation and Contributors",
+      "copyrightEvidence": "Licences/NuGet/ReactiveUI",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/reactiveui/reactiveui",
+        "commit": "b5149620adef1abc99816bc3a9798bd39f8195fe"
+      },
+      "files": [
+        {
+          "path": "ReactiveUI.dll",
+          "sha256": "63467aec49d87113fbf0ff88e102646a93646d74546c5dc41432eb6318f40dd8"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "SkiaSharp",
+      "version": "3.119.4",
+      "license": "MIT",
+      "copyright": "Â© Microsoft Corporation. All rights reserved.",
+      "copyrightEvidence": "Licences/NuGet/SkiaSharp",
+      "provenance": {
+        "type": "git",
+        "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+        "branch": "release/3.119.4",
+        "commit": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5"
+      },
+      "files": [
+        {
+          "path": "SkiaSharp.dll",
+          "sha256": "aaaaa18c68ba1f3a3408b00dff28b11d5705198e17ba9d3aa59222bfd35407c8"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "SkiaSharp.HarfBuzz",
+      "version": "3.119.4",
+      "license": "MIT",
+      "copyright": "Â© Microsoft Corporation. All rights reserved.",
+      "copyrightEvidence": "Licences/NuGet/SkiaSharp.HarfBuzz",
+      "provenance": {
+        "type": "git",
+        "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+        "branch": "release/3.119.4",
+        "commit": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5"
+      },
+      "files": [
+        {
+          "path": "SkiaSharp.HarfBuzz.dll",
+          "sha256": "a3395e68c225d9fbe950312117e50ba475240a4b6b1deb8feb3c27dfcf6a767a"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "SkiaSharp.NativeAssets.Win32",
+      "version": "3.119.4",
+      "license": "MIT",
+      "copyright": "Â© Microsoft Corporation. All rights reserved.",
+      "copyrightEvidence": "Licences/NuGet/SkiaSharp.NativeAssets.Win32",
+      "provenance": {
+        "type": "git",
+        "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+        "branch": "release/3.119.4",
+        "commit": "f568ac94dd768ef9a2f593537cfde2dd0d348ef5"
+      },
+      "files": [
+        {
+          "path": "runtimes/win-x64/native/libSkiaSharp.dll",
+          "sha256": "7dec3ba900ab353491e6446f0083739924c6f8dd668832e2f09d38ebffdbbe1c"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "Splat",
+      "version": "15.1.1",
+      "license": "MIT",
+      "copyright": "Copyright (c) .NET Foundation and Contributors",
+      "copyrightEvidence": "Licences/NuGet/Splat",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/reactiveui/splat",
+        "commit": "45068e99eee3290678a8585ca1a14d20d84e38c6"
+      },
+      "files": [
+        {
+          "path": "Splat.dll",
+          "sha256": "95d30538f9dadcfb755764a545b09e8a27f496afe52957d9d525aaab23ae64c6"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "System.Reactive",
+      "version": "6.0.1",
+      "license": "MIT",
+      "copyright": "Copyright (c) .NET Foundation and Contributors.",
+      "copyrightEvidence": "Licences/NuGet/System.Reactive",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/dotnet/reactive",
+        "commit": "1cfc6465d1c9c6144d5b4e6420240f2767c8f85c"
+      },
+      "files": [
+        {
+          "path": "System.Reactive.dll",
+          "sha256": "626b01d9a0a19edaf345f2fb1cbf549d4f8cb725c06ea7898133f0bcd65449c3"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "Tmds.DBus.Protocol",
+      "version": "0.94.1",
+      "license": "MIT",
+      "copyright": "Tom Deseyn",
+      "copyrightEvidence": "Licences/NuGet/Tmds.DBus.Protocol",
+      "provenance": {
+        "type": "git",
+        "url": "https://github.com/tmds/Tmds.DBus.git",
+        "branch": "refs/heads/main",
+        "commit": "b4a7fed0b878f74cb54f7cca84d2889af4e596ba"
+      },
+      "files": [
+        {
+          "path": "Tmds.DBus.Protocol.dll",
+          "sha256": "60a1c5255731d8ac843cab53108be8ba1ed02759ce3db0da5b49939ebe97bd8a"
+        }
+      ],
+      "localChanges": "Aucun dans ce lot ; variantes locales qualifiÃ©es identifiÃ©es par leur version et leurs notices."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-libjpeg-turbo",
+      "version": "3.2.0-1",
+      "license": "custom:BSD-like",
+      "copyrightEvidence": "Licences/MSYS2/libjpeg-turbo",
+      "provenance": "https://libjpeg-turbo.virtualgl.org/",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/djpeg.exe",
+          "sha256": "4c7c87949c13a2613d75932c6e46a9aed4b6c2c91cdaa8a9b326987777209f67"
+        },
+        {
+          "path": "Engine/resources/app/python/libjpeg-8.dll",
+          "sha256": "c63acd5a3231725aa96aa35444b74cd8d607a6fbdab1dd18b0e0ada7e39476d4"
+        }
+      ],
+      "correspondingSource": null,
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-libwebp",
+      "version": "1.6.0-1",
+      "license": "spdx:BSD-3-Clause",
+      "copyrightEvidence": "Licences/MSYS2/libwebp",
+      "provenance": "https://developers.google.com/speed/webp/",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/dwebp.exe",
+          "sha256": "5ca0ec63bf4928e344077dfd63194b0edfecc8265eff58023949b6542b65e484"
+        },
+        {
+          "path": "Engine/resources/app/python/libsharpyuv-0.dll",
+          "sha256": "d29380c7056383f3e7a80bf9e150f0b8c425c1cf2568d1336e88979ddc2307af"
+        },
+        {
+          "path": "Engine/resources/app/python/libwebp-7.dll",
+          "sha256": "8dfe40c4e0abc90ddf18f080898987e01253d099b2b2d6daf7db521e55c00446"
+        },
+        {
+          "path": "Engine/resources/app/python/libwebpdemux-2.dll",
+          "sha256": "d9ac8b88387cea7ac943c38c7610314d7a41e7d6d86a8a22582ff8b8a6b99c72"
+        }
+      ],
+      "correspondingSource": null,
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-brotli",
+      "version": "1.2.1-1",
+      "license": "spdx:MIT",
+      "copyrightEvidence": "Licences/MSYS2/brotli",
+      "provenance": "https://github.com/google/brotli",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libbrotlicommon.dll",
+          "sha256": "7b0047dc16dd92a7932124dfd5a6e698d342f533a15d37d61f710def66091436"
+        },
+        {
+          "path": "Engine/resources/app/python/libbrotlidec.dll",
+          "sha256": "c4c987a01597ddf969d93023f933f999a20f285588b0decb4deeb780c9e9cdf8"
+        }
+      ],
+      "correspondingSource": null,
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-bzip2",
+      "version": "1.0.8-4",
+      "license": "custom",
+      "copyrightEvidence": "Licences/MSYS2/bzip2",
+      "provenance": "https://sourceware.org/bzip2/",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libbz2-1.dll",
+          "sha256": "1790bf6473c9d48db14c1f0ee8124142327556d281299ea2a72ee361118ee01a"
+        }
+      ],
+      "correspondingSource": null,
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-cairo",
+      "version": "1.18.6-2",
+      "license": "spdx:LGPL-2.1-or-later OR MPL-1.1",
+      "copyrightEvidence": "Licences/MSYS2/cairo",
+      "provenance": "https://cairographics.org/",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libcairo-2.dll",
+          "sha256": "be391428fd305983f888becae10ebab9d8009637e7805383e822740043e95849"
+        },
+        {
+          "path": "Engine/resources/app/python/libcairo-gobject-2.dll",
+          "sha256": "060e586a23bc07d81cf9c9c2a3927dc2d61168fcc89b13601e98afdffffbfeb6"
+        }
+      ],
+      "correspondingSource": {
+        "package": "mingw-w64-ucrt-x86_64-cairo-1.18.6-2",
+        "base": "mingw-w64-cairo",
+        "version": "1.18.6-2",
+        "license": "spdx:LGPL-2.1-or-later OR MPL-1.1",
+        "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-cairo-1.18.6-2.src.tar.zst",
+        "upstream": "https://cairographics.org/",
+        "archive": "mingw-w64-cairo-1.18.6-2.src.tar.zst",
+        "sha256": "ff7124c2155b1169fe102a1dcba1cd7a21f69dace3adf88f1dd8f85ef7ad1e19",
+        "binaryPackageSha256": "021c0a4d1df463d08d0cac170818a7cbaccaa5b09ac6edc7948e461cb5a46e85",
+        "pkgbuildSha256": "75f761a6bf7c503cd70e473df133d7708146f6a44c77b5d8e76e87f96e2d4cd4",
+        "recipeMatchesBinaryBuild": true
+      },
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-libdatrie",
+      "version": "0.2.14-1",
+      "license": "LGPL",
+      "copyrightEvidence": "Licences/MSYS2/libdatrie",
+      "provenance": "https://linux.thai.net/projects/datrie",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libdatrie-1.dll",
+          "sha256": "40aee3ae9a62a77454dfe8419fe21b54c54d969e0471c9e817b65d4502a9949f"
+        }
+      ],
+      "correspondingSource": {
+        "package": "mingw-w64-ucrt-x86_64-libdatrie-0.2.14-1",
+        "base": "mingw-w64-libdatrie",
+        "version": "0.2.14-1",
+        "license": "LGPL",
+        "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-libdatrie-0.2.14-1.src.tar.zst",
+        "upstream": "https://linux.thai.net/projects/datrie",
+        "archive": "mingw-w64-libdatrie-0.2.14-1.src.tar.zst",
+        "sha256": "da58ca439051a8cfb1d7f15cdd82af104e1ea1eeefdb090e608d2305a747df7d",
+        "binaryPackageSha256": "ea92777801ad325278193a362967540752ae37035016df2f6bcee2d89928a195",
+        "pkgbuildSha256": "5b6a0eae66edab8c902ae4668b31859a00ac09d78ff7b9dfe6cb044ea4be5af6",
+        "recipeMatchesBinaryBuild": true
+      },
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-expat",
+      "version": "2.9.0-1",
+      "license": "spdx:MIT",
+      "copyrightEvidence": "Licences/MSYS2/expat",
+      "provenance": "https://libexpat.github.io/",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libexpat-1.dll",
+          "sha256": "8a10cf7e89524b621d5f74bd4aedc659c47c7ce397d489f323a1065ba695027a"
+        }
+      ],
+      "correspondingSource": null,
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-libffi",
+      "version": "3.8.0-1",
+      "license": "spdx:MIT",
+      "copyrightEvidence": "Licences/MSYS2/libffi",
+      "provenance": "https://sourceware.org/libffi",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libffi-8.dll",
+          "sha256": "f96cf79b75f33a10023d001673b564538023395c94b3c58e1db53114976a7c25"
+        }
+      ],
+      "correspondingSource": null,
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-fontconfig",
+      "version": "2.18.3-1",
+      "license": "custom",
+      "copyrightEvidence": "Licences/MSYS2/fontconfig",
+      "provenance": "https://wiki.freedesktop.org/www/Software/fontconfig/",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libfontconfig-1.dll",
+          "sha256": "be30a200fa4000d0a7a1d3911391969627440148f01d0028a319bcb9fa112202"
+        }
+      ],
+      "correspondingSource": null,
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-freetype",
+      "version": "2.15.0-1",
+      "license": "spdx:GPL-2.0-or-later OR FTL",
+      "copyrightEvidence": "Licences/MSYS2/freetype",
+      "provenance": "https://www.freetype.org/",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libfreetype-6.dll",
+          "sha256": "19604dde573cbb8a13053fc231eee99b91cd972e0e9a3e1465f44ad6985e83ee"
+        }
+      ],
+      "correspondingSource": {
+        "package": "mingw-w64-ucrt-x86_64-freetype-2.15.0-1",
+        "base": "mingw-w64-freetype",
+        "version": "2.15.0-1",
+        "license": "spdx:GPL-2.0-or-later OR FTL",
+        "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-freetype-2.15.0-1.src.tar.zst",
+        "upstream": "https://www.freetype.org/",
+        "archive": "mingw-w64-freetype-2.15.0-1.src.tar.zst",
+        "sha256": "2f09c60b72bd249642d055aa5a34edf2577392e592415f3f4730dd37990b47ad",
+        "binaryPackageSha256": "a9a691f71d1a553099c54ca666e611abfb2b4ff08dae24f2a5af72e22a7e5feb",
+        "pkgbuildSha256": "c1cd68a207ce2737a8938a9aa599bd5d78bddb7cfd410f49be8eac9f6d1e4793",
+        "recipeMatchesBinaryBuild": true
+      },
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-fribidi",
+      "version": "1.0.17-1",
+      "license": "spdx:LGPL-2.1-or-later",
+      "copyrightEvidence": "Licences/MSYS2/fribidi",
+      "provenance": "https://github.com/fribidi/fribidi",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libfribidi-0.dll",
+          "sha256": "14bd0ed4c24d0068434bc23cd4f39e8dc0edcf56f2c9996b6fe39b39ffc54673"
+        }
+      ],
+      "correspondingSource": {
+        "package": "mingw-w64-ucrt-x86_64-fribidi-1.0.17-1",
+        "base": "mingw-w64-fribidi",
+        "version": "1.0.17-1",
+        "license": "spdx:LGPL-2.1-or-later",
+        "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-fribidi-1.0.17-1.src.tar.zst",
+        "upstream": "https://github.com/fribidi/fribidi",
+        "archive": "mingw-w64-fribidi-1.0.17-1.src.tar.zst",
+        "sha256": "0f192cf5009fe18e2ac752273de509094cf161106fbedd69f112186e75253850",
+        "binaryPackageSha256": "3581ee03cf83a9bb0e98bf688c4f532a29553500e317532d90746de295b0f8a8",
+        "pkgbuildSha256": "cb04bae41893dd48562ee6002d5e9681c87f382fc0c76d43921d7a8cacc684f5",
+        "recipeMatchesBinaryBuild": true
+      },
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-libgcc",
+      "version": "16.2.0-6",
+      "license": "spdx:GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later",
+      "copyrightEvidence": "Licences/MSYS2/libgcc",
+      "provenance": "https://gcc.gnu.org",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libgcc_s_seh-1.dll",
+          "sha256": "791ebf66e99c7c1b4ed3666468cec45a0172b4c8942ac6c84c3e9cab3e1b5270"
+        }
+      ],
+      "correspondingSource": {
+        "package": "mingw-w64-ucrt-x86_64-libgcc-16.2.0-6",
+        "base": "mingw-w64-gcc",
+        "version": "16.2.0-6",
+        "license": "spdx:GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later",
+        "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-gcc-16.2.0-6.src.tar.zst",
+        "upstream": "https://gcc.gnu.org",
+        "archive": "mingw-w64-gcc-16.2.0-6.src.tar.zst",
+        "sha256": "a901d8afb78438abcff9ed020cd9aa9431db76de1992171c2454c3c07ad289e8",
+        "binaryPackageSha256": "80b2497f019977dd9528b1abc8621b1328a0115ab1f724047ccbb56bf323f11d",
+        "pkgbuildSha256": "1a123ea062e01beb611c4375999492b0f41ef2d92d03e38cb29e7c23e855ad45",
+        "recipeMatchesBinaryBuild": true
+      },
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-glib2",
+      "version": "2.90.1-1",
+      "license": "spdx:LGPL-2.1-or-later",
+      "copyrightEvidence": "Licences/MSYS2/glib2",
+      "provenance": "https://gitlab.gnome.org/GNOME/glib",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libgio-2.0-0.dll",
+          "sha256": "1256cbd7cb48df5ecea1646343d617c8e41a434216fdbb88ccfd78fe498442c8"
+        },
+        {
+          "path": "Engine/resources/app/python/libglib-2.0-0.dll",
+          "sha256": "3a1abec0184b238db54399cb9243393d9436d96b8fdb9bd9f2875da207c5b458"
+        },
+        {
+          "path": "Engine/resources/app/python/libgmodule-2.0-0.dll",
+          "sha256": "5833f90d3c7a627d4d1b541e873bf0b10bca2204be89666213b3c48f6a57422d"
+        },
+        {
+          "path": "Engine/resources/app/python/libgobject-2.0-0.dll",
+          "sha256": "d12b1c34335cf605809af3b9bbed80a05c3334a9dbd02c0d398c1618d47f1d21"
+        }
+      ],
+      "correspondingSource": {
+        "package": "mingw-w64-ucrt-x86_64-glib2-2.90.1-1",
+        "base": "mingw-w64-glib2",
+        "version": "2.90.1-1",
+        "license": "spdx:LGPL-2.1-or-later",
+        "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-glib2-2.90.1-1.src.tar.zst",
+        "upstream": "https://gitlab.gnome.org/GNOME/glib",
+        "archive": "mingw-w64-glib2-2.90.1-1.src.tar.zst",
+        "sha256": "ac3bc00e4079e6b51dd0a1fb9ccc420fff033b4e9095e4487dbf6cf01312cee6",
+        "binaryPackageSha256": "9a7826349279bcca0c935b01880d812be9de9609aef2205be68fd7a6128c1695",
+        "pkgbuildSha256": "ca768ab894a3a5b9c07cbcf56411fbca55e1c60b8243c6e6409f3496ae46e6d8",
+        "recipeMatchesBinaryBuild": true
+      },
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-libgomp",
+      "version": "16.2.0-6",
+      "license": "spdx:GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later",
+      "copyrightEvidence": "Licences/MSYS2/libgomp",
+      "provenance": "https://gcc.gnu.org",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libgomp-1.dll",
+          "sha256": "ccaf59dc8cff15ace88ab47acd68a5b014167cad8f960e7683466a4c821e41c4"
+        }
+      ],
+      "correspondingSource": {
+        "package": "mingw-w64-ucrt-x86_64-libgomp-16.2.0-6",
+        "base": "mingw-w64-gcc",
+        "version": "16.2.0-6",
+        "license": "spdx:GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later",
+        "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-gcc-16.2.0-6.src.tar.zst",
+        "upstream": "https://gcc.gnu.org",
+        "archive": "mingw-w64-gcc-16.2.0-6.src.tar.zst",
+        "sha256": "a901d8afb78438abcff9ed020cd9aa9431db76de1992171c2454c3c07ad289e8",
+        "binaryPackageSha256": "809b95086d8d3ba145e041bb36d5756b4407d1d97c0524ef731d3b94548faa69",
+        "pkgbuildSha256": "1a123ea062e01beb611c4375999492b0f41ef2d92d03e38cb29e7c23e855ad45",
+        "recipeMatchesBinaryBuild": true
+      },
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-graphite2",
+      "version": "1.3.15-1",
+      "license": "spdx:LGPL-2.1-or-later",
+      "copyrightEvidence": "Licences/MSYS2/graphite2",
+      "provenance": "https://github.com/silnrsi/graphite",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libgraphite2.dll",
+          "sha256": "93953e4744bcfce9a7bc439b956544bc213095cb1349c3602a58370f32b25c18"
+        }
+      ],
+      "correspondingSource": {
+        "package": "mingw-w64-ucrt-x86_64-graphite2-1.3.15-1",
+        "base": "mingw-w64-graphite2",
+        "version": "1.3.15-1",
+        "license": "spdx:LGPL-2.1-or-later",
+        "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-graphite2-1.3.15-1.src.tar.zst",
+        "upstream": "https://github.com/silnrsi/graphite",
+        "archive": "mingw-w64-graphite2-1.3.15-1.src.tar.zst",
+        "sha256": "eb76ce274c68ea6bad0883144c21e44a803ec94fed9dc0f6584feb0a8415a1d6",
+        "binaryPackageSha256": "34ca1f88bff10ef182a6b1c8e5622d5029f13b05748e361af13b552b422ea849",
+        "pkgbuildSha256": "2fd68eeb0a96760c64f203506004dd0485fc588bdc0fb83684665821493df6d5",
+        "recipeMatchesBinaryBuild": true
+      },
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-harfbuzz",
+      "version": "15.0.0-1",
+      "license": "spdx:MIT",
+      "copyrightEvidence": "Licences/MSYS2/harfbuzz",
+      "provenance": "https://harfbuzz.github.io/",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libharfbuzz-0.dll",
+          "sha256": "574ef797d2480d73283ecc993e272092bdb1dda45c4db5d36bf72a5a91baeec8"
+        }
+      ],
+      "correspondingSource": null,
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-libiconv",
+      "version": "1.19-1",
+      "license": "spdx:LGPL-2.1-or-later\ndocumentation:spdx:GPL-3.0-or-later",
+      "copyrightEvidence": "Licences/MSYS2/libiconv",
+      "provenance": "https://www.gnu.org/software/libiconv/",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libiconv-2.dll",
+          "sha256": "94ec68fb8d342b6c91b6b48a8d95092819cdcd006a7166e0b68062f946afd08a"
+        }
+      ],
+      "correspondingSource": {
+        "package": "mingw-w64-ucrt-x86_64-libiconv-1.19-1",
+        "base": "mingw-w64-libiconv",
+        "version": "1.19-1",
+        "license": "spdx:LGPL-2.1-or-later\ndocumentation:spdx:GPL-3.0-or-later",
+        "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-libiconv-1.19-1.src.tar.zst",
+        "upstream": "https://www.gnu.org/software/libiconv/",
+        "archive": "mingw-w64-libiconv-1.19-1.src.tar.zst",
+        "sha256": "74428280c17094da5b702c29b2e1a0abae59556ea5dfdd65705cc8ccc1e000fb",
+        "binaryPackageSha256": "9a500f38c2b91808741c62fae746b3e9110b33a1ecf5c30fa0c66dbedddf7e16",
+        "pkgbuildSha256": "9b3212d06910560fb59e017e0b73a29d392a5082d3a47a613e61509bd7dcd475",
+        "recipeMatchesBinaryBuild": true
+      },
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-gettext-runtime",
+      "version": "1.0-1",
+      "license": "spdx:GPL-3.0-or-later AND LGPL-2.1-or-later",
+      "copyrightEvidence": "Licences/MSYS2/gettext-runtime",
+      "provenance": "https://www.gnu.org/software/gettext/",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libintl-8.dll",
+          "sha256": "0e5a178731e6be6d115442a6ade3df7f03265cd1fc4338f8b6f86a8001cbf582"
+        }
+      ],
+      "correspondingSource": {
+        "package": "mingw-w64-ucrt-x86_64-gettext-runtime-1.0-1",
+        "base": "mingw-w64-gettext",
+        "version": "1.0-1",
+        "license": "spdx:GPL-3.0-or-later AND LGPL-2.1-or-later",
+        "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-gettext-1.0-1.src.tar.zst",
+        "upstream": "https://www.gnu.org/software/gettext/",
+        "archive": "mingw-w64-gettext-1.0-1.src.tar.zst",
+        "sha256": "cca0d0c8f60353faccc5ad40405240014e4a7ccc8b1c6ca9f4626aef3097d26e",
+        "binaryPackageSha256": "ba693dda4ac375af76ce481ff3a6e7481286546cc7dc6d56c7021dae34084157",
+        "pkgbuildSha256": "853ef80a50588f29355722a4513f24cf1a5f8de06e0b5ee326580464db539741",
+        "recipeMatchesBinaryBuild": true
+      },
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-pango",
+      "version": "1.58.2-1",
+      "license": "spdx:LGPL-2.1",
+      "copyrightEvidence": "Licences/MSYS2/pango",
+      "provenance": "https://www.pango.org/",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libpango-1.0-0.dll",
+          "sha256": "fd92503a3fcab12fcf555cf8a47610f23b203cf888b48b5628629987d68215b8"
+        },
+        {
+          "path": "Engine/resources/app/python/libpangocairo-1.0-0.dll",
+          "sha256": "0af768e57c0aaf8f1dbafdff21b95a21d9cff7ae5be2e3e5ffa366c9dbf4f5c8"
+        },
+        {
+          "path": "Engine/resources/app/python/libpangoft2-1.0-0.dll",
+          "sha256": "27620f9c842109690616393b3616c29d5dfda8f8a0a980c0a5e869d4f75be925"
+        },
+        {
+          "path": "Engine/resources/app/python/libpangowin32-1.0-0.dll",
+          "sha256": "152832e8add3031293fca8152ac8450db9122ee5b20561160e025a078954162d"
+        }
+      ],
+      "correspondingSource": {
+        "package": "mingw-w64-ucrt-x86_64-pango-1.58.2-1",
+        "base": "mingw-w64-pango",
+        "version": "1.58.2-1",
+        "license": "spdx:LGPL-2.1",
+        "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-pango-1.58.2-1.src.tar.zst",
+        "upstream": "https://www.pango.org/",
+        "archive": "mingw-w64-pango-1.58.2-1.src.tar.zst",
+        "sha256": "df981b2c47d9344f3a4869645a8f2392916dac3e470634778453410ec813e390",
+        "binaryPackageSha256": "8d86e4a018ff139b010bf357fa1c9f9030fa32ee195c54ed7e89d8ea701851c8",
+        "pkgbuildSha256": "7c477eff7aab5a3932203eac21096fc9c70621f51ba223232f334b3e6338dd9b",
+        "recipeMatchesBinaryBuild": true
+      },
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-pcre2",
+      "version": "10.49-1",
+      "license": "spdx:BSD-3-Clause",
+      "copyrightEvidence": "Licences/MSYS2/pcre2",
+      "provenance": "https://pcre.org/",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libpcre2-8-0.dll",
+          "sha256": "1f609cde2ce432efb7d2b0c7b84a14a6dbfc9622d1ac1a3cbadf51c5b0b4dada"
+        }
+      ],
+      "correspondingSource": null,
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-pixman",
+      "version": "0.46.4-3",
+      "license": "spdx:MIT",
+      "copyrightEvidence": "Licences/MSYS2/pixman",
+      "provenance": "https://gitlab.freedesktop.org/pixman/pixman",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libpixman-1-0.dll",
+          "sha256": "12e693d94829f013e0bd7c042b30998b20e91ece7b6f4d5f075ddbb58b373c92"
+        }
+      ],
+      "correspondingSource": null,
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-libpng",
+      "version": "1.6.59-2",
+      "license": "custom",
+      "copyrightEvidence": "Licences/MSYS2/libpng",
+      "provenance": "http://www.libpng.org/pub/png/libpng.html",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libpng16-16.dll",
+          "sha256": "28db7a8c6fcc579ce621729d27f1952324cd3a2b4e24da121611bb586346e732"
+        }
+      ],
+      "correspondingSource": null,
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-libstdc++",
+      "version": "16.2.0-6",
+      "license": "spdx:GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later",
+      "copyrightEvidence": "Licences/MSYS2/libstdc++",
+      "provenance": "https://gcc.gnu.org",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libstdc++-6.dll",
+          "sha256": "4e4822dc4aaa99383f581dae7ab9464ae89346c5ca742f7efbcdebe20b0fe7b5"
+        }
+      ],
+      "correspondingSource": {
+        "package": "mingw-w64-ucrt-x86_64-libstdc++-16.2.0-6",
+        "base": "mingw-w64-gcc",
+        "version": "16.2.0-6",
+        "license": "spdx:GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later",
+        "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-gcc-16.2.0-6.src.tar.zst",
+        "upstream": "https://gcc.gnu.org",
+        "archive": "mingw-w64-gcc-16.2.0-6.src.tar.zst",
+        "sha256": "a901d8afb78438abcff9ed020cd9aa9431db76de1992171c2454c3c07ad289e8",
+        "binaryPackageSha256": "33c5e58a85a538cf843a8672991cce591f0231d66da3b66a57629712d64be17f",
+        "pkgbuildSha256": "1a123ea062e01beb611c4375999492b0f41ef2d92d03e38cb29e7c23e855ad45",
+        "recipeMatchesBinaryBuild": true
+      },
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-libthai",
+      "version": "0.1.30-1",
+      "license": "spdx:LGPL-2.1-or-later",
+      "copyrightEvidence": "Licences/MSYS2/libthai",
+      "provenance": "https://linux.thai.net/projects/libthai",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libthai-0.dll",
+          "sha256": "d8d8b87e9089a811e088f6a01da57c19ed54d2b6613bb85697f1958473f63666"
+        }
+      ],
+      "correspondingSource": {
+        "package": "mingw-w64-ucrt-x86_64-libthai-0.1.30-1",
+        "base": "mingw-w64-libthai",
+        "version": "0.1.30-1",
+        "license": "spdx:LGPL-2.1-or-later",
+        "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-libthai-0.1.30-1.src.tar.zst",
+        "upstream": "https://linux.thai.net/projects/libthai",
+        "archive": "mingw-w64-libthai-0.1.30-1.src.tar.zst",
+        "sha256": "e4f8d840fca132eb47aed311fc2c36dc59604b9ecd0aa310161b9d1e2cee4d03",
+        "binaryPackageSha256": "c90ebbca3e7b4c34f4b3ffa501ba8d00cdaf6340cff7db3c46d79d5e01ef207c",
+        "pkgbuildSha256": "31627bf6c5f307ece18670b4557f17c2fbfd9225e5395a34ccf1acc96e083501",
+        "recipeMatchesBinaryBuild": true
+      },
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-libwinpthread",
+      "version": "14.0.0.r569.g34eeafb7d-1",
+      "license": "spdx:MIT AND BSD-3-Clause",
+      "copyrightEvidence": "Licences/MSYS2/libwinpthread",
+      "provenance": "https://www.mingw-w64.org/",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libwinpthread-1.dll",
+          "sha256": "ee4f503512b09d7e2668518c41d6c176755a354523ae15aa4d36220c9cb31791"
+        }
+      ],
+      "correspondingSource": null,
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-libxml2",
+      "version": "2.15.4-3",
+      "license": "spdx:MIT",
+      "copyrightEvidence": "Licences/MSYS2/libxml2",
+      "provenance": "https://gitlab.gnome.org/GNOME/libxml2/-/wikis/home",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/libxml2-16.dll",
+          "sha256": "2c971559c9bedb5459b35043de25886c9b36fc07536b6d84dfb84d938c46d5a4"
+        }
+      ],
+      "correspondingSource": null,
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-librsvg",
+      "version": "2.63.4-1",
+      "license": "spdx:LGPL-2.1-or-later",
+      "copyrightEvidence": "Licences/MSYS2/librsvg",
+      "provenance": "https://wiki.gnome.org/Projects/LibRsvg",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/rsvg-convert.exe",
+          "sha256": "be40e43f1a8e7597c1c069662ed9fa35573119bda19c39f40d2eacc2a5f71241"
+        }
+      ],
+      "correspondingSource": {
+        "package": "mingw-w64-ucrt-x86_64-librsvg-2.63.4-1",
+        "base": "mingw-w64-librsvg",
+        "version": "2.63.4-1",
+        "license": "spdx:LGPL-2.1-or-later",
+        "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-librsvg-2.63.4-1.src.tar.zst",
+        "upstream": "https://wiki.gnome.org/Projects/LibRsvg",
+        "archive": "mingw-w64-librsvg-2.63.4-1.src.tar.zst",
+        "sha256": "271a2da6b05cb361e1681ae9facee029de54e225e937d972f402977e775a198d",
+        "binaryPackageSha256": "a47e66bf8df578990ba4421bb7234e525f32739ede1473323425a62066ce7fe8",
+        "pkgbuildSha256": "0f30dce8a39d1f5b89974b956b20f9dc51a0e6e5439ff4a29dba0b4f83f39d0f",
+        "recipeMatchesBinaryBuild": true
+      },
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "mingw-w64-ucrt-x86_64-zlib",
+      "version": "1.3.2-3",
+      "license": "spdx:Zlib",
+      "copyrightEvidence": "Licences/MSYS2/zlib",
+      "provenance": "https://www.zlib.net/",
+      "files": [
+        {
+          "path": "Engine/resources/app/python/zlib1.dll",
+          "sha256": "8ae7aeb0467763a1e271cd831ca8e2f7fd101602adb9923100ea26c6be2a559b"
+        }
+      ],
+      "correspondingSource": null,
+      "localChanges": "Correctifs du paquet MSYS2 conservÃ©s dans le source correspondant ; aucune modification ODL de la DLL."
+    },
+    {
+      "name": "Python",
+      "version": "3.12.14",
+      "license": "PSF et licences incorporÃ©es",
+      "copyrightEvidence": "Licences/Python-LICENSE.txt",
+      "correspondenceEvidence": "Preuves DISTRIBUTION-001 conservÃ©es ; fichiers applicatifs inchangÃ©s.",
+      "localChanges": "Aucune pendant ce lot."
+    },
+    {
+      "name": "Pillow",
+      "version": "12.3.0",
+      "license": "MIT-CMU et LGPL-2.1-or-later du shim FriBiDi",
+      "copyrightEvidence": "Licences/Python-packages/pillow-12.3.0.dist-info/licenses/LICENSE",
+      "correspondenceEvidence": "Preuves DISTRIBUTION-001 conservÃ©es ; fichiers applicatifs inchangÃ©s.",
+      "localChanges": "Aucune pendant ce lot."
+    },
+    {
+      "name": "NumPy",
+      "version": "2.3.5",
+      "license": "BSD-3-Clause et notices des bibliothÃ¨ques incorporÃ©es",
+      "copyrightEvidence": "Licences/Python-packages/numpy-2.3.5.dist-info/LICENSE.txt",
+      "correspondenceEvidence": "Preuves DISTRIBUTION-001 conservÃ©es ; fichiers applicatifs inchangÃ©s.",
+      "localChanges": "Aucune pendant ce lot."
+    },
+    {
+      "name": "Magick.Native",
+      "version": "2026.1101.825",
+      "license": "Apache-2.0 et licences dÃ©taillÃ©es des dÃ©pendances intÃ©grÃ©es",
+      "copyrightEvidence": "Licences/Notices/Magick.NET-Notice.txt",
+      "correspondenceEvidence": "Preuves DISTRIBUTION-001 conservÃ©es ; fichiers applicatifs inchangÃ©s.",
+      "localChanges": "Aucune pendant ce lot."
+    },
+    {
+      "name": "WebView2 SDK",
+      "version": "1.0.2903.40",
+      "license": "Conditions Microsoft de redistribution du SDK",
+      "copyrightEvidence": "Licences/Notices/WebView2-LICENSE.txt",
+      "correspondenceEvidence": "Preuves DISTRIBUTION-001 conservÃ©es ; fichiers applicatifs inchangÃ©s.",
+      "localChanges": "Aucune pendant ce lot."
+    },
+    {
+      "name": "DirectXTex texconv",
+      "version": "2026.5.8.1",
+      "license": "MIT",
+      "copyright": "Copyright (c) Microsoft Corporation.",
+      "copyrightEvidence": "Licences/Notices/DirectXTex-LICENSE.txt",
+      "localChanges": "Aucune",
+      "provenance": {
+        "type": "release",
+        "url": "https://github.com/microsoft/DirectXTex/releases/tag/may2026"
+      },
+      "files": [
+        {
+          "path": "DirectXTex/texconv.exe",
+          "sha256": "dcfdec10244e02cf5037fba089c55fb7e1326b1c8181742d77d15fa5cb5eef06"
+        }
+      ]
+    }
+  ],
+  "sourceArchives": [
+    {
+      "archive": "Avalonia-544998eebf83ef4682b3201b40118a5554f9a69d.zip",
+      "sha256": "1815fdb7026016885c60cac53676f0cc606b1369fcc8732d696be25c245cfee1",
+      "url": "https://codeload.github.com/AvaloniaUI/Avalonia/zip/544998eebf83ef4682b3201b40118a5554f9a69d",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-aom-949b2083094619a8cf6491938d47e6c4804ed108.zip",
+      "sha256": "55af43db9b08aeff59707ce8cd23ff76d0a6ae798488b1273ee109b306983abc",
+      "url": "https://codeload.github.com/ImageMagick/aom/zip/949b2083094619a8cf6491938d47e6c4804ed108",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-brotli-62877063ab55b3494bdee9d1239156754aed6413.zip",
+      "sha256": "7d0296bca7bbe3afcbcff6c16c195e8a318084c537fc50240b35b682fd3f725f",
+      "url": "https://codeload.github.com/ImageMagick/brotli/zip/62877063ab55b3494bdee9d1239156754aed6413",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-bzip2-abffe764f875f71d051efb19d4c83139375f82d7.zip",
+      "sha256": "7edce89fdcab36e334cc4c6fc89027bf914f47fe8706cf85a96638386beb0aed",
+      "url": "https://codeload.github.com/ImageMagick/bzip2/zip/abffe764f875f71d051efb19d4c83139375f82d7",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-cairo-4334da83d8f44abe5aab1a11956e3f8e6e58eac7.zip",
+      "sha256": "bff402249a1a2bad97a8a9b280a7fdbdec0ea0dbc7ee651d65ad9af7411d8d97",
+      "url": "https://codeload.github.com/ImageMagick/cairo/zip/4334da83d8f44abe5aab1a11956e3f8e6e58eac7",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-Configure-2026.10.31.1239.zip",
+      "sha256": "f0d65e3fad2ceba9ef2e41eb32b8a3e91294e7aa47cce06d99b9bd947ba9f223",
+      "url": "https://codeload.github.com/ImageMagick/Configure/zip/refs/tags/2026.10.31.1239",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-croco-178785cdc6faecad555a4e6fe4fda2b625046e8e.zip",
+      "sha256": "841b871c9f29f0e35059bcc7694e333d171e7b3e60304cef7e3d4fbeade44025",
+      "url": "https://codeload.github.com/ImageMagick/croco/zip/178785cdc6faecad555a4e6fe4fda2b625046e8e",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-de265-5a0bf9f624d810de6af20e41ac3cfd92bf7de508.zip",
+      "sha256": "d3b6a89dfc936333746d16aeefe432f511a7f8d430217b3da7524d893f69f460",
+      "url": "https://codeload.github.com/ImageMagick/de265/zip/5a0bf9f624d810de6af20e41ac3cfd92bf7de508",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-Dependencies-2026.10.31.2057.zip",
+      "sha256": "1aa2c0b30d6900d6b54d70a0c1b1a6f4c6c7ff07172536b80321e80e895b05a7",
+      "url": "https://codeload.github.com/ImageMagick/Dependencies/zip/refs/tags/2026.10.31.2057",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-exr-85a96b21d3cdcae99fbea6f32f62eba9ca4a9fdd.zip",
+      "sha256": "fdb40337337ede8b712caffecbc2e51e5ae0149d1edb511ca6cf9d909f914636",
+      "url": "https://codeload.github.com/ImageMagick/exr/zip/85a96b21d3cdcae99fbea6f32f62eba9ca4a9fdd",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-ffi-91982d4ac97b179dd1fb878caef2ed2847bc38b6.zip",
+      "sha256": "b87a52212715eb2389b22c8a5ed45cc261d75ff51f238779c209ce7c91b7196a",
+      "url": "https://codeload.github.com/ImageMagick/ffi/zip/91982d4ac97b179dd1fb878caef2ed2847bc38b6",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-fontconfig-943048d94dfa3d7d4a213f36f9ef7af988397cd4.zip",
+      "sha256": "35b1664bc001795eb1f7bedd8870077941dc1fdedc4278a1ce85f1765892b42d",
+      "url": "https://codeload.github.com/ImageMagick/fontconfig/zip/943048d94dfa3d7d4a213f36f9ef7af988397cd4",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-freetype-c872866d7b45c6926d82a636c3f9055472e6c334.zip",
+      "sha256": "b6cb64d9045b201e1819b27b2b6ccaaaa99947312ba1f2a028608b1a90f02cf2",
+      "url": "https://codeload.github.com/ImageMagick/freetype/zip/c872866d7b45c6926d82a636c3f9055472e6c334",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-fribidi-a51f6765d9bfafab1f7bd3f5f507ccf1eac6be6b.zip",
+      "sha256": "b6a6f3c34ff8b0c51a505519d9d334cb8ed9b2a38731df62b78617cb283b07bc",
+      "url": "https://codeload.github.com/ImageMagick/fribidi/zip/a51f6765d9bfafab1f7bd3f5f507ccf1eac6be6b",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-gdk-pixbuf-92a234886a0337480770ef93dc74ea920bf39ab3.zip",
+      "sha256": "4b1c04d454011f8c77a62c9b848684d67949510b4cc0508ec026f46c531896b7",
+      "url": "https://codeload.github.com/ImageMagick/gdk-pixbuf/zip/92a234886a0337480770ef93dc74ea920bf39ab3",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-glib-ea0118ca0d408473d320b21262a1cdc6ce3e5f40.zip",
+      "sha256": "2a51ade72938200a0a5ea5bb69d0f96eeb57e3b7be86ddbf540d3922480fe9a2",
+      "url": "https://codeload.github.com/ImageMagick/glib/zip/ea0118ca0d408473d320b21262a1cdc6ce3e5f40",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-harfbuzz-c77409b255cbce3e39210681dfad9ba93eadbcbe.zip",
+      "sha256": "e92a29add733efd0b6d5c296cd6108c829327ad0dd6b41b0426b75139289626e",
+      "url": "https://codeload.github.com/ImageMagick/harfbuzz/zip/c77409b255cbce3e39210681dfad9ba93eadbcbe",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-heif-498042a72e805c50e5e84b57e15327f3cfdf6a63.zip",
+      "sha256": "078f085a2539de6c37c6fe30fa9e517a279c459f8d933da3923f8c498a26dd4b",
+      "url": "https://codeload.github.com/ImageMagick/heif/zip/498042a72e805c50e5e84b57e15327f3cfdf6a63",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-highway-e1a586af5be6358bb983ff608f9678a622209ca3.zip",
+      "sha256": "4a0dad9d520f112e9722eaebe14a0249aab1a80ec9daa3bdb63558f3bf14b8a0",
+      "url": "https://codeload.github.com/ImageMagick/highway/zip/e1a586af5be6358bb983ff608f9678a622209ca3",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-ImageMagick-5d1bcc55f2c83bc2ff802118b7369756610f3ad4.zip",
+      "sha256": "3a03fb7199e3d3dac54dfc23625a06917c318a19eab45f3d3544b4730f106d15",
+      "url": "https://codeload.github.com/ImageMagick/ImageMagick/zip/5d1bcc55f2c83bc2ff802118b7369756610f3ad4",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-imath-1ec391453dd33f3432018d3a266e3d177a705235.zip",
+      "sha256": "e6c3614498b844da6a65ab51a976b356827f18ceeb1d88895151ea8c653841be",
+      "url": "https://codeload.github.com/ImageMagick/imath/zip/1ec391453dd33f3432018d3a266e3d177a705235",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-jpeg-turbo-ea2dd9d26a47da90c87a3ab57f6ac7f85977be83.zip",
+      "sha256": "ab97c10800beefba68e8ddce95cda5dd16223c8224b28c0608d04887f39f3006",
+      "url": "https://codeload.github.com/ImageMagick/jpeg-turbo/zip/ea2dd9d26a47da90c87a3ab57f6ac7f85977be83",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-jpeg-xl-8503118ff13ab8b11680296900da3361d6703dc1.zip",
+      "sha256": "c464263728ec1b996593ed4cda7ca6aec24e994fd80c2172a753bb38e2a18d88",
+      "url": "https://codeload.github.com/ImageMagick/jpeg-xl/zip/8503118ff13ab8b11680296900da3361d6703dc1",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-lcms-d261ab6fda30fd7578a2ce7ace5c0b2c7d3fc0b8.zip",
+      "sha256": "460cdbe7a0ac7384126632471337b88947344a9bdfc29afb1a81d53740f4584f",
+      "url": "https://codeload.github.com/ImageMagick/lcms/zip/d261ab6fda30fd7578a2ce7ace5c0b2c7d3fc0b8",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-lqr-a2e9e8b5b41bf0569f51482707a12d354a086f3a.zip",
+      "sha256": "dac0182d53a109b7ff015f423ee135e4ffd185f420fb1c3e72d5aa185ba98436",
+      "url": "https://codeload.github.com/ImageMagick/lqr/zip/a2e9e8b5b41bf0569f51482707a12d354a086f3a",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-lzma-131e9a49425f51b8dd8710c57fbaa527baed3989.zip",
+      "sha256": "60c85b44a56beef5aa0a889e39e3382082a29fd52ed4ba2a4f1fbede6159e03f",
+      "url": "https://codeload.github.com/ImageMagick/lzma/zip/131e9a49425f51b8dd8710c57fbaa527baed3989",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-openh264-8f7d29ca929a6b66682c0a5889a62a68c0cfa486.zip",
+      "sha256": "dea5325760dacaeb20b31c8d6b233199d642807e0a7a4918a2a5835756a043df",
+      "url": "https://codeload.github.com/ImageMagick/openh264/zip/8f7d29ca929a6b66682c0a5889a62a68c0cfa486",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-openjpeg-97ce1d10749b1a02d657eae491e80c572ca183b2.zip",
+      "sha256": "00f0715560df6de53509d89c8d649174f37e099dbd06d4a3115576a501e22b15",
+      "url": "https://codeload.github.com/ImageMagick/openjpeg/zip/97ce1d10749b1a02d657eae491e80c572ca183b2",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-openjph-c1a1ffc1e3f90eb9397407f1f545a47e01390aef.zip",
+      "sha256": "476b46579a99a69a99383031307f51d9725d9f6a22a55cfa29413bd9927b7539",
+      "url": "https://codeload.github.com/ImageMagick/openjph/zip/c1a1ffc1e3f90eb9397407f1f545a47e01390aef",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-pango-0b1e4536e0005f3c36b523c17ea12322490efd45.zip",
+      "sha256": "f6efe59febef54d9088c4fb3bd9e5606adbfdc8ebe4052e96d793ef463795af2",
+      "url": "https://codeload.github.com/ImageMagick/pango/zip/0b1e4536e0005f3c36b523c17ea12322490efd45",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-pixman-f7b55a8d3c39380724da9fbdef72ad70be800efc.zip",
+      "sha256": "319801caf0f797aa26a72a89c4c2448742838351cbaa12ac2438bb3f9ded515d",
+      "url": "https://codeload.github.com/ImageMagick/pixman/zip/f7b55a8d3c39380724da9fbdef72ad70be800efc",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-png-1ccb8b78643c7ad5360f00719a1e952ce0be7a53.zip",
+      "sha256": "3834f1077e1bf700babee9d66053f6672c8bc239fc9160c1b896e8e347feb09a",
+      "url": "https://codeload.github.com/ImageMagick/png/zip/1ccb8b78643c7ad5360f00719a1e952ce0be7a53",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-raqm-a699b8b7838acb4ac8d5891f42ecf3d84a00a9ad.zip",
+      "sha256": "0913c2218405a52dd3c1ade08810b9fbe547221a1ce4396eb190f0aa3d2e9fa4",
+      "url": "https://codeload.github.com/ImageMagick/raqm/zip/a699b8b7838acb4ac8d5891f42ecf3d84a00a9ad",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-raw-71399d76efc3fa915bf3fb01ddede994b549a80a.zip",
+      "sha256": "b94009b8c4b3f1fb3f96670500f03fc015eceb6e942a23b30f5b45fd3ee411ad",
+      "url": "https://codeload.github.com/ImageMagick/raw/zip/71399d76efc3fa915bf3fb01ddede994b549a80a",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-rsvg-7415a6765db7554ba6f0f1b3dcb0877f36ff581b.zip",
+      "sha256": "dd971a2ed14e7fd4b22c9d50afe594ec8cb9902bf74118e8a56a8074b6cfc139",
+      "url": "https://codeload.github.com/ImageMagick/rsvg/zip/7415a6765db7554ba6f0f1b3dcb0877f36ff581b",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-tiff-3021cd03440ba6954f8bdf2b7ad4557a36092cd8.zip",
+      "sha256": "6285aa8b85df3ecfbf922dff56e532a929dcf98fb3ce5cf7637cd726a8ebf007",
+      "url": "https://codeload.github.com/ImageMagick/tiff/zip/3021cd03440ba6954f8bdf2b7ad4557a36092cd8",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-webp-b981ef267195cb12f2cb97e4dd23e12a1323a4ce.zip",
+      "sha256": "68cf734f51e8f28de43ef782f19cc29885ccdfc628897e46338cbfdfe08ba241",
+      "url": "https://codeload.github.com/ImageMagick/webp/zip/b981ef267195cb12f2cb97e4dd23e12a1323a4ce",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-xml-3ba73c8312b7ac88adc1a2e62df13d0827e93a0f.zip",
+      "sha256": "27dc8296481fc6cc76581e8d79a9ba964f375939370f45f7e4a20124d68c262d",
+      "url": "https://codeload.github.com/ImageMagick/xml/zip/3ba73c8312b7ac88adc1a2e62df13d0827e93a0f",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-zip-4fb2753af4c718080b62fbadda0e99fd9178ab6a.zip",
+      "sha256": "b970e323413234a0479dd856739791539f5d38fdef562bf86667169c34928ba0",
+      "url": "https://codeload.github.com/ImageMagick/zip/zip/4fb2753af4c718080b62fbadda0e99fd9178ab6a",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-zlib-e42706934e4e7564d960031ae62ff29d918ee06d.zip",
+      "sha256": "f2529c29542276c87048dde2876d73310c16afc839f8a86e288712366696721d",
+      "url": "https://codeload.github.com/ImageMagick/zlib/zip/e42706934e4e7564d960031ae62ff29d918ee06d",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "ImageMagick-zstd-4d5752ffeca8defb48ad744274f4f76b2866d71d.zip",
+      "sha256": "a747e0fb2188b2bb5e3b0dedc477f8dbe823930639388cac4033085ab5e1a2a4",
+      "url": "https://codeload.github.com/ImageMagick/zstd/zip/4d5752ffeca8defb48ad744274f4f76b2866d71d",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "Magick.Native-2026.1101.825.zip",
+      "sha256": "124e3004da5ecc334d4feed32d1643792e15703bbb20a3460cb7a42bae35b380",
+      "url": "https://codeload.github.com/dlemstra/Magick.Native/zip/refs/tags/2026.1101.825",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "Magick.NET-80d8318173db37bd2ee9f3b53c4c736a1267e689.zip",
+      "sha256": "b9d68aca579cee83539c7d91319eaa4a0ad421f5335c2948677dfbf110a0ff7c",
+      "url": "https://codeload.github.com/dlemstra/Magick.NET/zip/80d8318173db37bd2ee9f3b53c4c736a1267e689",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "mingw-w64-cairo-1.18.6-2.src.tar.zst",
+      "sha256": "ff7124c2155b1169fe102a1dcba1cd7a21f69dace3adf88f1dd8f85ef7ad1e19",
+      "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-cairo-1.18.6-2.src.tar.zst",
+      "version": "1.18.6-2",
+      "license": "spdx:LGPL-2.1-or-later OR MPL-1.1"
+    },
+    {
+      "archive": "mingw-w64-freetype-2.15.0-1.src.tar.zst",
+      "sha256": "2f09c60b72bd249642d055aa5a34edf2577392e592415f3f4730dd37990b47ad",
+      "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-freetype-2.15.0-1.src.tar.zst",
+      "version": "2.15.0-1",
+      "license": "spdx:GPL-2.0-or-later OR FTL"
+    },
+    {
+      "archive": "mingw-w64-fribidi-1.0.17-1.src.tar.zst",
+      "sha256": "0f192cf5009fe18e2ac752273de509094cf161106fbedd69f112186e75253850",
+      "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-fribidi-1.0.17-1.src.tar.zst",
+      "version": "1.0.17-1",
+      "license": "spdx:LGPL-2.1-or-later"
+    },
+    {
+      "archive": "mingw-w64-gcc-16.2.0-6.src.tar.zst",
+      "sha256": "a901d8afb78438abcff9ed020cd9aa9431db76de1992171c2454c3c07ad289e8",
+      "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-gcc-16.2.0-6.src.tar.zst",
+      "version": "16.2.0-6",
+      "license": "spdx:GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later"
+    },
+    {
+      "archive": "mingw-w64-gettext-1.0-1.src.tar.zst",
+      "sha256": "cca0d0c8f60353faccc5ad40405240014e4a7ccc8b1c6ca9f4626aef3097d26e",
+      "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-gettext-1.0-1.src.tar.zst",
+      "version": "1.0-1",
+      "license": "spdx:GPL-3.0-or-later AND LGPL-2.1-or-later"
+    },
+    {
+      "archive": "mingw-w64-glib2-2.90.1-1.src.tar.zst",
+      "sha256": "ac3bc00e4079e6b51dd0a1fb9ccc420fff033b4e9095e4487dbf6cf01312cee6",
+      "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-glib2-2.90.1-1.src.tar.zst",
+      "version": "2.90.1-1",
+      "license": "spdx:LGPL-2.1-or-later"
+    },
+    {
+      "archive": "mingw-w64-graphite2-1.3.15-1.src.tar.zst",
+      "sha256": "eb76ce274c68ea6bad0883144c21e44a803ec94fed9dc0f6584feb0a8415a1d6",
+      "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-graphite2-1.3.15-1.src.tar.zst",
+      "version": "1.3.15-1",
+      "license": "spdx:LGPL-2.1-or-later"
+    },
+    {
+      "archive": "mingw-w64-libdatrie-0.2.14-1.src.tar.zst",
+      "sha256": "da58ca439051a8cfb1d7f15cdd82af104e1ea1eeefdb090e608d2305a747df7d",
+      "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-libdatrie-0.2.14-1.src.tar.zst",
+      "version": "0.2.14-1",
+      "license": "LGPL"
+    },
+    {
+      "archive": "mingw-w64-libiconv-1.19-1.src.tar.zst",
+      "sha256": "74428280c17094da5b702c29b2e1a0abae59556ea5dfdd65705cc8ccc1e000fb",
+      "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-libiconv-1.19-1.src.tar.zst",
+      "version": "1.19-1",
+      "license": "spdx:LGPL-2.1-or-later\ndocumentation:spdx:GPL-3.0-or-later"
+    },
+    {
+      "archive": "mingw-w64-librsvg-2.63.4-1.src.tar.zst",
+      "sha256": "271a2da6b05cb361e1681ae9facee029de54e225e937d972f402977e775a198d",
+      "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-librsvg-2.63.4-1.src.tar.zst",
+      "version": "2.63.4-1",
+      "license": "spdx:LGPL-2.1-or-later"
+    },
+    {
+      "archive": "mingw-w64-libthai-0.1.30-1.src.tar.zst",
+      "sha256": "e4f8d840fca132eb47aed311fc2c36dc59604b9ecd0aa310161b9d1e2cee4d03",
+      "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-libthai-0.1.30-1.src.tar.zst",
+      "version": "0.1.30-1",
+      "license": "spdx:LGPL-2.1-or-later"
+    },
+    {
+      "archive": "mingw-w64-pango-1.58.2-1.src.tar.zst",
+      "sha256": "df981b2c47d9344f3a4869645a8f2392916dac3e470634778453410ec813e390",
+      "url": "https://mirror.msys2.org/mingw/sources/mingw-w64-pango-1.58.2-1.src.tar.zst",
+      "version": "1.58.2-1",
+      "license": "spdx:LGPL-2.1"
+    },
+    {
+      "archive": "numpy-2.3.5.tar.gz",
+      "sha256": "784db1dcdab56bf0517743e746dfb0f885fc68d948aba86eeec2cba234bdf1c0",
+      "url": "https://files.pythonhosted.org/packages/76/65/21b3bc86aac7b8f2862db1e808f1ea22b028e30a225a34a5ede9bf8678f2/numpy-2.3.5.tar.gz",
+      "version": "2.3.5",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "OpenDark.VectorCore-runtime-source.zip",
+      "sha256": "5314a6a4612b656524be262b3c470baa81c3a15e40f7168be817de4a481e8488",
+      "url": "Fourni dans le paquet VectorCore exact ; voir vectorcore-build.json",
+      "version": "RÃ©vision exacte portÃ©e par le nom et les mÃ©tadonnÃ©es internes",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "opendark.vectorcore.0.1.0-advancedcompact001.1.nupkg",
+      "sha256": "20986a856adaebfbd080ea2f542bea1617c9259b19ee5a57fddef12ef0f03f43",
+      "url": "https://github.com/LeSireDeGrave/OpenDark.VectorCore.git/tree/3fdee9000967a8fcc1b7f5db0d382c0309d079a4",
+      "version": "0.1.0-advancedcompact001.1",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "pillow-12.3.0.tar.gz",
+      "sha256": "3b8182a766685eaa002637e28b4ec8d6b18819a0c71f579bf0dbaa5830297cce",
+      "url": "https://files.pythonhosted.org/packages/1c/3d/bb7fca845737cf9d7dbde16ed1843984665ff2e0a518f5db43e77ec540b9/pillow-12.3.0.tar.gz",
+      "version": "12.3.0",
+      "license": "Voir les licences originales incluses dans cette archive et les notices par composant"
+    },
+    {
+      "archive": "avalonia.skia.12.2.2.nupkg",
+      "version": "12.2.2",
+      "sha256": "84aba338c243c84446eb3711bf9c20a77ab34072c0c8e22889952c29f8762731",
+      "license": "MIT",
+      "url": "https://www.nuget.org/packages/Avalonia.Skia/12.2.2"
+    }
+  ],
+  "distributionModel": "Fournir sans frais supplÃ©mentaires Source.zip et ThirdPartySources.zip Ã  cÃ´tÃ© du tÃ©lÃ©chargement EXE, avec un accÃ¨s Ã©quivalent. Aucun dÃ©pÃ´t privÃ© ne remplace ces archives.",
+  "legalScope": "RÃ©serves de fourniture des sources GPL/LGPL traitÃ©es sur les preuves identifiÃ©es ; aucune certification juridique universelle ni qualification de ressources personnelles non distribuÃ©es.",
+  "applicationSha256": "66964ea41da65260ecfcf6f7de5e0e08fea1d16d4a25a7d808f11b7462c6acc7",
+  "embeddedArtwork": [
+    {
+      "name": "CM-ACR",
+      "resource": "ODL.CmAcr.ico",
+      "source": "Preparation/ODG-Reprise/Resources/cm-acr.ico",
+      "provenance": "LeSireDeGrave/CM-ACR Â· assets/cm-acr.ico Â· e686b6f817cb070b6165bc497aec9a2f3bbddc46",
+      "sha256": "ef8c44d36013ed4e1c3cf3c575ca25f01bde6540925078bf314f37f355d95f64",
+      "localChanges": "Aucune"
+    }
+  ],
+  "binaryVersion": "1.1.0",
+  "installerRuntimes": [
+    {
+      "file": "dotnet-runtime-x64.exe",
+      "url": "https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.16/dotnet-runtime-10.0.16-win-x64.exe",
+      "publisher": "Microsoft Corporation",
+      "sha256": "259da996c3c0a53e785602978964f4ded48eda3e108cef27b3b0c0d8d74befa1"
+    },
+    {
+      "file": "MicrosoftEdgeWebView2RuntimeInstallerX64.exe",
+      "url": "https://go.microsoft.com/fwlink/?linkid=2124701",
+      "publisher": "Microsoft Corporation",
+      "sha256": "3676000d661ef2532b384d985c4e508862f3f7c0426a9e7c66895c28d9f0c8ac"
+    }
+  ]
+}

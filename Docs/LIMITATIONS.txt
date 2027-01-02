@@ -1,0 +1,6 @@
+V1.1.0 · Studio 3D expérimental
+Aucun véhicule ni gabarit propriétaire inclus. Les aperçus servent aux livrées. Vérifier chaque variante, gabarit et canal UV dans le jeu. Lecture native limitée aux profils KN5 autorisés et reconnus. Une détection de jeu ne garantit pas la lecture de ses modèles. Le Studio requiert WebView2 et un pilote graphique compatible. Les fichiers d'un catalogue doivent provenir d'une source de confiance.
+Experimental 3D Studio
+No vehicles or proprietary templates included. Previews are for livery design only. Check each variant, template and UV channel in the simulator. Native loading is limited to recognised and authorised KN5 profiles. Detecting a game does not guarantee model support. The Studio needs WebView2 and compatible graphics drivers. Only load trusted catalogues.
+
+**EVO · Associations incertaines / Unconfirmed mappings** — 240Z Tuned, AE86 Tuned, Supra V2 Drift, Ferrari F2004, Ferrari SF-25, Mercedes-AMG GT2.

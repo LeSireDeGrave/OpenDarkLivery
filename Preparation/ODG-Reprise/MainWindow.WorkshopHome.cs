@@ -228,6 +228,8 @@ public partial class MainWindow
         main.Children.Add(advancedHeading);
         var advancedCards = new List<Button>();
 #if ODL_STUDIO_PRODUCT
+        advancedCards.Add(HomeCard(AutoMeshJob.T("communityStudio"), "vehicle",
+            () => ShowStudioLibrary(), AutoMeshJob.T("communityLibrary")));
         advancedCards.Add(HomeCard("Importer des véhicules", "cube",
             async () => await (_workshopEditorOpened ? NewWorkshopTab() : this).ImportVehicles(false), "OBJ, GLB, glTF"));
 #endif

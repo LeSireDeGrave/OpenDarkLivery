@@ -2,7 +2,7 @@
 import argparse, hashlib, json
 from pathlib import Path
 
-VERSION = '1.0.3'
+VERSION = '1.1.0'
 def sha(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
@@ -14,6 +14,12 @@ def main():
     root = args.package_root.resolve()
     manifest = json.loads((root/'payload/payload-manifest.json').read_text('utf-8-sig'))
     assert manifest['version'] == VERSION and manifest['architecture'] == 'win-x64'
+    components = json.loads((root/'dist/THIRD-PARTY-MANIFEST.json').read_text('utf-8-sig'))
+    if components['applicationVersion'] != VERSION or components['binaryVersion'] != VERSION:
+        raise ValueError('Versions de distribution incohérentes')
+    for runtime in components['installerRuntimes']:
+        if sha(root/'work'/runtime['file']) != runtime['sha256']:
+            raise ValueError(runtime['file'])
     files = []
     for row in manifest['files']:
         rel = row['path'].replace('\\', '/')

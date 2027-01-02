@@ -26,13 +26,24 @@ public partial class MainWindow
                 owner.AddHandler(KeyDownEvent,ExitFull,Avalonia.Interactivity.RoutingStrategies.Tunnel);
             }else{
                 if(photos!=null){Host.Post(new{op="photoClose"});photos=null;}
+
+
+
                 owner.DesktopFrame.WindowState=previousWindow;
                 owner.RemoveHandler(KeyDownEvent,ExitFull);
             }
             Host.FullScreen=full; Host.Post(new{op="showroom",value=full});
             Dispatcher.UIThread.Post(Host.Resize,DispatcherPriority.Loaded);
         }
-        private void ExitFull(object? sender,KeyEventArgs e){if(e.Key==Key.Escape){e.Handled=true;Showroom(false);}}
+        private void ExitFull(object? sender,KeyEventArgs e){
+            if(e.Key!=Key.Escape)return;
+            e.Handled=true;
+
+
+
+
+            Showroom(false);
+        }
         private ProjectionRecipe ActiveLink()
         {
             var id=owner._selectionService.GetSelectedShapes().FirstOrDefault()?.Id;

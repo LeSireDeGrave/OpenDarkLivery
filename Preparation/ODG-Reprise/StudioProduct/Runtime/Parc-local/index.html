@@ -10,7 +10,7 @@ addEventListener('error',e=>error(e.error?.stack||e.message||e.target.src),true)
 addEventListener('unhandledrejection',e=>error(e.reason));
 </script></head>
 <body><div id="view"></div><div id="pin" hidden></div>
-<div hidden><span id="info"></span><input id="camera"><select id="vehicle"><option value="zhonghua">Zhonghua</option><option value="formula">Formula K</option></select><input id="finish">
+<div hidden><span id="info"></span><input id="camera"><select id="vehicle"></select><input id="finish">
 <input id="skin" value="document"><input id="rough"><input id="metal"><input id="exposure" value="0">
 <input id="uv" type="checkbox"><select id="light"><option value="studio">Studio</option><option value="courtyard">Cour</option></select><button id="refresh"></button><button id="project"></button>
 <output id="rv"></output><output id="mv"></output><output id="ev"></output><div id="skins"></div><canvas id="atlas"></canvas></div>

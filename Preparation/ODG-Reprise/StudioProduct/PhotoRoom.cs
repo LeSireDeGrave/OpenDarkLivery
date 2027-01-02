@@ -14,7 +14,7 @@ namespace OpenDarkLivery.Candidate;
 public partial class MainWindow
 {
     // Library previews do not create a StudioProfile, an atlas or a document.
-    private void OpenPhotoRoom(StudioVehicle vehicle)
+    private void OpenPhotoRoom(StudioVehicle vehicle,NativeSession? native=null)
     {
         var window = new Window { Title = "Showroom  •  " + vehicle.Label, WindowState = WindowState.Maximized,
             MinWidth = 820, MinHeight = 570, Icon = DesktopFrame.Icon };
@@ -34,7 +34,8 @@ public partial class MainWindow
                 default: session?.Receive(q); break;
             }
         }, Fail);
-        if(host is StudioHost viewer)viewer.PhotoOnly=true;
+        if(host is StudioHost viewer){viewer.PhotoOnly=true;viewer.Native=native;}
+        if(native!=null)window.Closed+=(_,_)=>native.Dispose();
         session = new PhotoSession(host, window, vehicle.Key, _workshopCatalog.ProjectDirectory, window.Close, true);
         window.Content = new Grid { Children = { status, host } };
         _ = window.ShowDialog(DesktopFrame);

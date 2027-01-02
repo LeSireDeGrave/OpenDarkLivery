@@ -6,25 +6,39 @@
 
 Créez vos propres livrées pour six simulateurs automobiles. Dessinez sur le gabarit 2D, vérifiez les raccords sur la voiture en 3D et exportez votre décoration pour la piste.
 
-[![Showroom Premium](https://img.shields.io/badge/V1.0.3-Showroom_Premium-b21832)](Docs/RELEASE-v1.0.3.md)
-[![V1.0.3](https://img.shields.io/badge/stable-V1.0.3-20744a)](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/tag/v1.0.3)
+[![Showroom Premium](https://img.shields.io/badge/V1.1.0-Showroom_Premium-b21832)](Docs/RELEASE-v1.1.0.md)
+[![V1.1.0](https://img.shields.io/badge/stable-V1.1.0-20744a)](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/tag/v1.1.0)
 ![Windows 11 x64](https://img.shields.io/badge/Windows_11-x64-1565c0)
 [![GPL-3.0-or-later](https://img.shields.io/badge/GPL-3.0--or--later-555555)](LICENSE)
-[![Télécharger](https://img.shields.io/badge/T%C3%A9l%C3%A9charger-EXE-b21832)](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.3/OpenDarkLivery-Setup-v1.0.3-win-x64.exe)
+[![Télécharger](https://img.shields.io/badge/T%C3%A9l%C3%A9charger-EXE-b21832)](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.1.0/OpenDarkLivery-Setup-v1.1.0-win-x64.exe)
 
-**[Télécharger la version stable V1.0.3 pour Windows x64](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.3/OpenDarkLivery-Setup-v1.0.3-win-x64.exe)** · [Release V1.0.3](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/tag/v1.0.3) · [Dernière version](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/latest)
+**[Télécharger la version stable V1.1.0 pour Windows x64](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.1.0/OpenDarkLivery-Setup-v1.1.0-win-x64.exe)** · [Release V1.1.0](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/tag/v1.1.0) · [Dernière version](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/latest)
+
+## V1.1.0 · Studio 3D expérimental
+
+OpenDarkLivery est un atelier gratuit et open source pour créer des livrées. Cette version permet de constituer votre propre bibliothèque automobile et d’importer des catalogues communautaires locaux.
+
+[![Accueil de la bibliothèque sur un profil neuf](Docs/Gallery/studio-1.1.0.png)](Docs/Gallery/studio-1.1.0.png)
+
+1. Dans **Modèles 3D**, choisissez **Importer un modèle** pour un GLB, un glTF ou un OBJ, ou **Importer un catalogue** pour un fichier `*.odl3d.json` et ses ressources.
+2. Vérifiez le matériau peint et le canal UV de la variante. Ajustez la calibration avec votre gabarit, suivez la livrée en temps réel, puis choisissez les finitions et exportez une photo dans le Showroom Premium.
+3. Utilisez **Contribuer au projet** pour proposer un modèle Blender, un dépliage UV ou une correction. Indiquez la provenance et la licence. Nous privilégions CC BY 4.0 et CC0 pour les créations que vous pouvez partager.
+
+La bibliothèque est en développement. **Aucune voiture n’est fournie.** Les captures de véhicules ci-dessous illustrent des modèles utilisés localement. Un modèle de prévisualisation peut présenter des écarts de forme ou de raccords UV. Il ne sert pas de véhicule jouable. La lecture native concerne seulement certaines révisions KN5 locales autorisées et reconnues. Les six parcours de création 2D ne garantissent pas l’accès aux géométries des jeux.
+
+[Guide V1.1.0](Docs/RELEASE-v1.1.0.md) · [Bibliothèque automobile communautaire](https://github.com/LeSireDeGrave/OpenDarkLivery-3D-Library) · [GitHub du studio](https://github.com/LeSireDeGrave) · [Proposer une contribution](https://github.com/LeSireDeGrave/OpenDarkLivery-3D-Library/issues) · [Discord du studio, accès membres](https://discord.com/channels/1542774589791404134/1585640689083875408)
 
 ## Découvrez le showroom Premium
 
 [![Voir la Ferrari 296 GT3 dans les quatre décors du showroom (MP4, 20 s)](Docs/Gallery/showroom-video.jpg)](https://raw.githubusercontent.com/LeSireDeGrave/OpenDarkLivery/main/Docs/Gallery/OpenDarkLivery-Showroom-Premium.mp4)
 
-Installateur non signé numériquement. Vérifiez son empreinte avant installation. [SHA256SUMS.txt](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.3/SHA256SUMS.txt)
+Installateur non signé numériquement. Vérifiez son empreinte avant installation. [SHA256SUMS.txt](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.1.0/SHA256SUMS.txt)
 
 ## Showroom Premium
 
 [![Ferrari 296 GT3 sur le plateau laqué du Salon Premium, sous l’enseigne lumineuse OpenDarkLivery](Docs/Gallery/showroom-salon.jpg)](Docs/Gallery/showroom-salon.jpg)
 
-**Nouveau dans la [V1.0.3](Docs/RELEASE-v1.0.3.md).** Ouvrez **Showroom** depuis le Studio 3D pour photographier votre livrée en cours, ou depuis la bibliothèque pour examiner un modèle, même sans calibration UV.
+Ouvrez **Showroom** depuis le Studio 3D pour photographier votre livrée en cours, ou depuis la bibliothèque pour examiner un modèle, même sans calibration UV.
 
 Dans le salon, laissez tourner la voiture devant une caméra fixe. Choisissez la vitesse et le sens du plateau tournant, masquez l’enseigne lumineuse si vous le souhaitez et déclenchez sans interrompre la rotation. Pour les prises en extérieur, passez des Alpes enneigées au coucher de soleil parisien ou au port de Barfleur.
 
@@ -111,7 +125,7 @@ Prélevez une teinte à la pipette et utilisez les couleurs liées pour harmonis
 
 **Windows 11 x64 · .NET 10 x64 · WebView2 Runtime** · GIMP 3 pour certains traitements externes.
 
-Le programme d’installation V1.0.3 inclut .NET 10 x64 et WebView2. Il les installe uniquement s’ils sont absents.
+Le programme d’installation V1.1.0 inclut .NET 10 x64 et WebView2. Il les installe uniquement s’ils sont absents.
 
 1. Vérifiez le fichier EXE téléchargé, lancez-le et suivez l’assistant.
 2. Choisissez le simulateur et le véhicule. Importez le gabarit et vérifiez le guide UV. Pour une texture complète, choisissez l’ajustement au cadre UV.
@@ -119,7 +133,7 @@ Le programme d’installation V1.0.3 inclut .NET 10 x64 et WebView2. Il les inst
 
 ## Manuel et documentation
 
-[Manuel V1.0.3](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.3/MANUEL.md) · [Installation](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.3/INFORMATIONS-INSTALLATION.txt) · [Notes de version](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.3/NOTES-DE-VERSION.txt)
+[Manuel V1.1.0](Docs/MANUEL.md) · [Installation](Docs/RELEASE-v1.1.0.md) · [Notes de version](Docs/RELEASE-v1.1.0.md)
 
 Le centre d’aide hors connexion et son glossaire détaillé expliquent les outils directement dans l’atelier.
 
@@ -135,10 +149,10 @@ Créez et exportez vos livrées avec OpenDarkLivery. [CM-ACR](https://github.com
 
 ## Limitations connues
 
-La création se fait en 2D. Le Studio 3D sert à visualiser le résultat. Les ressources propriétaires des jeux sont exclues et certains gabarits nécessitent un import manuel. Vérifiez les associations incertaines dans EVO. L’export ZIP de Project Motor Racing a été vérifié sur la Porsche 911 GT3 Cup. [Détails](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.3/LIMITATIONS.txt)
+La création se fait en 2D. Le Studio 3D sert à visualiser le résultat. Les ressources propriétaires des jeux sont exclues et certains gabarits nécessitent un import manuel. Vérifiez les associations incertaines dans EVO. L’export ZIP de Project Motor Racing a été vérifié sur la Porsche 911 GT3 Cup. [Détails](Docs/LIMITATIONS.txt)
 
 ## Licence, auteur et crédits
 
 Logiciel libre développé par Le Sire de Grave avec l’aide de ChatGPT et Codex. [GPL-3.0-or-later](LICENSE)
 
-[Sources OpenDarkLivery](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.3/OpenDarkLivery-v1.0.3-Sources.zip) · [Sources tierces](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.3/OpenDarkLivery-v1.0.3-ThirdParty-Sources.zip) · [Licences et notices](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.0.3/Licences.zip)
+[Sources OpenDarkLivery](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.1.0/OpenDarkLivery-v1.1.0-Sources.zip) · [Sources tierces](https://github.com/LeSireDeGrave/OpenDarkLivery/releases/download/v1.1.0/OpenDarkLivery-v1.1.0-ThirdParty-Sources.zip) · [Licences et notices](Docs/THIRD_PARTY_NOTICES.md)

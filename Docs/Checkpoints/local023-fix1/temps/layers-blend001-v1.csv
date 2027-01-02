@@ -1,9 +1,0 @@
-version,policy,project,lot,phase,start_utc,end_utc,source,agent_seconds,elapsed_seconds,aggregate
-1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-LAYERS-BLEND-001 + ODL-V1-EXPORT-LMU-001,intervention,2026-12-20T19:42:28.688Z,,task_started,,,False
-1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-LAYERS-BLEND-001 + ODL-V1-EXPORT-LMU-001,qualification_suppression,2026-12-20T20:31:48.101942Z,2026-12-20T20:32:37.487827Z,command_timestamps,,49.385885,False
-1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-LAYERS-BLEND-001 + ODL-V1-EXPORT-LMU-001,texture_rectangulaire,2026-12-20T19:51:37.684942Z,2026-12-20T19:51:59.887153Z,command_timestamps,,22.202211,False
-1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-LAYERS-BLEND-001 + ODL-V1-EXPORT-LMU-001,qualification_fusion_3d,2026-12-20T20:34:12.496338Z,2026-12-20T20:34:45.406522Z,command_timestamps,,32.910184,False
-1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-LAYERS-BLEND-001 + ODL-V1-EXPORT-LMU-001,reprise,2026-12-20T20:51:28.073Z,,task_started,,,False
-1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-LAYERS-BLEND-001 + ODL-V1-EXPORT-LMU-001,finalisation,2026-12-20T20:57:43.260Z,,task_started,,,False
-1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-LAYERS-BLEND-001 + ODL-V1-EXPORT-LMU-001,release_finale,2026-12-20T21:09:04.673734Z,2026-12-20T21:09:16.698975Z,command_timestamps,,12.025241,False
-1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-LAYERS-BLEND-001 + ODL-V1-EXPORT-LMU-001,installation_lancement,2026-12-20T21:09:32.416186Z,2026-12-20T21:09:49.984756Z,command_timestamps,,17.56857,False

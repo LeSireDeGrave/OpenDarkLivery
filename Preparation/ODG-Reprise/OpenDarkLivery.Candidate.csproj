@@ -1,8 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OdlPublicDistribution>true</OdlPublicDistribution>
+  </PropertyGroup>
   <Import Project="OpenDarkLivery.Desktop.props" />
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>1.0.2</Version>
+    <Version>1.1.0</Version>
     <ApplicationIcon>../../LocalData/OpenDarkLivery.ico</ApplicationIcon>
     <!-- UTC de référence du checkpoint, indépendant de l'horloge de compilation. -->
     <OdlReferenceUtc Condition="'$(OdlReferenceUtc)' == ''">2026-12-14T22:07:25Z</OdlReferenceUtc>
@@ -16,7 +19,8 @@
   <ItemGroup>
     <AssemblyMetadata Remove="BuildCommit" />
     <AssemblyMetadata Include="BuildTimestampUtc" Value="$(OdlReferenceUtc)" />
-    <AssemblyMetadata Include="OdlTarget" Value="2D" />
+    <AssemblyMetadata Include="OdlTarget" Value="2D" Condition="'$(OdlPublicDistribution)' != 'true'" />
+    <AssemblyMetadata Include="BuildCommit" Value="Windows x64" Condition="'$(OdlPublicDistribution)' == 'true'" />
     <Compile Include="*.cs;Core/**/*.cs;Services/**/*.cs;Views/**/*.cs;ViewModels/**/*.cs;Viewport/**/*.cs"
              Exclude="MainWindow.StainedGlassDemo.cs;TestVisibility.cs" />
     <EmbeddedResource Include="Resources/cm-acr.ico" LogicalName="ODL.CmAcr.ico" />
@@ -42,8 +46,5 @@
     <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(OdlMeshoptBinary)'))" />
     <Exec Command="set &quot;PATH=$([System.IO.Path]::GetDirectoryName('$(OdlXatlasCompiler)'));%PATH%&quot;&#xA;&quot;$(OdlXatlasCompiler)&quot; -O2 -std=c++17 -shared -static -Wl,--no-insert-timestamp,--image-base,0x180000000 -o &quot;$(OdlMeshoptBinary)&quot; @(OdlMeshoptSource->'&quot;%(FullPath)&quot;', ' ')" />
   </Target>
-  <Import Project="../../Integration/Studio007A/Studio007A.targets" Condition="'$(OdlIntegration007A)' == 'true' and '$(Configuration)' == 'Integration007A'" />
-  <Import Project="../../Integration/Studio007B/Studio007B.targets" Condition="'$(OdlIntegration007B)' == 'true' and '$(Configuration)' == 'Integration007B'" />
-  <Import Project="../../Integration/Studio007C/Studio007C.targets" Condition="'$(OdlIntegration007C)' == 'true' and '$(Configuration)' == 'Integration007C'" />
-  <Import Project="StudioProduct/StudioProduct.targets" Condition="'$(OdlIntegration007A)$(OdlIntegration007B)$(OdlIntegration007C)' == ''" />
+  <Import Project="StudioProduct/StudioProduct.targets" />
 </Project>

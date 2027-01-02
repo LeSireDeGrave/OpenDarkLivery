@@ -1,6 +1,8 @@
 """Package an existing Windows x64 Release without restore, compilation or private assets."""
-import argparse, hashlib, json, os, re, zipfile
+import argparse, hashlib, json, os, re, zipfile, sys
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent/'Distribution'))
+from PublicStudio import MODULES, ENGINE, EMPTY, keep_dependency
 
 def sha(data): return hashlib.sha256(data).hexdigest()
 
@@ -13,6 +15,9 @@ def main():
     repo=Path(__file__).resolve().parents[1]
     app=args.application.resolve()
     if not (app/'OpenDarkLivery.Candidate.exe').is_file(): raise ValueError('Release application missing')
+    assembly=(app/'OpenDarkLivery.Candidate.dll').read_bytes()
+    if any(symbol in assembly for symbol in (b'AutoMeshKnowledge',b'RunStudio007Proof',b'OpenAutomobileProject')):
+        raise ValueError('Utiliser OdlPublicDistribution=true et OdlPrivateManufacturing=false')
     if args.output.exists(): raise ValueError('Output exists; preserve the previous package')
     args.output.parent.mkdir(parents=True,exist_ok=True)
     photos={'Parc-local/'+name for name in ('photo.js','photoPanel.js','photoSalon.js','photoSign.js',
@@ -26,7 +31,7 @@ def main():
             rel=path.relative_to(app).as_posix();q=rel.lower();parts=q.split('/')
             allowed=False
             if len(parts)==1:
-                allowed=path.suffix.lower() in ('.exe','.dll') or q.endswith(('.deps.json','.runtimeconfig.json')) or q=='license' or q=='vehicle_uv.py'
+                allowed=path.suffix.lower() in ('.exe','.dll') or q.endswith(('.deps.json','.runtimeconfig.json')) or q in ('license','vehicle_uv.py','native_kn5.py','studiolanguages.json')
             elif q in ('directxtex/texconv.exe','directxtex/directxtex-license.txt'): allowed=True
             elif parts[0] in ('notices','licenses'): allowed=True
             elif parts[:2]==['runtimes','win-x64']: allowed=True
@@ -34,9 +39,7 @@ def main():
                 allowed=rel in photos or parts[1]=='three' or q in ('parc-local/index.html','parc-local/view.js','parc-local/materiaux.js','parc-local/license.txt','parc-local/courtyard.exr','parc-local/studio.exr')
             elif parts[:3]==['engine','resources','app']:
                 tail=parts[3:]
-                if tail and tail[0] in ('python','licences'): allowed=True
-                else:
-                    allowed=path.suffix.lower() in ('.py','.dll','.pyd','.cl','.c','.h') or name.lower() in ('license','copying')
+                allowed=(tail[0] in ('python','licences') and keep_dependency(Path(*tail))) or rel[len(ENGINE)+1:] in MODULES
             if any(x in parts for x in ('__pycache__','candidate-state','vehicles','game-logos','qualification')) or q.endswith(('.pdb','.pyc')): allowed=False
             if allowed: entries[rel]=path
             else: excluded.append(rel)
@@ -45,18 +48,20 @@ def main():
         if 'DirectXTex/'+file not in entries: raise ValueError('DirectXTex missing: '+file)
     if sha(entries['DirectXTex/texconv.exe'].read_bytes())!='dcfdec10244e02cf5037fba089c55fb7e1326b1c8181742d77d15fa5cb5eef06':
         raise ValueError('Unexpected texconv binary')
-    generated={
-        'Parc-local/profiles.json':b'{}\n',
-        'Engine/resources/app/profiles.json':b'{}\n',
-        'Engine/resources/app/catalogue.json':b'{}\n',
-        'Engine/resources/app/temoins.json':b'{}\n',
-    }
+    required={'native_kn5.py','vehicle_uv.py','StudioLanguages.json','WebView2Loader.dll',*(ENGINE+'/'+n for n in MODULES)}
+    if required-entries.keys(): raise ValueError(sorted(required-entries.keys()))
+    for rel in entries:
+        if Path(rel).suffix.lower() in ('.glb','.gltf','.obj','.fbx','.kn5','.dds','.odl3b','.odlauto','.meb','.mtx','.bff','.mas','.gmt','.kspkg','.uasset','.ucas','.utoc','.i3d','.shapes'):
+            raise ValueError('Asset excluded from public edition: '+rel)
+    if b'temoins.json' in entries[ENGINE+'/worker.py'].read_bytes() or b'from essais' in entries[ENGINE+'/lot003a/scene.py'].read_bytes():
+        raise ValueError('Use Scripts/Distribution/PublicStudio.py for the release runtime')
+    generated={rel:b'{}\n' for rel in EMPTY}
     # Historical local deployment notes are not runtime licence texts or public documentation.
     entries.pop('Notices/Studio007C.md',None)
     generated['Notices/Studio-runtime.md']=('Runtime Studio : Python, NumPy et Pillow avec leurs textes dans Engine/resources/app/python et licences. '
         'Three.js : Parc-local/three/LICENSE. Environnements de Greg Zaal pour Poly Haven, CC0 : Parc-local/license.txt. '
         'WebView2 : WebView2-LICENSE.txt. acgltf de semiloker, MIT : Engine/resources/app/outils/LICENSE. '
-        'Les modèles Zhonghua et Formula K, textures de jeux, gabarits et ressources personnelles ne sont pas inclus.\n').encode('utf-8')
+        'Les modèles, textures de jeux, gabarits et ressources personnelles ne sont pas inclus.\n').encode('utf-8')
     manifest=[]
     # Match this workstation's actual profile, not Python's documented C:/Users/Barney example.
     username=re.escape(os.environ.get('USERNAME','').encode('utf-8'))

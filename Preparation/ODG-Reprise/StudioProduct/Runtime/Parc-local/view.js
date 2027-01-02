@@ -25,14 +25,15 @@ floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
 scene.background=new T.Color(0xbcc0c3);scene.fog=new T.FogExp2(0xbcc0c3,.068);
 const pmrem=new T.PMREMGenerator(renderer);
 const assets=new Map(),environments=new Map(),texLoader=new T.TextureLoader();
-let active,vehicle='zhonghua',liveTexture=null,revision=0,lastLoad=0,lastRefresh=0;
+let active,vehicle=settings.get('car'),liveTexture=null,revision=0,lastLoad=0,lastRefresh=0;
 const views={avant:[-3.45,2.25,4.55],arriere:[-3.4,2.8,-4.6],face:[0,1.3,6.6],dos:[0,1.3,-6.6],
   flanc:[-6.4,1.3,0],gauche:[6.4,1.3,0],dessus:[-.04,7,0]};
 // Do not compile and draw transient materials, poses and lighting during initial setup.
 let initializing=true;
 let photo=null;
-function draw(){if(photo){photo.draw();return}if(!initializing)renderer.render(scene,camera);}
-function resize(){if(photo){photo.resize();return}const box=el('view').getBoundingClientRect();renderer.setSize(box.width,box.height,false);
+let modeler=null;
+function draw(){if(photo){photo.draw();return}if(modeler){modeler.draw();return}if(!initializing)renderer.render(scene,camera);}
+function resize(){if(photo){photo.resize();return}if(modeler){modeler.resize();return}const box=el('view').getBoundingClientRect();renderer.setSize(box.width,box.height,false);
   camera.aspect=Math.max(.01,box.width/Math.max(1,box.height));camera.fov=2*Math.atan(Math.tan(Math.PI/12)*Math.max(1,1.48/camera.aspect))*180/Math.PI;camera.updateProjectionMatrix();draw();}
 new ResizeObserver(resize).observe(el('view'));controls.addEventListener('change',draw);
 function pose(view){
@@ -219,7 +220,9 @@ const ready=enqueue(async()=>{
   const start=performance.now();
   await Promise.all([
     environment('studio').then(()=>{loadTimes.lightMs=performance.now()-start}),
-    loadVehicle(settings.get('car'))
+    settings.get('car')==='automesh-project'
+      ? (active={root:new T.Group(),surfaces:[],meshes:[],body:[]})
+      : loadVehicle(settings.get('car'))
   ]);
   initializing=false;
   resize();
@@ -554,18 +557,64 @@ function pickIsland(x,y,toggle,proof=false){
   return true;
 }
 
+// The notice is HTML outside the rendering canvas, including in photo mode.
+// Keep the technical calibration status independent of this description.
+function previewPurpose(q){
+  if(document.getElementById('odl-preview-purpose'))return;
+  const notice=document.createElement('aside'),style=document.createElement('style');
+  notice.id='odl-preview-purpose';
+  style.textContent=`
+    #odl-preview-purpose{position:fixed;left:8px;bottom:7px;z-index:502;display:flex;align-items:center;gap:6px;
+      background:#111b26dc;color:#e5edf6;font:12px/1.35 "Segoe UI",sans-serif;border-radius:6px;padding:2px 8px;max-width:90vw}
+    #odl-preview-purpose button{cursor:pointer;background:none;color:inherit;font:17px/1.2 "Segoe UI Symbol",sans-serif;border:none;padding:0 2px}
+    #odl-preview-purpose p{display:none;position:absolute;left:0;bottom:100%;margin:0 0 6px;padding:15px 18px;font-size:14px;line-height:1.45;
+      white-space:pre-line;background:#162333;color:#fff;border-radius:9px;box-shadow:0 6px 22px #0005;width:min(380px,78vw);pointer-events:none}
+    #odl-preview-purpose:has(button:hover) p,#odl-preview-purpose.open p{display:block}
+    body.photo #odl-preview-purpose{top:9px;bottom:auto;left:10px}
+    body.photo #odl-preview-purpose p{top:100%;bottom:auto;margin-top:6px}
+    body:not(.photo):has(#odl-modeler:not([hidden])) #odl-preview-purpose{bottom:3px;left:auto;right:110px;color:var(--muted,#d1dfed);background:none}
+    body:not(.photo):has(#odl-modeler.am-light) #odl-preview-purpose{color:#334963}
+    body:not(.photo):has(#odl-modeler) #odl-preview-purpose p{left:auto;right:0}
+    body:has(#odl-preview-purpose) .am-message{max-width:calc(100vw - 490px)}
+  `;
+  const button=document.createElement('button'),label=document.createElement('span'),info=document.createElement('p');
+  label.textContent=q.label;button.textContent='ⓘ';info.textContent=q.info;info.id='odl-preview-info';
+  button.setAttribute('aria-label',q.label);button.setAttribute('aria-describedby',info.id);
+  const open=value=>{notice.classList.toggle('open',value);button.setAttribute('aria-expanded',String(value))};
+  open(false);button.onclick=()=>open(!notice.classList.contains('open'));button.onblur=()=>open(false);
+  notice.ondblclick=e=>e.stopPropagation();
+  notice.append(button,label,info,style);document.body.append(notice);
+}
 async function processMessage(q){
+  if(q.op==='previewPurpose'){previewPurpose(q);return}
+  if(q.op==='modelOpen'&&!photo&&!modeler){
+    controls.enabled=false;
+    try {
+      const {openModeler}=await import('./modeler.js');
+      modeler=await openModeler({renderer,active,liveTexture,environment:scene.environment,send,q});
+      modeler.resize();send('modelReady');
+    }catch(error){
+      modeler?.dispose();modeler=null;controls.enabled=true;resize();
+      send('modelFail',{message:String(error.stack||error)});
+    }
+    return;
+  }
+  if(q.op==='modelClose'){
+    modeler?.dispose();modeler=null;controls.enabled=true;resize();return;
+  }
+  if(q.op.startsWith('model')){modeler?.message(q);return}
   if(q.op==='photoOpen'&&!photo){
     try{
       const {openRoom}=await import('./photo.js');
       controls.enabled=false;
-      photo=openRoom({renderer,active,studio:environments.get('studio').texture,pmrem,views,vehicle,send,q});
+      const preview=modeler?.preview();
+      photo=openRoom({renderer,active:preview||active,studio:environments.get('studio').texture,pmrem,views,vehicle,send,q});
       photo.resize();
-    }catch(error){controls.enabled=true;send('error',{message:String(error)});send('photoExit')}
+    }catch(error){modeler?.resume();controls.enabled=!modeler;send('error',{message:String(error)});send('photoExit')}
     return;
   }
   if(q.op==='photoClose'&&photo){
-    photo.dispose();photo=null;controls.enabled=true;resize();return;
+    photo.dispose();photo=null;modeler?.resume();controls.enabled=!modeler;resize();return;
   }
   if(q.op.startsWith('photo')){photo?.message(q);return}
   if(q.op==='surfaceMode'){surfaceMode=q.enabled?q:null;tint();return}
@@ -732,7 +781,7 @@ for(const [kind,title,icon,left,top] of [['move','Déplacer','✥','50%','50%'],
 controls.addEventListener('change',layout);addEventListener('resize',layout);layout();
 try{await ready}catch(error){send('error',{message:String(error)});throw error}
 workshop.backdrop('gray');
-if(active.decals){
+if(active.decals||vehicle?.startsWith('native-')){
   const thumb=document.createElement('canvas');
   thumb.width=360;thumb.height=204;
   const k=Math.min(360/renderer.domElement.width,204/renderer.domElement.height);
@@ -749,8 +798,8 @@ const rendererInfo=gl.getExtension('WEBGL_debug_renderer_info');
 send('ready',{vehicle,loadTimes,renderer:gl.getParameter(rendererInfo?.UNMASKED_RENDERER_WEBGL??gl.RENDERER),
   triangles:active.surfaces.reduce((s,o)=>s+count(o),0),nodes:active.surfaces.map(o=>o.name)});
 
-addEventListener('keydown',e=>{if(photo)return;if(e.key==='Escape'&&surfaceMode){surfaceMode=null;tint();send('surfaceExit');return}if(e.key==='Escape'||e.key==='F11'){e.preventDefault();send('exit')}});
-addEventListener('dblclick',()=>{if(!photo&&!surfaceMode)send('exit')});
+addEventListener('keydown',e=>{if(photo||modeler)return;if(e.key==='Escape'&&surfaceMode){surfaceMode=null;tint();send('surfaceExit');return}if(e.key==='Escape'||e.key==='F11'){e.preventDefault();send('exit')}});
+addEventListener('dblclick',()=>{if(!modeler&&!photo&&!surfaceMode)send('exit')});
 
 async function studies(){
  const b=new T.Box3().setFromObject(active.root),span=b.getSize(new T.Vector3());

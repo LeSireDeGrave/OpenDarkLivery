@@ -1,9 +1,0 @@
-<Project>
-  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'qualification'">
-    <OutDir>$(OdlArtifactsRoot)complements/</OutDir>
-  </PropertyGroup>
-  <ItemGroup Condition="'$(MSBuildProjectName)' == 'qualification'">
-    <Compile Include="../../Preparation/ODG-Reprise/Tests/PersonalLibraryTests.cs" />
-    <Compile Include="../../Preparation/ODG-Reprise/Tests/PersonalPaletteTests.cs" />
-  </ItemGroup>
-</Project>

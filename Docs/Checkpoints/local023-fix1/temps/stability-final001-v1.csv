@@ -1,4 +1,0 @@
-version,policy,project,lot,phase,start_utc,end_utc,source,agent_seconds,elapsed_seconds,aggregate
-1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-STABILITY-FINAL-001,intervention,,,intervention_complete_non_attestee,,,false
-1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-STABILITY-FINAL-001,fenetre_observee_jusqu_au_controle,2026-12-21T14:44:06.9438102Z,2026-12-21T14:53:02.3899255Z,command_timestamps,,535.446,false
-1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-STABILITY-FINAL-001,installation_lancement,2026-12-21T14:52:16.3022333Z,2026-12-21T14:52:45.9173297Z,command_timestamps,,29.615,false

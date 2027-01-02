@@ -11,7 +11,6 @@ ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / "lot002"))
 from moteur import Surface, Atlas, lips
 from projection import pattern, project
-from essais import P, UV
 
 MOTIFS = ("ligne", "courbe", "bande", "damier", "logo", "panneaux")
 GLB = ROOT.parents[2] / "Parc-local/reference-atlas.glb"
@@ -66,17 +65,9 @@ def load_gt(path=GLB, paint=18, channel="TEXCOORD_0", nodes=None):
     return Surface(xyz,uv,panels),np.array(others),hashlib.sha256(raw).hexdigest()
 
 
-def model(synthetic=False, edits=None, path=GLB):
-    if synthetic:
-        # Deux panneaux homologues, et un petit occultant au-dessus du premier.
-        s=Surface(P.copy(),UV.copy(),['gauche','droite'])
-        others=P[:1]*.25+[.2,.15,.1]
-        digest=hashlib.sha256(s.xyz.tobytes()+s.uv.tobytes()).hexdigest()
-    else:
-        s,others,digest=load_gt(path)
+def model(edits=None, path=GLB):
+    s,others,digest=load_gt(path)
     atlas=Atlas(s,512)
-    if synthetic:
-        atlas.correct(next(i for i,r in enumerate(atlas.records) if r['type']=='panneaux'),True)
     if edits:
         decisions=json.loads(Path(edits).read_text(encoding='utf-8'))
         key=hashlib.sha256(s.xyz.tobytes()+s.uv.tobytes()).hexdigest()

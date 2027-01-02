@@ -36,10 +36,12 @@ public partial class MainWindow
                 if(StudioRegistry.Find(key) is {} car)OpenPhotoRoom(car);
             },DispatcherPriority.Background);
         }
-        if(Studio007Start.Proof!=null && !_run007){
-            _run007=true;
-            Dispatcher.UIThread.Post(RunStudio007Proof,DispatcherPriority.Background);
-        }
+
+
+
+
+
+
     }
 
     private System.Threading.CancellationTokenSource? _opening007;
@@ -295,6 +297,10 @@ public partial class MainWindow
                 modes.Children.Add(button);
             }
             var photo=WorkshopButton("Showroom",OpenPhotos);
+
+
+
+
             var full=new Button{Content="Plein écran ⛶"};
             full.Click+=(_,_)=>Showroom(true);
             project=LiveryButton("Projeter",async ()=>await Run(async ()=>{
@@ -334,12 +340,20 @@ public partial class MainWindow
             Association=car.Personal?.Recover(doc.Livery?.Model?.Islands?.Destination);
             surfaceCommand=WorkshopButton("Sélectionner une surface",ToggleSurface);
             var materialCommand=WorkshopButton("Matériau et UV",()=>owner.ChooseSurface(this,FocusSlot));
-            Tools=car.Personal==null?LiveryRow(modes,photo,Camera,light,surfaceCommand,materialCommand,WorkshopButton("Finitions",owner.OpenFinishes),drag,properties,Actions(),export,full)
-                :LiveryRow(modes,photo,Camera,light,full,surfaceCommand,materialCommand,WorkshopButton("Livrée d’origine",()=>owner.EditBody(this)),IslandButton(),
+            Tools=car.Personal==null?LiveryRow(modes,photo,
+
+
+
+                    Camera,light,surfaceCommand,materialCommand,WorkshopButton("Finitions",owner.OpenFinishes),drag,properties,Actions(),export,full)
+                :LiveryRow(modes,photo,
+
+
+
+                    Camera,light,full,surfaceCommand,materialCommand,WorkshopButton("Livrée d’origine",()=>owner.EditBody(this)),IslandButton(),
                     WorkshopButton("Ajouter à la bibliothèque de véhicules",()=>owner.BindPersonalModel(car.Personal!)),
                     WorkshopButton("Exporter…",()=>owner.ExportVehicle(this)));
             ToolTip.SetTip(UseGpu,"Accélérer la visibilité du projecteur. Retour au CPU si OpenCL est indisponible.");
-            ToolTip.SetTip(project,"Sélectionnez un graphisme 2D et cliquez sur la carrosserie. La copie projetée utilise le moteur du laboratoire.");
+            ToolTip.SetTip(project,"Sélectionnez un graphisme 2D puis cliquez sur la carrosserie pour y projeter une copie.");
             ToolTip.SetTip(rebuild,"Sélectionnez la source ou la copie projetée. La projection est enregistrée dans le document.");
             info.Text="Sélectionnez le graphisme puis cliquez sur la voiture · Glisser pour tourner · Alt + clic sur l’UV";
             status.Text="STUDIO 3D    /    Chargement…";
@@ -557,6 +571,9 @@ public partial class MainWindow
         {
             if(disposed)return;
             if(photos?.Receive(q)==true)return;
+
+
+
             switch(q.GetProperty("type").GetString()){
                 case "teamImage":
                     if(teamImages.TryGetValue(q.GetProperty("id").GetString()!,out var reply))

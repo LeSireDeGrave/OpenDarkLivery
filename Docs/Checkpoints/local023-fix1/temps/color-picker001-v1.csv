@@ -1,4 +1,0 @@
-version,policy,project,lot,phase,start_utc,end_utc,source,agent_seconds,elapsed_seconds,aggregate
-1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-COLOR-PICKER-001,intervention,,,intervention_complete_non_attestee,,,false
-1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-COLOR-PICKER-001,fenetre_observee_jusqu_au_controle,2026-12-21T15:57:04.1455406Z,2026-12-21T16:08:39.0297763Z,command_timestamps,,694.884,false
-1,GLOBAL-AI-TIME-001,OpenDarkLivery,ODL-V1-COLOR-PICKER-001,installation_lancement,2026-12-21T16:07:58.2497868Z,2026-12-21T16:08:27.4431342Z,command_timestamps,,29.193,false

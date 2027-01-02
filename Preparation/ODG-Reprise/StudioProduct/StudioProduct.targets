@@ -1,12 +1,17 @@
 <Project>
   <PropertyGroup>
+    <OdlPrivateManufacturing Condition="'$(OdlPrivateManufacturing)' == ''">false</OdlPrivateManufacturing>
+    <DefineConstants Condition="'$(OdlPublicDistribution)' == 'true'">$(DefineConstants);ODL_PUBLIC</DefineConstants>
     <DefineConstants>$(DefineConstants);ODL_INTEGRATION_007A;ODL_INTEGRATION_007B;ODL_INTEGRATION_007C;ODL_STUDIO_PRODUCT</DefineConstants>
     <StudioSdk Condition="'$(StudioSdk)' == ''">$(MSBuildProjectDirectory)/../../LocalData/StudioSdk/WebView2</StudioSdk>
     <OdlStudioRuntime Condition="'$(OdlStudioRuntime)' == ''">$(MSBuildProjectDirectory)/../../LocalData/StudioRuntime</OdlStudioRuntime>
   </PropertyGroup>
   <ItemGroup>
+    <Content Include="$(MSBuildThisFileDirectory)native_kn5.py" Link="native_kn5.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(MSBuildThisFileDirectory)StudioLanguages.json" Link="StudioLanguages.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(MSBuildThisFileDirectory)vehicle_uv.py" Link="vehicle_uv.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Compile Include="$(MSBuildThisFileDirectory)*.cs" />
+    <Compile Condition="'$(OdlPublicDistribution)' == 'true'" Remove="$(MSBuildThisFileDirectory)*Proof.cs" />
     <Reference Include="Microsoft.Web.WebView2.Core">
       <HintPath>$(StudioSdk)/lib_manual/netcoreapp3.0/Microsoft.Web.WebView2.Core.dll</HintPath>
       <Private>true</Private>
@@ -14,13 +19,22 @@
     <None Include="$(StudioSdk)/runtimes/win-x64/native/WebView2Loader.dll" Link="WebView2Loader.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(StudioSdk)/LICENSE.txt" Link="Notices/WebView2-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(MSBuildThisFileDirectory)Runtime/Parc-local/view.js;$(MSBuildThisFileDirectory)Runtime/Parc-local/index.html;$(MSBuildThisFileDirectory)Runtime/Parc-local/photo*.js;$(MSBuildThisFileDirectory)Runtime/Parc-local/*.jpg" Link="Parc-local/%(Filename)%(Extension)" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
-    <None Include="$(OdlStudioRuntime)/Parc-local/**/*" Exclude="$(OdlStudioRuntime)/Parc-local/vehicles*/**/*;$(OdlStudioRuntime)/Parc-local/view.js;$(OdlStudioRuntime)/Parc-local/index.html" Link="Parc-local/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(OdlStudioRuntime)/Parc-local/**/*" Exclude="$(OdlStudioRuntime)/Parc-local/vehicles*/**/*;$(OdlStudioRuntime)/Parc-local/view.js;$(OdlStudioRuntime)/Parc-local/index.html;$(OdlStudioRuntime)/Parc-local/modeler*.js;$(OdlStudioRuntime)/Parc-local/photo*.js" Link="Parc-local/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(OdlStudioRuntime)/Engine/**/*" Link="Engine/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(OdlStudioRuntime)/Notices/**/*" Link="Notices/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Condition="Exists('$(OdlStudioRuntime)/qualification/capture.py')" Include="$(OdlStudioRuntime)/qualification/capture.py" Link="qualification/capture.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="PreventManufacturingPublish" BeforeTargets="PrepareForPublish;Publish" Condition="'$(OdlPrivateManufacturing)' == 'true'">
+    <Error Text="ODL · Private manufacturing builds cannot be published." />
+  </Target>
+  <ItemGroup>
+    <!-- A public build starts without the laboratory's car samples or their paint files. -->
+    <None Condition="'$(OdlPrivateManufacturing)' != 'true'"
+          Remove="$(OdlStudioRuntime)/Parc-local/*.glb;$(OdlStudioRuntime)/Parc-local/*.kn5;$(OdlStudioRuntime)/Parc-local/*.dds;$(OdlStudioRuntime)/Parc-local/*-thumb.png;$(OdlStudioRuntime)/Engine/**/*.kn5;$(OdlStudioRuntime)/Engine/**/*.glb;$(OdlStudioRuntime)/Engine/resources/app/*.odl3b;$(OdlStudioRuntime)/Engine/resources/app/*.dds;$(OdlStudioRuntime)/Engine/resources/app/formula-*.png;$(OdlStudioRuntime)/Engine/resources/app/zhonghua-*.png" />
+    <None Update="$(OdlStudioRuntime)/Parc-local/*.glb;$(OdlStudioRuntime)/Parc-local/*.kn5;$(OdlStudioRuntime)/Engine/**/*.kn5;$(OdlStudioRuntime)/Engine/**/*.glb" CopyToPublishDirectory="Never" />
   </ItemGroup>
   <Target Name="VerifyStudioProductResources" BeforeTargets="PrepareForBuild">
-    <Error Condition="!Exists('$(OdlStudioRuntime)/Engine/resources/app/python/python.exe') Or !Exists('$(OdlStudioRuntime)/Engine/resources/app/worker.py') Or !Exists('$(OdlStudioRuntime)/Parc-local/profiles.json')" Text="Runtime Studio incomplet. Utiliser Scripts/Construire-StudioRC.ps1 avec les ressources locales complètes." />
-    <Error Condition="!Exists('$(StudioSdk)/LICENSE.txt') Or !Exists('$(OdlStudioRuntime)/Engine/resources/app/catalogue.json')" Text="Préparez le SDK WebView2 et le runtime Studio local via Scripts/Construire-StudioRC.ps1." />
+    <Error Condition="'$(OdlPublicDistribution)' == 'true' and '$(OdlPrivateManufacturing)' == 'true'" Text="La distribution publique exclut les outils de fabrication." />
+    <Error Condition="!Exists('$(OdlStudioRuntime)/Engine/resources/app/python/python.exe') Or !Exists('$(OdlStudioRuntime)/Engine/resources/app/worker.py') Or !Exists('$(OdlStudioRuntime)/Parc-local/profiles.json')" Text="Runtime Studio incomplet. Utiliser RECONSTRUCTION.md avec les ressources locales complètes." />
+    <Error Condition="!Exists('$(StudioSdk)/LICENSE.txt') Or !Exists('$(OdlStudioRuntime)/Engine/resources/app/catalogue.json')" Text="Préparez le SDK WebView2 et le runtime Studio local via RECONSTRUCTION.md." />
   </Target>
 </Project>

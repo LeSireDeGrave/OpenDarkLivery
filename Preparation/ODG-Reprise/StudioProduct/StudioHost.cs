@@ -19,7 +19,11 @@ internal static class Studio007Start
     internal static readonly string Root = AppContext.BaseDirectory;
     internal static readonly string Engine = Path.Combine(Root, "Engine", "resources", "app");
     internal static readonly string Pack = Path.Combine(Root, "Parc-local");
-    internal static readonly string? Proof = Environment.GetEnvironmentVariable("ODL_007C_PROOF");
+
+    internal static readonly string? Proof = null;
+
+
+
     internal static string State => Proof==null ? OpenDarkLivery.Candidate.CandidatePaths.DataDirectory : Path.Combine(Proof,"Profil");
 
 }
@@ -39,6 +43,7 @@ internal static class RenderProvider
 internal sealed class StudioHost(string key, Action<JsonElement> receive, Action<string> fail) : StudioRenderer
 {
     internal bool PhotoOnly {get;set;}
+    internal NativeSession? Native {get;set;}
     private const string Origin = "https://studio.odl.local/";
     private CoreWebView2Controller? controller;
     private int generation;
@@ -71,10 +76,10 @@ internal sealed class StudioHost(string key, Action<JsonElement> receive, Action
             view.Settings.IsStatusBarEnabled = false;
             view.SetVirtualHostNameToFolderMapping("studio.odl.local", Studio007Start.Pack, CoreWebView2HostResourceAccessKind.DenyCors);
             // WebView2 rejects junctions below a virtual host. Map only this vehicle's directory.
-            if (StudioRegistry.IsKey(key) && key is not ("formula" or "zhonghua"))
+            if (StudioRegistry.IsKey(key) && key is not ("formula" or "zhonghua" or "automesh-project"))
             {
                 var root = new DirectoryInfo(Path.Combine(Studio007Start.Pack,"vehicles"));
-                var folder = PersonalModel.IsPersonal(key)?PersonalModel.Read(key).Assets:
+                var folder = Native?.Entry.Key==key?Native.Assets:PersonalModel.IsPersonal(key)?PersonalModel.Read(key).Assets:
                     Path.Combine(root.ResolveLinkTarget(true)?.FullName ?? root.FullName,key);
                 view.SetVirtualHostNameToFolderMapping("vehicle.odl.local",folder,CoreWebView2HostResourceAccessKind.Allow);
             }
@@ -91,7 +96,16 @@ internal sealed class StudioHost(string key, Action<JsonElement> receive, Action
             view.WebMessageReceived += (_,e) =>
             {
                 if (id!=generation || e.Source!=page) return;
-                try { receive(JsonSerializer.Deserialize<JsonElement>(e.WebMessageAsJson)); }
+                try
+                {
+                    var message=JsonSerializer.Deserialize<JsonElement>(e.WebMessageAsJson);
+                    if(Native!=null && message.GetProperty("type").GetString()=="thumbnail" &&
+                       message.GetProperty("png").GetString() is {Length:<1000000} png)
+                        Native.Source.RememberPreview(Convert.FromBase64String(png));
+                    if(message.TryGetProperty("type",out var type)&&type.GetString()=="ready")
+                        Post(new {op="previewPurpose",label=AutoMeshJob.T("previewLabel"),info=AutoMeshJob.T("previewInfo")});
+                    receive(message);
+                }
                 catch(Exception ex) { fail(ex.Message); }
             };
             view.NavigationCompleted += (_,e) => { if (!e.IsSuccess) fail(e.WebErrorStatus.ToString()); };
